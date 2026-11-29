@@ -17,10 +17,16 @@ Dialogs, popovers, menus and other layers close when you press or focus outside 
 
 ## Example
 
-```vue line=2
+Pressing the toolbar below will not close an open dialog or popover. Branches apply to every open layer, so one is enough.
+
+```vue line=6
+<script setup lang="ts">
+import { DismissableLayerBranch } from 'reka-ui'
+</script>
+
 <template>
   <DismissableLayerBranch as-child>
-    <div class="drag-strip" />
+    <div class="toolbar" />
   </DismissableLayerBranch>
 </template>
 ```
