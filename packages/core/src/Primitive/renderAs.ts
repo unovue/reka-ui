@@ -42,8 +42,7 @@ function resolvesToComponent(instance: ComponentInternalInstance, tag: string): 
  * template compiles to an ordinary element block. Its patch stays optimized, so
  * a re-render of the part diffs only its dynamic bindings, and the components
  * in its slot (a list's items) update only when their own props or slots
- * change. As for any element in a template, hydration applies its dynamic
- * attributes to the element the server rendered.
+ * change.
  *
  * When the name would resolve to a component (an app that registered a global
  * `Button`, `Label`, `Input`, …, or a part named after its tag), a bare element
@@ -59,7 +58,34 @@ function resolvesToComponent(instance: ComponentInternalInstance, tag: string): 
  */
 function elementType(tag: string): string | VNode {
   const instance = getCurrentInstance()
-  return instance && resolvesToComponent(instance, tag) ? createVNode(tag) : tag
+  return !instance || hydrated(instance) || resolvesToComponent(instance, tag) ? createVNode(tag) : tag
+}
+
+/** Parts whose first render hydrated the server's markup. */
+const hydratedParts = new WeakSet<ComponentInternalInstance>()
+
+/**
+ * Whether the part hydrated the server's markup: it then renders the bare
+ * element vnode for its whole life, as `Primitive` renders its element.
+ *
+ * Hydration sets the attributes the compiler marks dynamic on an element block
+ * to their client value. A cloned vnode carries no such marks, so an attribute
+ * the server rendered differently (a generated id) keeps the server's value.
+ * Parts that follow their element's id after hydrating (a trigger, for its
+ * content's `aria-labelledby`, see `useTriggerId`) rely on that. A part cannot
+ * switch to the element block later either: the element it hydrated has no
+ * block children for an optimized patch to diff against.
+ *
+ * A hydrating component's vnode holds its element before the first render; a
+ * mounting one gets it after.
+ */
+function hydrated(instance: ComponentInternalInstance): boolean {
+  if (instance.isMounted)
+    return hydratedParts.has(instance)
+  if (!instance.vnode.el)
+    return false
+  hydratedParts.add(instance)
+  return true
 }
 
 /**
@@ -124,18 +150,21 @@ export function rendersOwnElement(
  *     </template>
  *   </component>
  *
- * Every tag name renders the element directly, through a bare element vnode:
- * an optimized patch of an element does not re-render a conditional
- * `#default` like the one above, so these parts keep the full patch.
+ * Every tag name renders the element directly. A tag with children gets a bare
+ * element vnode: an optimized patch of an element does not re-render a
+ * conditional `#default` like the one above, so these parts keep the full
+ * patch. A self-closing tag renders none, so it renders as `renderAs` does.
  * @internal
  */
 export function renderAsEmpty(
   as: AsTag | Component | undefined,
   asChild?: boolean,
   defaultTagName: AsTag = 'div',
-): Component | VNode {
+): Component | VNode | string {
   const tag = resolveRenderTag(as, asChild, defaultTagName)
-  return typeof tag === 'string' ? createVNode(tag) : tag
+  if (typeof tag !== 'string')
+    return tag
+  return isSelfClosingTag(tag) ? elementType(tag) : createVNode(tag)
 }
 
 /**
@@ -187,21 +216,17 @@ function controlType(tag: string): FunctionalComponent {
  * `disabled="false"` and adds `aria-disabled="true"` when disabled, the way `Primitive` does for
  * the parts it renders. A component or custom element gets the boolean unchanged; `asChild`
  * renders `Slot`, which does the same for the child it lands on.
- *
- * The element is a bare element vnode, as before `renderAs` rendered a tag
- * name: hydration then leaves the server's attributes on it, which a trigger
- * relies on to keep the id the server rendered (see `useTriggerId`).
  * @internal
  */
 export function renderAsControl(
   as: AsTag | Component | undefined,
   asChild?: boolean,
   defaultTagName: AsTag = 'button',
-): Component | VNode {
+): Component | VNode | string {
   const tag = resolveRenderTag(as, asChild, defaultTagName)
   if (typeof tag !== 'string')
     return tag
   if (isSelfClosingTag(tag))
     return emptyType(tag)
-  return isNativeDisabledTag(tag) || tag.includes('-') ? createVNode(tag) : controlType(tag)
+  return isNativeDisabledTag(tag) || tag.includes('-') ? elementType(tag) : controlType(tag)
 }
