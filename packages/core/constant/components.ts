@@ -611,6 +611,10 @@ export const components = {
     'ConfigProvider',
   ] as const,
 
+  dismissableLayerBranch: [
+    'DismissableLayerBranch',
+  ] as const,
+
   focusScope: [
     'FocusScope',
   ] as const,
