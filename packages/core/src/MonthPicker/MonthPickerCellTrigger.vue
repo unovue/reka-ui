@@ -48,7 +48,7 @@ const shortMonthValue = computed(() => {
 const labelText = computed(() => {
   rootContext.locale.value
   return rootContext.formatter.custom(toDate(props.month), {
-    month: 'long',
+    month: 'short',
     year: 'numeric',
   })
 })

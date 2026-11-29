@@ -73,6 +73,13 @@ describe('month range picker', () => {
     expect(getByTestId('heading')).toHaveTextContent('1980')
   })
 
+  it('includes the visible month text in the cell accessible name', async () => {
+    const { getByTestId } = setup({ pickerProps: { modelValue: calendarDateRange, locale: 'en' } })
+    const janMonth = getByTestId('month-1')
+    expect(janMonth).toHaveTextContent('Jan')
+    expect(janMonth).toHaveAttribute('aria-label', 'Jan 1980')
+  })
+
   it('does not crash when modelValue is null', async () => {
     const { picker, rerender } = setup({ pickerProps: { modelValue: null } })
 

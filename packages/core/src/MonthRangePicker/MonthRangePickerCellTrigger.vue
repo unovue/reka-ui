@@ -57,7 +57,7 @@ const shortMonthValue = computed(() => {
 
 const labelText = computed(() => {
   rootContext.locale.value
-  return rootContext.formatter.custom(toDate(props.month), { month: 'long', year: 'numeric' })
+  return rootContext.formatter.custom(toDate(props.month), { month: 'short', year: 'numeric' })
 })
 
 const isUnavailable = computed(() => rootContext.isMonthUnavailable?.(props.month) ?? false)

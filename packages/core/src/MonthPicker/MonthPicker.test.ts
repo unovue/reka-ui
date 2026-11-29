@@ -72,6 +72,13 @@ describe('month picker', async () => {
     expect(prev).toHaveAttribute('data-disabled')
   })
 
+  it('includes the visible month text in the cell accessible name', async () => {
+    const { getByTestId } = setup({ pickerProps: { placeholder: calendarDate, locale: 'en' } })
+    const janMonth = getByTestId('month-1')
+    expect(janMonth).toHaveTextContent('Jan')
+    expect(janMonth).toHaveAttribute('aria-label', 'Jan 1980')
+  })
+
   it('does not forward month prop as a DOM attribute', async () => {
     const { getByTestId } = setup({ pickerProps: { placeholder: calendarDate } })
     const janMonth = getByTestId('month-1')
