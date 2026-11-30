@@ -24,6 +24,8 @@ export interface SelectContentContext {
     node: HTMLElement | undefined,
     value: AcceptableValue,
     disabled: boolean,
+    /** Whether the item is selected, when the caller already knows. */
+    selected?: boolean,
   ) => void
   selectedItem?: Ref<HTMLElement | undefined>
   onItemLeave?: () => void
@@ -31,6 +33,8 @@ export interface SelectContentContext {
     node: HTMLElement | undefined,
     value: AcceptableValue,
     disabled: boolean,
+    /** Whether the item is selected, when the caller already knows. */
+    selected?: boolean,
   ) => void
   focusSelectedItem?: () => void
   selectedItemText?: Ref<HTMLElement | undefined>
