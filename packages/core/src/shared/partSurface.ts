@@ -118,32 +118,30 @@ export function fieldRef<T extends object, K extends keyof T>(source: { readonly
 }
 
 /**
- * The props a part binds to its own element in one object:
- * `mergeProps(base, attrs, own)`, or `mergeProps(base, own, attrs)` with
- * `attrsOverOwn`. `base` is a fresh object (the part's ref and static
- * attributes), which this fills and returns; `own` is the part's surface
- * `attrs`.
+ * What a part binds with `v-bind` on its own element: `mergeProps(attrs, own)`,
+ * or `mergeProps(own, attrs)` with `attrsOverOwn`, where `own` is the part's
+ * surface `attrs` and `attrs` its fallthrough attributes.
  *
  * A part usually gets no fallthrough attributes (every item of a long list):
- * then nothing is merged, `own` is copied onto `base` key by key. Pass the
- * object `useAttrs()` returns, not the template's `$attrs`: reading `$attrs`
- * in a render tracks it, one more dependency per rendered part, while the
- * part re-renders on its own whenever its attributes change. Checking for
- * keys reads them where reads are tracked: the attributes a Vapor parent
- * passes.
+ * then `own` is returned as it is, and the template's own merge with the
+ * part's `ref` and static attributes is the only copy. Pass the object
+ * `useAttrs()` returns, not the template's `$attrs`: reading `$attrs` in a
+ * render tracks it, one more dependency per rendered part, while the part
+ * re-renders on its own whenever its attributes change. Checking for keys
+ * reads them where reads are tracked: the attributes a Vapor parent passes.
+ *
+ * Keep `ref` a template binding next to this, not a key of the object: a
+ * Vapor-compiled part only sets a template ref it compiled.
  *
  * @internal
  */
 export function ownElementProps(
-  base: Record<string, any>,
   attrs: Record<string, unknown>,
   own: Record<string, any>,
   attrsOverOwn = false,
 ): Record<string, any> {
   // eslint-disable-next-line no-unreachable-loop
   for (const _ in attrs)
-    return attrsOverOwn ? mergeProps(base, own, attrs) : mergeProps(base, attrs, own)
-  for (const key in own)
-    base[key] = own[key]
-  return base
+    return attrsOverOwn ? mergeProps(own, attrs) : mergeProps(attrs, own)
+  return own
 }

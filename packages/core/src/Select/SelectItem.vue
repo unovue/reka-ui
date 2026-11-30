@@ -113,13 +113,6 @@ function getLeanAttrs() {
   return props.disabled ? DISABLED_ATTRS : undefined
 }
 
-// The element's props in one object, `$attrs` under the item's own bindings:
-// one copy per render instead of two nested merges (see `ownElementProps`).
-function getItemProps() {
-  const base = { 'ref': forwardRef, 'data-reka-collection-item': '' }
-  return item ? ownElementProps(base, attrs, item.attrs.value) : { ...base, ...getLeanAttrs() }
-}
-
 if (!lean) {
   // Registered with the content's collection from setup; no wrapper component.
   useCollectionItem(currentElement, () => ({ textValue: textValue.value, value: props.value, select: full!.typeaheadSelect }))
@@ -141,7 +134,9 @@ useAgentItem(rootContext, props, currentElement)
 <template>
   <component
     :is="renderAs(as, asChild)"
-    v-bind="getItemProps()"
+    :ref="forwardRef"
+    data-reka-collection-item=""
+    v-bind="item ? ownElementProps(attrs, item.attrs.value) : getLeanAttrs()"
   >
     <slot :selected="isSelected" />
   </component>

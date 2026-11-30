@@ -152,23 +152,19 @@ useAgentItem(rootContext, props, currentElement)
 // and before every other binding, so a consumer `id` (e.g. ComboboxItem's)
 // overrides the generated one, the surface's role/aria/data-* override
 // same-named `$attrs`, and a consumer listener runs before the surface's
-// handler. `getItemProps` keeps exactly that precedence and listener chaining
-// (`mergeProps({ id }, $attrs, surface.attrs.value)`, never an object spread,
-// which would clobber the handlers), in one object, and with no merge at all
-// when there are no `$attrs` (see `ownElementProps`).
-function getItemProps() {
-  const itemProps = ownElementProps({ id }, attrs, surface.attrs.value)
-  itemProps.ref = forwardRef
-  itemProps['data-reka-collection-item'] = ''
-  return itemProps
-}
+// handler. `mergeProps($attrs, surface.attrs.value)` keeps exactly that
+// precedence and listener chaining (never an object spread, which would
+// clobber the handlers); `ownElementProps` skips it when there are no `$attrs`.
 </script>
 
 <template>
   <template v-if="!isFilteredOut">
     <component
       :is="renderAs(as, asChild)"
-      v-bind="getItemProps()"
+      :id="id"
+      v-bind="ownElementProps(attrs, surface.attrs.value)"
+      :ref="forwardRef"
+      data-reka-collection-item=""
     >
       <slot :selected="isSelected" />
     </component>

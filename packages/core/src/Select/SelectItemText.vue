@@ -7,7 +7,7 @@ export interface SelectItemTextProps extends PrimitiveProps {}
 </script>
 
 <script setup lang="ts">
-import { mergeProps, useAttrs } from 'vue'
+import { useAttrs } from 'vue'
 import { renderAs } from '@/Primitive/renderAs'
 import { ownElementProps } from '@/shared/partSurface'
 import { injectSelectContentContext } from './SelectContentImpl.vue'
@@ -42,19 +42,13 @@ const itemText = contentContext.harvest
     contentContext,
     element: itemTextElement,
   }).itemText
-
-// The element's props in one object, `$attrs` over the text's own `id`
-// (see `ownElementProps`).
-function getTextProps() {
-  const base = { ref: forwardRef }
-  return itemText ? ownElementProps(base, attrs, itemText.attrs.value, true) : mergeProps(base, attrs)
-}
 </script>
 
 <template>
   <component
     :is="renderAs(props.as, props.asChild)"
-    v-bind="getTextProps()"
+    :ref="forwardRef"
+    v-bind="itemText ? ownElementProps(attrs, itemText.attrs.value, true) : attrs"
   >
     <slot />
   </component>
