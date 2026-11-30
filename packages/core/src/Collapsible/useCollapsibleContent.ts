@@ -164,13 +164,14 @@ export function useCollapsibleContent(props: CollapsibleContentProps, emitConten
   }
 
   // One watcher for the measuring and the presence state, run in the order their two watchers ran:
-  // the measuring on a change of the open state or of the presence state, then the presence on a
-  // change of the open state or of its node. The measuring's `nextTick` is queued before the
-  // presence exit check (see `measure`).
+  // the measuring on a change of the open state or of whether the content is present, then the
+  // presence on a change of the open state or of its node. The measuring's `nextTick` is queued
+  // before the presence exit check (see `measure`). Presence is compared as a boolean: an exit moves
+  // between two present states, and measuring again then would restart a keyframe exit.
   watch(
-    [() => rootContext.open.value, () => presence.current(), () => presence.node()],
-    ([open, state, node], [prevOpen, prevState, prevNode]) => {
-      if (open !== prevOpen || state !== prevState)
+    [() => rootContext.open.value, () => presence.isPresent(), () => presence.node()],
+    ([open, present, node], [prevOpen, prevPresent, prevNode]) => {
+      if (open !== prevOpen || present !== prevPresent)
         measure()
       if (open !== prevOpen || node !== prevNode)
         presence.update(open, node, prevOpen, prevNode)
