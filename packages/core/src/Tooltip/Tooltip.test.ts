@@ -3,7 +3,7 @@ import type { ChangeEventDetails } from '@/shared'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { defineComponent, h, KeepAlive, nextTick, ref } from 'vue'
+import { createCommentVNode, defineComponent, h, KeepAlive, nextTick, ref } from 'vue'
 import { injectPopperRootContext } from '@/Popper'
 import { TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger } from '.'
 import Tooltip from './stories/_Tooltip.vue'
@@ -776,5 +776,92 @@ describe('given a controlled tooltip whose trigger is pressed', () => {
 
     expect(onUpdateOpen).not.toHaveBeenCalled()
     wrapper.unmount()
+  })
+})
+
+describe('given an open Tooltip whose text changes', () => {
+  let wrapper: VueWrapper | undefined
+  afterEach(async () => {
+    wrapper?.unmount()
+    wrapper = undefined
+    await flushPromises()
+    document.body.innerHTML = ''
+  })
+
+  function mountTooltip(contentProps: Record<string, unknown> = {}, extra: () => unknown[] = () => []) {
+    const text = ref('Copy')
+    const updates: Record<string, number> = {}
+    wrapper = mount(() => h(TooltipProvider, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, () => 'trigger'),
+      h(TooltipPortal, () => h(TooltipContent, contentProps, () => [text.value, ...extra()])),
+    ])), {
+      attachTo: document.body,
+      global: {
+        mixins: [{
+          updated(this: { $options: { name?: string, __name?: string } }) {
+            const name = this.$options.__name ?? this.$options.name ?? ''
+            updates[name] = (updates[name] ?? 0) + 1
+          },
+        }],
+      },
+    })
+    return { text, updates }
+  }
+
+  const label = () => document.querySelector('[role="tooltip"]')!
+
+  async function open() {
+    await wrapper!.find('button').trigger('focus')
+    await flushPromises()
+  }
+
+  it('should announce the new text', async () => {
+    const { text } = mountTooltip()
+    await open()
+    expect(label().textContent).toBe('Copy')
+
+    text.value = 'Copied!'
+    await nextTick()
+    await nextTick()
+    expect(label().textContent).toBe('Copied!')
+  })
+
+  it('should not repeat the text in the label', async () => {
+    const { text } = mountTooltip()
+    await open()
+    text.value = 'Copied!'
+    await nextTick()
+    await nextTick()
+    expect(label().textContent).not.toBe('Copied!Copied!')
+    expect(label().textContent).not.toBe('Copied!Copy')
+  })
+
+  it('should leave comment placeholders out of the label', async () => {
+    const { text } = mountTooltip({}, () => [createCommentVNode('v-if')])
+    await open()
+    expect(label().textContent).toBe('Copy')
+
+    text.value = 'Copied!'
+    await nextTick()
+    await nextTick()
+    expect(label().textContent).toBe('Copied!')
+  })
+
+  it('should keep the ariaLabel prop over the text', async () => {
+    const { text } = mountTooltip({ ariaLabel: 'Custom' })
+    await open()
+    expect(label().textContent).toBe('Custom')
+
+    text.value = 'Copied!'
+    await nextTick()
+    await nextTick()
+    expect(label().textContent).toBe('Custom')
+  })
+
+  it('should fill the label without rendering it again on open', async () => {
+    const { updates } = mountTooltip()
+    await open()
+    expect(label().textContent).toBe('Copy')
+    expect(updates.VisuallyHidden ?? 0).toBe(0)
   })
 })
