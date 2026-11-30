@@ -1286,7 +1286,7 @@ export function useSelectItem<T extends AcceptableValue = AcceptableValue>(optio
   // Read three or four times per render: an object value's key is built once per change.
   const isSelected = getterRef(memoObjectSelected(() => context.selection
     ? context.selection.isSelected(getValue(), selectionHold)
-    : valueComparator(context.modelValue.value, getValue(), context.by), getValue, () => context.by))
+    : valueComparator(context.modelValue.value, getValue(), context.by), getValue, context.selection))
   const isFocused = ref(false)
   const textValue = ref(toValue(options.textValue) ?? '')
   const textId = options.textId ?? `${context.baseId}-item-text-${++selectItemCount}`

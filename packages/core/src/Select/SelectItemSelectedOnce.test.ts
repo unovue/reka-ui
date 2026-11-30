@@ -1,6 +1,7 @@
+import type { Ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick, reactive, ref } from 'vue'
+import { defineComponent, nextTick, reactive, ref, shallowRef } from 'vue'
 import { ListboxContent, ListboxItem, ListboxRoot } from '@/Listbox'
 import { SelectContent, SelectItem, SelectItemIndicator, SelectItemText, SelectPortal, SelectRoot, SelectTrigger, SelectValue, SelectViewport } from '.'
 
@@ -88,5 +89,97 @@ describe('an item with an object value and no `by`', () => {
     expect(document.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(1)
     // before: 7.15 reads per item, one key per `isSelected` read
     expect(counter.reads / items.length).toBeLessThanOrEqual(3.15)
+  })
+})
+
+// The cached answer must match a direct comparison on every render. An object
+// Vue does not track can change in place unseen, so its item compares on each
+// render, as before; `tick` re-renders the item for an unrelated reason.
+describe('an item\'s selection stays exact', () => {
+  let mounted: { unmount: () => void } | undefined
+
+  afterEach(() => {
+    mounted?.unmount()
+    mounted = undefined
+    document.body.innerHTML = ''
+  })
+
+  function mountListbox(model: Ref<unknown>, item: object) {
+    const tick = ref(0)
+    mounted = mount(defineComponent({
+      components: { ListboxContent, ListboxItem, ListboxRoot },
+      setup: () => ({ model, item, tick }),
+      template: `
+        <ListboxRoot v-model="model">
+          <ListboxContent>
+            <ListboxItem :value="item" :data-tick="tick">Item</ListboxItem>
+          </ListboxContent>
+        </ListboxRoot>`,
+    }), { attachTo: document.body })
+    return tick
+  }
+
+  function mountSelect(model: Ref<unknown>, item: object) {
+    const tick = ref(0)
+    mounted = mount(defineComponent({
+      components: { SelectContent, SelectItem, SelectItemText, SelectPortal, SelectRoot, SelectTrigger, SelectViewport },
+      setup: () => ({ model, item, tick }),
+      template: `
+        <SelectRoot v-model="model" :open="true">
+          <SelectTrigger>Pick</SelectTrigger>
+          <SelectPortal>
+            <SelectContent>
+              <SelectViewport>
+                <SelectItem :value="item" :data-tick="tick"><SelectItemText>Item</SelectItemText></SelectItem>
+              </SelectViewport>
+            </SelectContent>
+          </SelectPortal>
+        </SelectRoot>`,
+    }), { attachTo: document.body })
+    return tick
+  }
+
+  const selected = () => document.querySelector('[role="option"]')!.getAttribute('aria-selected')
+
+  it.each([['Listbox', mountListbox], ['Select', mountSelect]])('%s: a raw item changed in place', async (_, mountList) => {
+    const item = { id: 1 }
+    const tick = mountList(ref(reactive({ id: 1 })), item)
+    await nextTick()
+    await nextTick()
+    expect(selected()).toBe('true')
+
+    item.id = 2
+    tick.value++
+    await nextTick()
+    expect(selected()).toBe('false')
+  })
+
+  it.each([['Listbox', mountListbox], ['Select', mountSelect]])('%s: a raw model in a shallowRef changed in place', async (_, mountList) => {
+    const model = shallowRef({ id: 1 })
+    const tick = mountList(model, reactive({ id: 1 }))
+    await nextTick()
+    await nextTick()
+    expect(selected()).toBe('true')
+
+    model.value.id = 2
+    tick.value++
+    await nextTick()
+    expect(selected()).toBe('false')
+  })
+
+  it.each([['Listbox', mountListbox], ['Select', mountSelect]])('%s: a reactive item changed in place', async (_, mountList) => {
+    const item = reactive({ id: 1 })
+    mountList(ref(reactive({ id: 1 })), item)
+    await nextTick()
+    await nextTick()
+    expect(selected()).toBe('true')
+
+    item.id = 2
+    await nextTick()
+    expect(selected()).toBe('false')
+
+    item.id = 1
+    await nextTick()
+    expect(selected()).toBe('true')
   })
 })

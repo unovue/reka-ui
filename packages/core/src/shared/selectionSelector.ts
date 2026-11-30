@@ -95,18 +95,23 @@ export function compareKey<T>(value: T, by?: By<T>, isModelValue = false): strin
 }
 
 /**
- * An item's `isSelected`, cached in a computed only while its value is an
- * object compared without `by` (its key is a full serialization). Exact: the
- * computed tracks what `isSelected` tracks. Other values call it directly,
- * as their key is a cheap string.
+ * An item's `isSelected`, cached in a computed only while its value is a
+ * reactive object compared without `by` (its key is a full serialization) and
+ * the selection is keyed (the model holds only objects Vue tracks). The
+ * computed then sees every change the comparison depends on. Any other value
+ * calls `isSelected` on every read, as an object Vue does not track can change
+ * in place unseen, and a primitive's key is a cheap string.
  * @internal
  */
-export function memoObjectSelected(isSelected: () => boolean, getValue: () => unknown, getBy: () => unknown): () => boolean {
+export function memoObjectSelected<T>(isSelected: () => boolean, getValue: () => unknown, selection: SelectionSelector<T> | undefined): () => boolean {
   let memo: ComputedRef<boolean> | undefined
   return () => {
-    const value = getValue()
-    if (getBy() === undefined && value !== null && typeof value === 'object')
-      return (memo ??= computed(isSelected)).value
+    const selector = selection?.selector
+    if (selector && selection!.by === undefined && isReactive(getValue())) {
+      selector.init()
+      if (selection!.keyed!.value)
+        return (memo ??= computed(isSelected)).value
+    }
     return isSelected()
   }
 }

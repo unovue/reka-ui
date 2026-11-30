@@ -161,7 +161,7 @@ export function getListboxItemSurface<T extends AcceptableValue = AcceptableValu
       : valueComparator(context.modelValue.value, toValue(value), context.by)
   }
   // Read three or four times per render: an object value's key is built once per change.
-  const isSelected = memoObjectSelected(readSelected, () => toValue(value), () => context.by)
+  const isSelected = memoObjectSelected(readSelected, () => toValue(value), context.selection)
   // `rootContext.disabled.value || props.disabled` as in ListboxItem.vue, normalised to a boolean.
   function isDisabled() {
     return (context.disabled.value || toValue(disabled)) ?? false
