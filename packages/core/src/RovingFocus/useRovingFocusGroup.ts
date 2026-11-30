@@ -270,7 +270,7 @@ export function useRovingFocusGroup(options: UseRovingFocusGroupOptions) {
       Boolean,
     ) as typeof items
     focusFirst(candidateItems, !!options.preventScrollOnEntryFocus?.())
-    return items.includes(getActiveElement() as HTMLElement)
+    return items.includes(getActiveElement(group as Node) as HTMLElement)
   }
 
   function onFocus(event: FocusEvent) {
