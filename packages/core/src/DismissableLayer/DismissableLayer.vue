@@ -116,10 +116,11 @@ const isBodyPointerEventsDisabled = computed(() => {
 
 const isPointerEventsEnabled = computed(() => {
   const localLayers = Array.from(layers.value)
+  const layersWithOutsidePointerEventsDisabled = Array.from(context.layersWithOutsidePointerEventsDisabled)
   // Take the highest blocking layer in stack order. A leaving layer still blocks
   // the page but is out of the stack, so the layers left in it keep taking
   // pointer events; a layer reopened while leaving goes back on top of the stack.
-  const [highestLayerWithOutsidePointerEventsDisabled] = localLayers.filter(layer => context.layersWithOutsidePointerEventsDisabled.has(layer)).slice(-1)
+  const [highestLayerWithOutsidePointerEventsDisabled] = localLayers.filter(layer => layersWithOutsidePointerEventsDisabled.includes(layer)).slice(-1)
   const highestLayerWithOutsidePointerEventsDisabledIndex = localLayers.indexOf(highestLayerWithOutsidePointerEventsDisabled)
 
   return index.value >= highestLayerWithOutsidePointerEventsDisabledIndex
