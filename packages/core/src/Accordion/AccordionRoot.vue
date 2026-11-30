@@ -74,7 +74,7 @@ export const [injectAccordionRootContext, provideAccordionRootContext]
 import { renderAs } from '@/Primitive/renderAs'
 import { useLazySlotProps } from '@/shared/lazySlotProps'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
-import { useAccordion } from './useAccordion'
+import { createAccordionState } from './useAccordion'
 
 const props = withDefaults(defineProps<AccordionRootProps<T>>(), {
   disabled: false,
@@ -97,7 +97,7 @@ const direction = useDirection(() => props.dir)
 const { forwardRef, currentElement: parentElement, expose } = useForwardElement()
 defineExpose(expose)
 
-const { context, modelValue } = useAccordion({
+const { context, modelValue } = createAccordionState({
   modelValue: () => props.modelValue,
   defaultValue: props.defaultValue,
   emit: emits,

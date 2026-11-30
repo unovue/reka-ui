@@ -1,6 +1,6 @@
 import type { ComponentInternalInstance, ComponentPublicInstance, ComputedRef, Ref, ShallowRef } from 'vue'
 import type { MergeableRef } from './useMergedRefs'
-import { getCurrentInstance, markRaw, onScopeDispose, proxyRefs, shallowRef, watch } from 'vue'
+import { getCurrentInstance, getCurrentScope, markRaw, onScopeDispose, proxyRefs, shallowRef, watch } from 'vue'
 import { isElement, resolveRefTarget, useMergedRefs } from './useMergedRefs'
 
 /**
@@ -170,6 +170,11 @@ class ElementSource<E extends Element> implements ElementRefSource<E> {
    * hold what Vue hands a template ref, so nothing links here any more.
    */
   linked: ComponentInternalInstance | null | false = null
+  /**
+   * Called with every new raw value, for a part with extra refs (see
+   * `useForwardElement`). Declared, not initialized: other parts have no slot for it.
+   */
+  declare mirror?: (el: unknown) => void
 
   /** The reactive raw-value cell (created on first read). */
   get cell(): ShallowRef<unknown> {
@@ -226,6 +231,7 @@ class ElementSource<E extends Element> implements ElementRefSource<E> {
     this.raw = el
     if (this.ref)
       this.ref.value = el
+    this.mirror?.(el)
   }
 }
 
@@ -343,11 +349,29 @@ export function useForwardElement<E extends Element = HTMLElement>(
 
   const merged = useMergedRefs<E>(...refs)
   if (merged) {
-    watch(source as unknown as Readonly<Ref<E | null>>, merged, { flush: 'sync' })
+    // The extra refs get the resolved element on every change, synchronously, as
+    // a `flush: 'sync'` watcher on it would give it to them. An element (or
+    // `null`) resolves to itself, so it is passed on as it is set; the watcher is
+    // only started once the ref holds a component, whose element can change
+    // without a new ref value (see `ElementSource.value`).
+    const scope = getCurrentScope()
+    source.mirror = (el) => {
+      if (el === null || isElement(el))
+        return merged(el as E | null)
+      source.mirror = undefined
+      const start = () => watch(source as unknown as Readonly<Ref<E | null>>, merged, { flush: 'sync' })
+      if (scope)
+        scope.run(start)
+      else
+        start()
+      merged(source.value)
+    }
     // On unmount the scope stops before the subtree's refs are nulled, so the
-    // watcher never sees the detach: clear the extra refs (and run their
-    // cleanups) here.
-    onScopeDispose(() => merged(null))
+    // detach is not passed on: clear the extra refs (and run their cleanups) here.
+    onScopeDispose(() => {
+      source.mirror = undefined
+      merged(null)
+    })
   }
 
   // The source is a readonly ref resolving on read (its raw-value ref is created on
