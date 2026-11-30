@@ -24,7 +24,7 @@ import { vShowWhenKept } from '@/shared/vShowWhenKept'
 import MenuContentImpl, { injectMenuContentContext } from './MenuContentImpl.vue'
 import { injectMenuContext, injectMenuRootContext } from './MenuRoot.vue'
 import { injectMenuSubContext } from './MenuSub.vue'
-import { SUB_CLOSE_KEYS } from './utils'
+import { focusMenuContent, SUB_CLOSE_KEYS } from './utils'
 
 const props = withDefaults(defineProps<MenuSubContentProps>(), {
   prioritizePosition: true,
@@ -82,7 +82,7 @@ const layerPresent = computed(() => menuContext.open.value || !!props.forceMount
       :trap-focus="false"
       @open-auto-focus.prevent="(event) => {
         // when opening a submenu, focus content for keyboard users only
-        if (rootContext.isUsingKeyboardRef.value) subContentElement?.focus();
+        if (rootContext.isUsingKeyboardRef.value) focusMenuContent(subContentElement);
       }"
       @close-auto-focus.prevent
       @focus-outside="

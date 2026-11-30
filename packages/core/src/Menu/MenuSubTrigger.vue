@@ -18,12 +18,12 @@ import type { ComponentPublicInstance } from 'vue'
 import { reactiveOmit } from '@vueuse/shared'
 import { mergeProps, nextTick, onUnmounted, ref, watch } from 'vue'
 import { usePopperAnchor } from '@/Popper/usePopperAnchor'
-import { useForwardElement, useId, useRenderedContentId, useTriggerId } from '@/shared'
+import { getActiveElement, useForwardElement, useId, useRenderedContentId, useTriggerId } from '@/shared'
 import { injectMenuContentContext } from './MenuContentImpl.vue'
 import MenuItemImpl from './MenuItemImpl.vue'
 import { injectMenuContext, injectMenuRootContext } from './MenuRoot.vue'
 import { injectMenuSubContext } from './MenuSub.vue'
-import { isMouseEvent, SELECTION_KEYS, SUB_OPEN_KEYS } from './utils'
+import { focusMenuContent, isMouseEvent, SELECTION_KEYS, SUB_OPEN_KEYS } from './utils'
 
 defineOptions({
   // `$attrs` are merged under the part's own bindings: the precedence the
@@ -149,7 +149,10 @@ async function handleKeyDown(event: KeyboardEvent) {
     await nextTick()
     // The trigger may hold focus if opened via pointer interaction
     // so we ensure content is given focus again when switching to keyboard.
-    menuContext.content.value?.focus()
+    // Focus the content's opening already moved into it stays where it is.
+    const content = menuContext.content.value
+    if (!content?.contains(getActiveElement(content)))
+      focusMenuContent(content)
   }
 }
 

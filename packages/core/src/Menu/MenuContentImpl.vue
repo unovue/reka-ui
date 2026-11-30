@@ -185,6 +185,7 @@ const { content, contentContext, handleMountAutoFocus, currentItemId } = useMenu
   spaceExtendsTypeahead: () => props.spaceExtendsTypeahead,
   present: () => props.present,
   onOpenAutoFocus: event => emits('openAutoFocus', event),
+  focusEntry: focusOptions => roving.focusEntry(focusOptions),
 })
 
 provideMenuContentContext(contentContext)
