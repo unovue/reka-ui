@@ -10,7 +10,7 @@ import type {
 } from './utils'
 import type { PrimitiveProps } from '@/Primitive'
 import type { Direction } from '@/shared/types'
-import { useDirection, useForwardElement, useSize } from '@/shared'
+import { useDirection, useForwardElement } from '@/shared'
 
 export const PopperContentPropsDefaultValue = {
   side: 'bottom' as Side,
@@ -216,7 +216,7 @@ import {
   size,
   useFloating,
 } from '@floating-ui/vue'
-import { computed, onActivated, onDeactivated, ref, watchEffect, watchPostEffect } from 'vue'
+import { computed, onActivated, onDeactivated, ref, watch, watchEffect, watchPostEffect } from 'vue'
 import { renderAs } from '@/Primitive/renderAs'
 import { providePopperContentContext } from './PopperContentContext'
 import { injectPopperRootContext } from './PopperRootContext'
@@ -251,7 +251,16 @@ const dir = useDirection(computed(() => props.dir))
 const floatingRef = ref<HTMLElement>()
 
 const arrow = ref<HTMLElement>()
-const { width: arrowWidth, height: arrowHeight } = useSize(arrow)
+// Read while the position is computed, when the page is already laid out, so the read costs no
+// extra layout and always sees the current arrow, also one added or removed after opening.
+let positionedArrowSize = { width: 0, height: 0 }
+function arrowSize() {
+  positionedArrowSize = {
+    width: arrow.value?.offsetWidth ?? 0,
+    height: arrow.value?.offsetHeight ?? 0,
+  }
+  return positionedArrowSize
+}
 
 const desiredPlacement = computed(
   () =>
@@ -289,11 +298,13 @@ const flipOptions = computed(() => {
 })
 
 const computedMiddleware = computed(() => {
+  // Read here, so that a new offset makes a new pipeline and the content is positioned again
+  const { sideOffset, alignOffset } = props
   return [
-    offset({
-      mainAxis: props.sideOffset + arrowHeight.value,
-      alignmentAxis: props.alignOffset,
-    }),
+    offset(() => ({
+      mainAxis: sideOffset + arrowSize().height,
+      alignmentAxis: alignOffset,
+    })),
     props.prioritizePosition
     && props.avoidCollisions
     && flip({
@@ -338,9 +349,10 @@ const computedMiddleware = computed(() => {
     }),
     arrow.value
     && floatingUIarrow({ element: arrow.value, padding: props.arrowPadding }),
+    // The size the offset of this pass used, so the origin matches it and the arrow's
+    // ResizeObserver compares later sizes with it
     transformOrigin({
-      arrowWidth: arrowWidth.value,
-      arrowHeight: arrowHeight.value,
+      arrowSize: () => positionedArrowSize,
       dir: dir.value,
     }),
     props.hideWhenDetached
@@ -374,6 +386,23 @@ const { floatingStyles, placement, isPositioned, middlewareData, update } = useF
     middleware: computedMiddleware,
   },
 )
+
+// The arrow size is read during positioning, so a resized arrow only needs a new position. A size
+// the last position already used, such as the first notification after observing, is skipped.
+watch(arrow, (element, _, onCleanup) => {
+  if (!element || typeof ResizeObserver === 'undefined')
+    return
+  const observer = new ResizeObserver(([entry]) => {
+    // Physical sizes, also in vertical writing modes: the wrapper has no padding or border, so its
+    // content box is its border box. `offsetWidth`/`offsetHeight` are rounded, the observed box is not.
+    const box = entry?.contentRect
+    if (box && Math.round(box.width) === positionedArrowSize.width && Math.round(box.height) === positionedArrowSize.height)
+      return
+    update()
+  })
+  observer.observe(element)
+  onCleanup(() => observer.disconnect())
+}, { immediate: true })
 
 const placedSide = computed(
   () => getSideAndAlignFromPlacement(placement.value)[0],
