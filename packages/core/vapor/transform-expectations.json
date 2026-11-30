@@ -178,7 +178,10 @@
     },
     "Combobox/ComboboxItemIndicator.vue": {
       "exposeElement": 1,
-      "sfcs": 1
+      "presenceAttrs": 1,
+      "renderAs": 1,
+      "sfcs": 1,
+      "slotProps": 1
     },
     "Combobox/ComboboxLabel.vue": {
       "exposeElement": 1,
@@ -1549,7 +1552,7 @@
     "Presence/Presence.ts": 1,
     "Primitive/Primitive.ts": 2,
     "Primitive/Slot.ts": 2,
-    "Primitive/renderAs.ts": 129,
+    "Primitive/renderAs.ts": 130,
     "Teleport/portalGate.ts": 19,
     "shared/useEmitAsProps.ts": 2,
     "shared/useForwardElement.ts": 5,
@@ -1563,10 +1566,10 @@
     "exposeElement": 291,
     "getCurrentInstance": 33,
     "patches": 18,
-    "presenceAttrs": 7,
-    "renderAs": 131,
+    "presenceAttrs": 8,
+    "renderAs": 132,
     "sfcs": 291,
-    "slotProps": 154,
+    "slotProps": 155,
     "vShow": 3,
     "vShowWhenKept": 4,
     "vueuse": 5
