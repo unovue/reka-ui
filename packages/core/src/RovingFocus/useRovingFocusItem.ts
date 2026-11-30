@@ -1,5 +1,5 @@
 import type { ElementSourceLike } from '@/Collection/Collection'
-import { getCurrentInstance, getCurrentScope, inject, onBeforeUnmount, onMounted, onScopeDispose, onUpdated, shallowRef, ssrContextKey } from 'vue'
+import { getCurrentInstance, getCurrentScope, inject, onMounted, onScopeDispose, onUpdated, shallowRef, ssrContextKey } from 'vue'
 import { COLLECTION_ITEM_ATTRS, useCollectionItem } from '@/Collection/Collection'
 import { SelectorHold } from '@/shared/createKeyedSelector'
 import { useId } from '@/shared/useId'
@@ -111,7 +111,9 @@ export function useRovingFocusItem(options: UseRovingFocusItemOptions) {
     }
     onMounted(syncDetached)
     onUpdated(syncDetached)
-    onBeforeUnmount(() => {
+    // With the scope rather than `onBeforeUnmount`: it stops on unmount too, still before the
+    // element is removed, without a hook of its own.
+    onScopeDispose(() => {
       detached?.removeEventListener('keydown', listener)
       detached = undefined
     })

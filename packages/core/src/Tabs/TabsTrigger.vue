@@ -56,9 +56,9 @@ if (isInsideKeepAlive()) {
 // shared surface builder (single source with `useTabs()`); the roving item
 // (arrow-key nav, as a composable) and the tag-dependent `type` stay in the SFC.
 const surface = getTabsTriggerSurface(rootContext, () => props.value, () => props.disabled)
-const hydratedId = useHydratedId(currentElement, () => surface.attrs.value.id)
+const hydratedId = useHydratedId(currentElement, surface.attrs)
 // Without a hydrated id, `value` and `id` are the part's own props.
-useTabsPartId(rootContext.customTriggerIds, () => props.value, () => props.id || hydratedId?.value, !hydratedId)
+useTabsPartId(rootContext.customTriggerIds, props, hydratedId)
 
 const roving = useRovingFocusItem({
   element: currentElement,

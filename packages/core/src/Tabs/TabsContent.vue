@@ -20,7 +20,7 @@ export interface TabsContentProps extends PrimitiveProps {
 </script>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onMounted, onScopeDispose, ref, watch } from 'vue'
 import { Presence } from '@/Presence'
 import { renderAs } from '@/Primitive/renderAs'
 import { onNextFrame } from '@/shared/timeout'
@@ -34,9 +34,9 @@ const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
 const rootContext = injectTabsRootContext()
 const surface = getTabsContentSurface(rootContext, () => props.value)
-const hydratedId = useHydratedId(currentElement, () => surface.attrs.value.id)
+const hydratedId = useHydratedId(currentElement, surface.attrs)
 // Without a hydrated id, `value` and `id` are the part's own props.
-useTabsPartId(rootContext.customContentIds, () => props.value, () => props.id || hydratedId?.value, !hydratedId)
+useTabsPartId(rootContext.customContentIds, props, hydratedId)
 
 // id/role/aria-labelledby/tabindex + data-state/data-orientation from the shared
 // surface builder (selection is read from its `state`, not re-derived); the
@@ -63,7 +63,8 @@ watch([currentElement, () => props.value], ([element, value], [, previous]) => {
     rootContext.registerContent(value)
 })
 
-onBeforeUnmount(() => {
+// With the scope rather than `onBeforeUnmount`: it stops on unmount too, without a hook of its own.
+onScopeDispose(() => {
   rootContext.unregisterContent(props.value)
 })
 </script>
