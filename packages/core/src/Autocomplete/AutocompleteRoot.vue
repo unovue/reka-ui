@@ -257,7 +257,7 @@ const bindFormReset = formResetBinder(onFormReset)
       />
 
       <VisuallyHiddenInput
-        v-if="isFormControl && resolvedName()"
+        v-if="resolvedName() && isFormControl"
         :name="resolvedName()!"
         :value="modelValue"
         :disabled="resolvedDisabled()"

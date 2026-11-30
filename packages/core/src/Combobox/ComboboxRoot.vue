@@ -411,7 +411,7 @@ const bindFormReset = formResetBinder(onFormReset)
 
       <!-- Base UI: a multiple combobox with any selection (`['']` included) is not missing a value. -->
       <VisuallyHiddenInput
-        v-if="isFormControl && (field ? field.name(name) : name)"
+        v-if="(field ? field.name(name) : name) && isFormControl"
         :name="(field ? field.name(name) : name)!"
         :value="modelValue"
         :disabled="resolvedDisabled()"

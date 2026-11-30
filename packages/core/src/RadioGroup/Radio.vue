@@ -108,7 +108,7 @@ const radioAttrs = computed(() => {
   </component>
 
   <VisuallyHiddenInput
-    v-if="isFormControl && name"
+    v-if="name && isFormControl"
     type="radio"
     tabindex="-1"
     :value="value"

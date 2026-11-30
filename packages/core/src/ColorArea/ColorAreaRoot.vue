@@ -169,7 +169,7 @@ const bindFormReset = formResetBinder(onFormReset)
     <slot :style="areaStyles" />
 
     <!-- One placeholder for all hidden inputs, so a non-form instance renders a single comment node. -->
-    <template v-if="isFormControl && ((field ? field.name(name) : name) || xName || yName)">
+    <template v-if="((field ? field.name(name) : name) || xName || yName) && isFormControl">
       <!-- The color, as ColorField submits it, under the field's name (or its own); `xName`/`yName` add the channel values. -->
       <VisuallyHiddenInput
         v-if="field ? field.name(name) : name"
