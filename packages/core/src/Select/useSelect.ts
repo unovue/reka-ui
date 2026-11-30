@@ -32,6 +32,7 @@ import { SelectionSelector } from '@/shared/selectionSelector'
 import { resolveDirection } from '@/shared/useDirection'
 import { getNextMatch, wrapArray } from '@/shared/useTypeahead'
 import { SelectClosedItems } from './closedItems'
+import { TextObserver } from './textObserver'
 import { OPEN_KEYS, SELECTION_KEYS, shouldShowPlaceholder } from './utils'
 
 // =============================================================================
@@ -891,6 +892,9 @@ export function useSelectContent<T extends AcceptableValue = AcceptableValue>(op
   // Assigned below; read lazily by the handlers, where `SelectVirtualizer` may
   // have replaced `focusSelectedItem` / set `onVirtualKeydown` on it.
   let contentContext: SelectContentContext
+  // One observer for the texts of every item while this content is open.
+  const textObserver = new TextObserver()
+  onScopeDispose(() => textObserver.disconnect())
 
   function focusSelectedItem() {
     if (selectedItem.value && contentElement.value)
@@ -1202,6 +1206,7 @@ export function useSelectContent<T extends AcceptableValue = AcceptableValue>(op
     isPositioned,
     searchRef: search,
     loop: () => !!toValue(options.loop),
+    textObserver,
   }
 
   return { content, contentContext, isPositioned, focusSelectedItem, hasFocusedOut: () => focusedOut }
@@ -1576,32 +1581,42 @@ export interface UseSelectItemTextOptions<T = AcceptableValue> {
 export function useSelectItemText<T extends AcceptableValue = AcceptableValue>(options: UseSelectItemTextOptions<T>): { itemText: PartSurface<Record<string, never>> } {
   const { context, itemContext } = options
 
-  function register() {
-    const el = options.element.value
-    if (!el)
+  function register(text = options.element.value?.textContent) {
+    if (!options.element.value)
       return
     const value = itemContext.value
-    context.labels.register(value, el.textContent ?? String(value ?? ''), itemContext.disabled.value)
+    context.labels.register(value, text ?? String(value ?? ''), itemContext.disabled.value)
   }
 
   // Text-only changes (a translated label, a slot that re-renders on its own)
-  // do not update this component, so watch the text node itself.
+  // do not update this component, so watch the text node itself: through the
+  // content's shared observer, or an own one for a content without it.
   let observer: MutationObserver | undefined
+  let observed: HTMLElement | undefined
 
   onMounted(() => {
     const el = options.element.value
     if (!el)
       return
+    const text = el.textContent
     itemContext.onItemTextChange(el)
     options.contentContext?.itemTextRefCallback(el, itemContext.value, itemContext.disabled.value, itemContext.isSelected.value)
-    register()
-    if (typeof MutationObserver !== 'undefined') {
-      observer = new MutationObserver(register)
+    register(text)
+    const textObserver = options.contentContext?.textObserver
+    if (textObserver) {
+      observed = el
+      textObserver.observe(el, () => register())
+    }
+    else if (typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(() => register())
       observer.observe(el, { characterData: true, childList: true, subtree: true })
     }
   })
-  onBeforeUnmount(() => observer?.disconnect())
-  watch([() => itemContext.value, () => itemContext.disabled.value], register, { flush: 'post' })
+  onBeforeUnmount(() => {
+    options.contentContext?.textObserver?.unobserve(observed)
+    observer?.disconnect()
+  })
+  watch([() => itemContext.value, () => itemContext.disabled.value], () => register(), { flush: 'post' })
 
   const itemText = createPartSurface<Record<string, never>>(
     () => ({ id: itemContext.textId }),
