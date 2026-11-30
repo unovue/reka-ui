@@ -155,6 +155,27 @@ describe('tabs render counts, parts in the root slot', () => {
     expect((withTen - fewer.created) / 5).toBe(1)
   })
 
+  it('mounts a content as one component, shown or kept mounted', async () => {
+    const created = (template: string) => {
+      const { wrapper, updates } = mountTabs(template)
+      const count = updates.created
+      wrapper.unmount()
+      return count
+    }
+    for (const attrs of ['', ':unmount-on-hide="false"']) {
+      const withTen = created(`
+<TabsRoot default-value="tab-0" ${attrs}>
+  <TabsContent v-for="tab in tabs.slice(0, 10)" :key="tab" :value="tab" force-mount>{{ tab }}</TabsContent>
+</TabsRoot>`)
+      const withFive = created(`
+<TabsRoot default-value="tab-0" ${attrs}>
+  <TabsContent v-for="tab in tabs.slice(0, 5)" :key="tab" :value="tab" force-mount>{{ tab }}</TabsContent>
+</TabsRoot>`)
+      // The content renders its element itself: no Presence component in between.
+      expect((withTen - withFive) / 5).toBe(1)
+    }
+  })
+
   it('still hands the current value to a default slot that reads it', async () => {
     const { wrapper } = mountTabs(`
 <TabsRoot v-slot="{ modelValue }" v-model="value">
