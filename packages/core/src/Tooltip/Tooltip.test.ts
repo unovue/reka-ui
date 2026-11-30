@@ -462,3 +462,33 @@ describe('given a tooltip waiting to open in a KeepAlive page', () => {
     wrapper.unmount()
   })
 })
+
+describe('given an open Tooltip whose ariaLabel prop is removed and set again', () => {
+  let wrapper: VueWrapper | undefined
+  afterEach(async () => {
+    wrapper?.unmount()
+    wrapper = undefined
+    await flushPromises()
+    document.body.innerHTML = ''
+  })
+
+  it('should take the ariaLabel prop again after it was removed', async () => {
+    const ariaLabel = ref<string | undefined>('a')
+    wrapper = mount(() => h(TooltipProvider, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, () => 'trigger'),
+      h(TooltipPortal, () => h(TooltipContent, { ariaLabel: ariaLabel.value }, () => 'Copy')),
+    ])), { attachTo: document.body })
+    await wrapper.find('button').trigger('focus')
+    await flushPromises()
+    const label = () => document.querySelector('[role="tooltip"]')!
+    expect(label().textContent).toBe('a')
+
+    ariaLabel.value = undefined
+    await flushPromises()
+    expect(label().textContent).not.toBe('a')
+
+    ariaLabel.value = 'b'
+    await flushPromises()
+    expect(label().textContent).toBe('b')
+  })
+})
