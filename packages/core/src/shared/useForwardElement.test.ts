@@ -341,6 +341,68 @@ describe('useForwardElement — extra refs are released on detach', () => {
   })
 })
 
+describe('useForwardElement — an extra object ref gets each element as it changes', () => {
+  // Each write to the extra ref is logged, so the test sees every value it was given, in order.
+  function mountPart(render: (forwardRef: (el: any) => void) => ReturnType<typeof h>) {
+    const log: unknown[] = []
+    const show = ref(true)
+    const tick = ref(0)
+    const Part = defineComponent({
+      setup(_, { expose }) {
+        const target = ref<HTMLElement | null>()
+        const logged = {
+          get value() {
+            return target.value
+          },
+          set value(el) {
+            log.push(el ? el.tagName : el)
+            target.value = el
+          },
+        }
+        const api = useForwardElement<HTMLElement>(logged as any)
+        expose(api.expose)
+        return () => {
+          void tick.value
+          return h('div', [show.value ? render(api.forwardRef) : null])
+        }
+      },
+    })
+    const wrapper = mount(Part)
+    return { wrapper, log, show, tick }
+  }
+
+  it('writes the element on mount, once per change, `null` on detach and on unmount', async () => {
+    const { wrapper, log, show, tick } = mountPart(forwardRef => h('section', { ref: forwardRef }))
+    await nextTick()
+    tick.value++
+    await nextTick()
+    show.value = false
+    await nextTick()
+    show.value = true
+    await nextTick()
+    wrapper.unmount()
+    expect(log).toEqual(['SECTION', null, 'SECTION', null])
+  })
+
+  it('follows a component child\'s root swap', async () => {
+    const swap = ref(false)
+    const Child = defineComponent({
+      setup(_, { expose }) {
+        const api = useForwardElement()
+        expose(api.expose)
+        return () => swap.value ? h('article', { ref: api.forwardRef }) : h('aside', { ref: api.forwardRef })
+      },
+    })
+    const { wrapper, log } = mountPart(forwardRef => h(Child, { ref: forwardRef }))
+    await nextTick()
+    swap.value = true
+    await nextTick()
+    wrapper.unmount()
+    // The old root's ref is cleared before the new one is set, and each write is synchronous.
+    expect(log).toEqual(['ASIDE', null, 'ARTICLE', null])
+  })
+})
+
 describe('useForwardElement — a part that renders no element', () => {
   function mountClosedDialog(Inner: ReturnType<typeof defineComponent> | typeof DialogContent = DialogContent) {
     const partRef = ref<any>()

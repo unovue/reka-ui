@@ -13,13 +13,14 @@ export interface AccordionTriggerProps extends PrimitiveProps {
 <script setup lang="ts">
 import { mergeProps, onMounted, onUpdated, shallowRef } from 'vue'
 import { injectCollapsibleRootContext } from '@/Collapsible/CollapsibleRoot.vue'
-import { getCollapsibleTriggerSurface } from '@/Collapsible/useCollapsible'
+import { getCollapsibleTriggerProps, readCollapsiblePartState } from '@/Collapsible/useCollapsible'
 import { renderAsControl } from '@/Primitive/renderAs'
 import { useForwardElement, usePartId } from '@/shared'
+import { mergeStateAttrs } from '@/shared/stateToDataAttrs'
 import { injectAccordionItemContext } from './AccordionItem.vue'
 
 import { injectAccordionRootContext } from './AccordionRoot.vue'
-import { getAccordionTriggerSurface } from './useAccordion'
+import { getAccordionTriggerProps, readAccordionPartState } from './useAccordion'
 
 const props = defineProps<AccordionTriggerProps>()
 
@@ -36,10 +37,19 @@ function syncRenderedId() {
     renderedId.value = id
 }
 
-const surface = getAccordionTriggerSurface(rootContext, itemContext)
 // Provided by `AccordionItem`. The trigger renders what a `CollapsibleTrigger` rendered around it, with
-// the same attributes in the same order, without that component in between.
-const collapsibleSurface = getCollapsibleTriggerSurface(injectCollapsibleRootContext())
+// the same attributes in the same order, without that component in between: the collapsible
+// trigger's attributes, then the accordion trigger's over them. Plain getters, read in render, rather
+// than a part surface each.
+const collapsibleContext = injectCollapsibleRootContext()
+const collapsibleProps = getCollapsibleTriggerProps(collapsibleContext)
+const accordionProps = getAccordionTriggerProps(rootContext, itemContext)
+function triggerAttrs() {
+  return mergeProps(
+    mergeStateAttrs(readCollapsiblePartState(collapsibleContext), undefined, collapsibleProps()),
+    mergeStateAttrs(readAccordionPartState(rootContext, itemContext), undefined, accordionProps()),
+  )
+}
 
 const { forwardRef, expose } = useForwardElement(itemContext.currentRef)
 defineExpose(expose)
@@ -53,7 +63,7 @@ onUpdated(syncRenderedId)
     :id="triggerId"
     :ref="forwardRef"
     :type="(props.as ?? 'button') === 'button' ? 'button' : undefined"
-    v-bind="mergeProps(collapsibleSurface.attrs.value, surface.attrs.value)"
+    v-bind="triggerAttrs()"
   >
     <slot />
   </component>

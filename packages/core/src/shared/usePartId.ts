@@ -1,6 +1,5 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import { getCurrentInstance, onBeforeUpdate, onMounted, onScopeDispose, onUpdated, toValue, watch } from 'vue'
-import { getterRef } from './partSurface'
 
 const generatedIds = new WeakMap<object, Record<string, string>>()
 /** Per context and slot: the mounted parts' ids, in the order they claimed the slot. */
@@ -74,53 +73,75 @@ export function rendersForeignId() {
   return !!instance.vnode?.el || !!asChild || as === 'template' || (as != null && typeof as !== 'string')
 }
 
+/**
+ * One part's id and its claim on the context slot: the state `usePartId` keeps, on
+ * one object with its methods on the prototype rather than in closures. It is also
+ * the readonly ref `usePartId` returns.
+ */
+class PartId<K extends string> {
+  // Ref markers as prototype getters: no per-instance slots.
+  get __v_isRef(): true { return true }
+  get __v_isReadonly(): true { return true }
+  // Allocated on the first claim: most parts never get an `id` prop.
+  claim: { id: string } | undefined = undefined
+  // An id the rendered element has of its own (an `asChild` child's), which wins.
+  childId: string | undefined = undefined
+  last: string | undefined = undefined
+
+  constructor(
+    readonly id: MaybeRefOrGetter<string | undefined>,
+    readonly context: Record<K, string>,
+    readonly key: K,
+    readonly generated: string,
+  ) {}
+
+  get value(): string {
+    return toValue(this.id) || this.generated
+  }
+
+  sync(claims: Array<{ id: string }>) {
+    const next = claims[0]?.id ?? this.generated
+    if (this.context[this.key] !== next)
+      this.context[this.key] = next
+  }
+
+  release() {
+    if (!this.claim)
+      return
+    const claims = getClaims(this.context, this.key)
+    const index = claims.indexOf(this.claim)
+    if (index === -1)
+      return
+    claims.splice(index, 1)
+    this.sync(claims)
+  }
+
+  update(next: string | undefined) {
+    if (!next)
+      return this.release()
+    this.claim ??= { id: '' }
+    this.claim.id = next
+    const claims = getClaims(this.context, this.key)
+    if (!claims.includes(this.claim))
+      claims.push(this.claim)
+    this.sync(claims)
+  }
+
+  refresh() {
+    const next = this.childId || toValue(this.id) || undefined
+    if (next !== this.last)
+      this.update(this.last = next)
+  }
+}
+
 export function usePartId<K extends string>(
   id: MaybeRefOrGetter<string | undefined>,
   context: Record<K, string>,
   key: K,
   element?: Readonly<Ref<Element | null | undefined>>,
 ): ComputedRef<string> {
-  const generated = getGeneratedId(context, key) ?? context[key]
-  // Allocated on the first claim: most parts never get an `id` prop.
-  let claim: { id: string } | undefined
-
-  function sync(claims: Array<{ id: string }>) {
-    const next = claims[0]?.id ?? generated
-    if (context[key] !== next)
-      context[key] = next
-  }
-
-  function release() {
-    if (!claim)
-      return
-    const claims = getClaims(context, key)
-    const index = claims.indexOf(claim)
-    if (index === -1)
-      return
-    claims.splice(index, 1)
-    sync(claims)
-  }
-
-  function update(next: string | undefined) {
-    if (!next)
-      return release()
-    claim ??= { id: '' }
-    claim.id = next
-    const claims = getClaims(context, key)
-    if (!claims.includes(claim))
-      claims.push(claim)
-    sync(claims)
-  }
-
-  // An id the rendered element has of its own (an `asChild` child's), which wins.
-  let childId: string | undefined
-  let last: string | undefined
-  const read = () => childId || toValue(id) || undefined
-  const refresh = () => {
-    const next = read()
-    if (next !== last)
-      update(last = next)
-  }
+  const part = new PartId(id, context, key, getGeneratedId(context, key) ?? context[key])
+  const refresh = () => part.refresh()
   if (typeof id === 'function' && getCurrentInstance()) {
     // A getter over the part's own props (every caller passes `() => props.id`):
     // a new prop value always re-renders the part, so re-checking before each
@@ -143,9 +164,9 @@ export function usePartId<K extends string>(
     const syncChild = () => {
       const el = element.value ?? undefined
       const rendered = el?.id
-      childId = rendered && rendered !== (toValue(id) || generated) ? rendered : undefined
+      part.childId = rendered && rendered !== (toValue(id) || part.generated) ? rendered : undefined
       refresh()
-      if (el !== observed && (childId || observer) && typeof MutationObserver !== 'undefined') {
+      if (el !== observed && (part.childId || observer) && typeof MutationObserver !== 'undefined') {
         observed = el
         observer ??= new MutationObserver(syncChild)
         observer.disconnect()
@@ -157,12 +178,12 @@ export function usePartId<K extends string>(
     onUpdated(syncChild)
     onScopeDispose(() => {
       observer?.disconnect()
-      release()
+      part.release()
     })
   }
   else {
-    onScopeDispose(release)
+    onScopeDispose(() => part.release())
   }
 
-  return getterRef(() => toValue(id) || generated)
+  return part as unknown as ComputedRef<string>
 }

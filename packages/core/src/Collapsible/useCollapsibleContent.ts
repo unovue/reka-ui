@@ -1,7 +1,6 @@
 import type { CollapsibleContentProps } from './CollapsibleContent.vue'
-import { useEventListener } from '@vueuse/core'
 import { getCurrentScope, mergeProps, nextTick, onMounted, onUpdated, ref, watch } from 'vue'
-import { ENDING_STYLE_ATTR, getRunningAnimations, STARTING_STYLE_ATTR, supportsAnimations, usePresenceState } from '@/Presence/usePresence'
+import { ENDING_STYLE_ATTR, getRunningAnimations, ManagedPresence, STARTING_STYLE_ATTR, supportsAnimations } from '@/Presence/usePresence'
 import { getGeneratedId, setGeneratedIds, useForwardElement, useId, usePartId } from '@/shared'
 import { onNextFrame } from '@/shared/timeout'
 import { injectCollapsibleRootContext } from './CollapsibleRoot.vue'
@@ -24,6 +23,17 @@ function blockReplayedAnimation(ev: AnimationEvent) {
     if (node.getAttribute('data-state') === state && !node.getAnimations?.().some(animation => 'animationName' in animation && animation.playState !== 'finished'))
       node.style.animationName = 'none'
   })
+}
+
+/**
+ * A size transition is still running: the toggle interrupted an open or a
+ * close. Measuring would snap the panel to its full size, so keep it where it
+ * is and let the transition retarget from there; only the size variables are
+ * refreshed from `scrollHeight` / `scrollWidth`.
+ */
+function isTransitionRunning(node: HTMLElement) {
+  return supportsAnimations(node)
+    && getRunningAnimations(node).some(animation => 'transitionProperty' in animation)
 }
 
 const HEIGHT_VAR = '--reka-collapsible-content-height'
@@ -64,7 +74,7 @@ export function useCollapsibleContent(props: CollapsibleContentProps, emitConten
 
   // when opening we want it to immediately open to retrieve dimensions
   // when closing we delay `present` to retrieve dimensions before closing
-  // Plain variables: they are only read and written by the measuring watcher below, after its
+  // Plain variables: they are only read and written by the measuring below, after its
   // `await`, where nothing tracks them.
   let isMountAnimationPrevented = rootContext.open.value
   let currentStyle: Record<string, string> | undefined
@@ -76,102 +86,97 @@ export function useCollapsibleContent(props: CollapsibleContentProps, emitConten
   // to date): a closed panel no longer asks for it on mount.
   let hasBeenShown = false
 
-  /**
-   * A size transition is still running: the toggle interrupted an open or a
-   * close. Measuring would snap the panel to its full size, so keep it where it
-   * is and let the transition retarget from there; only the size variables are
-   * refreshed from `scrollHeight` / `scrollWidth`.
-   */
-  function isTransitionRunning(node: HTMLElement) {
-    return supportsAnimations(node)
-      && getRunningAnimations(node).some(animation => 'transitionProperty' in animation)
-  }
-
-  // Created below, after this watcher, so that it runs after it.
-  let presence: ReturnType<typeof usePresenceState> | undefined
-
-  watch(
-    () => [rootContext.open.value, presence?.isPresent()],
-    async () => {
-      // This `nextTick` is queued before the presence exit check (this watcher is
-      // registered before the presence watcher, so it runs first): the measuring
-      // below restores the transitions and the ending style before the exit check
-      // asks `getAnimations()` what to wait for. Accordion item switching relies on it
-      // (Base UI #3099).
-      await nextTick()
-      const node = currentElement.value
-      if (!node)
-        return
-
-      if (props.forceMount || rootContext.open.value || presence?.isPresent())
-        hasBeenShown = true
-      if (hasBeenShown && isTransitionRunning(node)) {
-        height.value = node.scrollHeight
-        width.value = node.scrollWidth
-        node.style.setProperty(HEIGHT_VAR, `${node.scrollHeight}px`)
-        node.style.setProperty(WIDTH_VAR, `${node.scrollWidth}px`)
-        return
-      }
-      // Taken on mount, before `blockReplayedAnimation` can write `none` over the author's inline
-      // style (a closed-state animation can end before the first open). Reading it forces no layout.
-      currentStyle = currentStyle || {
-        transitionDuration: node.style.transitionDuration,
-        animationName: node.style.animationName,
-      }
-      // A force-mounted panel is shown while closed, so it is measured like an open one.
-      if (!hasBeenPresent && !props.forceMount && !presence?.isPresent())
-        return
-      hasBeenPresent = true
-      // block any animations/transitions so the element renders at its full dimensions
-      node.style.transitionDuration = '0s'
-      node.style.animationName = 'none'
-
-      // Measure the natural size (#2827): a transition-based panel sizes itself
-      // from the CSS variables (`height: var(--reka-collapsible-content-height)`)
-      // and collapses through `data-starting-style` / `data-ending-style`, so
-      // neither may apply while measuring.
-      const lifecycleAttributes = [STARTING_STYLE_ATTR, ENDING_STYLE_ATTR].filter(name => node.hasAttribute(name))
-      lifecycleAttributes.forEach(name => node.removeAttribute(name))
-      node.style.setProperty(HEIGHT_VAR, 'auto')
-      node.style.setProperty(WIDTH_VAR, 'auto')
-
-      // get width and height from full dimensions
-      const rect = node.getBoundingClientRect()
-      height.value = rect.height
-      width.value = rect.width
-
-      node.style.setProperty(HEIGHT_VAR, `${rect.height}px`)
-      node.style.setProperty(WIDTH_VAR, `${rect.width}px`)
-      if (lifecycleAttributes.length) {
-        // Settle the styles once more with transitions still off, so the
-        // transition does not start from the `auto` size used for measuring
-        // (which cannot be interpolated): an open settles on its starting style
-        // (the transition runs from it once Presence removes the attribute), a
-        // close on the measured size (the transition runs from it to the ending
-        // style restored below).
-        const closing = lifecycleAttributes.includes(ENDING_STYLE_ATTR)
-        if (!closing)
-          lifecycleAttributes.forEach(name => node.setAttribute(name, ''))
-        void getComputedStyle(node).height
-        if (closing)
-          lifecycleAttributes.forEach(name => node.setAttribute(name, ''))
-      }
-
-      // kick off any animations/transitions that were originally set up if it isn't the initial mount
-      if (!isMountAnimationPrevented) {
-        node.style.transitionDuration = currentStyle.transitionDuration
-        node.style.animationName = currentStyle.animationName
-      }
-    },
-    {
-      immediate: true,
-    },
-  )
-
   // What `<Presence force-mount>` around the element did, without its component instance.
-  presence = usePresenceState(() => rootContext.open.value, currentElement, {
+  const presence = new ManagedPresence(rootContext.open.value, currentElement, {
     onComplete: value => rootContext.notifyOpenComplete?.(value),
   })
+
+  async function measure() {
+    // This `nextTick` is queued before the presence exit check (the watcher below
+    // calls this before it updates the presence state): the measuring below
+    // restores the transitions and the ending style before the exit check asks
+    // `getAnimations()` what to wait for. Accordion item switching relies on it
+    // (Base UI #3099).
+    await nextTick()
+    const node = currentElement.value
+    if (!node)
+      return
+
+    if (props.forceMount || rootContext.open.value || presence.isPresent())
+      hasBeenShown = true
+    if (hasBeenShown && isTransitionRunning(node)) {
+      height.value = node.scrollHeight
+      width.value = node.scrollWidth
+      node.style.setProperty(HEIGHT_VAR, `${node.scrollHeight}px`)
+      node.style.setProperty(WIDTH_VAR, `${node.scrollWidth}px`)
+      return
+    }
+    // Taken on mount, before `blockReplayedAnimation` can write `none` over the author's inline
+    // style (a closed-state animation can end before the first open). Reading it forces no layout.
+    currentStyle = currentStyle || {
+      transitionDuration: node.style.transitionDuration,
+      animationName: node.style.animationName,
+    }
+    // A force-mounted panel is shown while closed, so it is measured like an open one.
+    if (!hasBeenPresent && !props.forceMount && !presence.isPresent())
+      return
+    hasBeenPresent = true
+    // block any animations/transitions so the element renders at its full dimensions
+    node.style.transitionDuration = '0s'
+    node.style.animationName = 'none'
+
+    // Measure the natural size (#2827): a transition-based panel sizes itself
+    // from the CSS variables (`height: var(--reka-collapsible-content-height)`)
+    // and collapses through `data-starting-style` / `data-ending-style`, so
+    // neither may apply while measuring.
+    const lifecycleAttributes = [STARTING_STYLE_ATTR, ENDING_STYLE_ATTR].filter(name => node.hasAttribute(name))
+    lifecycleAttributes.forEach(name => node.removeAttribute(name))
+    node.style.setProperty(HEIGHT_VAR, 'auto')
+    node.style.setProperty(WIDTH_VAR, 'auto')
+
+    // get width and height from full dimensions
+    const rect = node.getBoundingClientRect()
+    height.value = rect.height
+    width.value = rect.width
+
+    node.style.setProperty(HEIGHT_VAR, `${rect.height}px`)
+    node.style.setProperty(WIDTH_VAR, `${rect.width}px`)
+    if (lifecycleAttributes.length) {
+      // Settle the styles once more with transitions still off, so the
+      // transition does not start from the `auto` size used for measuring
+      // (which cannot be interpolated): an open settles on its starting style
+      // (the transition runs from it once Presence removes the attribute), a
+      // close on the measured size (the transition runs from it to the ending
+      // style restored below).
+      const closing = lifecycleAttributes.includes(ENDING_STYLE_ATTR)
+      if (!closing)
+        lifecycleAttributes.forEach(name => node.setAttribute(name, ''))
+      void getComputedStyle(node).height
+      if (closing)
+        lifecycleAttributes.forEach(name => node.setAttribute(name, ''))
+    }
+
+    // kick off any animations/transitions that were originally set up if it isn't the initial mount
+    if (!isMountAnimationPrevented) {
+      node.style.transitionDuration = currentStyle.transitionDuration
+      node.style.animationName = currentStyle.animationName
+    }
+  }
+
+  // One watcher for the measuring and the presence state, run in the order their two watchers ran:
+  // the measuring on a change of the open state or of the presence state, then the presence on a
+  // change of the open state or of its node. The measuring's `nextTick` is queued before the
+  // presence exit check (see `measure`).
+  watch(
+    [() => rootContext.open.value, () => presence.current(), () => presence.node()],
+    ([open, state, node], [prevOpen, prevState, prevNode]) => {
+      if (open !== prevOpen || state !== prevState)
+        measure()
+      if (open !== prevOpen || node !== prevNode)
+        presence.update(open, node, prevOpen, prevNode)
+    },
+    { immediate: true },
+  )
 
   function onBeforeMatch(ev: Event) {
     requestAnimationFrame(() => {
@@ -199,10 +204,17 @@ export function useCollapsibleContent(props: CollapsibleContentProps, emitConten
     if (!rendersForeignElement || listensOnElement)
       return
     listensOnElement = true
-    scope?.run(() => useEventListener(currentElement, 'beforematch', (ev: Event) => {
+    const listener = (ev: Event) => {
       if (rendersForeignElement)
         onBeforeMatch(ev)
-    }))
+    }
+    // Moved to each new element after it renders, and off the last one with the scope.
+    scope?.run(() => watch(currentElement, (el, _, onCleanup) => {
+      if (!el)
+        return
+      el.addEventListener('beforematch', listener)
+      onCleanup(() => el.removeEventListener('beforematch', listener))
+    }, { immediate: true, flush: 'post' }))
   }
 
   onMounted(() => {
@@ -222,11 +234,11 @@ export function useCollapsibleContent(props: CollapsibleContentProps, emitConten
       id: contentId.value,
       // `forceMount` keeps the content shown; the presence state still tracks the open
       // state so `update:openComplete` is reported either way.
-      hidden: getCollapsibleContentHidden(props.forceMount || presence!.isPresent(), rootContext.unmountOnHide.value),
+      hidden: getCollapsibleContentHidden(props.forceMount || presence.isPresent(), rootContext.unmountOnHide.value),
       onAnimationend: blockReplayedAnimation,
       onBeforematch: beforeMatchProp(),
-    }, presence!.statusAttrs()),
+    }, presence.statusAttrs()),
     /** Whether the default slot renders. */
-    showsSlot: () => rootContext.unmountOnHide.value ? props.forceMount || presence!.isPresent() : true,
+    showsSlot: () => rootContext.unmountOnHide.value ? props.forceMount || presence.isPresent() : true,
   }
 }
