@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createCommentVNode, createSSRApp, defineComponent, getCurrentInstance, h, nextTick, onMounted, ref } from 'vue'
 import { useForwardElement } from '@/shared/useForwardElement'
 import { Primitive } from './Primitive'
-import { renderAs, renderAsEmpty, rendersChildren } from './renderAs'
+import { renderAs, renderAsControl, renderAsEmpty, rendersChildren } from './renderAs'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -180,6 +180,34 @@ describe('renderAs', () => {
     expect(renders).toBe(1)
   })
 
+  it('keeps the components in a control part\'s slot from re-rendering with the components around them', async () => {
+    let renders = 0
+    const Leaf = defineComponent({
+      setup: (_, { slots }) => () => {
+        renders++
+        return h('i', slots.default?.())
+      },
+    })
+    const n = ref(0)
+    const Panel = defineComponent({
+      setup: () => ({ n }),
+      template: `<span :data-n="n"><slot /></span>`,
+    })
+    const Control = defineComponent({
+      props: partProps,
+      setup: () => ({ renderAsControl }),
+      template: `<component :is="renderAsControl(as, asChild)" type="button"><slot /></component>`,
+    })
+    const wrapper = mount(defineComponent({
+      components: { Control, Panel, Leaf },
+      template: `<Control><Panel><Leaf>x</Leaf></Panel></Control>`,
+    }))
+    n.value++
+    await nextTick()
+    expect(wrapper.html()).toContain('data-n="1"')
+    expect(renders).toBe(1)
+  })
+
   it('is one component instance per part (two with asChild)', () => {
     const count = (vnodeRoot: ComponentInternalInstance) => {
       let n = 0
@@ -294,6 +322,45 @@ describe('renderAs SSR', () => {
       },
     })
     expect(await renderToString(createSSRApp(Fixture))).toBe(await renderToString(createSSRApp(PrimitiveFixture)))
+  })
+
+  it.each([
+    ['Primitive', '<Primitive :id="id" :as="as" :as-child="asChild"><slot /></Primitive>'],
+    ['renderAs', '<component :is="renderAs(as, asChild)" :id="id"><slot /></component>'],
+    ['renderAsControl', '<component :is="renderAsControl(as, asChild, \'div\')" :id="id"><slot /></component>'],
+    ['renderAsControl (button)', '<component :is="renderAsControl(as, asChild)" :id="id"><slot /></component>'],
+  ])('keeps an attribute the server rendered differently when hydrating, then updates it (%s)', async (_, template) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const Part = defineComponent({
+      components: { Primitive },
+      props: { ...partProps, id: String },
+      setup: () => ({ renderAs, renderAsControl }),
+      template,
+    })
+    const id = ref('server')
+    const text = ref('a')
+    const App = defineComponent({
+      setup: () => () => h(Part, { id: id.value }, () => h('span', text.value)),
+    })
+    const container = document.createElement('div')
+    container.innerHTML = await renderToString(createSSRApp(App))
+    document.body.append(container)
+
+    id.value = 'client'
+    createSSRApp(App).mount(container)
+    await nextTick()
+    // Parts that follow their element's id after hydrating (a trigger, for its
+    // content's `aria-labelledby`) rely on the server's value staying.
+    const element = container.querySelector('[id]')!
+    expect(element.id).toBe('server')
+
+    text.value = 'b'
+    id.value = 'next'
+    await nextTick()
+    expect(element.id).toBe('next')
+    expect(container.querySelector('span')!.textContent).toBe('b')
+    container.remove()
   })
 
   it('hydrates without mismatches', async () => {
