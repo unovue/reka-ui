@@ -41,7 +41,7 @@ import { computed, getCurrentInstance, mergeProps, onMounted, onUnmounted, shall
 import { DISMISSABLE_LAYER_WRAPPER, dismissableLayerOptions, useDismissableLayer } from '@/DismissableLayer/useDismissableLayer'
 import { FOCUS_SCOPE_WRAPPER, focusScopeOptions, useFocusScope } from '@/FocusScope/useFocusScope'
 import { renderAs } from '@/Primitive/renderAs'
-import { splitWrapperAttrs } from '@/shared/splitWrapperAttrs'
+import { liveWrapperProp, splitWrapperAttrs } from '@/shared/splitWrapperAttrs'
 import { injectDialogOverlayElementContext, injectDialogRootContext } from './DialogRoot.vue'
 import { getDialogContentSurface } from './useDialog'
 import { endFocusRecord, recordFocusBeforeOpen, useWarning } from './utils'
@@ -80,12 +80,21 @@ const instance = getCurrentInstance()!
 const focusScopeWrapper = computed(() => splitWrapperAttrs(mergeProps({
   asChild: true,
   loop: true,
-  trapped: props.trapFocus,
-  present: props.present,
   onMountAutoFocus: (event: Event) => emits('openAutoFocus', event),
   onUnmountAutoFocus: (event: Event) => emits('closeAutoFocus', event),
 }, instance.proxy!.$attrs), FOCUS_SCOPE_WRAPPER))
-const scope = useFocusScope(focusScopeOptions(contentElement, () => focusScopeWrapper.value))
+const getFocusScopeWrapper = () => focusScopeWrapper.value
+// The focus scope's values that follow the open state are not merged in, so that
+// an open or a close does not split the attrs again: each is read live through
+// `liveWrapperProp`, with the precedence the merge gave it (the content's attrs
+// came after these: a consumer attr wins). Add a new one there too, not to the
+// merged object. The layer's are still merged: the surface's attrs, which
+// change with the open state, reach the element through its `rest`.
+const scope = useFocusScope({
+  ...focusScopeOptions(contentElement, getFocusScopeWrapper),
+  trapped: liveWrapperProp(getFocusScopeWrapper, 'trapped', () => props.trapFocus, true),
+  present: liveWrapperProp(getFocusScopeWrapper, 'present', () => props.present, true),
+})
 const layerWrapper = computed(() => splitWrapperAttrs(mergeProps(mergeProps(scope.attrs(), focusScopeWrapper.value.rest), mergeProps({
   as: props.as,
   asChild: props.asChild,
