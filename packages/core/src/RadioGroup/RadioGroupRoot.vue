@@ -53,6 +53,7 @@ import { useFieldFocusWithin } from '@/Field/useFieldFocusWithin'
 import { renderAs } from '@/Primitive/renderAs'
 import { useRovingFocusGroup } from '@/RovingFocus/useRovingFocusGroup'
 import { formResetBinder } from '@/shared/formReset'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
 import { resetControllableState } from '@/shared/useControllableState'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
@@ -88,7 +89,12 @@ defineExpose(expose)
 // owns the controlled/uncontrolled model (`useControllableState`) and emits.
 const dir = useDirection(() => props.dir)
 const isFormControl = useFormControl(currentElement)
+// The Field reads the `id` attr through `attrs` from other components' render
+// (a `FieldLabel`'s `for`), so that read stays tracked; it only happens inside
+// a Field. Every other read is in this part's render, which an attrs change
+// re-runs, so it needs no tracking.
 const attrs = useAttrs()
+const consumerAttrs = useUntrackedAttrs()
 
 // The radio a Field focuses (an invalid submit, a non-native label's click):
 // the checked one, else the first enabled one.
@@ -176,7 +182,7 @@ const bindFormReset = formResetBinder(onFormReset)
   <component
     :is="renderAs(as, asChild)"
     :ref="forwardRef"
-    v-bind="renderAttrs($attrs)"
+    v-bind="renderAttrs(consumerAttrs)"
     @vue:mounted="bindFormReset"
   >
     <slot :model-value="modelValue" />

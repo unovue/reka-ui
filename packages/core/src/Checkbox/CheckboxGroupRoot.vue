@@ -89,6 +89,7 @@ import { RovingFocusGroup } from '@/RovingFocus'
 import { provideRovingFocusNoActiveItem } from '@/RovingFocus/useRovingFocusGroup'
 import { useRovingFocusItem as useRovingItem } from '@/RovingFocus/useRovingFocusItem'
 import { formResetBinder } from '@/shared/formReset'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { resetControllableState } from '@/shared/useControllableState'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 import { useCheckboxGroup } from './useCheckboxGroup'
@@ -115,7 +116,12 @@ const dir = useDirection(() => props.dir)
 const { primitiveElement, currentElement, expose } = usePrimitiveElement()
 defineExpose(expose)
 const isFormControl = useFormControl(currentElement)
+// The Field reads the `id` attr through `attrs` from other components' render
+// (a `FieldLabel`'s `for`), so that read stays tracked; it only happens inside
+// a Field. Every other read is in this part's render, which an attrs change
+// re-runs, so it needs no tracking.
 const attrs = useAttrs()
+const consumerAttrs = useUntrackedAttrs()
 
 // The checkbox a Field focuses (an invalid submit, a non-native label's
 // click): the first checked one, else the first enabled one.
@@ -203,7 +209,7 @@ const bindFormReset = formResetBinder(onFormReset)
   <component
     :is="rovingFocus ? RovingFocusGroup : renderAs(as, asChild)"
     ref="primitiveElement"
-    v-bind="renderAttrs($attrs)"
+    v-bind="renderAttrs(consumerAttrs)"
     @vue:mounted="bindFormReset"
   >
     <slot />

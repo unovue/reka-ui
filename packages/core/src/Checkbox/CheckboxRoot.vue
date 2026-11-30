@@ -6,7 +6,7 @@ import type { CheckedState } from './utils'
 import type { PrimitiveProps } from '@/Primitive'
 import type { ChangeEventDetails } from '@/shared'
 import type { AcceptableValue, FormFieldProps } from '@/shared/types'
-import { computed, getCurrentScope, mergeProps, onScopeDispose, useAttrs, watch } from 'vue'
+import { computed, getCurrentScope, mergeProps, onScopeDispose, watch } from 'vue'
 import { createRekaContext, disabledAttr, getRootNode, useFormControl, useForwardElement, useForwardScopeId } from '@/shared'
 import { useId } from '@/shared/useId'
 import { injectCheckboxGroupRootContext } from './CheckboxGroupRoot.vue'
@@ -124,6 +124,7 @@ import { useFieldBinding } from '@/Field/useFieldBinding'
 import { renderAs } from '@/Primitive/renderAs'
 import { isEqual } from '@/shared/compare'
 import { formResetBinder } from '@/shared/formReset'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
 import { resetControllableState } from '@/shared/useControllableState'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
@@ -220,12 +221,12 @@ const isFormControl = useFormControl(currentElement)
 // control to avoid the `nested-interactive` a11y violation. That makes this a
 // multi-root component, so the parent's scoped-style id must be forwarded manually.
 const scopeIdAttrs = useForwardScopeId()
-const attrs = useAttrs()
-const ariaLabel = computed(() => {
-  // An explicit `aria-label` always wins, so skip the (potentially expensive)
-  // label lookup entirely — this matters when rendering many checkboxes at once.
-  if (attrs['aria-label'])
-    return undefined
+// Read in render only, so untracked: an attrs change re-renders the checkbox.
+const attrs = useUntrackedAttrs()
+// The text of a `<label for>`. Render reads it only without an explicit
+// `aria-label`, so the (potentially expensive) lookup is skipped entirely
+// then — this matters when rendering many checkboxes at once.
+const labelText = computed(() => {
   const id = resolvedId()
   return id && currentElement.value
     ? (getRootNode(currentElement.value).querySelector(`[for="${id}"]`) as HTMLLabelElement)?.innerText
@@ -253,7 +254,7 @@ function renderAttrs() {
   const own = {
     'id': resolvedId(),
     'type': props.as === 'button' ? 'button' : undefined,
-    'aria-label': attrs['aria-label'] || ariaLabel.value,
+    'aria-label': attrs['aria-label'] || labelText.value,
     'onFocus': field?.onFocus,
     'onBlur': field?.onBlur,
     // An enabled plain non-button tag gets no `disabled="false"`; a component still receives `false`.

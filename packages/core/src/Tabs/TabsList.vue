@@ -12,6 +12,7 @@ export interface TabsListProps extends PrimitiveProps {
 import { mergeProps } from 'vue'
 import { renderAs } from '@/Primitive/renderAs'
 import { useRovingFocusGroup } from '@/RovingFocus/useRovingFocusGroup'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { injectTabsRootContext } from './TabsRoot.vue'
 import { getTabsListSurface } from './useTabs'
 
@@ -43,13 +44,16 @@ const roving = useRovingFocusGroup({
   // No tab selected: the first focusable trigger is the tab stop in the server HTML
   noActiveItem: () => context.modelValue.value === undefined,
 })
+
+// Fallthrough attrs, read in render only: an attrs change re-renders the part.
+const attrs = useUntrackedAttrs()
 </script>
 
 <template>
   <component
     :is="renderAs(as, asChild)"
     :ref="forwardRef"
-    v-bind="mergeProps(roving.consumerAttrs($attrs), roving.attrs(), surface.attrs.value)"
+    v-bind="mergeProps(roving.consumerAttrs(attrs), roving.attrs(), surface.attrs.value)"
   >
     <slot />
   </component>

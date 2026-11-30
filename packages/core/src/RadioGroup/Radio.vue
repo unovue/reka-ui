@@ -27,6 +27,7 @@ export interface RadioProps extends PrimitiveProps, FormFieldProps {
 import { computed, mergeProps } from 'vue'
 import { renderAsControl } from '@/Primitive/renderAs'
 import { getRootNode, useControllableState, useFormControl, useForwardElement, useForwardScopeId } from '@/shared'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 import { getRadioSurface } from './useRadioGroup'
 
@@ -92,6 +93,9 @@ const radioAttrs = computed(() => {
   const { onClick: _onClick, ...attrs } = radio.attrs.value
   return attrs
 })
+
+// Fallthrough attrs, read in render only: an attrs change re-renders the part.
+const consumerAttrs = useUntrackedAttrs()
 </script>
 
 <template>
@@ -101,7 +105,7 @@ const radioAttrs = computed(() => {
     :ref="forwardRef"
     :type="as === 'button' ? 'button' : undefined"
     :aria-label="ariaLabel"
-    v-bind="mergeProps(radioAttrs, scopeIdAttrs, $attrs)"
+    v-bind="mergeProps(radioAttrs, scopeIdAttrs, consumerAttrs)"
     @click="radio.props.value.onClick"
   >
     <slot :checked="checked" />

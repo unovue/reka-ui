@@ -21,6 +21,7 @@ export const [injectRadioGroupItemContext, provideRadiogroupItemContext]
 <script setup lang="ts">
 import { mergeProps } from 'vue'
 import { useRovingFocusItem } from '@/RovingFocus/useRovingFocusItem'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useAgentItem } from '@/shared/useAgentRegistration'
 import Radio from './Radio.vue'
 import { injectRadioGroupRootContext } from './RadioGroupRoot.vue'
@@ -92,11 +93,14 @@ const roving = useRovingFocusItem({
   focusable: () => !disabled.value,
   active: () => checked.value,
 })!
+
+// Fallthrough attrs, read in render only: an attrs change re-renders the part.
+const attrs = useUntrackedAttrs()
 </script>
 
 <template>
   <Radio
-    v-bind="mergeProps(roving.attrs(), { ...scopeIdAttrs, ...$attrs, ...props })"
+    v-bind="mergeProps(roving.attrs(), { ...scopeIdAttrs, ...attrs, ...props })"
     :ref="forwardRef"
     :checked="checked"
     :required="required"
