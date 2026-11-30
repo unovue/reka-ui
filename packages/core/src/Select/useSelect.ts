@@ -1158,9 +1158,9 @@ export function useSelectContent<T extends AcceptableValue = AcceptableValue>(op
     onViewportChange: (node) => {
       viewport.value = node
     },
-    itemRefCallback: (node, value, disabled) => {
+    itemRefCallback: (node, value, disabled, selected) => {
       const isFirstValidItem = !firstValidItemFound && !disabled
-      const isSelectedItem = valueComparator(context.modelValue.value, value as T, context.by)
+      const isSelectedItem = selected ?? valueComparator(context.modelValue.value, value as T, context.by)
 
       if (context.multiple.value) {
         if (firstSelectedItemInArrayFound)
@@ -1184,13 +1184,13 @@ export function useSelectContent<T extends AcceptableValue = AcceptableValue>(op
     onItemLeave: () => {
       contentElement.value?.focus()
     },
-    itemTextRefCallback: (node, value, disabled) => {
+    itemTextRefCallback: (node, value, disabled, selected) => {
       // Texts register before their items, so the flag is set by every
       // selected item before a later item's text: keep the first one's text.
       if (context.multiple.value && firstSelectedItemInArrayFound)
         return
       const isFirstValidItem = !firstValidItemFound && !disabled
-      const isSelectedItem = valueComparator(context.modelValue.value, value as T, context.by)
+      const isSelectedItem = selected ?? valueComparator(context.modelValue.value, value as T, context.by)
       if (isSelectedItem || isFirstValidItem)
         selectedItemText.value = node
     },
@@ -1592,7 +1592,7 @@ export function useSelectItemText<T extends AcceptableValue = AcceptableValue>(o
     if (!el)
       return
     itemContext.onItemTextChange(el)
-    options.contentContext?.itemTextRefCallback(el, itemContext.value, itemContext.disabled.value)
+    options.contentContext?.itemTextRefCallback(el, itemContext.value, itemContext.disabled.value, itemContext.isSelected.value)
     register()
     if (typeof MutationObserver !== 'undefined') {
       observer = new MutationObserver(register)
