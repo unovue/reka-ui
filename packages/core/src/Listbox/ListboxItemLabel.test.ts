@@ -208,8 +208,9 @@ describe('label registry with stable slots', () => {
         return () => null
       },
     })
-    // `_: 1` marks a slot object as compiled and stable.
-    const stable = (fn: () => VNode[]) => ({ default: fn, _: 1 }) as unknown as Record<string, () => VNode[]>
+    // `$stable` (what a compiled template's slots carry) stops a parent
+    // re-render from forcing the child to update.
+    const stable = (fn: () => VNode[]) => ({ default: fn, $stable: true }) as unknown as Record<string, () => VNode[]>
     const Items = defineComponent({
       setup: () => () => h(ListboxContent, null, stable(() => [
         h(ListboxItem, { value }, stable(() => [createTextVNode('Apple')])),
