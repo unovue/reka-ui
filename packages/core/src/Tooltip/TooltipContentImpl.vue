@@ -96,7 +96,7 @@ useContentElement(rootContext, descriptionElement)
 useContentMounted(rootContext, descriptionElement)
 
 // The hidden label repeats the content's text for screen readers. It is written
-// straight to the DOM after each flush rather than rendered from a computed:
+// to the DOM after each flush rather than rendered from a computed:
 // `textContent` is not reactive, so a computed went stale when the text changed
 // while open, and it only filled in once the element ref was set, which rendered
 // the label again on every open. The label sits inside the content element, so
@@ -118,12 +118,16 @@ function textWithout(node: Node, exclude: Node): string {
   return text
 }
 
+// An `ariaLabel` prop is rendered by the template, so it is in the server
+// markup and the label needs nothing from the DOM. Without it the label is a
+// separate childless element, filled in here: Vue never patches its children,
+// and a label with no slot is not updated each time the content renders.
 function syncLabel() {
   const labelElement = descriptionElement.value
   const contentElement = currentElement.value
-  if (!labelElement || !contentElement)
+  if (props.ariaLabel || !labelElement || !contentElement)
     return
-  const text = props.ariaLabel || textWithout(contentElement, labelElement)
+  const text = textWithout(contentElement, labelElement)
   if (labelElement.textContent !== text)
     labelElement.textContent = text
 }
@@ -211,6 +215,14 @@ const layer = useDismissableLayer(dismissableLayerOptions(currentElement, () => 
   >
     <slot />
     <VisuallyHidden
+      v-if="ariaLabel"
+      ref="description"
+      v-bind="label.attrs.value"
+    >
+      {{ ariaLabel }}
+    </VisuallyHidden>
+    <VisuallyHidden
+      v-else
       ref="description"
       v-bind="label.attrs.value"
     />

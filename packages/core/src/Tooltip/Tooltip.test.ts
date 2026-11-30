@@ -1,9 +1,10 @@
 import type { VueWrapper } from '@vue/test-utils'
 import type { ChangeEventDetails } from '@/shared'
+import { renderToString } from '@vue/server-renderer'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { createCommentVNode, defineComponent, h, KeepAlive, nextTick, ref } from 'vue'
+import { createCommentVNode, createSSRApp, defineComponent, h, KeepAlive, nextTick, ref } from 'vue'
 import { injectPopperRootContext } from '@/Popper'
 import { TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger } from '.'
 import Tooltip from './stories/_Tooltip.vue'
@@ -882,6 +883,40 @@ describe('given an open Tooltip whose text changes', () => {
     await nextTick()
     await nextTick()
     expect(label().textContent).toBe('Copied!')
+  })
+
+  it('should render the ariaLabel prop on the server', async () => {
+    const html = await renderToString(createSSRApp({
+      render: () => h(TooltipProvider, () => h(TooltipRoot, { defaultOpen: true }, () => [
+        h(TooltipTrigger, () => 'trigger'),
+        h(TooltipContent, { forceMount: true, ariaLabel: 'Custom' }, () => 'Copy'),
+      ])),
+    }))
+    const container = document.createElement('div')
+    container.innerHTML = html
+    expect(container.querySelector('[role="tooltip"]')?.textContent).toBe('Custom')
+  })
+
+  it('should keep one label with the right text as the ariaLabel prop changes and goes', async () => {
+    const ariaLabel = ref<string | undefined>('Custom')
+    wrapper = mount(() => h(TooltipProvider, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, () => 'trigger'),
+      h(TooltipPortal, () => h(TooltipContent, { ariaLabel: ariaLabel.value }, () => 'Copy')),
+    ])), { attachTo: document.body })
+    await open()
+    const expectLabel = (text: string) => {
+      expect(document.querySelectorAll('[role="tooltip"]')).toHaveLength(1)
+      expect(label().children).toHaveLength(0)
+      expect(label().textContent).toBe(text)
+      expect(document.querySelector('button')!.getAttribute('aria-describedby')).toBe(label().id)
+    }
+    expectLabel('Custom')
+
+    for (const [value, text] of [['Other', 'Other'], [undefined, 'Copy']] as const) {
+      ariaLabel.value = value
+      await flushPromises()
+      expectLabel(text)
+    }
   })
 
   it('should keep the ariaLabel prop over the text', async () => {
