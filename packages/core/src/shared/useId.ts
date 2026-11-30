@@ -2,7 +2,7 @@ import { useId as useVueId } from 'vue'
 import { injectConfigProviderContext } from '@/ConfigProvider/ConfigProvider.vue'
 
 /** The `inject` fallback, shared rather than allocated per call. */
-const NO_CONFIG = Object.freeze({ useId: undefined })
+const NO_CONFIG = /* @__PURE__ */ Object.freeze({ useId: undefined })
 
 /**
  * The `useId` function generates a unique identifier using a provided deterministic ID,

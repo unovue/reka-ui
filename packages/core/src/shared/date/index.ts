@@ -10,7 +10,6 @@ export {
 export * from './parser'
 
 export {
-  ALL_EXCEPT_LITERAL_PARTS,
   ALL_SEGMENT_PARTS,
   DATE_SEGMENT_PARTS,
   EDITABLE_SEGMENT_PARTS,
