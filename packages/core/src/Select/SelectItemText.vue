@@ -7,7 +7,7 @@ export interface SelectItemTextProps extends PrimitiveProps {}
 </script>
 
 <script setup lang="ts">
-import { useAttrs } from 'vue'
+import { getCurrentInstance } from 'vue'
 import { renderAs } from '@/Primitive/renderAs'
 import { ownElementProps } from '@/shared/partSurface'
 import { injectSelectContentContext } from './SelectContentImpl.vue'
@@ -21,7 +21,8 @@ defineOptions({
 const props = withDefaults(defineProps<SelectItemTextProps>(), {
   as: 'span',
 })
-const attrs = useAttrs()
+// The raw attrs (see `ownElementProps`).
+const attrs = getCurrentInstance()!.attrs
 
 const rootContext = injectSelectRootContext()
 const contentContext = injectSelectContentContext()

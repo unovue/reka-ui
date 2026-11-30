@@ -124,11 +124,12 @@ export function fieldRef<T extends object, K extends keyof T>(source: { readonly
  *
  * A part usually gets no fallthrough attributes (every item of a long list):
  * then `own` is returned as it is, and the template's own merge with the
- * part's `ref` and static attributes is the only copy. Pass the object
- * `useAttrs()` returns, not the template's `$attrs`: reading `$attrs` in a
- * render tracks it, one more dependency per rendered part, while the part
- * re-renders on its own whenever its attributes change. Checking for keys
- * reads them where reads are tracked: the attributes a Vapor parent passes.
+ * part's `ref` and static attributes is the only copy. Pass the instance's
+ * own `attrs` object (`getCurrentInstance()!.attrs`): the template's `$attrs`
+ * tracks each render's read, one more dependency per rendered part, and
+ * `useAttrs()` is a proxy that tracks every read, while the part re-renders on
+ * its own whenever its attributes change. Checking for keys reads them where
+ * reads are tracked: the attributes a Vapor parent passes.
  *
  * Keep `ref` a template binding next to this, not a key of the object: a
  * Vapor-compiled part only sets a template ref it compiled.

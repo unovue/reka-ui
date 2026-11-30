@@ -47,7 +47,7 @@ export interface SelectItemProps<T = AcceptableValue> extends PrimitiveProps {
 </script>
 
 <script setup lang="ts" generic="T extends AcceptableValue = AcceptableValue">
-import { onMounted, useAttrs } from 'vue'
+import { getCurrentInstance, onMounted } from 'vue'
 import { renderAs } from '@/Primitive/renderAs'
 import { ownElementProps } from '@/shared/partSurface'
 import { agentMarksOf, useAgentItem } from '@/shared/useAgentRegistration'
@@ -71,7 +71,8 @@ defineSlots<{
   }) => any
 }>()
 
-const attrs = useAttrs()
+// The raw attrs (see `ownElementProps`).
+const attrs = getCurrentInstance()!.attrs
 
 const rootContext = injectSelectRootContext()
 const contentContext = injectSelectContentContext()

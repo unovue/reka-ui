@@ -28,7 +28,7 @@ export const [injectListboxItemContext, provideListboxItemContext]
 </script>
 
 <script setup lang="ts"  generic="T extends AcceptableValue = AcceptableValue">
-import { computed, onUnmounted, onUpdated, ref, useAttrs, watch, watchPostEffect } from 'vue'
+import { computed, getCurrentInstance, onUnmounted, onUpdated, ref, watch, watchPostEffect } from 'vue'
 import { useCollectionItem } from '@/Collection'
 import { renderAs } from '@/Primitive/renderAs'
 import { getterRef, ownElementProps } from '@/shared/partSurface'
@@ -51,7 +51,8 @@ defineSlots<{
   }) => any
 }>()
 
-const attrs = useAttrs()
+// The raw attrs (see `ownElementProps`).
+const attrs = getCurrentInstance()!.attrs
 
 const id = useId(undefined, 'reka-listbox-item')
 const { forwardRef, currentElement, expose } = useForwardElement()
