@@ -209,6 +209,8 @@ export function getListboxItemSurface<T extends AcceptableValue = AcceptableValu
   const surface = createPartSurface<ListboxItemState>(
     () => {
       const id = toValue(options.id)
+      // Read once: each read goes through the item's props.
+      const itemDisabled = isDisabled()
       return {
         // Only when given: an `id: undefined` entry would clobber a consumer id under `mergeProps`.
         ...(id !== undefined && { id }),
@@ -216,8 +218,8 @@ export function getListboxItemSurface<T extends AcceptableValue = AcceptableValu
         // `rootContext.focusable.value ? isHighlighted ? '0' : '-1' : -1` — the string/number mix is intentional.
         'tabindex': context.focusable.value ? (isHighlighted() ? '0' : '-1') : -1,
         'aria-selected': isSelected(),
-        'aria-disabled': isDisabled() || undefined,
-        'disabled': isDisabled() ? '' : undefined,
+        'aria-disabled': itemDisabled || undefined,
+        'disabled': itemDisabled ? '' : undefined,
         onClick,
         onKeydown,
         onPointermove,

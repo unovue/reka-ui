@@ -47,8 +47,9 @@ export interface SelectItemProps<T = AcceptableValue> extends PrimitiveProps {
 </script>
 
 <script setup lang="ts" generic="T extends AcceptableValue = AcceptableValue">
-import { mergeProps, onMounted } from 'vue'
+import { getCurrentInstance, onMounted } from 'vue'
 import { renderAs } from '@/Primitive/renderAs'
+import { ownElementProps } from '@/shared/partSurface'
 import { agentMarksOf, useAgentItem } from '@/shared/useAgentRegistration'
 import { injectSelectContentContext } from './SelectContentImpl.vue'
 import { injectSelectRootContext } from './SelectRoot.vue'
@@ -61,14 +62,17 @@ defineOptions({
 })
 
 const props = defineProps<SelectItemProps>()
-
 const emits = defineEmits<SelectItemEmits<T>>()
+
 defineSlots<{
   default?: (props: {
     /** Whether the item is currently selected */
     selected: boolean
   }) => any
 }>()
+
+// The raw attrs (see `ownElementProps`).
+const attrs = getCurrentInstance()!.attrs
 
 const rootContext = injectSelectRootContext()
 const contentContext = injectSelectContentContext()
@@ -103,7 +107,7 @@ const item = full?.item
 
 // The detached item's attributes: the `data-disabled` the typeahead reads.
 // With an agent bridge, its marks too, which cover the item while it renders off the page.
-function getLeanAttrs(attrs: Record<string, unknown>) {
+function getLeanAttrs() {
   const marks = agentMarksOf(attrs)
   if (marks)
     return props.disabled ? { ...marks, ...DISABLED_ATTRS } : marks
@@ -133,7 +137,7 @@ useAgentItem(rootContext, props, currentElement)
     :is="renderAs(as, asChild)"
     :ref="forwardRef"
     data-reka-collection-item=""
-    v-bind="item ? mergeProps($attrs, item.attrs.value) : getLeanAttrs($attrs)"
+    v-bind="item ? ownElementProps(attrs, item.attrs.value) : getLeanAttrs()"
   >
     <slot :selected="isSelected" />
   </component>
