@@ -175,7 +175,7 @@ const bindFormReset = formResetBinder(onFormReset)
   </component>
 
   <VisuallyHiddenInput
-    v-if="isFormControl && resolvedName()"
+    v-if="resolvedName() && isFormControl"
     type="checkbox"
     :name="resolvedName()!"
     :disabled="disabled"
