@@ -76,7 +76,7 @@ import { injectListboxRootContext } from '@/Listbox/ListboxRoot.vue'
 import { getListboxContentSurface } from '@/Listbox/useListbox'
 import { PopperContent } from '@/Popper'
 import { renderAs } from '@/Primitive/renderAs'
-import { splitWrapperAttrs } from '@/shared/splitWrapperAttrs'
+import { liveWrapperProp, splitWrapperAttrs } from '@/shared/splitWrapperAttrs'
 import { injectComboboxRootContext } from './ComboboxRoot.vue'
 import { focusWithoutOpening, getComboboxContentSurface } from './useCombobox'
 
@@ -306,11 +306,12 @@ const focusScopeWrapper = computed(() => splitWrapperAttrs(mergeProps(mergeProps
   onUnmountAutoFocus: (event: Event) => event.preventDefault(),
 }), FOCUS_SCOPE_WRAPPER))
 const scope = useFocusScope(focusScopeOptions(currentElement, () => focusScopeWrapper.value))
+// The layer's values that follow the open state are not merged in, so that an
+// open or a close does not split the attrs again: each is read live through
+// `liveWrapperProp`, with the precedence the merge gave it. Add a new one there
+// too, not to the merged object.
 const layerWrapper = computed(() => splitWrapperAttrs(mergeProps(mergeProps(scope.attrs(), focusScopeWrapper.value.rest), {
   asChild: true,
-  present: props.layerPresent ?? props.present,
-  disableOutsidePointerEvents: props.disableOutsidePointerEvents,
-  backdropCutout: rootContext.parentElement.value,
   onDismiss: ({ reason, event }: DismissableLayerDismissDetails) => rootContext.onOpenChange(false, reason, event),
   onFocusOutside: (event: FocusOutsideEvent) => {
     // if focusing inside the combobox (or a label tied to it), prevent dismiss
@@ -327,7 +328,14 @@ const layerWrapper = computed(() => splitWrapperAttrs(mergeProps(mergeProps(scop
     emits('pointerDownOutside', event)
   },
 }), DISMISSABLE_LAYER_WRAPPER))
-const layer = useDismissableLayer(dismissableLayerOptions(currentElement, () => layerWrapper.value))
+const getLayerWrapper = () => layerWrapper.value
+// These came after the content's attrs: the content's own value wins.
+const layer = useDismissableLayer({
+  ...dismissableLayerOptions(currentElement, getLayerWrapper),
+  present: liveWrapperProp(getLayerWrapper, 'present', () => props.layerPresent ?? props.present, false),
+  disableOutsidePointerEvents: liveWrapperProp(getLayerWrapper, 'disableOutsidePointerEvents', () => props.disableOutsidePointerEvents, false),
+  backdropCutout: liveWrapperProp(getLayerWrapper, 'backdropCutout', () => rootContext.parentElement.value, false),
+})
 </script>
 
 <template>

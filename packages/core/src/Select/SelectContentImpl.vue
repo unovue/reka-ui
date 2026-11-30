@@ -125,7 +125,7 @@ import { FOCUS_SCOPE_WRAPPER, focusScopeOptions, useFocusScope } from '@/FocusSc
 import { hasFocusLeftScope } from '@/FocusScope/utils'
 import { PopperContent } from '@/Popper'
 import { renderAs } from '@/Primitive/renderAs'
-import { createWrapperEmit, splitWrapperAttrs } from '@/shared/splitWrapperAttrs'
+import { createWrapperEmit, liveWrapperProp, splitWrapperAttrs } from '@/shared/splitWrapperAttrs'
 import { injectSelectRootContext } from './SelectRoot.vue'
 import { useSelectContent } from './useSelect'
 import { useSelectItemAlignedPosition } from './useSelectItemAlignedPosition'
@@ -232,9 +232,12 @@ watch(() => rootContext.triggerElement.value, (trigger) => {
   if (trigger)
     returnFocusTo = trigger
 }, { immediate: true })
+// Values that follow the open state are not merged in, so that an open or a
+// close does not split the attrs again: each is read live through
+// `liveWrapperProp`, with the precedence the merge gave it. Add a new one there
+// too, not to the merged object.
 const focusScopeWrapper = computed(() => splitWrapperAttrs(mergeProps(instance.proxy!.$attrs, {
   asChild: true,
-  present: present.value,
   onMountAutoFocus: (event: Event) => event.preventDefault(),
   onUnmountAutoFocus: (event: Event) => {
     emits('closeAutoFocus', event)
@@ -247,18 +250,27 @@ const focusScopeWrapper = computed(() => splitWrapperAttrs(mergeProps(instance.p
     event.preventDefault()
   },
 }), FOCUS_SCOPE_WRAPPER))
-const scope = useFocusScope(focusScopeOptions(content, () => focusScopeWrapper.value))
+const getFocusScopeWrapper = () => focusScopeWrapper.value
+// These came after the content's attrs: the content's own value wins.
+const scope = useFocusScope({
+  ...focusScopeOptions(content, getFocusScopeWrapper),
+  present: liveWrapperProp(getFocusScopeWrapper, 'present', () => present.value, false),
+})
 const layerWrapper = computed(() => splitWrapperAttrs(mergeProps(mergeProps(scope.attrs(), focusScopeWrapper.value.rest), {
   asChild: true,
-  present: present.value,
-  disableOutsidePointerEvents: props.disableOutsidePointerEvents,
-  backdropCutout: backdropCutout.value,
   onFocusOutside: (event: FocusOutsideEvent) => event.preventDefault(),
   onDismiss: handleDismiss,
   onEscapeKeyDown: (event: KeyboardEvent) => emits('escapeKeyDown', event),
   onPointerDownOutside: handlePointerDownOutside,
 }), DISMISSABLE_LAYER_WRAPPER))
-const layer = useDismissableLayer(dismissableLayerOptions(content, () => layerWrapper.value))
+const getLayerWrapper = () => layerWrapper.value
+// These came after the content's attrs: the content's own value wins.
+const layer = useDismissableLayer({
+  ...dismissableLayerOptions(content, getLayerWrapper),
+  present: liveWrapperProp(getLayerWrapper, 'present', () => present.value, false),
+  disableOutsidePointerEvents: liveWrapperProp(getLayerWrapper, 'disableOutsidePointerEvents', () => props.disableOutsidePointerEvents, false),
+  backdropCutout: liveWrapperProp(getLayerWrapper, 'backdropCutout', () => backdropCutout.value, false),
+})
 
 // What the positioning part received.
 const positionAttrs = computed(() => mergeProps(layer.attrs(), layerWrapper.value.rest, forwardedProps.value, surface.attrs.value))
@@ -278,8 +290,13 @@ const popperStyle = {
 }
 
 // Item-aligned: a consumer's `placed` listener was `SelectItemAlignedPosition`'s.
+// Only the consumer's attrs (the layer's `rest`) can carry one, so only they
+// are split, and the rest of what the positioning part received is merged
+// around them as `positionAttrs` merged it: a close, which changes the
+// surface's `data-state`, does not split them again.
 const ITEM_ALIGNED_WRAPPER: WrapperSpec = { props: {}, emits: ['placed'] }
-const itemAlignedWrapper = computed(() => splitWrapperAttrs(positionAttrs.value, ITEM_ALIGNED_WRAPPER))
+const itemAlignedWrapper = computed(() => splitWrapperAttrs(layerWrapper.value.rest, ITEM_ALIGNED_WRAPPER))
+const itemAlignedAttrs = computed(() => mergeProps(layer.attrs(), itemAlignedWrapper.value.rest, forwardedProps.value, surface.attrs.value))
 const emitItemAligned = createWrapperEmit(() => itemAlignedWrapper.value)
 const itemAligned = useSelectItemAlignedPosition({
   rootContext,
@@ -325,7 +342,7 @@ const itemAlignedStyle = {
     <component
       :is="renderAs(as, asChild)"
       :ref="forwardRef"
-      v-bind="mergeProps({ style: itemAlignedStyle }, itemAlignedWrapper.rest)"
+      v-bind="mergeProps({ style: itemAlignedStyle }, itemAlignedAttrs)"
     >
       <slot />
     </component>
