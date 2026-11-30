@@ -200,7 +200,7 @@ describe('label registry with stable slots', () => {
   let wrapper: VueWrapper | undefined
   afterEach(() => wrapper?.unmount())
 
-  function setup(rootProps: () => Record<string, unknown>, value: AcceptableValue, search: () => string) {
+  function setup(rootProps: () => Record<string, unknown>, value: AcceptableValue, search: () => string, second: AcceptableValue = 'b') {
     let ctx: ReturnType<typeof injectListboxRootContext> | undefined
     const Probe = defineComponent({
       setup() {
@@ -214,7 +214,7 @@ describe('label registry with stable slots', () => {
     const Items = defineComponent({
       setup: () => () => h(ListboxContent, null, stable(() => [
         h(ListboxItem, { value }, stable(() => [createTextVNode('Apple')])),
-        h(ListboxItem, { value: 'b' }, stable(() => [createTextVNode('Banana')])),
+        h(ListboxItem, { value: second }, stable(() => [createTextVNode('Banana')])),
       ])),
     })
     wrapper = mount(defineComponent({
@@ -252,5 +252,28 @@ describe('label registry with stable slots', () => {
     value.id = 2 // same reference, same text, new serialized key
     await settle()
     expect(ctx().labels.get({ id: 2 })).toBe('Apple')
+  })
+
+  it('function `by`: re-registers an object value whose compared field changes in place', async () => {
+    const first = reactive({ id: 1 })
+    const second = reactive({ id: 2 })
+    const by = (a: { id: number }, b: { id: number }) => a.id === b.id
+    const ctx = setup(() => ({ modelValue: undefined, by }), first, () => '', second)
+    await settle()
+    expect(ctx().labels.get(second)).toBe('Banana')
+    second.id = 1 // now compares equal to `first`; the last registration wins
+    await settle()
+    expect(ctx().labels.get(second)).toBe('Banana')
+  })
+
+  it('by id: re-registers when an object-valued key is replaced in place', async () => {
+    const first = reactive({ id: { n: 1 } as { n: number } })
+    const second = reactive({ id: { n: 2 } as { n: number } })
+    const ctx = setup(() => ({ modelValue: undefined, by: 'id' }), first, () => '', second)
+    await settle()
+    expect(ctx().labels.get(second)).toBe('Banana')
+    second.id = first.id // same key object as `first` now
+    await settle()
+    expect(ctx().labels.get(second)).toBe('Banana')
   })
 })

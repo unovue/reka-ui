@@ -97,8 +97,8 @@ const isSelected = getterRef(surface.isSelected)
 // slot text, the root `disabled` the surface reads, `isFilteredOut` that the
 // template reads). The exceptions get their own narrow watcher: the root
 // `disabled` (a filtered-out item renders nothing, so it reads none of it) and
-// an object value mutated in place (under a string `by` its key, with no `by`
-// its whole content), which the item's render may not read. A new input to
+// an object value mutated in place (under a string `by` its key, otherwise its
+// whole content), which the item's render may not read. A new input to
 // `syncLabel` must likewise re-render the item or get its own watcher. The
 // registry ignores a rewrite that changes nothing. Text that changes without
 // re-rendering this item (a child component updating on its own) is what
@@ -142,13 +142,14 @@ function syncLabel() {
     return
   registered = { value, key, text, disabled: isDisabled }
   rootContext.labels.register(value, text, isDisabled)
-  if (rootContext.by === undefined && !watchingContent && value !== null && typeof value === 'object')
+  if (typeof rootContext.by !== 'string' && !watchingContent && value !== null && typeof value === 'object')
     watchContent()
 }
-// With no `by`, the registry keys an object value by its serialized content,
-// so a field changed in place changes its key without re-rendering this item.
-// The watcher is created the first time an object value registers, so an item
-// holding a primitive never pays for it.
+// With no `by`, the registry keys an object value by its serialized content;
+// with a function `by`, it matches it by whatever fields the function reads.
+// Either way a field changed in place changes the match without re-rendering
+// this item. The watcher is created the first time an object value registers,
+// so an item holding a primitive never pays for it.
 const scope = getCurrentScope()
 let watchingContent = false
 function watchContent() {
@@ -181,9 +182,16 @@ const isFilteredOut = computed(() => rootContext.isFilteredOut(id))
 onMounted(syncLabel)
 onUpdated(syncLabel)
 // An object mutated in place under `by: 'id'` changes its registry key without
-// re-rendering this item.
-if (typeof rootContext.by === 'string')
-  watch(() => registryKey(props.value), syncInPlace, { flush: 'post' })
+// re-rendering this item. The raw `value[by]` is watched, not `registryKey`,
+// so replacing an object-valued key (which `registryKey` folds into one
+// sentinel) still triggers.
+if (typeof rootContext.by === 'string') {
+  const by = rootContext.by
+  watch(() => {
+    const value = props.value
+    return value !== null && typeof value === 'object' ? (value as Record<string, unknown>)[by] : value
+  }, syncInPlace, { flush: 'post' })
+}
 // A filtered-out item renders nothing, so nothing in its render reads the
 // root `disabled`: watch it so the registry's flag follows.
 watch(() => rootContext.disabled.value, syncInPlace, { flush: 'post' })
