@@ -11,7 +11,7 @@ const ITEM_DATA_ATTR = 'data-reka-collection-item'
  * The attribute every collection item renders, which `getItems()` orders by.
  * An item registered with `useCollectionItem` binds it on its own element.
  */
-export const COLLECTION_ITEM_ATTRS: Readonly<Record<typeof ITEM_DATA_ATTR, ''>> = Object.freeze({ [ITEM_DATA_ATTR]: '' })
+export const COLLECTION_ITEM_ATTRS: Readonly<Record<typeof ITEM_DATA_ATTR, ''>> = /* @__PURE__ */ Object.freeze({ [ITEM_DATA_ATTR]: '' })
 
 /** Anything holding an element in `.value`: a ref, a computed, `useForwardElement().currentElement`. */
 export interface ElementSourceLike {

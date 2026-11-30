@@ -61,7 +61,7 @@ export const [injectStepperRootContext, provideStepperRootContext]
   = createRekaContext<StepperRootContext>('StepperRoot')
 
 // One observer for every stepper.
-const stepperObserver = new SharedMutationObserver({ childList: true, subtree: true })
+const stepperObserver = /* @__PURE__ */ new SharedMutationObserver({ childList: true, subtree: true })
 </script>
 
 <script setup lang="ts">

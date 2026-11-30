@@ -7,7 +7,7 @@ interface FocusScopeAPI {
   resume: () => void
 }
 
-const useFocusStackState = createGlobalState(() => {
+const useFocusStackState = /* @__PURE__ */ createGlobalState(() => {
   const stack = ref<FocusScopeAPI[]>([])
   return stack
 })
