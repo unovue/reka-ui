@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { Ref } from 'vue'
+import type { TextObserver } from './textObserver'
 import type { DismissableLayerDismissDetails, DismissableLayerDismissReason, DismissableLayerProps, FocusOutsideEvent, PointerDownOutsideEvent } from '@/DismissableLayer'
 import type { PopperContentProps } from '@/Popper'
 import type { AcceptableValue } from '@/shared/types'
@@ -41,6 +42,8 @@ export interface SelectContentContext {
   position?: 'item-aligned' | 'popper'
   isPositioned?: Ref<boolean>
   searchRef?: Ref<string>
+  /** Observes the texts of the open items, one observer for all of them. @internal */
+  textObserver?: TextObserver
   /**
    * Set by `SelectVirtualizer`: handles a content keydown whose target row may
    * not be rendered (typeahead, Home/End, a looping move at the list's end).
