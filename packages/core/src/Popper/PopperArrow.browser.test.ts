@@ -15,11 +15,11 @@ async function settle() {
 
 const ANCHOR_STYLE = 'position: fixed; top: 100px; left: 100px; width: 80px; height: 20px'
 
-function mountPopper(showArrow: { value: boolean }, arrowHeight: { value: number } = { value: 5 }) {
+function mountPopper(showArrow: { value: boolean }, arrowHeight: { value: number } = { value: 5 }, contentStyle = '') {
   return mount(defineComponent({
     setup: () => () => h(PopperRoot, null, () => [
       h(PopperAnchor, { 'data-testid': 'anchor', 'style': ANCHOR_STYLE }, () => 'Anchor'),
-      h(PopperContent, { 'data-testid': 'content', 'side': 'bottom', 'sideOffset': 0, 'style': 'width: 100px; height: 40px' }, () => [
+      h(PopperContent, { 'data-testid': 'content', 'side': 'bottom', 'sideOffset': 0, 'style': `width: 100px; height: 40px; ${contentStyle}` }, () => [
         'Content',
         showArrow.value ? h(PopperArrow, { width: 10, height: arrowHeight.value }) : null,
       ]),
@@ -106,9 +106,10 @@ describe('given PopperContent with a PopperArrow', () => {
   })
 
   it.each([
-    ['a whole-pixel arrow', 5],
-    ['a fractional arrow', 7.5],
-  ])('should position the content as many times on open with %s as without one', async (_, height) => {
+    ['a whole-pixel arrow', 5, ''],
+    ['a fractional arrow', 7.5, ''],
+    ['an arrow in vertical writing mode', 5, 'writing-mode: vertical-rl'],
+  ])('should position the content as many times on open with %s as without one', async (_, height, contentStyle) => {
     // Each position pass reads the anchor's box once. An arrow must not add a pass.
     async function countPasses(withArrow: boolean) {
       let reads = 0
@@ -118,7 +119,7 @@ describe('given PopperContent with a PopperArrow', () => {
           reads++
         return original.call(this)
       })
-      wrapper = mountPopper(ref(withArrow), ref(height))
+      wrapper = mountPopper(ref(withArrow), ref(height), contentStyle)
       await settle()
       spy.mockRestore()
       wrapper.unmount()

@@ -393,13 +393,14 @@ watch(arrow, (element, _, onCleanup) => {
   if (!element || typeof ResizeObserver === 'undefined')
     return
   const observer = new ResizeObserver(([entry]) => {
-    const box = entry?.borderBoxSize?.[0]
-    // `offsetWidth`/`offsetHeight` are rounded, the observed box is not
-    if (box && Math.round(box.inlineSize) === positionedArrowSize.width && Math.round(box.blockSize) === positionedArrowSize.height)
+    // Physical sizes, also in vertical writing modes: the wrapper has no padding or border, so its
+    // content box is its border box. `offsetWidth`/`offsetHeight` are rounded, the observed box is not.
+    const box = entry?.contentRect
+    if (box && Math.round(box.width) === positionedArrowSize.width && Math.round(box.height) === positionedArrowSize.height)
       return
     update()
   })
-  observer.observe(element, { box: 'border-box' })
+  observer.observe(element)
   onCleanup(() => observer.disconnect())
 }, { immediate: true })
 
