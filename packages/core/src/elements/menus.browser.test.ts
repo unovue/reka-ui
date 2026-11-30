@@ -234,6 +234,9 @@ describe('dropdown menu elements', () => {
     await vi.waitFor(() => expect(content.getAttribute('data-state')).toBe('open'))
     // Modal by default: a backdrop keeps the page behind from taking pointer events.
     expect(document.querySelector('[data-reka-internal-backdrop]')).not.toBeNull()
+    // The layer takes outside pointer events from a macrotask after it mounts (so the
+    // pointerdown that opened it does not close it): wait for that before pressing outside.
+    await new Promise(resolve => setTimeout(resolve, 0))
     query('#outside').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
     await vi.waitFor(() => expect(content.hasAttribute('data-reka-unmounted')).toBe(true))
   })
