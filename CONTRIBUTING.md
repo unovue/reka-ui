@@ -239,12 +239,17 @@ need every result. The first time, install the browser with
 
 **In CI**, the `Bench` workflow runs `pnpm bench --compare <base>` on every pull
 request into `v3` that touches `packages/core`, and writes the table to the job
-summary. The job fails when either of these holds for a family, with every PR
-sample above every base sample:
+summary. The job fails when any of these holds for a family:
 
 - its retained heap per instance grows by more than 3% **and** by more than
-  0.2 KB per instance;
-- its update time is more than 2x base **and** more than 5 ms slower.
+  0.2 KB per instance, with every PR sample above every base sample;
+- its DOM nodes, component instances or event listeners per instance grow by
+  one or more (these counts are exact, so there is no noise allowance);
+- its update time is more than 2x base **and** more than 5 ms slower, with
+  every PR sample above every base sample.
+
+A PR that adds a node, component or listener per instance on purpose (a new
+part, for example) should say so; merging it accepts the new baseline.
 
 Mount times are reported but never fail the job, because shared runners are too
 noisy for them. Smaller update-time changes don't fail it for the same reason.
