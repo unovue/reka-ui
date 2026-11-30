@@ -1420,12 +1420,12 @@ describe('comboboxContent with popper positioning', () => {
     await wrapper.find('button').trigger('click')
     await nextTick()
 
-    expect(slotRenderCount.value).toBe(3)
+    expect(slotRenderCount.value).toBe(2)
 
     await sleep(0)
     await nextTick()
 
-    expect(slotRenderCount.value).toBe(4)
+    expect(slotRenderCount.value).toBe(3)
   })
 
   it('updates visible options when filtering while popper content is open', async () => {

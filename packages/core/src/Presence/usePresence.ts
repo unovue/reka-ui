@@ -109,6 +109,10 @@ export class PresenceController {
   private frame: number | undefined
   // A close whose rendered state has not been checked for animations yet.
   private exitPending = false
+  // An open that mounted an unmounted node and has not reached its next tick yet.
+  private mountPending = false
+  // An exit whose unmounted state has not rendered yet.
+  private unrenderedExit: Promise<void> | undefined
   // The animations already running when the close came, with their timing then.
   // One the closed state restyles is cancelled and replaced, or (a CSS animation
   // whose direction, duration, ... changes) updated in place, so a run still here
@@ -193,6 +197,11 @@ export class PresenceController {
   private finishExit() {
     this.preExisting = undefined
     this.dispatch(this.state.value === 'unmountSuspended' ? 'ANIMATION_END' : 'UNMOUNT')
+    // Cleared once the unmounted state has rendered.
+    const exit: Promise<void> = this.unrenderedExit = nextTick().then(() => {
+      if (this.unrenderedExit === exit)
+        this.unrenderedExit = undefined
+    })
     this.transitionStatus.value = undefined
     this.dispatchCustomEvent('after-leave')
     this.notifyComplete(false)
@@ -231,10 +240,23 @@ export class PresenceController {
       const startsFromUnmounted = isInitial ? !!this.options.appear : this.state.value === 'unmounted'
       this.transitionStatus.value = startsFromUnmounted && supportsAnimations() ? 'starting' : undefined
 
+      // Mounted right away, so the render that inserts the node already has the
+      // present state: no second render of the child a tick later. The node is
+      // there (and its enter can be looked at) once that render has flushed.
+      // An exit that has not rendered yet renders first (a full unmount/mount
+      // cycle, which a part that stays mounted sees), and the mount follows a
+      // tick later.
+      const mountsNow = !this.unrenderedExit
+      if (mountsNow) {
+        this.mountPending = this.state.value === 'unmounted'
+        this.dispatch('MOUNT')
+      }
       await nextTick()
       if (currentRun !== this.run)
         return
-      this.dispatch('MOUNT')
+      this.mountPending = false
+      if (!mountsNow)
+        this.dispatch('MOUNT')
       this.dispatchCustomEvent('enter')
 
       if (this.transitionStatus.value !== 'starting')
@@ -256,6 +278,12 @@ export class PresenceController {
       return
     }
 
+    // Closed again before the open reached its next tick: it was never shown, so it
+    // goes back to unmounted without an exit.
+    if (this.mountPending) {
+      this.mountPending = false
+      this.dispatch('UNMOUNT')
+    }
     if (isInitial || this.state.value === 'unmounted') {
       this.transitionStatus.value = undefined
       return

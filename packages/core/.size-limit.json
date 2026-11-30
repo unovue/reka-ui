@@ -68,7 +68,7 @@
   {
     "path": "dist/elements.js",
     "import": "{ defineRekaElements, rekaElementFamilies }",
-    "limit": "218 KB",
+    "limit": "220 KB",
     "name": "Elements: all supported families"
   },
   {
@@ -92,7 +92,7 @@
   {
     "path": "dist/vapor/index.js",
     "import": "*",
-    "limit": "156 KB",
+    "limit": "158 KB",
     "name": "Vapor: full entry (reka-ui/vapor)"
   }
 ]
