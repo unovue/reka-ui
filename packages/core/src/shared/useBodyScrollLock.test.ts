@@ -253,6 +253,31 @@ describe('useBodyScrollLock', () => {
       expect(html.style.getPropertyValue('--scrollbar-width')).toBe('')
     })
 
+    it('should probe scrollbar-gutter support once across locks', async () => {
+      vi.spyOn(CSS, 'supports').mockReturnValue(true)
+      // jsdom scrolls the viewport through <body>, so the probe reads its width
+      const offsetWidth = vi.fn(() => 1009)
+      Object.defineProperty(body, 'offsetWidth', { configurable: true, get: offsetWidth })
+      try {
+        const locked = useBodyScrollLock(false)
+        for (let i = 0; i < 2; i++) {
+          locked.value = true
+          await flush()
+          expect(html.style.scrollbarGutter).toBe('stable')
+
+          locked.value = false
+          await flush()
+          expect(html.style.scrollbarGutter).toBe('')
+        }
+
+        // One probe of two reads, reused by the second lock
+        expect(offsetWidth).toHaveBeenCalledTimes(2)
+      }
+      finally {
+        delete (body as { offsetWidth?: number }).offsetWidth
+      }
+    })
+
     it('should pin the body size where `scrollbar-gutter` is unsupported', async () => {
       vi.spyOn(CSS, 'supports').mockReturnValue(false)
       const locked = useBodyScrollLock(true)
