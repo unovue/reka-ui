@@ -1,15 +1,42 @@
 import type { MaybeElementRef } from '@vueuse/core'
+import type { ComputedRef, EffectScope, Ref } from 'vue'
 import { unrefElement } from '@vueuse/core'
-import { computed, toValue } from 'vue'
+import { computed, getCurrentScope, toValue } from 'vue'
 
-export function useFormControl(el: MaybeElementRef) {
-  // We set this to true by default so that events bubble to forms without JS (SSR)
-  return computed(() => {
-    if (!toValue(el))
-      return true
-    const element = unrefElement(el) as (HTMLElement & { form?: HTMLFormElement | null }) | null | undefined
-    // `form`: a control associated with a form it is not inside (`form="id"` on a
-    // form-associated custom element, see `reka-ui/elements`).
-    return Boolean(element?.closest('form') || element?.form)
-  })
+/**
+ * Whether a control sits in a form: the readonly ref `useFormControl` returns. Its
+ * computed is created on the first read, since a control without a `name` never reads
+ * it (templates test `name` first).
+ */
+class FormControlRef {
+  // Ref markers as prototype getters: no per-instance slots.
+  get __v_isRef(): true { return true }
+  get __v_isReadonly(): true { return true }
+  private c: ComputedRef<boolean> | undefined = undefined
+  // The component's scope, so a computed created after setup still stops on unmount.
+  private readonly scope: EffectScope | undefined = getCurrentScope()
+
+  constructor(private readonly el: MaybeElementRef) {}
+
+  get value(): boolean {
+    // `run` returns nothing once the scope has stopped: a read after unmount.
+    return (this.c ??= this.scope?.run(() => this.create()) ?? this.create()).value
+  }
+
+  private create(): ComputedRef<boolean> {
+    const el = this.el
+    // We set this to true by default so that events bubble to forms without JS (SSR)
+    return computed(() => {
+      if (!toValue(el))
+        return true
+      const element = unrefElement(el) as (HTMLElement & { form?: HTMLFormElement | null }) | null | undefined
+      // `form`: a control associated with a form it is not inside (`form="id"` on a
+      // form-associated custom element, see `reka-ui/elements`).
+      return Boolean(element?.closest('form') || element?.form)
+    })
+  }
+}
+
+export function useFormControl(el: MaybeElementRef): Readonly<Ref<boolean>> {
+  return new FormControlRef(el) as unknown as Readonly<Ref<boolean>>
 }
