@@ -738,6 +738,7 @@
     "test:vapor": "vitest run --config vitest.vapor.config.ts",
     "test:vapor:node": "node --test vapor/tests/plugins.node.test.mjs",
     "test:vapor:dist": "node vapor/tests/dist-node.mjs && vitest run --config vitest.vapor.config.ts --mode dist",
+    "test:vapor:interop": "vitest run --config vitest.vapor.config.ts --mode interop",
     "vapor:expectations": "vite build -c vapor/vite.config.mjs --mode update-expectations"
   },
   "peerDependencies": {

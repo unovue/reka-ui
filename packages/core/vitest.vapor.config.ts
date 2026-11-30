@@ -19,6 +19,9 @@ import { compiler, rekaVaporPlugins } from './vapor/plugins.mjs'
 //
 // `--mode dist` (`pnpm test:vapor:dist`) runs them against the built `dist/vapor/index.js` (run `pnpm build` first), so the
 // published files are tested too: only the test fixtures are compiled here, as a consumer app would.
+//
+// `--mode interop` (`pnpm test:vapor:interop`) runs the tests that apply to a Vapor app using the regular
+// `reka-ui` entry through `vaporInteropPlugin` against the built `dist/index.js` (run `pnpm build` first).
 const vdom = process.env.VAPOR_PARITY === 'vdom'
 const require = createRequire(import.meta.url)
 const vueVapor = dirname(require.resolve('vue-vapor/package.json'))
@@ -30,13 +33,15 @@ const VUE = /^vue$/
 
 export default defineConfig(({ mode }) => {
   const dist = mode === 'dist'
+  const interop = mode === 'interop' && !vdom
+  const entry = vdom ? 'src/index.ts' : interop ? 'dist/index.js' : dist ? 'dist/vapor/index.js' : 'vapor/src/index.ts'
   return {
-    plugins: vdom ? [vue()] : dist ? [vue({ compiler, features: { vapor: true } })] : rekaVaporPlugins(),
-    define: { __REKA_UI_VERSION__: JSON.stringify('vapor-test'), __VAPOR__: JSON.stringify(!vdom) },
+    plugins: vdom ? [vue()] : dist || interop ? [vue({ compiler, features: { vapor: true } })] : rekaVaporPlugins(),
+    define: { __REKA_UI_VERSION__: JSON.stringify('vapor-test'), __VAPOR__: JSON.stringify(!vdom), __INTEROP__: JSON.stringify(interop) },
     resolve: {
       alias: [
         { find: '@', replacement: resolve(core, 'src') },
-        { find: '#reka', replacement: resolve(core, vdom ? 'src/index.ts' : dist ? 'dist/vapor/index.js' : 'vapor/src/index.ts') },
+        { find: '#reka', replacement: resolve(core, entry) },
         { find: AXE_CORE, replacement: axeCore },
         ...vdom ? [] : [{ find: VUE, replacement: resolve(vueVapor, 'dist/vue.runtime-with-vapor.esm-browser.js') }],
       ],
@@ -44,7 +49,7 @@ export default defineConfig(({ mode }) => {
     optimizeDeps: { exclude: ['vue', 'vue-vapor'] },
     test: {
       globals: true,
-      include: ['./vapor/tests/**/*.vapor.browser.test.ts'],
+      include: interop ? ['./vapor/tests/PortalGate.vapor.browser.test.ts'] : ['./vapor/tests/**/*.vapor.browser.test.ts'],
       setupFiles: './vapor/tests/setup.ts',
       browser: {
         enabled: true,

@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick, ref, watch } from 'vue'
+import { createVNode, defineComponent, h, nextTick, ref, watch } from 'vue'
 import { AlertDialogContent, AlertDialogDescription, AlertDialogOverlay, AlertDialogPortal, AlertDialogRoot, AlertDialogTitle } from '@/AlertDialog'
 import { CheckboxIndicator, CheckboxRoot } from '@/Checkbox'
 import { ComboboxAnchor, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxRoot } from '@/Combobox'
@@ -12,6 +12,7 @@ import { HoverCardContent, HoverCardPortal, HoverCardRoot, HoverCardTrigger } fr
 import { MenubarContent, MenubarItem, MenubarMenu, MenubarPortal, MenubarRoot, MenubarTrigger } from '@/Menubar'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from '@/Popover'
 import { Presence } from '@/Presence'
+import { hasOnlyGatedContent } from '@/Teleport/portalGate'
 import { TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger } from '@/Tooltip'
 
 globalThis.ResizeObserver = class ResizeObserver {
@@ -352,5 +353,77 @@ describe('what the first open through a gated portal shows to the rest of the ap
       await expectControlsContent()
       wrapper.unmount()
     })
+  })
+})
+
+// What a VDOM app renders for closed popups, pinned so a change to the gate for
+// other kinds of slots cannot change it.
+describe('the closed output of a VDOM app', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  const cases: Record<string, string> = {
+    ...families,
+    'element in the portal': `<DialogRoot><DialogPortal><div data-testid="extra">x</div><DialogContent /></DialogPortal></DialogRoot>`,
+    'force-mounted content': `<PopoverRoot><PopoverPortal><PopoverContent force-mount data-testid="content">c</PopoverContent></PopoverPortal></PopoverRoot>`,
+    'force-mounted portal': `<PopoverRoot><PopoverPortal force-mount><PopoverContent force-mount data-testid="content">c</PopoverContent></PopoverPortal></PopoverRoot>`,
+    'Transition in the portal': `<DialogRoot><DialogPortal><Transition name="fade"><DialogContent data-testid="content" /></Transition></DialogPortal></DialogRoot>`,
+  }
+
+  it('is unchanged', async () => {
+    const out: Record<string, string> = {}
+    for (const [name, template] of Object.entries(cases)) {
+      const { wrapper } = mountTemplate(template)
+      await nextTick()
+      await nextTick()
+      // Generated ids vary with test order; dev-only source comments are not output.
+      out[name] = document.body.innerHTML.replace(/reka-[\w-]+/g, 'ID').replace(/<!--(?!v-if|teleport|-->)[\s\S]*?-->/g, '')
+      wrapper.unmount()
+      document.body.innerHTML = ''
+    }
+    expect(out).toMatchInlineSnapshot(`
+      {
+        "AlertDialog": "<div data-v-app=""><div><!--v-if--></div></div>",
+        "Combobox": "<div data-v-app=""><div><div dir="ltr"><div><input type="text" role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-disabled="false" value=""></div><!--v-if--><!--v-if--></div></div></div>",
+        "ContextMenu": "<div data-v-app=""><div><span>t</span><!--v-if--></div></div>",
+        "Dialog": "<div data-v-app=""><div><button type="button" aria-haspopup="dialog" aria-expanded="false">t</button><!--v-if--></div></div>",
+        "Drawer": "<div data-v-app=""><div><!--v-if--></div></div>",
+        "DropdownMenu": "<div data-v-app=""><div><button type="button" id="ID" aria-haspopup="menu" aria-expanded="false">t</button><!--v-if--></div></div>",
+        "HoverCard": "<div data-v-app=""><div><a data-grace-area-trigger="">t</a><!--v-if--></div></div>",
+        "Menubar": "<div data-v-app=""><div><div tabindex="0" data-orientation="horizontal" dir="ltr" style="outline: none;" role="menubar"><button data-ID="" tabindex="-1" data-orientation="horizontal" type="button" id="ID" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-value="ID">t</button><!--v-if--></div></div></div>",
+        "Popover": "<div data-v-app=""><div><button id="ID" aria-haspopup="dialog" aria-expanded="false" type="button">t</button><!--v-if--></div></div>",
+        "Tooltip": "<div data-v-app=""><div><button type="button" data-grace-area-trigger="">t</button><!--v-if--></div></div>",
+        "Transition in the portal": "<div data-v-app=""><div><!--teleport start--><!--teleport end--></div></div><transition-stub name="fade" appear="false" persisted="false" css="true"><!----></transition-stub>",
+        "element in the portal": "<div data-v-app=""><div><!--teleport start--><!--teleport end--></div></div><div data-testid="extra">x</div><!---->",
+        "force-mounted content": "<span data-ID="" tabindex="0" style="outline: none; opacity: 0; position: fixed; pointer-events: none;"></span><div data-v-app=""><div><!--teleport start--><!--teleport end--></div></div><div data-ID="" dir="ltr" style="position: fixed; left: 0px; top: 0px; transform: translate(0, -200%); min-width: max-content; z-index: auto;"><div data-dismissable-layer="" style="--ID: var(--ID); --ID: var(--ID); --ID: var(--ID); --ID: var(--ID); --ID: var(--ID); animation: none;" tabindex="-1" forcemount="true" data-testid="content" id="ID" data-state="closed" role="dialog" aria-labelledby="ID" data-side="bottom" data-align="center" dir="ltr">c</div></div><span data-ID="" tabindex="0" style="outline: none; opacity: 0; position: fixed; pointer-events: none;"></span>",
+        "force-mounted portal": "<span data-ID="" tabindex="0" style="outline: none; opacity: 0; position: fixed; pointer-events: none;"></span><div data-v-app=""><div><!--teleport start--><!--teleport end--></div></div><div data-ID="" dir="ltr" style="position: fixed; left: 0px; top: 0px; transform: translate(0, -200%); min-width: max-content; z-index: auto;"><div data-dismissable-layer="" style="--ID: var(--ID); --ID: var(--ID); --ID: var(--ID); --ID: var(--ID); --ID: var(--ID); animation: none;" tabindex="-1" forcemount="true" data-testid="content" id="ID" data-state="closed" role="dialog" aria-labelledby="ID" data-side="bottom" data-align="center" dir="ltr">c</div></div><span data-ID="" tabindex="0" style="outline: none; opacity: 0; position: fixed; pointer-events: none;"></span>",
+      }
+    `)
+  })
+})
+
+// A Vapor component's slot reaches a VDOM portal (through `vaporInteropPlugin`)
+// as one opaque `VaporSlot` vnode: what it holds is only known once it renders.
+describe('a portal slot passed by a Vapor component', () => {
+  const vaporSlot = () => [createVNode(Symbol.for('v-vps') as any)]
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('counts as gated content', () => {
+    expect(hasOnlyGatedContent(vaporSlot(), [PopoverContent])).toBe(true)
+    expect(hasOnlyGatedContent([...vaporSlot(), h('div')], [PopoverContent])).toBe(false)
+  })
+
+  it('renders no portal while the popup is closed', async () => {
+    const before = document.body.childNodes.length
+    const wrapper = mount(() => h(PopoverRoot, null, {
+      default: () => h(PopoverPortal, null, { default: vaporSlot }),
+    }), { attachTo: document.body })
+    await nextTick()
+    expect(document.body.childNodes.length).toBe(before + 1)
+    wrapper.unmount()
   })
 })
