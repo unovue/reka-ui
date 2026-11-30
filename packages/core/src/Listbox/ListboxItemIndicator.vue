@@ -12,6 +12,8 @@ export interface ListboxItemIndicatorProps extends PrimitiveProps {
 </script>
 
 <script setup lang="ts">
+// `Combobox/ComboboxItemIndicator.vue` copies this implementation. Keep the
+// two files in step.
 import { Presence } from '@/Presence'
 import { renderAs } from '@/Primitive/renderAs'
 import { useLingeringPresence } from '@/shared/useLingeringPresence'
