@@ -160,23 +160,40 @@ function contentIdAttr(itemContext: AccordionItemSurfaceContext, key: 'id' | 'ar
   return contentId === undefined ? {} : { [key]: contentId }
 }
 
+/**
+ * The state of an item's parts, read now (tracked by the caller).
+ *
+ * @internal
+ */
+export function readAccordionPartState(
+  rootContext: AccordionRootContext<AccordionRootProps>,
+  itemContext: Pick<AccordionItemSurfaceContext, 'open' | 'disabled'>,
+): AccordionPartState {
+  return {
+    state: disclosureState(itemContext.open.value),
+    disabled: itemContext.disabled.value,
+    orientation: rootContext.orientation ?? 'vertical',
+  }
+}
+
 // A getter, not a computed: `createPartSurface` only wraps it in a computed when
 // a consumer reads `surface.state` on its own.
 function getAccordionPartState(
   rootContext: AccordionRootContext<AccordionRootProps>,
   itemContext: Pick<AccordionItemSurfaceContext, 'open' | 'disabled' | 'state'>,
 ): ComputedRef<AccordionPartState> | (() => AccordionPartState) {
-  return itemContext.state ?? (() => ({
-    state: disclosureState(itemContext.open.value),
-    disabled: itemContext.disabled.value,
-    orientation: rootContext.orientation ?? 'vertical',
-  }))
+  return itemContext.state ?? (() => readAccordionPartState(rootContext, itemContext))
 }
 
-export function getAccordionTriggerSurface(
+/**
+ * The trigger's props (no `data-*`) as a plain getter: what its surface binds over its state.
+ *
+ * @internal
+ */
+export function getAccordionTriggerProps(
   rootContext: AccordionRootContext<AccordionRootProps>,
   itemContext: AccordionItemSurfaceContext,
-): PartSurface<AccordionPartState> {
+): () => Record<string, any> {
   function changeItem(event?: Event) {
     const triggerDisabled = rootContext.isSingle.value && itemContext.open.value && !rootContext.collapsible
     if (itemContext.disabled.value || triggerDisabled)
@@ -190,14 +207,21 @@ export function getAccordionTriggerSurface(
     disabled: itemContext.disabled,
     onOpenToggle: changeItem,
   })
+  return () => ({
+    ...disclosureTriggerProps(),
+    'id': toValue(itemContext.triggerId),
+    ...contentIdAttr(itemContext, 'aria-controls'),
+    'aria-disabled': itemContext.disabled.value || undefined,
+    'data-reka-collection-item': '',
+  })
+}
+
+export function getAccordionTriggerSurface(
+  rootContext: AccordionRootContext<AccordionRootProps>,
+  itemContext: AccordionItemSurfaceContext,
+): PartSurface<AccordionPartState> {
   return createPartSurface(
-    () => ({
-      ...disclosureTriggerProps(),
-      'id': toValue(itemContext.triggerId),
-      ...contentIdAttr(itemContext, 'aria-controls'),
-      'aria-disabled': itemContext.disabled.value || undefined,
-      'data-reka-collection-item': '',
-    }),
+    getAccordionTriggerProps(rootContext, itemContext),
     getAccordionPartState(rootContext, itemContext),
   )
 }
@@ -232,7 +256,8 @@ export function getAccordionItemState(
     })
   }
 
-  const unmountOnHide = computed(() => toValue(options.unmountOnHide) ?? rootContext.unmountOnHide.value)
+  // A getter ref: only the content reads it, in its render.
+  const unmountOnHide = getterRef(() => toValue(options.unmountOnHide) ?? rootContext.unmountOnHide.value)
   // Only DOM-safe props: standalone callers bind this onto a plain element.
   const item = createPartSurface(
     () => ({
@@ -298,7 +323,28 @@ export function getAccordionItemSurface(
  * @lifecycle pure
  */
 export function useAccordion(props: UseAccordionProps = {}): UseAccordionReturn {
-  const baseId = props.baseId ?? `reka-accordion-${++accordionCount}`
+  const state = createAccordionState(props)
+  const baseId = props.baseId ?? `reka-accordion-${accordionCount}`
+  return {
+    ...state,
+    getItemSurface: (value, options) => getAccordionItemSurface(state.context, value, {
+      baseId,
+      ...options,
+    }),
+  }
+}
+
+/**
+ * `useAccordion` without the standalone item surfaces, which `AccordionRoot` does not use (its items
+ * build their own): a bundle with the components leaves their code out.
+ *
+ * @internal
+ * @lifecycle pure
+ */
+export function createAccordionState(props: UseAccordionProps = {}): Omit<UseAccordionReturn, 'getItemSurface'> {
+  // Counted for every root without a `baseId`, as `useAccordion` counted `AccordionRoot`s too.
+  if (props.baseId == null)
+    accordionCount++
   const isSingle = computed(() => {
     const inferredValue = toValue(props.modelValue) ?? props.defaultValue
     return (toValue(props.type) ?? (Array.isArray(inferredValue) ? 'multiple' : 'single')) === 'single'
@@ -356,10 +402,6 @@ export function useAccordion(props: UseAccordionProps = {}): UseAccordionReturn 
     changeModelValue,
     lastChangeDetails,
     isControlled,
-    getItemSurface: (value, options) => getAccordionItemSurface(context, value, {
-      baseId,
-      ...options,
-    }),
     context,
   }
 }

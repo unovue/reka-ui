@@ -44,13 +44,22 @@ export interface UseCollapsibleReturn {
   context: CollapsibleRootContext
 }
 
+/**
+ * The state of a collapsible's parts, read now (tracked by the caller).
+ *
+ * @internal
+ */
+export function readCollapsiblePartState(context: Pick<CollapsibleRootContext, 'open' | 'disabled'>): CollapsiblePartState {
+  return {
+    state: disclosureState(context.open.value),
+    disabled: context.disabled?.value ?? false,
+  }
+}
+
 // A getter, not a computed: `createPartSurface` only wraps it in a computed when
 // a consumer reads `surface.state` on its own.
 function getCollapsiblePartState(context: Pick<CollapsibleRootContext, 'open' | 'disabled'>) {
-  return (): CollapsiblePartState => ({
-    state: disclosureState(context.open.value),
-    disabled: context.disabled?.value ?? false,
-  })
+  return (): CollapsiblePartState => readCollapsiblePartState(context)
 }
 
 /** `hidden` of closed content: `''`, or `'until-found'` when it stays mounted. */

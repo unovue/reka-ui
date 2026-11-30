@@ -1,6 +1,6 @@
 import type { Ref, ShallowRef } from 'vue'
 import { isClient } from '@vueuse/shared'
-import { getCurrentScope, nextTick, onScopeDispose, shallowRef, watch } from 'vue'
+import { getCurrentScope, nextTick, onScopeDispose, shallowRef } from 'vue'
 
 /**
  * Where a presence-managed element is in its enter/exit lifecycle (#2827):
@@ -306,53 +306,69 @@ const NO_ATTRS: Readonly<Record<string, string>> = {}
 /**
  * What the `Presence` component does for its child, for a part that renders the
  * presence-managed element itself and keeps it mounted (`Presence` with
- * `force-mount`): the same state, the same watcher and the same lifecycle
- * attributes, without a component instance in between. Call it after the part's
- * own `present` watchers, as their component would have run them before the
- * `Presence` child's.
+ * `force-mount`): the same state, the same transitions and the same lifecycle
+ * attributes, without a component instance in between, and without a watcher of
+ * its own. The part's own watcher calls `update` with what `Presence` watched, the
+ * `present` state and `node()`, after the part's own `present` handling, as their
+ * component would have run them before the `Presence` child's.
+ *
+ * A class: one object per part, its methods on the prototype.
  *
  * @internal
  * @lifecycle setup
  */
-export function usePresenceState(
-  present: () => boolean,
-  element: Readonly<Ref<HTMLElement | null | undefined>>,
-  options: Omit<UsePresenceOptions, 'appear'> = {},
-): {
-  /** The `present` slot prop of `Presence`: the element is shown, or still exiting. */
-  isPresent: () => boolean
-  /** `data-starting-style` / `data-ending-style`, as `Presence` adds them to its child. */
-  statusAttrs: () => Readonly<Record<string, string>>
-} {
-  // As in `Presence`: a popper positioning wrapper is not the animated node, its first child is.
-  const observed = (): HTMLElement | undefined => {
-    const el = element.value
+export class ManagedPresence {
+  private readonly state: ShallowRef<PresenceState>
+  private controller: PresenceController | undefined = undefined
+  private readonly scope = getCurrentScope()
+
+  constructor(
+    present: boolean,
+    private readonly element: Readonly<Ref<HTMLElement | null | undefined>>,
+    private readonly options: Omit<UsePresenceOptions, 'appear'> = {},
+  ) {
+    this.state = shallowRef(present ? 'mounted' : 'unmounted')
+  }
+
+  /** The node `Presence` observes: a popper positioning wrapper is not the animated node, its first child is. */
+  node(): HTMLElement | undefined {
+    const el = this.element.value
     if (!el)
       return undefined
     return (el.hasAttribute('data-reka-popper-content-wrapper') ? el.firstElementChild : el) as HTMLElement | undefined
   }
-  const node = { get value() { return observed() } } as Readonly<Ref<HTMLElement | undefined>>
-  const state = shallowRef<PresenceState>(present() ? 'mounted' : 'unmounted')
-  let controller: PresenceController | undefined
-  const scope = getCurrentScope()
-  watch([present, observed], ([isPresent, el], [prevPresent, prevEl]) => {
+
+  /** `node()` as a readonly ref, for the controller. */
+  get value(): HTMLElement | undefined {
+    return this.node()
+  }
+
+  /** The current state (tracked). */
+  current(): PresenceState {
+    return this.state.value
+  }
+
+  /** The `present` slot prop of `Presence`: the element is shown, or still exiting. */
+  isPresent(): boolean {
+    return this.state.value !== 'unmounted'
+  }
+
+  /** `data-starting-style` / `data-ending-style`, as `Presence` adds them to its child. */
+  statusAttrs(): Readonly<Record<string, string>> {
+    const status = this.controller?.transitionStatus.value
+    return status === 'starting' ? STARTING_ATTRS : status === 'ending' ? ENDING_ATTRS : NO_ATTRS
+  }
+
+  /** What the `Presence` watcher on `[present, node]` did (the previous values are `undefined` on the first call). */
+  update(isPresent: boolean, el: HTMLElement | undefined, prevPresent: boolean | undefined, prevEl: HTMLElement | undefined) {
     if (isPresent !== prevPresent) {
-      if (!controller && isPresent) {
-        controller = new PresenceController(state, node, options)
-        const created = controller
-        scope?.run(() => onScopeDispose(() => created.cancelPending()))
+      if (!this.controller && isPresent) {
+        const created = this.controller = new PresenceController(this.state, this as unknown as Readonly<Ref<HTMLElement | undefined>>, this.options)
+        this.scope?.run(() => onScopeDispose(() => created.cancelPending()))
       }
-      controller?.onPresentChange(isPresent, prevPresent)
+      this.controller?.onPresentChange(isPresent, prevPresent)
     }
     if (el !== prevEl)
-      controller?.onNodeChange(el)
-  }, { immediate: true })
-
-  return {
-    isPresent: () => state.value !== 'unmounted',
-    statusAttrs: () => {
-      const status = controller?.transitionStatus.value
-      return status === 'starting' ? STARTING_ATTRS : status === 'ending' ? ENDING_ATTRS : NO_ATTRS
-    },
+      this.controller?.onNodeChange(el)
   }
 }

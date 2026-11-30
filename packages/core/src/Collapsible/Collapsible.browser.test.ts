@@ -123,6 +123,30 @@ describe('given a Collapsible with a height transition', () => {
     await vi.waitFor(() => expect(onOpenComplete).toHaveBeenLastCalledWith(false), { timeout: 2000 })
     expect(byTestId('content')!.hidden).toBe(true)
   })
+  it('a keyframe exit is not measured again when it starts', async () => {
+    addStyles(`
+      .kf { overflow: hidden; }
+      .kf[data-state=closed] { animation: collapsible-up 400ms linear; }
+      @keyframes collapsible-up { from { height: var(--reka-collapsible-content-height) } to { height: 0 } }
+      .inner { height: 100px; }
+    `)
+    const open = ref(true)
+    const onOpenComplete = vi.fn()
+    mount(defineComponent({
+      setup: () => () => h(CollapsibleRoot, { 'open': open.value, 'onUpdate:openComplete': onOpenComplete }, () =>
+        h(CollapsibleContent, { 'data-testid': 'content', 'class': 'kf' }, () => h('div', { class: 'inner' }, 'Content'))),
+    }), { attachTo: document.body })
+    await nextFrame()
+    await nextFrame()
+
+    const content = byTestId('content')!
+    const measure = vi.spyOn(content, 'getBoundingClientRect')
+    open.value = false
+    await vi.waitFor(() => expect(onOpenComplete).toHaveBeenLastCalledWith(false), { timeout: 2000 })
+    // Once when it closes and once when the exit ends, not again when the exit starts.
+    expect(measure).toHaveBeenCalledTimes(2)
+    expect(content.hidden).toBe(true)
+  })
 })
 
 describe('given an Accordion with height transitions', () => {
