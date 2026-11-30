@@ -394,7 +394,8 @@ watch(arrow, (element, _, onCleanup) => {
     return
   const observer = new ResizeObserver(([entry]) => {
     const box = entry?.borderBoxSize?.[0]
-    if (box && box.inlineSize === positionedArrowSize.width && box.blockSize === positionedArrowSize.height)
+    // `offsetWidth`/`offsetHeight` are rounded, the observed box is not
+    if (box && Math.round(box.inlineSize) === positionedArrowSize.width && Math.round(box.blockSize) === positionedArrowSize.height)
       return
     update()
   })

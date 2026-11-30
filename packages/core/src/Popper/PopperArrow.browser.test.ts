@@ -105,7 +105,10 @@ describe('given PopperContent with a PopperArrow', () => {
     expect(contentTop()).toBeCloseTo(128, 0)
   })
 
-  it('should position the content as many times on open with an arrow as without one', async () => {
+  it.each([
+    ['a whole-pixel arrow', 5],
+    ['a fractional arrow', 7.5],
+  ])('should position the content as many times on open with %s as without one', async (_, height) => {
     // Each position pass reads the anchor's box once. An arrow must not add a pass.
     async function countPasses(withArrow: boolean) {
       let reads = 0
@@ -115,7 +118,7 @@ describe('given PopperContent with a PopperArrow', () => {
           reads++
         return original.call(this)
       })
-      wrapper = mountPopper(ref(withArrow))
+      wrapper = mountPopper(ref(withArrow), ref(height))
       await settle()
       spy.mockRestore()
       wrapper.unmount()
