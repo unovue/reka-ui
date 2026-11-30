@@ -97,7 +97,6 @@ describe('given an unmounted DismissableLayer with disableOutsidePointerEvents (
 
   it('should let the layer element be garbage collected', async () => {
     const layer = await mountAndUnmount()
-    await mountAndUnmount()
     await sleep(1)
     gc()
 
