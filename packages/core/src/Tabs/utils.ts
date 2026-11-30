@@ -1,6 +1,6 @@
-import type { MaybeRefOrGetter, Ref } from 'vue'
+import type { Ref } from 'vue'
 import type { StringOrNumber } from '@/shared/types'
-import { getCurrentInstance, onBeforeUpdate, onMounted, onScopeDispose, shallowRef, toValue, watch } from 'vue'
+import { getCurrentInstance, onBeforeUpdate, onMounted, onScopeDispose, shallowRef, watch } from 'vue'
 import { rendersForeignId } from '@/shared/usePartId'
 
 /**
@@ -37,7 +37,7 @@ export function makeContentId(baseId: string, value: StringOrNumber) {
  *
  * @lifecycle setup
  */
-export function useHydratedId(element: Readonly<Ref<HTMLElement | null>>, generated: () => string | undefined): Readonly<Ref<string | undefined>> | undefined {
+export function useHydratedId(element: Readonly<Ref<HTMLElement | null>>, attrs: { readonly value: { id?: string } }): Readonly<Ref<string | undefined>> | undefined {
   // Only a part that may render an id other than its own does: a hydrating one (the server's),
   // or an `asChild` one (its child's). See `rendersForeignId`.
   if (!getCurrentInstance() || !rendersForeignId())
@@ -45,36 +45,39 @@ export function useHydratedId(element: Readonly<Ref<HTMLElement | null>>, genera
   const id = shallowRef<string>()
   onMounted(() => {
     const rendered = element.value?.id
-    if (rendered && rendered !== generated())
+    if (rendered && rendered !== attrs.value.id)
       id.value = rendered
   })
   return id
 }
 
 /**
- * Keeps a part's `id` prop in the Root's by-value id map (`customTriggerIds` /
- * `customContentIds`), so the paired part's `aria-labelledby` / `aria-controls`
- * follows it (the consumer's id wins). Follows `value` and `id`
- * changes and drops the entry on unmount.
- *
- * Pass `propsOnly` when `value` and `id` read nothing but the part's own props:
- * a new prop value always re-renders the part, so the entry is then checked
- * before each update instead of by a watcher of its own.
- *
- * @lifecycle setup
+ * The entry one part keeps in a by-value id map, on one object with its methods
+ * on the prototype rather than in closures.
  */
-export function useTabsPartId(
-  ids: Ref<Map<StringOrNumber, string>>,
-  value: MaybeRefOrGetter<StringOrNumber>,
-  id: MaybeRefOrGetter<string | undefined>,
-  propsOnly = false,
-) {
+class TabsPartId {
   // The entry this part wrote. It is only removed while the map still holds it:
   // when two parts swap `value`s in one update, the other part may already have
   // written its id under this part's previous value.
-  let registered: { key: StringOrNumber, id: string } | undefined
+  registered: { key: StringOrNumber, id: string } | undefined = undefined
 
-  function release() {
+  constructor(
+    readonly ids: Ref<Map<StringOrNumber, string>>,
+    readonly props: { readonly value: StringOrNumber, readonly id?: string },
+    readonly hydratedId: Readonly<Ref<string | undefined>> | undefined,
+  ) {}
+
+  /** The part's `id` prop, else the id its element kept from the server render. */
+  id(): string | undefined {
+    return this.props.id || this.hydratedId?.value
+  }
+
+  check() {
+    this.sync(this.props.value, this.id())
+  }
+
+  release() {
+    const { registered, ids } = this
     if (!registered || ids.value.get(registered.key) !== registered.id)
       return
     const map = new Map(ids.value)
@@ -82,26 +85,48 @@ export function useTabsPartId(
     ids.value = map
   }
 
-  function sync(key: StringOrNumber, next: string | undefined) {
+  sync(key: StringOrNumber, next: string | undefined) {
+    const { registered, ids } = this
     // `registered &&`, not `registered?.key`: an undefined `value` would match the missing entry.
     if (registered && registered.key === key && registered.id === next)
       return
-    release()
-    registered = undefined
+    this.release()
+    this.registered = undefined
     if (!next)
       return
     if (ids.value.get(key) !== next)
       ids.value = new Map(ids.value).set(key, next)
-    registered = { key, id: next }
+    this.registered = { key, id: next }
   }
+}
 
+/**
+ * Keeps a part's `id` prop in the Root's by-value id map (`customTriggerIds` /
+ * `customContentIds`), so the paired part's `aria-labelledby` / `aria-controls`
+ * follows it (the consumer's id wins), else the id its element kept from the
+ * server render (`hydratedId`, see `useHydratedId`). Follows `value` and `id`
+ * changes and drops the entry on unmount.
+ *
+ * Without a `hydratedId`, `value` and `id` are the part's own props: a new prop
+ * value always re-renders the part, so the entry is then checked before each
+ * update instead of by a watcher of its own.
+ *
+ * @lifecycle setup
+ */
+export function useTabsPartId(
+  ids: Ref<Map<StringOrNumber, string>>,
+  props: { readonly value: StringOrNumber, readonly id?: string },
+  hydratedId: Readonly<Ref<string | undefined>> | undefined,
+) {
+  const part = new TabsPartId(ids, props, hydratedId)
+  const propsOnly = !hydratedId
   if (propsOnly && getCurrentInstance()) {
-    const check = () => sync(toValue(value), toValue(id))
+    const check = () => part.check()
     check()
     onBeforeUpdate(check)
   }
   else {
-    watch([() => toValue(value), () => toValue(id)], ([key, next]) => sync(key, next), { immediate: true })
+    watch([() => props.value, () => part.id()], ([key, next]) => part.sync(key, next), { immediate: true })
   }
-  onScopeDispose(release)
+  onScopeDispose(() => part.release())
 }
