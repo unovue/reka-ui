@@ -123,7 +123,8 @@ let registered: { value: T, key: unknown, text: string, disabled: boolean } | un
 function syncLabel() {
   // A reused item (index-keyed `v-for`) that now holds another value must not
   // keep the old value's text: forget it, so the item renders once and re-measures.
-  if (registered && !compare(props.value, registered.value, rootContext.by)) {
+  // Only a new value: one whose key never equals itself (`NaN`) is not new.
+  if (registered && !Object.is(props.value, registered.value) && !compare(props.value, registered.value, rootContext.by)) {
     const wasFilteredOut = isFilteredOut.value
     label.value = undefined
     // It rendered nothing with the new value: forgetting the label un-hides it,
@@ -163,7 +164,7 @@ function watchContent() {
 // the item, and `onUpdated` handles it (calling `syncLabel` twice in one flush
 // would measure before the item rendered).
 function syncInPlace() {
-  if (registered && props.value === registered.value)
+  if (registered && Object.is(props.value, registered.value))
     syncLabel()
 }
 

@@ -266,6 +266,30 @@ describe('label registry with stable slots', () => {
     expect(ctx().labels.get(second)).toBe('Banana')
   })
 
+  it('by id: a filtered-out value whose key never equals itself (`NaN`) stays hidden', async () => {
+    const state = reactive({ search: '' })
+    const ctx = setup(() => ({ by: 'id' }), { id: Number.NaN }, () => state.search, { id: 2 })
+    await settle()
+    state.search = 'ban'
+    await settle()
+    expect(wrapper!.text()).not.toContain('Apple')
+    await settle()
+    expect(wrapper!.text()).not.toContain('Apple')
+    expect(ctx().labels.get({ id: Number.NaN })).toBe('Apple')
+  })
+
+  it('re-registers a filtered-out `NaN` value when the root `disabled` toggles', async () => {
+    const state = reactive({ disabled: false, search: '' })
+    const ctx = setup(() => ({ disabled: state.disabled }), Number.NaN, () => state.search)
+    await settle()
+    state.search = 'ban'
+    await settle()
+    expect(wrapper!.text()).not.toContain('Apple')
+    state.disabled = true
+    await settle()
+    expect(ctx().labels.entry(Number.NaN)).toMatchObject({ label: 'Apple', disabled: true })
+  })
+
   it('by id: re-registers when an object-valued key is replaced in place', async () => {
     const first = reactive({ id: { n: 1 } as { n: number } })
     const second = reactive({ id: { n: 2 } as { n: number } })
