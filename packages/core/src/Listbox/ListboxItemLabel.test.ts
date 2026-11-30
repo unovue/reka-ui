@@ -3,10 +3,11 @@
 // key `by`). The item skips unchanged re-registrations, so the skip has to
 // compare (and track) the key, or `labels.get(value)` would miss.
 import type { VueWrapper } from '@vue/test-utils'
+import type { VNode } from 'vue'
 import type { AcceptableValue } from '@/shared/types'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import { defineComponent, h, nextTick, reactive } from 'vue'
+import { createTextVNode, defineComponent, h, nextTick, reactive } from 'vue'
 import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot } from '.'
 import { injectListboxRootContext } from './ListboxRoot.vue'
 
@@ -175,5 +176,80 @@ describe('label registry follows each label input', () => {
     await settle()
     expect(ctx().labels.get({ id: 2 })).toBe('Two')
     expect(ctx().labels.get({ id: 1 })).toBe('One')
+  })
+
+  it('by id: does not give a reused, filtered-out item\'s old text to its new value', async () => {
+    const state = reactive({ first: { value: { id: 1 } as AcceptableValue, text: 'One' }, search: '' })
+    const ctx = setup(() => ({ by: 'id' }), () => [state.first, { value: { id: 9 }, text: 'Nine' }], () => state.search)
+    await settle()
+    expect(ctx().labels.get({ id: 1 })).toBe('One')
+    state.search = 'nine'
+    await settle()
+    expect(wrapper!.text()).not.toContain('One')
+    state.first = { value: { id: 2 }, text: 'Two' }
+    await settle()
+    expect(ctx().labels.get({ id: 2 })).toBe('Two')
+    expect(ctx().labels.get({ id: 1 })).toBe('One')
+  })
+})
+
+// With compiled (stable) slots a parent re-render does not force the items to
+// update, so only what an item itself reads re-renders it. These inputs must
+// still reach the registry.
+describe('label registry with stable slots', () => {
+  let wrapper: VueWrapper | undefined
+  afterEach(() => wrapper?.unmount())
+
+  function setup(rootProps: () => Record<string, unknown>, value: AcceptableValue, search: () => string) {
+    let ctx: ReturnType<typeof injectListboxRootContext> | undefined
+    const Probe = defineComponent({
+      setup() {
+        ctx = injectListboxRootContext()
+        return () => null
+      },
+    })
+    // `_: 1` marks a slot object as compiled and stable.
+    const stable = (fn: () => VNode[]) => ({ default: fn, _: 1 }) as unknown as Record<string, () => VNode[]>
+    const Items = defineComponent({
+      setup: () => () => h(ListboxContent, null, stable(() => [
+        h(ListboxItem, { value }, stable(() => [createTextVNode('Apple')])),
+        h(ListboxItem, { value: 'b' }, stable(() => [createTextVNode('Banana')])),
+      ])),
+    })
+    wrapper = mount(defineComponent({
+      setup: () => () => h(ListboxRoot, { filter: (text: string, term: string) => text.toLowerCase().includes(term), ...rootProps() }, stable(() => [
+        h(Probe),
+        h(ListboxFilter, { 'aria-label': 'Search', 'modelValue': search() }),
+        h(Items),
+      ])),
+    }), { attachTo: document.body })
+    return () => ctx!
+  }
+
+  async function settle() {
+    for (let i = 0; i < 4; i++)
+      await nextTick()
+  }
+
+  it('re-registers a filtered-out item when the root `disabled` toggles', async () => {
+    const state = reactive({ disabled: false, search: '' })
+    const ctx = setup(() => ({ disabled: state.disabled }), 'a', () => state.search)
+    await settle()
+    state.search = 'ban'
+    await settle()
+    expect(wrapper!.text()).not.toContain('Apple')
+    state.disabled = true
+    await settle()
+    expect(ctx().labels.entry('a')).toMatchObject({ label: 'Apple', disabled: true })
+  })
+
+  it('no `by`: re-registers an object value whose fields change in place', async () => {
+    const value = reactive({ id: 1 })
+    const ctx = setup(() => ({ modelValue: undefined }), value, () => '')
+    await settle()
+    expect(ctx().labels.get({ id: 1 })).toBe('Apple')
+    value.id = 2 // same reference, same text, new serialized key
+    await settle()
+    expect(ctx().labels.get({ id: 2 })).toBe('Apple')
   })
 })

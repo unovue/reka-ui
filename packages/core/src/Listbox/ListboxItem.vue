@@ -28,9 +28,10 @@ export const [injectListboxItemContext, provideListboxItemContext]
 </script>
 
 <script setup lang="ts"  generic="T extends AcceptableValue = AcceptableValue">
-import { computed, getCurrentInstance, onMounted, onUnmounted, onUpdated, ref, watch } from 'vue'
+import { computed, getCurrentInstance, getCurrentScope, onMounted, onUnmounted, onUpdated, ref, watch } from 'vue'
 import { useCollectionItem } from '@/Collection'
 import { renderAs } from '@/Primitive/renderAs'
+import { serializeValue } from '@/shared/compare'
 import { getterRef, ownElementProps } from '@/shared/partSurface'
 import { useAgentItem } from '@/shared/useAgentRegistration'
 import { injectListboxGroupContext } from './ListboxGroup.vue'
@@ -94,9 +95,9 @@ const isSelected = getterRef(surface.isSelected)
 // from the item's own lifecycle: `onMounted`, then `onUpdated`, since every
 // input `syncLabel` reads re-renders the item when it changes (its props, the
 // slot text, the root `disabled` the surface reads, `isFilteredOut` that the
-// template reads). The one exception is the registry key of an object value
-// mutated in place under a string `by`, which gets its own narrow watcher. A
-// new input to `syncLabel` must likewise re-render the item or get its own
+// template reads). The exceptions are an object value mutated in place: under
+// a string `by` its key, and with no `by` its whole content, which the item's
+// render may not read. Each gets its own narrow watcher. A new input to `syncLabel` must likewise re-render the item or get its own
 // watcher. The registry ignores a rewrite that changes nothing. Text that
 // changes without re-rendering this item (a child component updating on its
 // own) is what `textValue` is for.
@@ -139,6 +140,28 @@ function syncLabel() {
     return
   registered = { value, key, text, disabled: isDisabled }
   rootContext.labels.register(value, text, isDisabled)
+  if (rootContext.by === undefined && !watchingContent && value !== null && typeof value === 'object')
+    watchContent()
+}
+// With no `by`, the registry keys an object value by its serialized content,
+// so a field changed in place changes its key without re-rendering this item.
+// The watcher is created the first time an object value registers, so an item
+// holding a primitive never pays for it.
+const scope = getCurrentScope()
+let watchingContent = false
+function watchContent() {
+  watchingContent = true
+  scope?.run(() => watch(() => {
+    const value = props.value
+    return value !== null && typeof value === 'object' ? serializeValue(value) : value
+  }, syncInPlace, { flush: 'post' }))
+}
+// The key watchers are for a value changed in place. A new value re-renders
+// the item, and `onUpdated` handles it (calling `syncLabel` twice in one flush
+// would measure before the item rendered).
+function syncInPlace() {
+  if (registered && props.value === registered.value)
+    syncLabel()
 }
 
 // Filtering: the item stays mounted (so it keeps its registrations) but
@@ -158,7 +181,7 @@ onUpdated(syncLabel)
 // An object mutated in place under `by: 'id'` changes its registry key without
 // re-rendering this item.
 if (typeof rootContext.by === 'string')
-  watch(() => registryKey(props.value), syncLabel, { flush: 'post' })
+  watch(() => registryKey(props.value), syncInPlace, { flush: 'post' })
 
 provideListboxItemContext({
   isSelected,
