@@ -28,10 +28,10 @@ export const [injectListboxItemContext, provideListboxItemContext]
 </script>
 
 <script setup lang="ts"  generic="T extends AcceptableValue = AcceptableValue">
-import { computed, mergeProps, onUnmounted, onUpdated, ref, watch, watchPostEffect } from 'vue'
+import { computed, getCurrentInstance, onUnmounted, onUpdated, ref, watch, watchPostEffect } from 'vue'
 import { useCollectionItem } from '@/Collection'
 import { renderAs } from '@/Primitive/renderAs'
-import { getterRef } from '@/shared/partSurface'
+import { getterRef, ownElementProps } from '@/shared/partSurface'
 import { useAgentItem } from '@/shared/useAgentRegistration'
 import { injectListboxGroupContext } from './ListboxGroup.vue'
 import { injectListboxRootContext } from './ListboxRoot.vue'
@@ -44,13 +44,15 @@ const props = withDefaults(defineProps<ListboxItemProps<T>>(), {
   as: 'div',
 })
 const emits = defineEmits<ListboxItemEmits<T>>()
-
 defineSlots<{
   default?: (props: {
     /** Whether the item is currently selected */
     selected: boolean
   }) => any
 }>()
+
+// The raw attrs (see `ownElementProps`).
+const attrs = getCurrentInstance()!.attrs
 
 const id = useId(undefined, 'reka-listbox-item')
 const { forwardRef, currentElement, expose } = useForwardElement()
@@ -151,9 +153,9 @@ useAgentItem(rootContext, props, currentElement)
 // and before every other binding, so a consumer `id` (e.g. ComboboxItem's)
 // overrides the generated one, the surface's role/aria/data-* override
 // same-named `$attrs`, and a consumer listener runs before the surface's
-// handler. `mergeProps($attrs, surface.attrs.value)` in the template keeps
-// exactly that precedence and listener chaining (never an object spread, which
-// would clobber the handlers).
+// handler. `mergeProps($attrs, surface.attrs.value)` keeps exactly that
+// precedence and listener chaining (never an object spread, which would
+// clobber the handlers); `ownElementProps` skips it when there are no `$attrs`.
 </script>
 
 <template>
@@ -161,7 +163,7 @@ useAgentItem(rootContext, props, currentElement)
     <component
       :is="renderAs(as, asChild)"
       :id="id"
-      v-bind="mergeProps($attrs, surface.attrs.value)"
+      v-bind="ownElementProps(attrs, surface.attrs.value)"
       :ref="forwardRef"
       data-reka-collection-item=""
     >

@@ -214,8 +214,6 @@ export function mountInternalBackdrop(layer: HTMLElement, cutout?: Element | nul
     userSelect: 'none',
     webkitUserSelect: 'none',
   })
-  const stopTrackingCutout = cutouts.length ? trackCutouts(backdrop, cutouts, view) : undefined
-
   // In `<body>` the anchor is reached through a hole in the backdrop instead.
   const restoreAnchor = inBody ? undefined : liftStaticAnchor(anchor, view)
   const restoreLayerAnchor = below ? liftStaticAnchor(placement.anchor, view) : undefined
@@ -224,6 +222,12 @@ export function mountInternalBackdrop(layer: HTMLElement, cutout?: Element | nul
   else
     parent.insertBefore(backdrop, anchor)
   backdrops.set(layer, backdrop)
+  // The holes are measured once the backdrop is in place, in the same task: the
+  // fixed backdrop moves nothing, so the boxes are the same, and the layout that
+  // measuring forces already includes it. Measured before the insertion, the
+  // insertion would leave the next read (the popup's positioning) to lay out
+  // the page a second time.
+  const stopTrackingCutout = cutouts.length ? trackCutouts(backdrop, cutouts, view) : undefined
 
   return () => {
     stopTrackingCutout?.()
