@@ -15,7 +15,6 @@ export interface RadioGroupIndicatorProps extends PrimitiveProps {
 import { mergeProps } from 'vue'
 import { Presence } from '@/Presence'
 import { renderAs } from '@/Primitive/renderAs'
-import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useLingeringPresence } from '@/shared/useLingeringPresence'
 import { injectRadioGroupItemContext } from './RadioGroupItem.vue'
 import { getRadioGroupIndicatorSurface } from './useRadioGroup'
@@ -33,9 +32,6 @@ const indicator = getRadioGroupIndicatorSurface(itemContext)
 // Mounts no `Presence` while not shown; see `useLingeringPresence`.
 const shown = () => props.forceMount || itemContext.checked.value
 const lingering = useLingeringPresence(shown)
-
-// Fallthrough attrs, read in render only: an attrs change re-renders the part.
-const attrs = useUntrackedAttrs()
 </script>
 
 <template>
@@ -49,7 +45,7 @@ const attrs = useUntrackedAttrs()
     <component
       :is="renderAs(as, asChild)"
       :ref="forwardRef"
-      v-bind="mergeProps(indicator.attrs.value, attrs)"
+      v-bind="mergeProps(indicator.attrs.value, $attrs)"
     >
       <slot />
     </component>
