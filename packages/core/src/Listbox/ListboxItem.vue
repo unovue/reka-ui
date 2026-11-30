@@ -55,6 +55,11 @@ defineSlots<{
 const attrs = getCurrentInstance()!.attrs
 
 const id = useId(undefined, 'reka-listbox-item')
+// The DOM id: a consumer's (ComboboxItem passes its own), else the generated one.
+// `null` removes it, as a merged `id: null` did.
+function elementId() {
+  return Object.hasOwn(attrs, 'id') ? attrs.id as string | null | undefined : id
+}
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
 // Registered with the collection from setup; no wrapper component.
@@ -156,14 +161,16 @@ useAgentItem(rootContext, props, currentElement)
 // handler. `mergeProps($attrs, surface.attrs.value)` keeps exactly that
 // precedence and listener chaining (never an object spread, which would
 // clobber the handlers); `ownElementProps` skips it when there are no `$attrs`.
+// The `id` attribute is bound through `elementId()`, so an item whose only
+// attribute is its `id` (every ComboboxItem) skips the merge too.
 </script>
 
 <template>
   <template v-if="!isFilteredOut">
     <component
       :is="renderAs(as, asChild)"
-      :id="id"
-      v-bind="ownElementProps(attrs, surface.attrs.value)"
+      :id="elementId()"
+      v-bind="ownElementProps(attrs, surface.attrs.value, false, 'id')"
       :ref="forwardRef"
       data-reka-collection-item=""
     >
