@@ -100,17 +100,21 @@ useContentMounted(rootContext, descriptionElement)
 // `textContent` is not reactive, so a computed went stale when the text changed
 // while open, and it only filled in once the element ref was set, which rendered
 // the label again on every open. The label sits inside the content element, so
-// its own text is left out of what is read, or each write would repeat it. Only
-// text and element children count: a comment's `textContent` is its data, and
-// comments mark `v-if` and slot positions, which `element.textContent` skips.
-function textWithout(element: HTMLElement, exclude: HTMLElement) {
-  if (exclude.parentNode !== element)
-    return (element.textContent ?? '').replace(exclude.textContent ?? '', '')
+// its own text is left out of what is read, or each write would repeat it. The
+// walk skips the label node itself, wherever it sits; with `asChild` it is a
+// sibling of the content element and nothing is skipped. Only text and element
+// nodes count: a comment's `textContent` is its data, and comments mark `v-if`
+// and slot positions, which `element.textContent` skips.
+function textWithout(node: Node, exclude: Node): string {
+  if (node === exclude)
+    return ''
+  if (node.nodeType === Node.TEXT_NODE)
+    return node.textContent ?? ''
+  if (node.nodeType !== Node.ELEMENT_NODE)
+    return ''
   let text = ''
-  for (const node of element.childNodes) {
-    if (node !== exclude && (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.ELEMENT_NODE))
-      text += node.textContent ?? ''
-  }
+  for (const child of node.childNodes)
+    text += textWithout(child, exclude)
   return text
 }
 

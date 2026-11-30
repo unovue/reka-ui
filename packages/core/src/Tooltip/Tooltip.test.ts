@@ -847,6 +847,24 @@ describe('given an open Tooltip whose text changes', () => {
     expect(label().textContent).toBe('Copied!')
   })
 
+  it('should keep the text when an element is added to asChild content', async () => {
+    const icon = ref(false)
+    wrapper = mount(() => h(TooltipProvider, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, () => 'trigger'),
+      h(TooltipPortal, () => h(TooltipContent, { asChild: true }, () => h('div', [
+        'Copy',
+        icon.value ? h('svg', { 'aria-hidden': 'true' }) : null,
+      ]))),
+    ])), { attachTo: document.body })
+    await open()
+    expect(label().textContent).toBe('Copy')
+
+    icon.value = true
+    await nextTick()
+    await nextTick()
+    expect(label().textContent).toBe('Copy')
+  })
+
   it('should keep the ariaLabel prop over the text', async () => {
     const { text } = mountTooltip({ ariaLabel: 'Custom' })
     await open()
