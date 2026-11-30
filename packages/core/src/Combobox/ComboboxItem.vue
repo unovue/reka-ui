@@ -46,6 +46,9 @@ const rootContext = injectComboboxRootContext()
 const { forwardRef, expose } = useForwardElement()
 defineExpose(expose)
 
+// The template binds each prop by name, not `v-bind="props"`: an object
+// there is merged key by key on every render, a cost per item of a long list.
+
 // Matching (the shared Listbox `filter` over `textValue` or the rendered
 // text), the label registry and the select protocol live in `ListboxItem`. A
 // single combobox replaces its value and closes; a multiple one lets the
@@ -69,11 +72,13 @@ function onSelect(event: SelectEvent<T>) {
 
 <template>
   <ListboxItem
-    v-bind="props"
     :id="id"
     :ref="forwardRef"
     v-slot="slotProps"
-    :value="value ?? null"
+    :as="as"
+    :as-child="asChild"
+    :text-value="textValue"
+    :value="(value ?? null) as T"
     :disabled="rootContext.disabled.value || disabled"
     @select="onSelect"
   >

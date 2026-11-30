@@ -1402,23 +1402,27 @@ export function useSelectItem<T extends AcceptableValue = AcceptableValue>(optio
   }
 
   const item = createPartSurface<SelectItemState>(
-    () => ({
-      'role': 'option',
-      // Read through the context, which follows a consumer `id` on `SelectItemText`.
-      'aria-labelledby': itemContext.textId,
-      'aria-selected': isSelected.value,
-      'aria-disabled': disabled.value || undefined,
-      'tabindex': disabled.value ? undefined : -1,
-      'onFocus': onFocus,
-      'onBlur': onBlur,
-      'onClick': onClick,
-      'onPointerup': onPointerup,
-      'onPointerdown': onPointerdown,
-      'onPointermove': onPointermove,
-      'onPointerleave': onPointerleave,
-      'onKeydown': onKeydown,
-      'onKeyup': onKeyup,
-    }),
+    () => {
+      // Read once: each read goes through the item's props.
+      const isDisabled = disabled.value
+      return {
+        'role': 'option',
+        // Read through the context, which follows a consumer `id` on `SelectItemText`.
+        'aria-labelledby': itemContext.textId,
+        'aria-selected': isSelected.value,
+        'aria-disabled': isDisabled || undefined,
+        'tabindex': isDisabled ? undefined : -1,
+        'onFocus': onFocus,
+        'onBlur': onBlur,
+        'onClick': onClick,
+        'onPointerup': onPointerup,
+        'onPointerdown': onPointerdown,
+        'onPointermove': onPointermove,
+        'onPointerleave': onPointerleave,
+        'onKeydown': onKeydown,
+        'onKeyup': onKeyup,
+      }
+    },
     () => ({ state: selectionState(isSelected.value), disabled: disabled.value, highlighted: isFocused.value }),
   )
 

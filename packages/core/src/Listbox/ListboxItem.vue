@@ -28,10 +28,10 @@ export const [injectListboxItemContext, provideListboxItemContext]
 </script>
 
 <script setup lang="ts"  generic="T extends AcceptableValue = AcceptableValue">
-import { computed, mergeProps, onUnmounted, onUpdated, ref, watch, watchPostEffect } from 'vue'
+import { computed, onUnmounted, onUpdated, ref, useAttrs, watch, watchPostEffect } from 'vue'
 import { useCollectionItem } from '@/Collection'
 import { renderAs } from '@/Primitive/renderAs'
-import { getterRef } from '@/shared/partSurface'
+import { getterRef, ownElementProps } from '@/shared/partSurface'
 import { useAgentItem } from '@/shared/useAgentRegistration'
 import { injectListboxGroupContext } from './ListboxGroup.vue'
 import { injectListboxRootContext } from './ListboxRoot.vue'
@@ -44,13 +44,14 @@ const props = withDefaults(defineProps<ListboxItemProps<T>>(), {
   as: 'div',
 })
 const emits = defineEmits<ListboxItemEmits<T>>()
-
 defineSlots<{
   default?: (props: {
     /** Whether the item is currently selected */
     selected: boolean
   }) => any
 }>()
+
+const attrs = useAttrs()
 
 const id = useId(undefined, 'reka-listbox-item')
 const { forwardRef, currentElement, expose } = useForwardElement()
@@ -151,19 +152,23 @@ useAgentItem(rootContext, props, currentElement)
 // and before every other binding, so a consumer `id` (e.g. ComboboxItem's)
 // overrides the generated one, the surface's role/aria/data-* override
 // same-named `$attrs`, and a consumer listener runs before the surface's
-// handler. `mergeProps($attrs, surface.attrs.value)` in the template keeps
-// exactly that precedence and listener chaining (never an object spread, which
-// would clobber the handlers).
+// handler. `getItemProps` keeps exactly that precedence and listener chaining
+// (`mergeProps({ id }, $attrs, surface.attrs.value)`, never an object spread,
+// which would clobber the handlers), in one object, and with no merge at all
+// when there are no `$attrs` (see `ownElementProps`).
+function getItemProps() {
+  const itemProps = ownElementProps({ id }, attrs, surface.attrs.value)
+  itemProps.ref = forwardRef
+  itemProps['data-reka-collection-item'] = ''
+  return itemProps
+}
 </script>
 
 <template>
   <template v-if="!isFilteredOut">
     <component
       :is="renderAs(as, asChild)"
-      :id="id"
-      v-bind="mergeProps($attrs, surface.attrs.value)"
-      :ref="forwardRef"
-      data-reka-collection-item=""
+      v-bind="getItemProps()"
     >
       <slot :selected="isSelected" />
     </component>
