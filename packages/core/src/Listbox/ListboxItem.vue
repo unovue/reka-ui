@@ -95,12 +95,14 @@ const isSelected = getterRef(surface.isSelected)
 // from the item's own lifecycle: `onMounted`, then `onUpdated`, since every
 // input `syncLabel` reads re-renders the item when it changes (its props, the
 // slot text, the root `disabled` the surface reads, `isFilteredOut` that the
-// template reads). The exceptions are an object value mutated in place: under
-// a string `by` its key, and with no `by` its whole content, which the item's
-// render may not read. Each gets its own narrow watcher. A new input to `syncLabel` must likewise re-render the item or get its own
-// watcher. The registry ignores a rewrite that changes nothing. Text that
-// changes without re-rendering this item (a child component updating on its
-// own) is what `textValue` is for.
+// template reads). The exceptions get their own narrow watcher: the root
+// `disabled` (a filtered-out item renders nothing, so it reads none of it) and
+// an object value mutated in place (under a string `by` its key, with no `by`
+// its whole content), which the item's render may not read. A new input to
+// `syncLabel` must likewise re-render the item or get its own watcher. The
+// registry ignores a rewrite that changes nothing. Text that changes without
+// re-rendering this item (a child component updating on its own) is what
+// `textValue` is for.
 //
 // A filtered-out item (#2824 item 7) renders nothing, so it has no text to
 // read: it keeps the label it last rendered with.
@@ -182,6 +184,9 @@ onUpdated(syncLabel)
 // re-rendering this item.
 if (typeof rootContext.by === 'string')
   watch(() => registryKey(props.value), syncInPlace, { flush: 'post' })
+// A filtered-out item renders nothing, so nothing in its render reads the
+// root `disabled`: watch it so the registry's flag follows.
+watch(() => rootContext.disabled.value, syncInPlace, { flush: 'post' })
 
 provideListboxItemContext({
   isSelected,
