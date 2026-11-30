@@ -7,6 +7,15 @@ import { FAMILIES } from '../src/families.js'
  */
 export const UPDATE_GATE = { ratio: 2, floorMs: 5 }
 
+/**
+ * DOM nodes, component instances and event listeners per instance are whole numbers and
+ * the same on every run of one build, so they are gated exactly: one more of any of them
+ * per instance fails. The 0.5 slack only absorbs rounding from nodes shared by every
+ * instance (a teleport target, a shared listener).
+ */
+export const COUNT_GATE = 0.5
+const COUNTS = { nodes: 'nodesPerInst', components: 'componentsPerInst', listeners: 'listenersPerInst' }
+
 const KEYS = ['heapPerInstKB', 'mountSyncUs', 'mountUs', 'updSyncMs', 'updMs', 'nodesPerInst', 'componentsPerInst', 'listenersPerInst', 'n']
 
 function median(a) {
@@ -59,6 +68,7 @@ export function summarize(raw) {
  * the floor keeps tiny families (a few KB/inst) from failing on a single extra object.
  * It must also be clear of the noise: every head sample above every base sample. A few
  * families with live timers (Toast) vary by ~1% between runs, more on a loaded machine.
+ * DOM nodes, components and listeners per instance are gated exactly (`COUNT_GATE`).
  * Mount times are reported, never gated: shared CI runners are too noisy. Update time
  * is gated only when it clears the noise by far (`UPDATE_GATE`): head/base over the ratio,
  * head − base over the floor, and every head sample above every base sample.
@@ -80,6 +90,13 @@ export function compare(summary, { base = 'base', head = 'head', threshold, floo
     row.mountSyncRatio = ratio('mountSyncUs')
     row.mountRatio = ratio('mountUs')
     row.updRatio = ratio('updMs')
+    row.countDelta = Object.fromEntries(Object.entries(COUNTS).map(([name, k]) => {
+      const bv = b?.ok ? b.med[k] : null
+      const hv = h?.ok ? h.med[k] : null
+      return [name, bv != null && hv != null ? hv - bv : null]
+    }))
+    // Reference rows measure wrapper layers, not a family's own parts: never count-gated.
+    const grew = row.ref ? [] : Object.entries(row.countDelta).filter(([, d]) => d > COUNT_GATE)
     // Any failed head sample (a thrown error or a timed-out end state) makes the family an error.
     if (!h?.ok || h.failed)
       row.verdict = h?.missing ? 'missing' : 'error'
@@ -87,13 +104,15 @@ export function compare(summary, { base = 'base', head = 'head', threshold, floo
       row.verdict = 'new'
     else if (row.heapRatio > 1 + threshold && row.heapDeltaKB > floor && h.heapMin > b.heapMax)
       row.verdict = 'regressed'
+    else if (grew.length)
+      row.verdict = 'more per instance'
     else if (row.updRatio > UPDATE_GATE.ratio && h.med.updMs - b.med.updMs > UPDATE_GATE.floorMs && h.updMin > b.updMax)
       row.verdict = 'slower update'
     else if (row.heapRatio < 1 - threshold && -row.heapDeltaKB > floor && h.heapMax < b.heapMin)
       row.verdict = 'improved'
     else
       row.verdict = 'same'
-    row.fail = row.verdict === 'regressed' || row.verdict === 'slower update' || (row.verdict === 'error' && !!b?.ok && !b.failed)
+    row.fail = row.verdict === 'regressed' || row.verdict === 'more per instance' || row.verdict === 'slower update' || (row.verdict === 'error' && !!b?.ok && !b.failed)
     rows.push(row)
   }
   return rows
@@ -101,7 +120,7 @@ export function compare(summary, { base = 'base', head = 'head', threshold, floo
 
 const f = (x, d = 1) => (x == null ? '–' : x.toFixed(d))
 const r2 = x => (x == null ? '–' : x.toFixed(2))
-const VERDICT = { 'regressed': '**regressed**', 'slower update': '**slower update**', 'improved': 'improved', 'same': '', 'new': 'new (not in base)', 'missing': '**missing export**', 'error': '**error**' }
+const VERDICT = { 'regressed': '**regressed**', 'more per instance': '**more per instance**', 'slower update': '**slower update**', 'improved': 'improved', 'same': '', 'new': 'new (not in base)', 'missing': '**missing export**', 'error': '**error**' }
 
 export function compareTable(rows, { base = 'base', head = 'head' } = {}) {
   const lines = [
@@ -113,6 +132,12 @@ export function compareTable(rows, { base = 'base', head = 'head' } = {}) {
     const b = r.base?.med ?? {}
     const h = r.head?.med ?? {}
     const notes = [VERDICT[r.verdict]]
+    if (!r.ref) {
+      for (const [name, d] of Object.entries(r.countDelta ?? {})) {
+        if (d > COUNT_GATE)
+          notes.push(`${name} +${d.toFixed(1)}/inst`)
+      }
+    }
     for (const [lab, o] of [[base, r.base], [head, r.head]]) {
       if (o?.errors?.length)
         notes.push(`${lab}: ${o.errors[0].slice(0, 80).replaceAll('|', '\\|')}`)
