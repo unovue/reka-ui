@@ -70,6 +70,41 @@ describe('given PopperContent with a PopperArrow', () => {
     expect(contentTop() - before).toBeCloseTo(3, 0)
   })
 
+  it('should follow a new sideOffset while open', async () => {
+    const sideOffset = ref(0)
+    wrapper = mount(defineComponent({
+      setup: () => () => h(PopperRoot, null, () => [
+        h(PopperAnchor, { style: ANCHOR_STYLE }, () => 'Anchor'),
+        h(PopperContent, { 'data-testid': 'content', 'side': 'bottom', 'sideOffset': sideOffset.value, 'style': 'width: 100px; height: 40px' }, () => [
+          'Content',
+          h(PopperArrow, { width: 10, height: 5 }),
+        ]),
+      ]),
+    }), { attachTo: document.body })
+    await settle()
+    const before = contentTop()
+
+    sideOffset.value = 7
+    await settle()
+    expect(contentTop() - before).toBeCloseTo(7, 0)
+  })
+
+  it('should offset by the arrow height that follows the anchor size variables', async () => {
+    // The arrow is 8 px tall only once positioning has written `--reka-popper-anchor-width` (80 px).
+    wrapper = mount(defineComponent({
+      setup: () => () => h(PopperRoot, null, () => [
+        h(PopperAnchor, { style: ANCHOR_STYLE }, () => 'Anchor'),
+        h(PopperContent, { 'data-testid': 'content', 'side': 'bottom', 'sideOffset': 0, 'style': 'width: 100px; height: 40px' }, () => [
+          'Content',
+          h(PopperArrow, { width: 10, style: 'height: calc(var(--reka-popper-anchor-width, 0px) / 10)' }),
+        ]),
+      ]),
+    }), { attachTo: document.body })
+    await settle()
+    // anchor bottom is 120 px
+    expect(contentTop()).toBeCloseTo(128, 0)
+  })
+
   it('should position the content as many times on open with an arrow as without one', async () => {
     // Each position pass reads the anchor's box once. An arrow must not add a pass.
     async function countPasses(withArrow: boolean) {

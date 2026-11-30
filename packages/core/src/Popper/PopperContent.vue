@@ -298,10 +298,12 @@ const flipOptions = computed(() => {
 })
 
 const computedMiddleware = computed(() => {
+  // Read here, so that a new offset makes a new pipeline and the content is positioned again
+  const { sideOffset, alignOffset } = props
   return [
     offset(() => ({
-      mainAxis: props.sideOffset + arrowSize().height,
-      alignmentAxis: props.alignOffset,
+      mainAxis: sideOffset + arrowSize().height,
+      alignmentAxis: alignOffset,
     })),
     props.prioritizePosition
     && props.avoidCollisions
@@ -347,8 +349,10 @@ const computedMiddleware = computed(() => {
     }),
     arrow.value
     && floatingUIarrow({ element: arrow.value, padding: props.arrowPadding }),
+    // The size the offset of this pass used, so the origin matches it and the arrow's
+    // ResizeObserver compares later sizes with it
     transformOrigin({
-      arrowSize,
+      arrowSize: () => positionedArrowSize,
       dir: dir.value,
     }),
     props.hideWhenDetached
