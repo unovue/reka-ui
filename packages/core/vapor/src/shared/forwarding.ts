@@ -17,9 +17,14 @@ export function useForwardScopeId(): Record<string, string> {
 export function useForwardProps<T extends Record<string, any>>(props: MaybeRefOrGetter<T>) {
   const vm = getGenericInstance()
   const options = instancePropOptions(vm)
-  const defaults = Object.keys(options).filter(k => options[k]?.default !== undefined)
+  const declared = Object.keys(options)
+  const defaults = declared.filter(k => options[k]?.default !== undefined)
   const refProps = toRef(props)
   return computed(() => {
+    // `rawKeys()` reads a plain snapshot, so a key absent at one run would go untracked and its
+    // return unnoticed (a chained forward drops `undefined`). Vapor tracks props per key: read each.
+    for (const k of declared)
+      refProps.value[k]
     const assigned = passedPropKeys(vm)
     const keys = new Set([...defaults, ...assigned.map(k => camelize(k))])
     const out: Record<string, any> = {}
