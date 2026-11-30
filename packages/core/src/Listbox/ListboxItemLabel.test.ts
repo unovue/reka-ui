@@ -2,10 +2,12 @@
 // registry key changes (its serialized form without `by`, `value[by]` with a
 // key `by`). The item skips unchanged re-registrations, so the skip has to
 // compare (and track) the key, or `labels.get(value)` would miss.
+import type { VueWrapper } from '@vue/test-utils'
+import type { AcceptableValue } from '@/shared/types'
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick, reactive } from 'vue'
-import { ListboxContent, ListboxItem, ListboxRoot } from '.'
+import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot } from '.'
 import { injectListboxRootContext } from './ListboxRoot.vue'
 
 describe('label registry after an in-place value mutation', () => {
@@ -65,5 +67,113 @@ describe('label registry after an in-place value mutation', () => {
     await nextTick()
     await nextTick()
     expect(ctx!.labels.get(items[0])).toBe('Apple')
+  })
+})
+
+// Every input the item's label sync reads, changed one at a time. The registry
+// must follow each change, the same as it did when a post effect tracked them.
+describe('label registry follows each label input', () => {
+  type Item = { value: AcceptableValue, text: string, textValue?: string, disabled?: boolean }
+  let wrapper: VueWrapper | undefined
+  afterEach(() => wrapper?.unmount())
+
+  function setup(rootProps: () => Record<string, unknown>, items: () => Item[], search?: () => string) {
+    let ctx: ReturnType<typeof injectListboxRootContext> | undefined
+    const Probe = defineComponent({
+      setup() {
+        ctx = injectListboxRootContext()
+        return () => null
+      },
+    })
+    wrapper = mount(defineComponent({
+      setup: () => () => h(ListboxRoot, { filter: (text: string, term: string) => text.toLowerCase().includes(term.toLowerCase()), ...rootProps() }, {
+        default: () => [
+          h(Probe),
+          h(ListboxFilter, { 'aria-label': 'Search', 'modelValue': search?.() ?? '' }),
+          h(ListboxContent, null, {
+            default: () => items().map((item, index) => h(ListboxItem, { key: index, value: item.value, textValue: item.textValue, disabled: item.disabled }, { default: () => item.text })),
+          }),
+        ],
+      }),
+    }), { attachTo: document.body })
+    return () => ctx!
+  }
+
+  async function settle() {
+    await nextTick()
+    await nextTick()
+    await nextTick()
+  }
+
+  it('re-registers when `textValue` changes', async () => {
+    const state = reactive({ textValue: 'A' })
+    const ctx = setup(() => ({}), () => [{ value: 'a', text: 'shown', textValue: state.textValue }])
+    await settle()
+    expect(ctx().labels.get('a')).toBe('A')
+    state.textValue = 'Alpha'
+    await settle()
+    expect(ctx().labels.get('a')).toBe('Alpha')
+  })
+
+  it('re-registers when the slot text changes', async () => {
+    const state = reactive({ text: 'Apple' })
+    const ctx = setup(() => ({}), () => [{ value: 'a', text: state.text }])
+    await settle()
+    expect(ctx().labels.get('a')).toBe('Apple')
+    state.text = 'Apricot'
+    await settle()
+    expect(ctx().labels.get('a')).toBe('Apricot')
+  })
+
+  it('re-registers when the item `disabled` toggles', async () => {
+    const state = reactive({ disabled: false })
+    const ctx = setup(() => ({}), () => [{ value: 'a', text: 'Apple', disabled: state.disabled }])
+    await settle()
+    expect(ctx().labels.entry('a')?.disabled).toBe(false)
+    state.disabled = true
+    await settle()
+    expect(ctx().labels.entry('a')?.disabled).toBe(true)
+    state.disabled = false
+    await settle()
+    expect(ctx().labels.entry('a')?.disabled).toBe(false)
+  })
+
+  it('re-registers when the root `disabled` toggles', async () => {
+    const state = reactive({ disabled: false })
+    const ctx = setup(() => ({ disabled: state.disabled }), () => [{ value: 'a', text: 'Apple' }])
+    await settle()
+    expect(ctx().labels.entry('a')?.disabled).toBe(false)
+    state.disabled = true
+    await settle()
+    expect(ctx().labels.entry('a')?.disabled).toBe(true)
+    state.disabled = false
+    await settle()
+    expect(ctx().labels.entry('a')?.disabled).toBe(false)
+  })
+
+  it('re-registers a filtered-out item when the root `disabled` toggles', async () => {
+    const state = reactive({ disabled: false, search: '' })
+    const ctx = setup(() => ({ disabled: state.disabled }), () => [{ value: 'a', text: 'Apple' }, { value: 'b', text: 'Banana' }], () => state.search)
+    await settle()
+    state.search = 'ban'
+    await settle()
+    expect(wrapper!.text()).not.toContain('Apple')
+    state.disabled = true
+    await settle()
+    expect(ctx().labels.entry('a')).toMatchObject({ label: 'Apple', disabled: true })
+  })
+
+  it('does not give a reused, filtered-out item\'s old text to its new value', async () => {
+    const state = reactive({ first: { value: { id: 1 } as AcceptableValue, text: 'One' }, search: '' })
+    const ctx = setup(() => ({}), () => [state.first, { value: { id: 9 }, text: 'Nine' }], () => state.search)
+    await settle()
+    expect(ctx().labels.get({ id: 1 })).toBe('One')
+    state.search = 'nine'
+    await settle()
+    expect(wrapper!.text()).not.toContain('One')
+    state.first = { value: { id: 2 }, text: 'Two' } // index 0 now holds another value, still filtered out
+    await settle()
+    expect(ctx().labels.get({ id: 2 })).toBe('Two')
+    expect(ctx().labels.get({ id: 1 })).toBe('One')
   })
 })
