@@ -45,6 +45,28 @@ export function omitEntryFocusListener(attrs: Record<string, unknown>) {
   return rest
 }
 
+// How each rendered menu content takes focus (see `focusMenuContent`).
+const contentFocus = new WeakMap<HTMLElement, (options?: FocusOptions) => void>()
+
+/** Registers how the menu content `element` takes focus. */
+export function setMenuContentFocus(element: HTMLElement, focus: (options?: FocusOptions) => void) {
+  contentFocus.set(element, focus)
+}
+
+/**
+ * Focuses a menu content as focusing its element would, without the focus on
+ * the element itself when its `entryFocus` moves focus on to an item.
+ */
+export function focusMenuContent(element: HTMLElement | undefined, options?: FocusOptions) {
+  if (!element)
+    return
+  const focus = contentFocus.get(element)
+  if (focus)
+    focus(options)
+  else
+    element.focus(options)
+}
+
 export function focusFirst(candidates: HTMLElement[]) {
   const PREVIOUSLY_FOCUSED_ELEMENT = getActiveElement()
   for (const candidate of candidates) {

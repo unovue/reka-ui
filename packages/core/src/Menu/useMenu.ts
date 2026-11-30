@@ -9,7 +9,7 @@ import { createPartSurface, disclosureState, getActiveElement, getterRef, useArr
 import { createKeyedSelector, useSelectorKey } from '@/shared/createKeyedSelector'
 import { resolveDirection } from '@/shared/useDirection'
 import { useIsUsingKeyboard } from '@/shared/useIsUsingKeyboard'
-import { contentHidden, createMenuContext, FIRST_LAST_KEYS, focusFirst, isMouseEvent, isPointerInGraceArea, ITEM_SELECT, LAST_KEYS, SELECTION_KEYS } from './utils'
+import { contentHidden, createMenuContext, FIRST_LAST_KEYS, focusFirst, isMouseEvent, isPointerInGraceArea, ITEM_SELECT, LAST_KEYS, SELECTION_KEYS, setMenuContentFocus } from './utils'
 
 // =============================================================================
 // Headless composables for the Menu (overlay) family — issue #2723.
@@ -393,6 +393,12 @@ export interface UseMenuContentOptions {
    * @defaultValue `true`
    */
   present?: MaybeRefOrGetter<boolean | undefined>
+  /**
+   * Focuses the content as its own focus would: `entryFocus`, then the first
+   * item, or the content itself when no item takes focus (the roving focus
+   * group's `focusEntry`). Without it the content element is focused.
+   */
+  focusEntry?: (options?: FocusOptions) => void
 }
 
 export type MenuContentState = { state: DisclosureState }
@@ -514,9 +520,13 @@ export function useMenuContent(options: UseMenuContentOptions): UseMenuContentRe
     options.onOpenAutoFocus?.(event)
     if (event.defaultPrevented)
       return
-    // focus the content area only; onEntryFocus controls focusing the first item
+    // The content's entry decides: `entryFocus` focuses the first item (keyboard
+    // opens), else the content itself takes focus.
     event.preventDefault()
-    contentElement.value?.focus({ preventScroll: true })
+    if (options.focusEntry)
+      options.focusEntry({ preventScroll: true })
+    else
+      contentElement.value?.focus({ preventScroll: true })
   }
 
   function handleKeyDown(event: KeyboardEvent) {
@@ -615,6 +625,8 @@ export function useMenuContent(options: UseMenuContentOptions): UseMenuContentRe
   })
 
   watch(contentElement, (el) => {
+    if (el && options.focusEntry)
+      setMenuContentFocus(el, options.focusEntry)
     menuContext.onContentChange(el)
   })
 

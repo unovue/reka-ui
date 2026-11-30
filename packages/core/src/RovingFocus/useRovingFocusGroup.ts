@@ -8,6 +8,7 @@ import { getCollectionMeta, useCollection, useCollectionSlot } from '@/Collectio
 import { callListeners } from '@/shared/callListeners'
 import { createRekaContext } from '@/shared/createContext'
 import { createKeyedSelector } from '@/shared/createKeyedSelector'
+import { getActiveElement } from '@/shared/getActiveElement'
 import { isDisabledItem } from '@/shared/isDisabledItem'
 import { getterRef } from '@/shared/partSurface'
 import { useDirection } from '@/shared/useDirection'
@@ -244,6 +245,34 @@ export function useRovingFocusGroup(options: UseRovingFocusGroupOptions) {
     nextTick(() => focusFirst(candidateNodes))
   }
 
+  // Set while `focusEntry` focuses the group itself, whose entry already ran.
+  let isEnteredFocus = false
+
+  /**
+   * Dispatches `entryFocus` on the group's element and, unless it is
+   * prevented, focuses the entry item: the active, highlighted or current tab
+   * stop item, else the first. Returns whether an item took focus.
+   */
+  function enter(group: EventTarget) {
+    const entryFocusEvent = new CustomEvent(ENTRY_FOCUS, EVENT_OPTIONS)
+    group.dispatchEvent(entryFocusEvent)
+    options.onEntryFocus?.(entryFocusEvent)
+
+    if (entryFocusEvent.defaultPrevented)
+      return false
+    const items = getItems().map(i => i.ref).filter(i => !isDisabledItem(i))
+    const activeItem = items.find(item => item.getAttribute('data-active') === '')
+    const highlightedItem = items.find(item => item.getAttribute('data-highlighted') === '')
+    const currentItem = items.find(
+      item => item.id === currentTabStopId.value,
+    )
+    const candidateItems = [activeItem, highlightedItem, currentItem, ...items].filter(
+      Boolean,
+    ) as typeof items
+    focusFirst(candidateItems, !!options.preventScrollOnEntryFocus?.())
+    return items.includes(getActiveElement() as HTMLElement)
+  }
+
   function onFocus(event: FocusEvent) {
     // We normally wouldn't need this check, because we already check
     // that the focus is on the current target and not bubbling to it.
@@ -256,25 +285,35 @@ export function useRovingFocusGroup(options: UseRovingFocusGroupOptions) {
       && event.target === event.currentTarget
       && isKeyboardFocus
       && !isTabbingBackOut.value
+      && !isEnteredFocus
     ) {
-      const entryFocusEvent = new CustomEvent(ENTRY_FOCUS, EVENT_OPTIONS)
-      event.currentTarget.dispatchEvent(entryFocusEvent)
-      options.onEntryFocus?.(entryFocusEvent)
-
-      if (!entryFocusEvent.defaultPrevented) {
-        const items = getItems().map(i => i.ref).filter(i => !isDisabledItem(i))
-        const activeItem = items.find(item => item.getAttribute('data-active') === '')
-        const highlightedItem = items.find(item => item.getAttribute('data-highlighted') === '')
-        const currentItem = items.find(
-          item => item.id === currentTabStopId.value,
-        )
-        const candidateItems = [activeItem, highlightedItem, currentItem, ...items].filter(
-          Boolean,
-        ) as typeof items
-        focusFirst(candidateItems, !!options.preventScrollOnEntryFocus?.())
-      }
+      enter(event.currentTarget)
     }
     isClickFocus = false
+  }
+
+  /**
+   * What focusing the group's element does, without focusing it on the way to
+   * an item: runs the entry (`entryFocus`, then the entry item), and focuses
+   * the element itself only when no item took focus.
+   */
+  function focusEntry(focusOptions?: FocusOptions) {
+    const group = options.element.value as HTMLElement | null | undefined
+    if (!group)
+      return
+    // A focus that skips the entry (a click, tabbing back out) stays a plain focus.
+    if (isClickFocus || isTabbingBackOut.value)
+      return group.focus(focusOptions)
+    if (enter(group))
+      return
+    // The entry already ran: the group's own focus must not run it again.
+    isEnteredFocus = true
+    try {
+      group.focus(focusOptions)
+    }
+    finally {
+      isEnteredFocus = false
+    }
   }
 
   function onMousedown() {
@@ -330,6 +369,7 @@ export function useRovingFocusGroup(options: UseRovingFocusGroupOptions) {
   return {
     getItems,
     dir,
+    focusEntry,
     /**
      * The consumer's attrs without those that configure the group (see
      * `consumerAttrs`): `RovingFocusGroup` took them as props, so they never
