@@ -124,6 +124,7 @@ if (!lean) {
       currentElement.value,
       props.value,
       props.disabled,
+      isSelected.value,
     )
   })
 }
