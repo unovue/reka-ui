@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, onMounted, ref } from 'vue'
+import { defineComponent, h, nextTick, onMounted, ref, watch } from 'vue'
 import { Presence } from '.'
 
 const CONTENT = 'Content'
@@ -388,5 +388,66 @@ describe('given a Presence that stays mounted after closing', () => {
     expect(wrapper.get('span').text()).toBe(CONTENT)
     expect((presence.value as any).element).toBe(wrapper.get('span').element)
     wrapper.unmount()
+  })
+})
+
+describe('given a Presence that opens', () => {
+  function mountCounting(forceMount: boolean) {
+    const open = ref(false)
+    const presents: boolean[] = []
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(Presence, { present: open.value, forceMount }, {
+        default: ({ present }: { present: boolean }) => {
+          presents.push(present)
+          return h('div', { 'data-present': String(present) }, CONTENT)
+        },
+      }),
+    }))
+    return { open, presents, wrapper }
+  }
+
+  it('is present on the render that mounts the child', async () => {
+    const { open, presents, wrapper } = mountCounting(false)
+    open.value = true
+    await nextTick()
+    expect(wrapper.find('div').attributes('data-present')).toBe('true')
+    await flushPromises()
+    // One render for the open, already present: no second render a tick later.
+    expect(presents).toEqual([true])
+  })
+
+  it('updates the present slot prop of a force-mounted child in one render', async () => {
+    const { open, presents, wrapper } = mountCounting(true)
+    open.value = true
+    await nextTick()
+    expect(wrapper.find('div').attributes('data-present')).toBe('true')
+    await flushPromises()
+    expect(presents).toEqual([false, true])
+  })
+
+  it('renders nothing when closed again in the same tick', async () => {
+    const { open, presents, wrapper } = mountCounting(false)
+    open.value = true
+    open.value = false
+    await flushPromises()
+    expect(wrapper.html()).not.toContain(CONTENT)
+    expect(presents).toEqual([])
+  })
+
+  it('renders nothing when closed again before its first render', async () => {
+    const { open, presents, wrapper } = mountCounting(false)
+    const toggled = ref(false)
+    // A pre-flush watcher closes it again in the flush the open queued.
+    const stop = watch(open, (value) => {
+      if (value && !toggled.value) {
+        toggled.value = true
+        open.value = false
+      }
+    }, { flush: 'pre' })
+    open.value = true
+    await flushPromises()
+    stop()
+    expect(wrapper.html()).not.toContain(CONTENT)
+    expect(presents).toEqual([])
   })
 })
