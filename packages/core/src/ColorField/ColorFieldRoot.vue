@@ -162,7 +162,7 @@ const bindFormReset = formResetBinder(onFormReset)
     <slot />
 
     <VisuallyHiddenInput
-      v-if="isFormControl && (field ? field.name(name) : name)"
+      v-if="(field ? field.name(name) : name) && isFormControl"
       type="text"
       :value="colorToString(color, 'hex')"
       :name="(field ? field.name(name) : name)!"

@@ -253,7 +253,7 @@ closedItems.liveItems = () => {
 // to the browser's autofill, which can arrive at any time. `items` has them
 // from the start, so its render waits for idle time; otherwise the closed
 // content renders its lean items from the mount, while the name and form last.
-closedItems.needsForm = () => isFormControl.value && !!resolvedName()
+closedItems.needsForm = () => !!resolvedName() && isFormControl.value
 onMounted(() => {
   // Past the mount (and the hydration), a selected value without a label
   // renders the closed items now, so the trigger shows it before the first paint.
@@ -352,7 +352,7 @@ provideFormResetOwner((event: Event) => { resetControllableState(isControlled, e
     />
 
     <BubbleSelect
-      v-if="isFormControl && resolvedName()"
+      v-if="resolvedName() && isFormControl"
       aria-hidden="true"
       tabindex="-1"
       :multiple="multiple"

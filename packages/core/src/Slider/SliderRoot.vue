@@ -253,7 +253,7 @@ const bindFormReset = formResetBinder(onFormReset)
     <slot :model-value="modelValue ?? null" />
 
     <VisuallyHiddenInput
-      v-if="isFormControl && resolvedName()"
+      v-if="resolvedName() && isFormControl"
       type="number"
       :value="modelValue"
       :name="resolvedName()!"

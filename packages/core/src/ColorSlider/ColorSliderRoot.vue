@@ -147,7 +147,7 @@ if (field) {
     <slot />
 
     <VisuallyHiddenInput
-      v-if="isFormControl && resolvedName()"
+      v-if="resolvedName() && isFormControl"
       type="text"
       :value="colorToString(color, 'hex')"
       :name="resolvedName()!"
