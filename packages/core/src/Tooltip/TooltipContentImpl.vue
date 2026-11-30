@@ -45,7 +45,7 @@ export interface TooltipContentImplProps
 <script setup lang="ts">
 import type { DismissableLayerDismissDetails, FocusOutsideEvent, PointerDownOutsideEvent } from '@/DismissableLayer'
 import { unrefElement, useEventListener } from '@vueuse/core'
-import { computed, getCurrentInstance, mergeProps, onMounted, shallowRef } from 'vue'
+import { computed, getCurrentInstance, mergeProps, onBeforeUnmount, onMounted, onUpdated, shallowRef, watch } from 'vue'
 import { DISMISSABLE_LAYER_WRAPPER, dismissableLayerOptions, useDismissableLayer } from '@/DismissableLayer/useDismissableLayer'
 import { PopperContent } from '@/Popper'
 import { splitWrapperAttrs } from '@/shared/splitWrapperAttrs'
@@ -79,7 +79,6 @@ const providerContext = injectTooltipProviderContext()
 
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
-const ariaLabel = computed(() => props.ariaLabel || currentElement.value?.textContent)
 
 // data-state / data-delayed on the content and id / role="tooltip" on the
 // hidden label come from the shared surface builders (single source with
@@ -95,6 +94,63 @@ const description = shallowRef<InstanceType<typeof VisuallyHidden>>()
 const descriptionElement = computed(() => unrefElement(description.value) as HTMLElement | undefined)
 useContentElement(rootContext, descriptionElement)
 useContentMounted(rootContext, descriptionElement)
+
+// The hidden label repeats the content's text for screen readers. It is written
+// to the DOM after each flush rather than rendered from a computed:
+// `textContent` is not reactive, so a computed went stale when the text changed
+// while open, and it only filled in once the element ref was set, which rendered
+// the label again on every open. The label sits inside the content element, so
+// its own text is left out of what is read, or each write would repeat it. The
+// walk skips the label node itself, wherever it sits; with `asChild` it is a
+// sibling of the content element and nothing is skipped. Only text and element
+// nodes count: a comment's `textContent` is its data, and comments mark `v-if`
+// and slot positions, which `element.textContent` skips.
+function textWithout(node: Node, exclude: Node): string {
+  if (node === exclude)
+    return ''
+  if (node.nodeType === Node.TEXT_NODE)
+    return node.textContent ?? ''
+  if (node.nodeType !== Node.ELEMENT_NODE)
+    return ''
+  let text = ''
+  for (const child of node.childNodes)
+    text += textWithout(child, exclude)
+  return text
+}
+
+// An `ariaLabel` prop is rendered by the template, so it is in the server
+// markup and the label needs nothing from the DOM. Without it the label is a
+// separate childless element, filled in here: Vue never patches its children,
+// and a label with no slot is not updated each time the content renders.
+function syncLabel() {
+  const labelElement = descriptionElement.value
+  const contentElement = currentElement.value
+  if (props.ariaLabel || !labelElement || !contentElement)
+    return
+  const text = textWithout(contentElement, labelElement)
+  if (labelElement.textContent !== text)
+    labelElement.textContent = text
+}
+
+// Text changes inside the slot do not update this component, so the label also
+// follows the content's DOM while it is mounted. With `asChild` the consumer can
+// replace the content element, so the observer moves to each new element.
+let observer: MutationObserver | undefined
+watch(currentElement, (contentElement) => {
+  observer?.disconnect()
+  syncLabel()
+  if (!contentElement || typeof MutationObserver === 'undefined')
+    return
+  observer ??= new MutationObserver((records) => {
+    const labelElement = descriptionElement.value
+    if (records.some(record => !labelElement?.contains(record.target)))
+      syncLabel()
+  })
+  observer.observe(contentElement, { characterData: true, childList: true, subtree: true })
+}, { flush: 'post' })
+onMounted(syncLabel)
+onUpdated(syncLabel)
+onBeforeUnmount(() => observer?.disconnect())
 
 const popperContentProps = computed(() => {
   const { ariaLabel: _, ...restProps } = props
@@ -159,10 +215,16 @@ const layer = useDismissableLayer(dismissableLayerOptions(currentElement, () => 
   >
     <slot />
     <VisuallyHidden
+      v-if="ariaLabel"
       ref="description"
       v-bind="label.attrs.value"
     >
       {{ ariaLabel }}
     </VisuallyHidden>
+    <VisuallyHidden
+      v-else
+      ref="description"
+      v-bind="label.attrs.value"
+    />
   </PopperContent>
 </template>
