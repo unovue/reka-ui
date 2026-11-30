@@ -45,7 +45,7 @@ export interface TooltipContentImplProps
 <script setup lang="ts">
 import type { DismissableLayerDismissDetails, FocusOutsideEvent, PointerDownOutsideEvent } from '@/DismissableLayer'
 import { unrefElement, useEventListener } from '@vueuse/core'
-import { computed, getCurrentInstance, mergeProps, onBeforeUnmount, onMounted, onUpdated, shallowRef } from 'vue'
+import { computed, getCurrentInstance, mergeProps, onBeforeUnmount, onMounted, onUpdated, shallowRef, watch } from 'vue'
 import { DISMISSABLE_LAYER_WRAPPER, dismissableLayerOptions, useDismissableLayer } from '@/DismissableLayer/useDismissableLayer'
 import { PopperContent } from '@/Popper'
 import { splitWrapperAttrs } from '@/shared/splitWrapperAttrs'
@@ -129,20 +129,22 @@ function syncLabel() {
 }
 
 // Text changes inside the slot do not update this component, so the label also
-// follows the content's DOM while it is mounted.
+// follows the content's DOM while it is mounted. With `asChild` the consumer can
+// replace the content element, so the observer moves to each new element.
 let observer: MutationObserver | undefined
-onMounted(() => {
+watch(currentElement, (contentElement) => {
+  observer?.disconnect()
   syncLabel()
-  const contentElement = currentElement.value
   if (!contentElement || typeof MutationObserver === 'undefined')
     return
-  observer = new MutationObserver((records) => {
+  observer ??= new MutationObserver((records) => {
     const labelElement = descriptionElement.value
     if (records.some(record => !labelElement?.contains(record.target)))
       syncLabel()
   })
   observer.observe(contentElement, { characterData: true, childList: true, subtree: true })
-})
+}, { flush: 'post' })
+onMounted(syncLabel)
 onUpdated(syncLabel)
 onBeforeUnmount(() => observer?.disconnect())
 

@@ -865,6 +865,25 @@ describe('given an open Tooltip whose text changes', () => {
     expect(label().textContent).toBe('Copy')
   })
 
+  it('should follow the text after the asChild element is replaced', async () => {
+    const tag = ref('div')
+    const text = ref('Copy')
+    const Text = defineComponent(() => () => text.value)
+    wrapper = mount(() => h(TooltipProvider, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, () => 'trigger'),
+      h(TooltipPortal, () => h(TooltipContent, { asChild: true }, () => h(tag.value, { key: tag.value }, h(Text)))),
+    ])), { attachTo: document.body })
+    await open()
+    expect(label().textContent).toBe('Copy')
+
+    tag.value = 'section'
+    await flushPromises()
+    text.value = 'Copied!'
+    await nextTick()
+    await nextTick()
+    expect(label().textContent).toBe('Copied!')
+  })
+
   it('should keep the ariaLabel prop over the text', async () => {
     const { text } = mountTooltip({ ariaLabel: 'Custom' })
     await open()
