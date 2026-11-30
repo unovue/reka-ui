@@ -21,4 +21,4 @@ function useIsUsingKeyboardImpl() {
   return isUsingKeyboard
 }
 
-export const useIsUsingKeyboard = createSharedComposable(useIsUsingKeyboardImpl)
+export const useIsUsingKeyboard = /* @__PURE__ */ createSharedComposable(useIsUsingKeyboardImpl)

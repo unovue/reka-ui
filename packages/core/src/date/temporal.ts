@@ -196,18 +196,26 @@ function regions<T>(list: string, value: T) {
   return list.split(' ').map(region => [region, value] as const)
 }
 
-const WEEK_START_BY_REGION: Record<string, number> = Object.fromEntries([
-  ...regions('AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN IS JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW', 7),
-  ...regions('AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY', 6),
-  ...regions('MV', 5),
-])
+interface WeekTables { start: Record<string, number>, weekend: Record<string, number[]> }
 
-const WEEKEND_BY_REGION: Record<string, number[]> = Object.fromEntries([
-  ...regions('BH DZ EG IL IQ JO KW LY OM QA SA SD SY YE', [5, 6]),
-  ...regions('AF', [4, 5]),
-  ...regions('IR', [5]),
-  ...regions('IN UG', [7]),
-])
+// Built on first use: as module-level values, a bundler would keep them (calls it
+// cannot prove free of side effects) in every app that imports this module.
+let weekTables: WeekTables | undefined
+function getWeekTables(): WeekTables {
+  return weekTables ??= {
+    start: Object.fromEntries([
+      ...regions('AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN IS JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW', 7),
+      ...regions('AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY', 6),
+      ...regions('MV', 5),
+    ]),
+    weekend: Object.fromEntries([
+      ...regions('BH DZ EG IL IQ JO KW LY OM QA SA SD SY YE', [5, 6]),
+      ...regions('AF', [4, 5]),
+      ...regions('IR', [5]),
+      ...regions('IN UG', [7]),
+    ]),
+  }
+}
 
 interface WeekInfo { firstDay: number, weekend: number[] }
 
@@ -239,8 +247,8 @@ function getWeekInfo(locale: string): WeekInfo {
   const fromIntl = typeof intlLocale?.getWeekInfo === 'function' ? intlLocale.getWeekInfo() : intlLocale?.weekInfo
   const region = intlLocale?.maximize().region ?? '001'
   info = {
-    firstDay: typeof fromIntl?.firstDay === 'number' ? fromIntl.firstDay : (WEEK_START_BY_REGION[region] ?? 1),
-    weekend: Array.isArray(fromIntl?.weekend) ? fromIntl.weekend : (WEEKEND_BY_REGION[region] ?? [6, 7]),
+    firstDay: typeof fromIntl?.firstDay === 'number' ? fromIntl.firstDay : (getWeekTables().start[region] ?? 1),
+    weekend: Array.isArray(fromIntl?.weekend) ? fromIntl.weekend : (getWeekTables().weekend[region] ?? [6, 7]),
   }
   weekInfoCache.set(locale, info)
   return info

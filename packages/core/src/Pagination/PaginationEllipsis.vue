@@ -18,7 +18,7 @@ const OBSERVE: MutationObserverInit = {
 }
 
 // One observer for every ellipsis.
-const observer = new SharedMutationObserver(OBSERVE)
+const observer = /* @__PURE__ */ new SharedMutationObserver(OBSERVE)
 </script>
 
 <script setup lang="ts">

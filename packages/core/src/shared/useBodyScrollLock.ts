@@ -369,7 +369,7 @@ class ScrollLocker {
   }
 }
 
-const SCROLL_LOCKER = new ScrollLocker()
+const SCROLL_LOCKER = /* @__PURE__ */ new ScrollLocker()
 
 /** Test-only: release every scroll lock share and restore the page styles. */
 export function resetBodyScrollLock() {
