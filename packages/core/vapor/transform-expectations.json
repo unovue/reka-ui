@@ -1289,7 +1289,6 @@
     },
     "Tabs/TabsContent.vue": {
       "exposeElement": 1,
-      "presenceAttrs": 1,
       "renderAs": 1,
       "sfcs": 1,
       "slotProps": 1
@@ -1564,7 +1563,7 @@
     "exposeElement": 291,
     "getCurrentInstance": 33,
     "patches": 18,
-    "presenceAttrs": 8,
+    "presenceAttrs": 7,
     "renderAs": 131,
     "sfcs": 291,
     "slotProps": 154,

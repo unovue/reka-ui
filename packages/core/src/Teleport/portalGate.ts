@@ -13,7 +13,15 @@ import { Comment, Fragment, nextTick } from 'vue'
 // renders right away whenever its slot holds anything else: an element, text, a
 // consumer component, a Vue `<Transition>` (which must see its child mount while
 // closed to animate the first open), or a part with `forceMount`.
+//
+// In a Vue Vapor app (`vaporInteropPlugin`), a slot written in a Vapor
+// component reaches the portal as one opaque `VaporSlot` VNode: what it holds
+// is only known once it renders. It counts as gated content, so a closed popup
+// there renders no portal either; `forceMount` on the portal keeps it rendered.
 // =============================================================================
+
+/** The type of the VNode that stands for a slot passed by a Vapor component. */
+const VaporSlot: unknown = Symbol.for('v-vps')
 
 /** Root contexts whose portal is mounting for an open, until the end of that flush. */
 const opening = new WeakSet<object>()
@@ -35,6 +43,7 @@ function isForced(value: unknown): boolean {
  * Whether `children` (a portal's slot) only holds the family's content `parts`
  * without `forceMount`, or nothing that renders (`v-if` comments, empty
  * fragments), i.e. nothing that would be in the DOM while the popup is closed.
+ * A slot passed by a Vapor component counts as content parts.
  */
 export function hasOnlyGatedContent(children: VNodeArrayChildren | undefined, parts: readonly object[]): boolean {
   if (!children)
@@ -50,7 +59,7 @@ export function hasOnlyGatedContent(children: VNodeArrayChildren | undefined, pa
     if (typeof child !== 'object')
       return false
     const vnode = child as VNode
-    if (vnode.type === Comment)
+    if (vnode.type === Comment || vnode.type === VaporSlot)
       continue
     if (vnode.type === Fragment) {
       if (!hasOnlyGatedContent(vnode.children as VNodeArrayChildren, parts))

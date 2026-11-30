@@ -133,12 +133,12 @@ function getBlueGradient(color: Color, direction: string): string {
 }
 
 // Checkerboard pattern used behind alpha gradients to visualize transparency
-const CHECKERBOARD_LAYERS = [
-  'linear-gradient(45deg, #ccc 25%, transparent 25%)',
-  'linear-gradient(-45deg, #ccc 25%, transparent 25%)',
-  'linear-gradient(45deg, transparent 75%, #ccc 75%)',
-  'linear-gradient(-45deg, transparent 75%, #ccc 75%)',
-].join(', ')
+// One string, not a joined array: a bundler keeps an unused `.join()` call.
+const CHECKERBOARD_LAYERS
+  = 'linear-gradient(45deg, #ccc 25%, transparent 25%), '
+    + 'linear-gradient(-45deg, #ccc 25%, transparent 25%), '
+    + 'linear-gradient(45deg, transparent 75%, #ccc 75%), '
+    + 'linear-gradient(-45deg, transparent 75%, #ccc 75%)'
 
 function getAlphaGradient(color: Color, direction: string): string {
   const { r, g, b } = color.space === 'rgb' ? color : convertToRgb(color)

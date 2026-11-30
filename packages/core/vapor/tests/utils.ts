@@ -5,6 +5,7 @@ import * as vue from 'vue'
 import { nextTick } from 'vue'
 
 declare const __VAPOR__: boolean
+declare const __INTEROP__: boolean
 
 const mounted: { app: App, host: HTMLElement }[] = []
 let lastRoot: any
@@ -12,11 +13,16 @@ let lastRoot: any
 /** Vue warnings logged since the last `unmountAll()`. */
 export const warnings: string[] = []
 
-/** Mounts `component` in a fresh pure Vapor app (no `vaporInteropPlugin`); a VDOM app for the parity run. */
+/**
+ * Mounts `component` in a fresh pure Vapor app (no `vaporInteropPlugin`); a VDOM app for the parity run,
+ * and a Vapor app with `vaporInteropPlugin` (rendering the VDOM `reka-ui` entry) for the interop run.
+ */
 export async function mount(component: any, props?: Record<string, any>) {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const app = ((vue as any)[__VAPOR__ ? 'createVaporApp' : 'createApp'])(component, props) as App
+  if (__INTEROP__)
+    app.use((vue as any).vaporInteropPlugin)
   app.config.warnHandler = (msg: string) => {
     warnings.push(msg)
   }

@@ -10,10 +10,12 @@ export const ITEM_SELECT = 'menu.itemSelect'
 export const SELECTION_KEYS = ['Enter', ' ']
 export const FIRST_KEYS = ['ArrowDown', 'PageUp', 'Home']
 export const LAST_KEYS = ['ArrowUp', 'PageDown', 'End']
-export const FIRST_LAST_KEYS = [...FIRST_KEYS, ...LAST_KEYS]
+// Written out rather than spread from the lists above: a spread is an iteration
+// a bundler cannot prove free of side effects, so an unused one stays in the bundle.
+export const FIRST_LAST_KEYS = ['ArrowDown', 'PageUp', 'Home', 'ArrowUp', 'PageDown', 'End']
 export const SUB_OPEN_KEYS: Record<Direction, string[]> = {
-  ltr: [...SELECTION_KEYS, 'ArrowRight'],
-  rtl: [...SELECTION_KEYS, 'ArrowLeft'],
+  ltr: ['Enter', ' ', 'ArrowRight'],
+  rtl: ['Enter', ' ', 'ArrowLeft'],
 }
 export const SUB_CLOSE_KEYS: Record<Direction, string[]> = {
   ltr: ['ArrowLeft'],

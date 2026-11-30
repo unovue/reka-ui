@@ -17,7 +17,7 @@ export interface SelectItemContext<T = AcceptableValue> {
 export const [injectSelectItemContext, provideSelectItemContext]
   = createRekaContext<SelectItemContext>('SelectItem')
 
-const DISABLED_ATTRS = Object.freeze({ 'data-disabled': '' })
+const DISABLED_ATTRS = /* @__PURE__ */ Object.freeze({ 'data-disabled': '' })
 
 export type SelectEvent<T> = CustomEvent<{ originalEvent: PointerEvent | KeyboardEvent, value?: T }>
 

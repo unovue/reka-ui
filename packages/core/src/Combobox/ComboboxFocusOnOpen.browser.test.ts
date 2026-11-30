@@ -2,7 +2,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { defineComponent, h, nextTick, ref, watch } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { ComboboxContent, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxRoot, ComboboxTrigger, ComboboxViewport } from '.'
 
 let wrapper: VueWrapper | undefined
@@ -148,17 +148,12 @@ describe('given a Combobox with its input inside content and focusOnOpen', () =>
     await userEvent.keyboard('{Escape}')
     await expect.poll(isOpen).toBe(false)
 
-    // Turn focusOnOpen off in the same update that shows the kept-mounted content: Presence shows
-    // it a tick after `open` changes, so the input's new prop arrives after the content's watcher ran.
-    const stop = watch(open, async (value) => {
-      await nextTick()
-      if (value)
-        focusOnOpen.value = false
-    })
+    // Turn focusOnOpen off in the same update that shows the kept-mounted content: the input
+    // re-renders with its new prop after the content's watcher ran.
     byTestId('outside').focus()
     open.value = true
+    focusOnOpen.value = false
     await expect.poll(isOpen).toBe(true)
-    stop()
     await settle()
     expect(activeTestId()).toBe('outside')
   })

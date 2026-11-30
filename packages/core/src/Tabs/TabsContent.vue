@@ -21,7 +21,7 @@ export interface TabsContentProps extends PrimitiveProps {
 
 <script setup lang="ts">
 import { onMounted, onScopeDispose, ref, watch } from 'vue'
-import { Presence } from '@/Presence'
+import { ManagedPresence } from '@/Presence/usePresence'
 import { renderAs } from '@/Primitive/renderAs'
 import { onNextFrame } from '@/shared/timeout'
 import { injectTabsRootContext } from './TabsRoot.vue'
@@ -40,9 +40,9 @@ useTabsPartId(rootContext.customContentIds, props, hydratedId)
 
 // id/role/aria-labelledby/tabindex + data-state/data-orientation from the shared
 // surface builder (selection is read from its `state`, not re-derived); the
-// Presence wrapper (an inactive panel leaves the DOM, element and all,
-// unless `unmountOnHide` is off: #2476), the registration, `hidden`,
-// and the mount-animation `style` stay in the SFC.
+// presence (an inactive panel leaves the DOM, element and all, unless
+// `unmountOnHide` is off: #2476), the registration, `hidden`, and the
+// mount-animation `style` stay in the SFC.
 
 // No mount animation either while the root has yet to select its first tab
 // (`undefined`): the automatic selection lands before the next frame.
@@ -54,14 +54,27 @@ onMounted(() => {
   })
 })
 
+// What a `<Presence>` around the element did, without its component instance:
+// the same state, transitions and lifecycle attributes.
+const present = () => props.forceMount || surface.state.value.state === 'checked'
+const presence = new ManagedPresence(present(), currentElement)
+
 // The trigger's `aria-controls` names the panel only while the panel
 // element is in the DOM, which with `unmountOnHide` is only while it is shown.
-// A `value` change moves the registration to the new value.
-watch([currentElement, () => props.value], ([element, value], [, previous]) => {
-  rootContext.unregisterContent(previous)
-  if (element)
-    rootContext.registerContent(value)
-})
+// A `value` change moves the registration to the new value. The same watcher
+// then runs what the `Presence` watcher on `[present, node]` did.
+watch(
+  [currentElement, () => props.value, present, () => presence.node()],
+  ([element, value, isPresent, node], [prevElement, previous, prevPresent, prevNode]) => {
+    if (prevPresent !== undefined && (element !== prevElement || value !== previous)) {
+      rootContext.unregisterContent(previous as StringOrNumber)
+      if (element)
+        rootContext.registerContent(value)
+    }
+    presence.update(isPresent, node, prevPresent, prevNode)
+  },
+  { immediate: true },
+)
 
 // With the scope rather than `onBeforeUnmount`: it stops on unmount too, without a hook of its own.
 onScopeDispose(() => {
@@ -70,21 +83,16 @@ onScopeDispose(() => {
 </script>
 
 <template>
-  <Presence
-    v-slot="{ present }"
-    :present="forceMount || surface.state.value.state === 'checked'"
-    :force-mount="!rootContext.unmountOnHide.value"
+  <component
+    :is="renderAs(as, asChild)"
+    v-if="!rootContext.unmountOnHide.value || present() || presence.isPresent()"
+    :ref="forwardRef"
+    :hidden="!presence.isPresent()"
+    v-bind="{ ...surface.attrs.value, id: props.id || surface.attrs.value.id, ...presence.statusAttrs() }"
+    :style="{
+      animationDuration: isMountAnimationPreventedRef ? '0s' : undefined,
+    }"
   >
-    <component
-      :is="renderAs(as, asChild)"
-      :ref="forwardRef"
-      :hidden="!present"
-      v-bind="{ ...surface.attrs.value, id: props.id || surface.attrs.value.id }"
-      :style="{
-        animationDuration: isMountAnimationPreventedRef ? '0s' : undefined,
-      }"
-    >
-      <slot />
-    </component>
-  </Presence>
+    <slot />
+  </component>
 </template>

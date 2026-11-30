@@ -59,6 +59,7 @@ The message says what the transform could not handle and how to fix the template
 pnpm --filter reka-ui test:vapor                     # the suite, compiled from src/
 VAPOR_PARITY=vdom pnpm --filter reka-ui test:vapor   # the same tests against the VDOM components
 pnpm --filter reka-ui build && pnpm --filter reka-ui test:vapor:dist   # against the built dist/vapor
+pnpm --filter reka-ui build && pnpm --filter reka-ui test:vapor:interop   # popup portals of the built reka-ui entry in a Vapor app (vaporInteropPlugin)
 ```
 
 A family is exported from `vapor/src/index.ts` only once its tests pass.

@@ -146,7 +146,7 @@ function consumerGroupAttrs() {
   return { read, readBoolean, emit }
 }
 
-const OUTLINE_NONE = Object.freeze({ outline: 'none' })
+const OUTLINE_NONE = /* @__PURE__ */ Object.freeze({ outline: 'none' })
 
 /**
  * A `RovingFocusGroup`, as a composable: provides the group context and the
