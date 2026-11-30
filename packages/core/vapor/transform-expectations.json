@@ -541,6 +541,7 @@
     },
     "Listbox/ListboxItem.vue": {
       "exposeElement": 1,
+      "getCurrentInstance": 1,
       "renderAs": 1,
       "sfcs": 1,
       "slotProps": 1
@@ -1108,6 +1109,7 @@
     },
     "Select/SelectItem.vue": {
       "exposeElement": 1,
+      "getCurrentInstance": 1,
       "renderAs": 1,
       "sfcs": 1,
       "slotProps": 1
@@ -1121,6 +1123,7 @@
     },
     "Select/SelectItemText.vue": {
       "exposeElement": 1,
+      "getCurrentInstance": 1,
       "renderAs": 1,
       "sfcs": 1,
       "slotProps": 1
@@ -1559,7 +1562,7 @@
   },
   "totals": {
     "exposeElement": 291,
-    "getCurrentInstance": 30,
+    "getCurrentInstance": 33,
     "patches": 18,
     "presenceAttrs": 8,
     "renderAs": 131,

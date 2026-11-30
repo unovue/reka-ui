@@ -1,5 +1,6 @@
 import type { ComputedRef } from 'vue'
 import type { PartState, StateAttributesMapping } from './stateToDataAttrs'
+import { mergeProps } from 'vue'
 import { mergeStateAttrs } from './stateToDataAttrs'
 
 /**
@@ -114,4 +115,34 @@ class FieldRef<T extends object, K extends keyof T> {
  */
 export function fieldRef<T extends object, K extends keyof T>(source: { readonly value: T }, key: K): ComputedRef<T[K]> {
   return new FieldRef(source, key) as unknown as ComputedRef<T[K]>
+}
+
+/**
+ * What a part binds with `v-bind` on its own element: `mergeProps(attrs, own)`,
+ * or `mergeProps(own, attrs)` with `attrsOverOwn`, where `own` is the part's
+ * surface `attrs` and `attrs` its fallthrough attributes.
+ *
+ * A part usually gets no fallthrough attributes (every item of a long list):
+ * then `own` is returned as it is, and the template's own merge with the
+ * part's `ref` and static attributes is the only copy. Pass the instance's
+ * own `attrs` object (`getCurrentInstance()!.attrs`): the template's `$attrs`
+ * tracks each render's read, one more dependency per rendered part, and
+ * `useAttrs()` is a proxy that tracks every read, while the part re-renders on
+ * its own whenever its attributes change. Checking for keys reads them where
+ * reads are tracked: the attributes a Vapor parent passes.
+ *
+ * Keep `ref` a template binding next to this, not a key of the object: a
+ * Vapor-compiled part only sets a template ref it compiled.
+ *
+ * @internal
+ */
+export function ownElementProps(
+  attrs: Record<string, unknown>,
+  own: Record<string, any>,
+  attrsOverOwn = false,
+): Record<string, any> {
+  // eslint-disable-next-line no-unreachable-loop
+  for (const _ in attrs)
+    return attrsOverOwn ? mergeProps(own, attrs) : mergeProps(attrs, own)
+  return own
 }
