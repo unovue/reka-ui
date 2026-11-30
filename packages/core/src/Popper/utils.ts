@@ -12,8 +12,10 @@ export function isNotNull<T>(value: T | null): value is T {
 }
 
 export function transformOrigin(options: {
-  arrowWidth: number
-  arrowHeight: number
+  arrowWidth?: number
+  arrowHeight?: number
+  /** Reads the arrow size when the middleware runs; wins over `arrowWidth`/`arrowHeight`. */
+  arrowSize?: () => { width: number, height: number }
   dir?: Direction
 }): Middleware {
   return {
@@ -24,8 +26,11 @@ export function transformOrigin(options: {
 
       const cannotCenterArrow = middlewareData.arrow?.centerOffset !== 0
       const isArrowHidden = cannotCenterArrow
-      const arrowWidth = isArrowHidden ? 0 : options.arrowWidth
-      const arrowHeight = isArrowHidden ? 0 : options.arrowHeight
+      const size = isArrowHidden
+        ? undefined
+        : options.arrowSize?.() ?? { width: options.arrowWidth ?? 0, height: options.arrowHeight ?? 0 }
+      const arrowWidth = size?.width ?? 0
+      const arrowHeight = size?.height ?? 0
 
       const [placedSide, placedAlign] = getSideAndAlignFromPlacement(placement)
       const noArrowAlignX = {

@@ -82,6 +82,13 @@ function restoreStyle(snap: StyleSnapshot | undefined) {
     snap.element.removeAttribute('style')
 }
 
+// Probe results per viewport scroller. The probe measures whether the browser
+// keeps a stable gutter on the page scroller, which does not change while the
+// page lives, so it runs once instead of forcing two layouts on every lock
+// (and on every resize relock). Keyed by the scroller, as the answer depends
+// on which element scrolls the viewport.
+let gutterProbe = new WeakMap<HTMLElement, boolean>()
+
 function supportsStableScrollbarGutter(doc: Document) {
   const supported = typeof CSS !== 'undefined' && !!CSS.supports && CSS.supports('scrollbar-gutter', 'stable')
   if (!supported)
@@ -89,6 +96,9 @@ function supportsStableScrollbarGutter(doc: Document) {
 
   const html = doc.documentElement
   const scrollContainer = getViewportScroller(html, doc.body)
+  const cached = gutterProbe.get(scrollContainer)
+  if (cached !== undefined)
+    return cached
 
   const originalOverflowY = scrollContainer.style.overflowY
   const originalGutter = html.style.scrollbarGutter
@@ -102,7 +112,9 @@ function supportsStableScrollbarGutter(doc: Document) {
   scrollContainer.style.overflowY = originalOverflowY
   html.style.scrollbarGutter = originalGutter
 
-  return before === after
+  const result = before === after
+  gutterProbe.set(scrollContainer, result)
+  return result
 }
 
 /** Overlay scrollbars and iOS: hiding the overflow is enough, there is nothing to compensate. */
@@ -374,6 +386,7 @@ const SCROLL_LOCKER = /* @__PURE__ */ new ScrollLocker()
 /** Test-only: release every scroll lock share and restore the page styles. */
 export function resetBodyScrollLock() {
   SCROLL_LOCKER.reset()
+  gutterProbe = new WeakMap()
 }
 
 /** Test-only: the number of scroll lock config getters still held. */

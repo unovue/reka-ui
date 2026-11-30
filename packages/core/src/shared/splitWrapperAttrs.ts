@@ -60,6 +60,25 @@ export function splitWrapperAttrs(vnodeProps: Record<string, unknown>, spec: Wra
 }
 
 /**
+ * A wrapper prop whose value changes often (with the open state), read live
+ * instead of merged into what `splitWrapperAttrs` splits, so that an open or a
+ * close does not split the attrs again. `consumerWins` is true where the
+ * consumer's attrs came after the part's own value in the merge the template
+ * used: a consumer attr of that name then wins, as it did, even `undefined`.
+ * Otherwise the part's own value always won, and is all there is to read.
+ *
+ * @internal
+ */
+export function liveWrapperProp<T>(split: () => SplitWrapperAttrs, key: string, internal: () => T, consumerWins: boolean): () => T {
+  return consumerWins
+    ? () => {
+        const { props } = split()
+        return (key in props ? props[key] : internal()) as T
+      }
+    : internal
+}
+
+/**
  * The wrapper's `emit`, for what `splitWrapperAttrs` split off: calls the
  * listeners under `key`, then those under `${key}Once` the first time only, as
  * Vue does for a component's declared events, errors included (see
