@@ -847,7 +847,7 @@ A closed popup does no work for its content. The portal of a closed Dialog, Aler
 
 - **Only content parts are deferred.** The portal renders right away, as in v2, when it holds anything besides its family's content and overlay parts (an element, a `<Transition>`, your own component), when the portal or one of those parts has `forceMount`, or when the root keeps its content mounted (`unmountOnHide: false` on Dialog and Combobox).
 - **Vue Vapor apps.** A portal written in a Vapor component (with `reka-ui/vapor`, or with `reka-ui` through `vaporInteropPlugin`) cannot be inspected before it renders, so it waits for the first open whatever it holds. Add `force-mount` to the portal itself to render it while closed (and to the content part too, to render the closed content). Apps without Vapor are unaffected. See the [Vapor Mode](./vapor#limitations) guide.
-- **Template refs.** A template ref on a content or overlay part inside such a portal is `undefined` until the popup first opens. Read it after opening or in a `watch` on the ref, or add `force-mount` to the portal if the content must exist while closed.
+- **Template refs.** A template ref on a content or overlay part inside such a portal is `undefined` until the popup first opens. Read it after opening or in a `watch` on the ref, or add `force-mount` to the content part if it must exist while closed (in a Vue Vapor app, to the portal as well).
 - **Indicators.** An unchecked `CheckboxIndicator` or `RadioGroupIndicator`, and an unselected `SelectItemIndicator` or menu item indicator, mounts no `Presence` until it is first shown.
 
 ## Detached triggers
