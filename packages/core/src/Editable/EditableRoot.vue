@@ -298,7 +298,7 @@ const bindFormReset = formResetBinder(onFormReset)
       @focus="focusControl"
     />
     <VisuallyHiddenInput
-      v-else-if="isFormControl && name"
+      v-else-if="name && isFormControl"
       type="text"
       :value="modelValue"
       :name="name"
