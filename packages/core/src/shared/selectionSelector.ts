@@ -95,22 +95,28 @@ export function compareKey<T>(value: T, by?: By<T>, isModelValue = false): strin
 }
 
 /**
- * An item's `isSelected`, cached in a computed only while its value is a
- * reactive object compared without `by` (its key is a full serialization) and
- * the selection is keyed (the model holds only objects Vue tracks). The
- * computed then sees every change the comparison depends on. Any other value
- * calls `isSelected` on every read, as an object Vue does not track can change
- * in place unseen, and a primitive's key is a cheap string.
+ * An item's `isSelected`, cached in a computed only while its value is an
+ * object compared without `by` (its key is a full serialization) that Vue
+ * tracks all through, and the selection is keyed (the model holds only objects
+ * Vue tracks). The computed then sees every change the comparison depends on.
+ * Any other value calls `isSelected` on every read: an object Vue does not
+ * track can change in place unseen, and a primitive's key is a cheap string.
  * @internal
  */
 export function memoObjectSelected<T>(isSelected: () => boolean, getValue: () => unknown, selection: SelectionSelector<T> | undefined): () => boolean {
-  let memo: ComputedRef<boolean> | undefined
+  // `undefined` while the value holds an object Vue does not track. That only
+  // changes when a tracked field is replaced, which re-runs the check.
+  let memo: ComputedRef<boolean | undefined> | undefined
   return () => {
     const selector = selection?.selector
     if (selector && selection!.by === undefined && isReactive(getValue())) {
       selector.init()
-      if (selection!.keyed!.value)
-        return (memo ??= computed(isSelected)).value
+      if (selection!.keyed!.value) {
+        memo ??= computed(() => isTracked(getValue(), new Set(), true) ? isSelected() : undefined)
+        const selected = memo.value
+        if (selected !== undefined)
+          return selected
+      }
     }
     return isSelected()
   }

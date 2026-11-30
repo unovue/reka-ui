@@ -1,7 +1,7 @@
 import type { Ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick, reactive, ref, shallowRef } from 'vue'
+import { defineComponent, markRaw, nextTick, reactive, ref, shallowRef } from 'vue'
 import { ListboxContent, ListboxItem, ListboxRoot } from '@/Listbox'
 import { SelectContent, SelectItem, SelectItemIndicator, SelectItemText, SelectPortal, SelectRoot, SelectTrigger, SelectValue, SelectViewport } from '.'
 
@@ -65,8 +65,9 @@ describe('an item with an object value and no `by`', () => {
     await nextTick()
 
     expect(document.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(1)
-    // before: 13.3 reads per item, one key per `isSelected` read
-    expect(counter.reads / items.length).toBeLessThanOrEqual(3.2)
+    // before: 13.3 reads per item, one key per `isSelected` read.
+    // after: one key (3 reads) and one check that Vue tracks the value (1 read).
+    expect(counter.reads / items.length).toBeLessThanOrEqual(4.2)
   })
 
   it('builds a Listbox item\'s selection key once, not once per read', async () => {
@@ -87,8 +88,9 @@ describe('an item with an object value and no `by`', () => {
     await nextTick()
 
     expect(document.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(1)
-    // before: 7.15 reads per item, one key per `isSelected` read
-    expect(counter.reads / items.length).toBeLessThanOrEqual(3.15)
+    // before: 7.15 reads per item, one key per `isSelected` read.
+    // after: one key (3 reads) and one check that Vue tracks the value (1 read).
+    expect(counter.reads / items.length).toBeLessThanOrEqual(4.15)
   })
 })
 
@@ -162,6 +164,19 @@ describe('an item\'s selection stays exact', () => {
     expect(selected()).toBe('true')
 
     model.value.id = 2
+    tick.value++
+    await nextTick()
+    expect(selected()).toBe('false')
+  })
+
+  it.each([['Listbox', mountListbox], ['Select', mountSelect]])('%s: a raw object nested in a reactive item changed in place', async (_, mountList) => {
+    const nested = markRaw({ id: 1 })
+    const tick = mountList(ref(reactive({ nested: { id: 1 } })), reactive({ nested }))
+    await nextTick()
+    await nextTick()
+    expect(selected()).toBe('true')
+
+    nested.id = 2
     tick.value++
     await nextTick()
     expect(selected()).toBe('false')
