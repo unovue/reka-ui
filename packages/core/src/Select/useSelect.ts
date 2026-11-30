@@ -1185,6 +1185,10 @@ export function useSelectContent<T extends AcceptableValue = AcceptableValue>(op
       contentElement.value?.focus()
     },
     itemTextRefCallback: (node, value, disabled) => {
+      // Texts register before their items, so the flag is set by every
+      // selected item before a later item's text: keep the first one's text.
+      if (context.multiple.value && firstSelectedItemInArrayFound)
+        return
       const isFirstValidItem = !firstValidItemFound && !disabled
       const isSelectedItem = valueComparator(context.modelValue.value, value as T, context.by)
       if (isSelectedItem || isFirstValidItem)
