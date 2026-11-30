@@ -134,15 +134,19 @@ export function fieldRef<T extends object, K extends keyof T>(source: { readonly
  * Keep `ref` a template binding next to this, not a key of the object: a
  * Vapor-compiled part only sets a template ref it compiled.
  *
+ * `skipKey`: a key the part binds itself (ListboxItem's `id`), which alone does not need a merge.
+ *
  * @internal
  */
 export function ownElementProps(
   attrs: Record<string, unknown>,
   own: Record<string, any>,
   attrsOverOwn = false,
+  skipKey?: string,
 ): Record<string, any> {
-  // eslint-disable-next-line no-unreachable-loop
-  for (const _ in attrs)
-    return attrsOverOwn ? mergeProps(own, attrs) : mergeProps(attrs, own)
+  for (const key in attrs) {
+    if (key !== skipKey)
+      return attrsOverOwn ? mergeProps(own, attrs) : mergeProps(attrs, own)
+  }
   return own
 }
