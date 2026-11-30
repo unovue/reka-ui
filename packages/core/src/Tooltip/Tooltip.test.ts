@@ -919,6 +919,24 @@ describe('given an open Tooltip whose text changes', () => {
     }
   })
 
+  it('should take the ariaLabel prop again after it was removed', async () => {
+    const ariaLabel = ref<string | undefined>('a')
+    wrapper = mount(() => h(TooltipProvider, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, () => 'trigger'),
+      h(TooltipPortal, () => h(TooltipContent, { ariaLabel: ariaLabel.value }, () => 'Copy')),
+    ])), { attachTo: document.body })
+    await open()
+    expect(label().textContent).toBe('a')
+
+    ariaLabel.value = undefined
+    await flushPromises()
+    expect(label().textContent).toBe('Copy')
+
+    ariaLabel.value = 'b'
+    await flushPromises()
+    expect(label().textContent).toBe('b')
+  })
+
   it('should keep the ariaLabel prop over the text', async () => {
     const { text } = mountTooltip({ ariaLabel: 'Custom' })
     await open()
