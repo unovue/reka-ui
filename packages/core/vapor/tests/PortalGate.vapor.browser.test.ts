@@ -77,7 +77,7 @@ describe('portal of a closed popup (Vapor)', () => {
 
   it('animates the first open from `data-starting-style`, and plays the exit animation on close', async () => {
     const style = document.createElement('style')
-    style.textContent = '@keyframes rk-out { to { opacity: 0 } } #popover-content[data-state=closed] { animation: rk-out 300ms }'
+    style.textContent = '@keyframes rk-out { to { opacity: 0 } } #popover-content[data-state=closed] { animation: rk-out 60s }'
     document.head.append(style)
     try {
       await mount(Fixture)
@@ -98,10 +98,13 @@ describe('portal of a closed popup (Vapor)', () => {
       expect(inserted).toBe(true)
       await until(() => expect(starting(content)).toBe(false))
       state.popover = false
+      // The exit animation runs until the test finishes it, so the content stays while it runs
+      await until(() => expect(content.getAnimations().length).toBe(1))
       await new Promise(r => setTimeout(r, 50))
-      // still animating out
       expect(content.isConnected).toBe(true)
       expect(content.dataset.state).toBe('closed')
+      for (const animation of content.getAnimations())
+        animation.finish()
       await gone('popover-content')
     }
     finally {
