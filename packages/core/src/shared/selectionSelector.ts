@@ -1,7 +1,7 @@
-import type { ShallowRef } from 'vue'
+import type { ComputedRef, ShallowRef } from 'vue'
 import type { By } from './compare'
 import { isClient } from '@vueuse/shared'
-import { isReactive, shallowRef } from 'vue'
+import { computed, isReactive, shallowRef } from 'vue'
 import { serializeValue, valueComparator } from './compare'
 import { KeyedSelectorImpl, lazySelector, SelectorHold } from './createKeyedSelector'
 
@@ -91,6 +91,23 @@ export function compareKey<T>(value: T, by?: By<T>, isModelValue = false): strin
   }
   catch {
     return undefined
+  }
+}
+
+/**
+ * An item's `isSelected`, cached in a computed only while its value is an
+ * object compared without `by` (its key is a full serialization). Exact: the
+ * computed tracks what `isSelected` tracks. Other values call it directly,
+ * as their key is a cheap string.
+ * @internal
+ */
+export function memoObjectSelected(isSelected: () => boolean, getValue: () => unknown, getBy: () => unknown): () => boolean {
+  let memo: ComputedRef<boolean> | undefined
+  return () => {
+    const value = getValue()
+    if (getBy() === undefined && value !== null && typeof value === 'object')
+      return (memo ??= computed(isSelected)).value
+    return isSelected()
   }
 }
 

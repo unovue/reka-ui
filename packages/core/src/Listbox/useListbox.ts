@@ -10,7 +10,7 @@ import { getFocusIntent } from '@/RovingFocus/utils'
 import { compare, createLabelRegistry, createPartSurface, findValuesBetween, getActiveElement, handleAndDispatchCustomEvent, selectionState, useControllableState, useKbd, useListSelection, useTypeahead, valueComparator } from '@/shared'
 import { createKeyedSelector, useSelectorKey } from '@/shared/createKeyedSelector'
 import { isDisabledItem } from '@/shared/isDisabledItem'
-import { SelectionSelector } from '@/shared/selectionSelector'
+import { memoObjectSelected, SelectionSelector } from '@/shared/selectionSelector'
 import { resolveDirection } from '@/shared/useDirection'
 
 /**
@@ -155,11 +155,13 @@ export function getListboxItemSurface<T extends AcceptableValue = AcceptableValu
   const selectionHold = context.selection?.createHold()
   if (selectionHold && getCurrentScope())
     onScopeDispose(() => selectionHold.release())
-  function isSelected() {
+  function readSelected() {
     return context.selection
       ? context.selection.isSelected(toValue(value), selectionHold)
       : valueComparator(context.modelValue.value, toValue(value), context.by)
   }
+  // Read three or four times per render: an object value's key is built once per change.
+  const isSelected = memoObjectSelected(readSelected, () => toValue(value), () => context.by)
   // `rootContext.disabled.value || props.disabled` as in ListboxItem.vue, normalised to a boolean.
   function isDisabled() {
     return (context.disabled.value || toValue(disabled)) ?? false

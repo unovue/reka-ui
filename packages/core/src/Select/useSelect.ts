@@ -28,7 +28,7 @@ import {
 } from '@/shared'
 import { createListItemsIndex } from '@/shared/listItems'
 import { getterRef } from '@/shared/partSurface'
-import { SelectionSelector } from '@/shared/selectionSelector'
+import { memoObjectSelected, SelectionSelector } from '@/shared/selectionSelector'
 import { resolveDirection } from '@/shared/useDirection'
 import { getNextMatch, wrapArray } from '@/shared/useTypeahead'
 import { SelectClosedItems } from './closedItems'
@@ -1283,9 +1283,10 @@ export function useSelectItem<T extends AcceptableValue = AcceptableValue>(optio
   const selectionHold = context.selection?.createHold()
   if (selectionHold && getCurrentScope())
     onScopeDispose(() => selectionHold.release())
-  const isSelected = getterRef(() => context.selection
+  // Read three or four times per render: an object value's key is built once per change.
+  const isSelected = getterRef(memoObjectSelected(() => context.selection
     ? context.selection.isSelected(getValue(), selectionHold)
-    : valueComparator(context.modelValue.value, getValue(), context.by))
+    : valueComparator(context.modelValue.value, getValue(), context.by), getValue, () => context.by))
   const isFocused = ref(false)
   const textValue = ref(toValue(options.textValue) ?? '')
   const textId = options.textId ?? `${context.baseId}-item-text-${++selectItemCount}`
