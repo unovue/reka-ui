@@ -472,7 +472,7 @@ provideSliderAreaRootContext({
     <slot :model-value="modelValue ?? null" />
 
     <VisuallyHiddenInput
-      v-if="isFormControl && name"
+      v-if="name && isFormControl"
       type="hidden"
       :value="JSON.stringify(modelValue)"
       :name="name"

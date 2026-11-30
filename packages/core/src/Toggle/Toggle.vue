@@ -161,7 +161,7 @@ const bindFormReset = formResetBinder(onFormReset)
   </component>
 
   <VisuallyHiddenInput
-    v-if="isFormControl && resolvedName() && !toggleGroupContext"
+    v-if="resolvedName() && !toggleGroupContext && isFormControl"
     type="checkbox"
     :name="resolvedName()!"
     :value="modelValue"
