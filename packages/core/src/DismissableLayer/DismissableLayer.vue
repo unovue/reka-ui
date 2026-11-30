@@ -251,8 +251,8 @@ watchEffect((cleanupFn) => {
           : 'none'
         : undefined,
     }"
-    @focus.capture="focusOutside.onFocusCapture"
-    @blur.capture="focusOutside.onBlurCapture"
+    @focusin.capture="focusOutside.onFocusCapture"
+    @focusout.capture="focusOutside.onBlurCapture"
     @pointerdown.capture="pointerDownOutside.onPointerDownCapture"
   >
     <slot />
