@@ -331,7 +331,7 @@ const bindFormReset = formResetBinder(onFormReset)
     <slot :model-value="modelValue" />
 
     <VisuallyHiddenInput
-      v-if="isFormControl && (field ? field.name(name) : name)"
+      v-if="(field ? field.name(name) : name) && isFormControl"
       :name="(field ? field.name(name) : name)!"
       :value="modelValue"
       :disabled="resolvedDisabled()"
