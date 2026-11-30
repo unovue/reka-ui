@@ -23,4 +23,15 @@ describe('ownElementProps', () => {
     expect(props.role).toBe('button')
     expect(props.class).toBe('own consumer')
   })
+
+  it('returns its own props as they are when the only attr is skipKey', () => {
+    const props = own()
+    expect(ownElementProps({ id: 'x' }, props, false, 'id')).toBe(props)
+  })
+
+  it('merges every attr, skipKey included, when there are other attrs', () => {
+    const attrs = { id: 'x', title: 't' }
+    const props = own()
+    expect(ownElementProps(attrs, props, false, 'id')).toEqual(mergeProps(attrs, props))
+  })
 })
