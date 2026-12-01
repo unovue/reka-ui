@@ -114,7 +114,7 @@ import { useComboboxRoot } from '@/Combobox/useCombobox'
 import { provideComboboxField } from '@/Combobox/useComboboxField'
 import { useFieldBinding } from '@/Field/useFieldBinding'
 import { provideListboxRootContext } from '@/Listbox/ListboxRoot.vue'
-import { PopperRoot } from '@/Popper'
+import { providePopperRoot } from '@/Popper/PopperRootContext'
 import { renderAs } from '@/Primitive/renderAs'
 import { formResetBinder } from '@/shared/formReset'
 import { resetControllableState } from '@/shared/useControllableState'
@@ -241,28 +241,28 @@ provideAutocompleteRootContext({
 })
 
 const bindFormReset = formResetBinder(onFormReset)
+
+providePopperRoot('combobox')
 </script>
 
 <template>
-  <PopperRoot scope="combobox">
-    <component
-      :is="renderAs(as, asChild)"
-      :ref="forwardRef"
-      v-bind="mergeProps(root.attrs.value, $attrs)"
-      @vue:mounted="bindFormReset"
-    >
-      <slot
-        :open="open"
-        :model-value="modelValue"
-      />
+  <component
+    :is="renderAs(as, asChild)"
+    :ref="forwardRef"
+    v-bind="mergeProps(root.attrs.value, $attrs)"
+    @vue:mounted="bindFormReset"
+  >
+    <slot
+      :open="open"
+      :model-value="modelValue"
+    />
 
-      <VisuallyHiddenInput
-        v-if="resolvedName() && isFormControl"
-        :name="resolvedName()!"
-        :value="modelValue"
-        :disabled="resolvedDisabled()"
-        :required="resolvedRequired()"
-      />
-    </component>
-  </PopperRoot>
+    <VisuallyHiddenInput
+      v-if="resolvedName() && isFormControl"
+      :name="resolvedName()!"
+      :value="modelValue"
+      :disabled="resolvedDisabled()"
+      :required="resolvedRequired()"
+    />
+  </component>
 </template>

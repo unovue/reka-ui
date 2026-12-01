@@ -1,5 +1,6 @@
 import type { ReferenceElement } from '@floating-ui/vue'
 import type { Ref } from 'vue'
+import { computed, ref } from 'vue'
 import { createRekaContext } from '@/shared'
 
 /**
@@ -61,4 +62,27 @@ export function providePopperRootContext(context: PopperRootContext, scope?: Pop
   defaultContext[1](context)
   if (scope)
     getScopedContext(scope)[1](context)
+}
+
+/**
+ * A `PopperRoot`, as a composable: own the anchor state and provide it to the
+ * parts below, without a component instance of its own. A family root calls it
+ * in setup instead of rendering `<PopperRoot>`.
+ *
+ * @param scope The optional family to bind alongside the default context.
+ * @param reference The anchor used while no `PopperAnchor` registers one.
+ * @returns The provided anchor state.
+ * @internal
+ * @lifecycle setup
+ */
+export function providePopperRoot(scope?: PopperScope, reference?: () => ReferenceElement | undefined): PopperRootContext {
+  const anchorPart = ref<ReferenceElement>()
+  const context: PopperRootContext = {
+    anchor: computed(() => anchorPart.value ?? reference?.()),
+    onAnchorChange: (element) => {
+      anchorPart.value = element
+    },
+  }
+  providePopperRootContext(context, scope)
+  return context
 }

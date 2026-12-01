@@ -9,8 +9,7 @@ export { injectPopperRootContext, providePopperRootContext } from './PopperRootC
 <script setup lang="ts">
 import type { ReferenceElement } from '@floating-ui/vue'
 import type { PopperScope } from './PopperRootContext'
-import { computed, ref } from 'vue'
-import { providePopperRootContext } from './PopperRootContext'
+import { providePopperRoot } from './PopperRootContext'
 
 defineOptions({
   inheritAttrs: false,
@@ -29,13 +28,7 @@ const props = defineProps<{
   scope?: PopperScope
 }>()
 
-const anchorPart = ref<ReferenceElement>()
-const anchor = computed(() => anchorPart.value ?? props.reference)
-
-providePopperRootContext({
-  anchor,
-  onAnchorChange: element => anchorPart.value = element,
-}, props.scope)
+providePopperRoot(props.scope, () => props.reference)
 </script>
 
 <template>
