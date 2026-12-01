@@ -183,13 +183,18 @@ describe('vertical ScrollArea virtualization in a real browser', () => {
     await expect.poll(() => loadedCounts).toEqual([50])
     expect(document.querySelector('[data-testid="loading-row"]')).toBeNull()
 
+    viewport().scrollTop = 0
+    await expect.poll(() => renderedIndexes()).not.toContain(49)
+    viewport().scrollTop = viewport().scrollHeight
+    await expect.poll(() => loadedCounts).toEqual([50, 50])
+
     currentCount = allItems.length
     shown.value = allItems
     await settle()
-    expect(loadedCounts).toEqual([50])
+    expect(loadedCounts).toEqual([50, 50])
 
     await userEvent.wheel(viewport(), { delta: { y: 200 }, times: 10 })
-    await expect.poll(() => loadedCounts).toEqual([50, 100])
+    await expect.poll(() => loadedCounts).toEqual([50, 50, 100])
     wrapper.unmount()
   })
 
@@ -205,7 +210,10 @@ describe('vertical ScrollArea virtualization in a real browser', () => {
         h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h(ScrollAreaVirtualizer, {
           options: shown.value,
           hasMore: hasMore.value,
-          estimateSize: ROW_HEIGHT,
+          estimateSize: (index: number) => {
+            expect(index).toBeLessThan(shown.value.length)
+            return ROW_HEIGHT
+          },
           onLoadMore: () => requestedCounts.push(currentCount),
         }, {
           default: ({ option }: { option: string }) => h('div', { style: `height: ${ROW_HEIGHT}px;` }, option),
@@ -219,11 +227,17 @@ describe('vertical ScrollArea virtualization in a real browser', () => {
     viewport().scrollTop = viewport().scrollHeight
     await expect.poll(() => requestedCounts).toEqual([50])
 
+    viewport().scrollTop = 0
+    await expect.poll(() => renderedIndexes()).not.toContain(49)
+    await expect.poll(() => document.querySelector('[data-testid="loading-row"]')).toBeNull()
+    viewport().scrollTop = viewport().scrollHeight
+    await expect.poll(() => requestedCounts).toEqual([50, 50])
+
     currentCount = 75
     shown.value = allItems.slice(0, currentCount)
     await settle()
     viewport().scrollTop = viewport().scrollHeight
-    await expect.poll(() => requestedCounts).toEqual([50, 75])
+    await expect.poll(() => requestedCounts).toEqual([50, 50, 75])
 
     hasMore.value = false
     await settle()

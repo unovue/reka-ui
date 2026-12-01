@@ -93,11 +93,16 @@ describe('given a virtualized Tree, in a real browser', () => {
     await expect.poll(() => requestedCounts).toEqual([25])
     await settle()
 
+    getTree().scrollTop = 0
+    await expect.poll(() => renderedIndexes()).not.toContain(24)
+    getTree().scrollTop = getTree().scrollHeight
+    await expect.poll(() => requestedCounts).toEqual([25, 25])
+
     currentCount = finalItems.length
     shown.value = finalItems
     await settle()
     getTree().scrollTop = getTree().scrollHeight
-    await expect.poll(() => requestedCounts).toEqual([25, 75])
+    await expect.poll(() => requestedCounts).toEqual([25, 25, 75])
     expect(document.querySelector('[data-testid="loading-row"]')).toBeNull()
     wrapper.unmount()
   })
@@ -121,7 +126,10 @@ describe('given a virtualized Tree, in a real browser', () => {
       }, () => h(TreeVirtualizer, {
         hasMore: hasMore.value,
         loadMoreChunkSize: 25,
-        estimateSize: ROW_HEIGHT,
+        estimateSize: (index: number) => {
+          expect(index).toBeLessThan(shown.value.length)
+          return ROW_HEIGHT
+        },
         onLoadMore: loadMore,
       }, {
         default: ({ item }: { item: FlattenedItem<Item> }) => h(
@@ -136,12 +144,11 @@ describe('given a virtualized Tree, in a real browser', () => {
     await expect.poll(() => renderedIndexes().length).toBeGreaterThan(0)
 
     await userEvent.wheel(getTree(), { delta: { y: 200 }, times: 10 })
-    await expect.poll(() => loadedChunks).toEqual([25])
-    await expect.poll(() => document.querySelector('[data-testid="loading-row"]')).not.toBeNull()
+    await expect.poll(() => loadedChunks.length).toBeGreaterThanOrEqual(1)
+    await expect.poll(() => shown.value.length).toBeGreaterThanOrEqual(75)
     await settle()
-    expect(shown.value).toHaveLength(75)
 
-    await userEvent.wheel(getTree(), { delta: { y: 200 }, times: 5 })
+    getTree().scrollTop = getTree().scrollHeight
     await expect.poll(() => loadedChunks).toEqual([25, 25])
     await expect.poll(() => shown.value.length).toBe(allItems.length)
     await settle()

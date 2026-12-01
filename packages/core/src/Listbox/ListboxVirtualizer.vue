@@ -91,6 +91,9 @@ const virtualizer = useVirtualizer(
     get count() { return props.options.length + (props.hasMore ? 1 : 0) },
     get horizontal() { return rootContext.orientation.value === 'horizontal' },
     estimateSize(index) {
+      if (index >= props.options.length)
+        return typeof props.estimateSize === 'number' ? props.estimateSize : 28
+
       if (typeof props.estimateSize === 'function')
         return props.estimateSize(index)
 
@@ -207,9 +210,9 @@ const virtualizedItems = computed(() => virtualizer.value.getVirtualItems().flat
 
 let loadMoreCount: number | undefined
 let infiniteScrollCount: number | undefined
-watch([() => virtualizer.value.getVirtualItems().at(-1)?.index, () => props.options.length, () => props.hasMore, () => props.infiniteScroll], ([lastIndex, count, hasMore, infiniteScroll]) => {
-  if (hasMore) {
-    if (lastIndex === count && loadMoreCount !== count) {
+watch([() => virtualizer.value.getVirtualItems().map(item => item.index), () => props.options.length, () => props.hasMore, () => props.infiniteScroll], ([indexes, count, hasMore, infiniteScroll]) => {
+  if (hasMore && indexes.includes(count)) {
+    if (loadMoreCount !== count) {
       loadMoreCount = count
       emits('loadMore', props.loadMoreChunkSize)
     }
@@ -218,9 +221,10 @@ watch([() => virtualizer.value.getVirtualItems().at(-1)?.index, () => props.opti
     loadMoreCount = undefined
   }
 
-  if (infiniteScroll) {
-    if (lastIndex !== undefined && count > 0 && lastIndex >= count - 1 && infiniteScrollCount !== count) {
-      infiniteScrollCount = count
+  const lastOptionIndex = count - 1
+  if (infiniteScroll && count > 0 && indexes.includes(lastOptionIndex)) {
+    if (infiniteScrollCount !== lastOptionIndex) {
+      infiniteScrollCount = lastOptionIndex
       emits('infiniteScroll')
     }
   }
@@ -378,7 +382,7 @@ rootContext.virtualKeydownHook.on((event) => {
   else if (!intent && !isMetaKey && event.key.length === 1) {
     search.value += event.key
     const currentIndex = Number(getActiveElement()?.getAttribute('data-index'))
-    const currentMatch = optionsWithMetadata.value[currentIndex].textContent
+    const currentMatch = optionsWithMetadata.value[currentIndex]?.textContent
     const filteredOptions = optionsWithMetadata.value.map(i => i.textContent ?? '')
     const next = getNextMatch(filteredOptions, search.value, currentMatch)
 

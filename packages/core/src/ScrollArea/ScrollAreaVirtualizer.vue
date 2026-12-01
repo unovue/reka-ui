@@ -71,6 +71,9 @@ const virtualizer = useVirtualizer({
   get scrollMargin() { return scrollMargin.value },
   get overscan() { return props.overscan ?? 12 },
   estimateSize(index) {
+    if (index >= props.options.length)
+      return typeof props.estimateSize === 'number' ? props.estimateSize : 28
+
     if (typeof props.estimateSize === 'function')
       return props.estimateSize(index)
 
@@ -146,9 +149,9 @@ watch(() => typeof props.estimateSize === 'number' ? props.estimateSize : undefi
 
 let loadMoreCount: number | undefined
 let infiniteScrollCount: number | undefined
-watch([() => virtualizer.value.getVirtualItems().at(-1)?.index, () => props.options.length, () => props.hasMore, () => props.infiniteScroll], ([lastIndex, count, hasMore, infiniteScroll]) => {
-  if (hasMore) {
-    if (lastIndex === count && loadMoreCount !== count) {
+watch([() => virtualizer.value.getVirtualItems().map(item => item.index), () => props.options.length, () => props.hasMore, () => props.infiniteScroll], ([indexes, count, hasMore, infiniteScroll]) => {
+  if (hasMore && indexes.includes(count)) {
+    if (loadMoreCount !== count) {
       loadMoreCount = count
       emits('loadMore')
     }
@@ -157,9 +160,10 @@ watch([() => virtualizer.value.getVirtualItems().at(-1)?.index, () => props.opti
     loadMoreCount = undefined
   }
 
-  if (infiniteScroll) {
-    if (lastIndex !== undefined && count > 0 && lastIndex >= count - 1 && infiniteScrollCount !== count) {
-      infiniteScrollCount = count
+  const lastOptionIndex = count - 1
+  if (infiniteScroll && count > 0 && indexes.includes(lastOptionIndex)) {
+    if (infiniteScrollCount !== lastOptionIndex) {
+      infiniteScrollCount = lastOptionIndex
       emits('infiniteScroll')
     }
   }

@@ -164,11 +164,8 @@ function handleLoadMoreScroll(event: Event) {
             :estimate-size="80"
             :infinite-scroll="true"
           >
-            <template #default="{ option }">
-              <div
-                class="h-20 w-[4000px]"
-                :aria-hidden="option > 0 ? 'true' : undefined"
-              >
+            <template #default>
+              <div class="h-20 w-[4000px]">
                 <ScrollAreaCopy />
               </div>
             </template>
