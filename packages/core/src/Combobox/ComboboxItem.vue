@@ -2,7 +2,7 @@
 import type { ListboxItemEmits, ListboxItemProps } from '@/Listbox'
 import type { SelectEvent } from '@/Listbox/ListboxItem.vue'
 import type { AcceptableValue } from '@/shared/types'
-import { useForwardElement, useId } from '@/shared'
+import { useId } from '@/shared'
 import { injectComboboxRootContext } from './ComboboxRoot.vue'
 
 export { injectListboxItemContext as injectComboboxItemContext } from '@/Listbox'
@@ -26,10 +26,14 @@ export interface ComboboxItemProps<T = AcceptableValue> extends Omit<ListboxItem
 </script>
 
 <script setup lang="ts" generic="T extends AcceptableValue = AcceptableValue">
-import { ListboxItem } from '@/Listbox'
+import { useListboxItem } from '@/Listbox/useListboxItem'
+import { renderAs } from '@/Primitive/renderAs'
+import { ownElementProps } from '@/shared/partSurface'
+
+defineOptions({ inheritAttrs: false })
 
 const props = defineProps<ComboboxItemProps<T>>()
-// Base UI: an item without a `value` (read as `value ?? null`) is the `null`
+// An item without a `value` (read as `value ?? null`) is the `null`
 // item, which clears a single selection.
 const emits = defineEmits<ComboboxItemEmits<T>>()
 
@@ -43,16 +47,12 @@ defineSlots<{
 const id = useId(undefined, 'reka-combobox-item')
 const rootContext = injectComboboxRootContext()
 
-const { forwardRef, expose } = useForwardElement()
-defineExpose(expose)
-
-// The template binds each prop by name, not `v-bind="props"`: an object
-// there is merged key by key on every render, a cost per item of a long list.
-
 // Matching (the shared Listbox `filter` over `textValue` or the rendered
-// text), the label registry and the select protocol live in `ListboxItem`. A
-// single combobox replaces its value and closes; a multiple one lets the
-// Listbox toggle it and keeps the focus in the input.
+// text), the label registry and the select protocol come from
+// `useListboxItem`, the setup ListboxItem runs too: the option is this one
+// component, not a wrapper around a ListboxItem. A single combobox replaces
+// its value and closes; a multiple one lets the Listbox toggle it and keeps
+// the focus in the input.
 function onSelect(event: SelectEvent<T>) {
   emits('select', event)
   if (event.defaultPrevented)
@@ -68,22 +68,32 @@ function onSelect(event: SelectEvent<T>) {
     rootContext.inputElement.value?.focus()
   }
 }
+
+const { forwardRef, expose, attrs, elementId, surface, isSelected, isFilteredOut } = useListboxItem(props, {
+  id,
+  value: () => (props.value ?? null) as T,
+  disabled: () => rootContext.disabled.value || props.disabled,
+  onSelect,
+  mapsProps: true,
+})
+defineExpose(expose)
+
+// The binding order and the attrs merge are ListboxItem's (see there).
+// `ListboxItem.vue` renders this same template (by copy); keep the two in step.
 </script>
 
 <template>
-  <ListboxItem
-    :id="id"
-    :ref="forwardRef"
-    v-slot="slotProps"
-    :as="as"
-    :as-child="asChild"
-    :text-value="textValue"
-    :value="(value ?? null) as T"
-    :disabled="rootContext.disabled.value || disabled"
-    @select="onSelect"
-  >
-    <slot v-bind="slotProps">
-      {{ value }}
-    </slot>
-  </ListboxItem>
+  <template v-if="!isFilteredOut">
+    <component
+      :is="renderAs(as, asChild)"
+      :id="elementId()"
+      v-bind="ownElementProps(attrs, surface.attrs.value, false, 'id')"
+      :ref="forwardRef"
+      data-reka-collection-item=""
+    >
+      <slot :selected="isSelected">
+        {{ value }}
+      </slot>
+    </component>
+  </template>
 </template>
