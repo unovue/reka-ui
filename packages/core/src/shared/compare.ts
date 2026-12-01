@@ -1,79 +1,164 @@
-import { serialize } from 'ohash'
-
 const opaqueIds = /* @__PURE__ */ new WeakMap<object, number>()
 let opaqueCount = 0
-const WALKED_TAG = /^(?:Array|Object|Map|Set)$/
 const WALK_BUDGET = 64_000_000
+const TYPED_ARRAY = /^(?:Big)?(?:Int|Uint|Float)\d+(?:Clamped)?Array$/
 
-/** One top-level walk: the form of each finished object (`undefined` while it's being walked), and the characters used. */
+/** One top-level serialization. */
 interface Walk {
-  forms: Map<unknown, string | undefined>
+  /**
+   * `false` on the first pass, which throws on a value with no form of its own
+   * and reads a link back into a cycle by its position. `true` on the pass
+   * that follows it, see `serializeValue`.
+   */
+  lenient: boolean
+  /** The form of each finished object; while it's being walked, its position (first pass) or `undefined`. */
+  forms: Map<object, string | undefined>
+  /** Characters of every child form so far. */
   spent: number
 }
 
-/**
- * ohash `serialize` that never throws. ohash gives up on a value it has no form
- * for (Temporal, `Blob`/`File`, a `WeakMap`, a DOM node), so such a value gets:
- * - Temporal: its type and ISO string, which include the calendar and time zone.
- *   Unlike `.equals` this works for every Temporal type, across types and
- *   against non-Temporal values;
- * - an array, plain or class object, `Map` or `Set` holding one: a walk of its entries;
- * - anything else (including a link back into a cycle holding one): its
- *   identity, as its contents can't be read synchronously.
- *
- * Everything ohash can serialize keeps its ohash form, which is not limited.
- *
- * A walked object is serialized once however many paths reach it, so a graph
- * with shared nodes stays linear. Forms can still grow quickly and each is a new
- * string, so one call spends at most `WALK_BUDGET` characters. Past that the whole
- * value uses its identity, never part of it: the outcome depends on the total, not
- * on the order of siblings, and two equal values that large compare as different.
- * The budget clears 100,000 six-field rows.
- *
- * @internal
- */
-export function serializeValue(value: unknown, walk?: Walk): string {
-  const known = walk?.forms.get(value)
-  if (known)
-    return known
-  if (!walk || (walk.spent <= WALK_BUDGET && !walk.forms.has(value))) {
-    try {
-      return serialize(value)
-    }
-    catch {}
-    try {
-      const tag = Object.prototype.toString.call(value).slice(8, -1)
-      if (tag.startsWith('Temporal.'))
-        return `${tag}(${String(value)})`
-      if (WALKED_TAG.test(tag)) {
-        const current = walk ?? { forms: new Map(), spent: 0 }
-        current.forms.set(value, undefined)
-        const entries = (tag === 'Object' ? Object.entries(value as object) : [...value as Iterable<unknown>])
-          .map((entry) => {
-            const form = serializeValue(entry, current)
-            current.spent += form.length
-            return form
-          })
-        if (current.spent <= WALK_BUDGET) {
-          const form = tag === 'Array'
-            ? `[${entries}]`
-            // `#`: a class can be named `Map` or `Object`, and must not read as the built-in or a plain object.
-            : `${tag === 'Object' && Object.getPrototypeOf(value) !== Object.prototype ? `#${(value as object).constructor?.name}` : tag}{${entries.sort()}}`
-          current.forms.set(value, form)
-          return form
-        }
-      }
-    }
-    catch {}
-  }
-  // A primitive reaching this once the budget is spent throws, ending its parent's walk.
+function identity(value: unknown): string {
   let id = opaqueIds.get(value as object)
   if (id === undefined)
     opaqueIds.set(value as object, id = ++opaqueCount)
   return `Opaque(${id})`
 }
 
-/** ohash `isEqual` that never throws: both sides compared by `serializeValue`. */
+function child(value: unknown, walk: Walk, key?: boolean): string {
+  const form = formOf(value, walk, key)
+  walk.spent += form.length
+  return form
+}
+
+function formOf(value: unknown, walk: Walk, key?: boolean): string {
+  if (value === null)
+    return 'null'
+  switch (typeof value) {
+    case 'string':
+      return key ? value : `'${value}'`
+    case 'bigint':
+      return `${value}n`
+    case 'function': {
+      const source = Function.prototype.toString.call(value)
+      return source.endsWith('[native code] }')
+        ? `${value.name}()[native]`
+        : `${value.name}(${value.length})${source.replace(/\s*\n\s*/g, '')}`
+    }
+    case 'object':
+      return objectForm(value, walk)
+  }
+  // number, boolean, undefined, symbol
+  return String(value)
+}
+
+function objectForm(value: object, walk: Walk): string {
+  const known = walk.forms.get(value)
+  if (known)
+    return known
+  if (walk.lenient && (walk.forms.has(value) || walk.spent > WALK_BUDGET))
+    return identity(value)
+  walk.forms.set(value, walk.lenient ? undefined : `#${walk.forms.size}`)
+  let form: string
+  try {
+    form = entriesOf(value, walk)
+  }
+  catch (error) {
+    if (!walk.lenient)
+      throw error
+    return identity(value)
+  }
+  if (walk.lenient && walk.spent > WALK_BUDGET)
+    return identity(value)
+  walk.forms.set(value, form)
+  return form
+}
+
+function sortedEntries(prefix: string, entries: Iterable<[unknown, unknown]>, walk: Walk): string {
+  // Values are walked in key order, so a link back into a cycle reads the same
+  // whatever order the keys were added in.
+  const keyed = Array.from(entries, ([key, item]) => [child(key, walk, true), item] as const)
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+  return `${prefix}{${keyed.map(([key, item]) => `${key}:${child(item, walk)}`)}}`
+}
+
+function entriesOf(value: any, walk: Walk): string {
+  let tag: string = Object.prototype.toString.call(value).slice(8, -1)
+  if (tag === 'Object') {
+    const constructor = value.constructor
+    const name: string = constructor === Object || constructor === undefined ? '' : constructor.name
+    if (name && (globalThis as any)[name] === constructor) {
+      tag = name
+    }
+    else {
+      if (typeof value.toJSON === 'function') {
+        const json = value.toJSON()
+        return name + (json !== null && typeof json === 'object' ? formOf(json, walk) : `(${formOf(json, walk)})`)
+      }
+      // `#`: a class can be named `Map` or `Object`, and must not read as the
+      // built-in or a plain object once a value only the second pass reads is involved.
+      return sortedEntries(walk.lenient && name ? `#${name}` : name, Object.entries(value), walk)
+    }
+  }
+  if (tag === 'Array')
+    return `[${Array.from(value, item => child(item, walk))}]`
+  if (tag === 'Set')
+    return `Set[${Array.from(value, item => child(item, walk)).sort()}]`
+  if (tag === 'Date')
+    return Number.isNaN(value.getTime()) ? 'Date(null)' : `Date(${value.toISOString()})`
+  if (tag === 'RegExp' || tag === 'Error' || tag === 'URL')
+    return `${tag}(${value})`
+  if (tag === 'ArrayBuffer')
+    return `ArrayBuffer[${new Uint8Array(value)}]`
+  if (TYPED_ARRAY.test(tag))
+    return `${tag}[${Array.from(value, String)}]`
+  if (walk.lenient && tag.startsWith('Temporal.'))
+    return `${tag}(${String(value)})`
+  // `Map`, `URLSearchParams`, `FormData`, `Headers`…
+  if (typeof value.entries === 'function')
+    return sortedEntries(tag, value.entries(), walk)
+  throw new TypeError(`No form for ${tag}`)
+}
+
+/**
+ * A string form of `value`, equal for structurally equal values; never throws.
+ * Its only use is as a key in memory, so it can change between versions.
+ *
+ * Primitives, arrays, plain and class objects (by class name, or by `toJSON`
+ * when they have one), `Map`, `Set`, `Date`, `RegExp`, `Error`, `URL`, typed
+ * arrays and other built-ins with `entries()` all have a form. On a first pass a
+ * link back into a cycle reads as the position of its target, so two
+ * equal-shaped cycles compare equal.
+ *
+ * Anything else makes the first pass throw, and the value is read again with:
+ * - Temporal: its type and ISO string, which include the calendar and time zone.
+ *   Unlike `.equals` this works for every Temporal type, across types and
+ *   against non-Temporal values;
+ * - anything with no form (`Blob`/`File`, a `WeakMap`, a DOM node), a link back
+ *   into a cycle, and anything that throws while read: its identity, as its
+ *   contents can't be read synchronously.
+ *
+ * Either way, an object is serialized once however many paths reach it, so a
+ * graph with shared nodes stays linear. Forms can still grow quickly and each is
+ * a new string, so the second pass spends at most `WALK_BUDGET` characters. Past
+ * that the whole value uses its identity, never part of it: the outcome depends
+ * on the total, not on the order of siblings, and two equal values that large
+ * compare as different. The budget clears 100,000 six-field rows.
+ *
+ * @internal
+ */
+export function serializeValue(value: unknown): string {
+  try {
+    return formOf(value, { lenient: false, forms: new Map(), spent: 0 })
+  }
+  catch {}
+  try {
+    return formOf(value, { lenient: true, forms: new Map(), spent: 0 })
+  }
+  catch {}
+  return identity(value)
+}
+
+/** Structural equality that never throws: both sides compared by `serializeValue`. */
 export function isEqual(a: unknown, b: unknown): boolean {
   if (a === b)
     return true

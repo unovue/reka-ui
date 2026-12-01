@@ -49,7 +49,7 @@ export interface UseCheckboxGroupReturn<T extends AcceptableValue = AcceptableVa
   max: ComputedRef<number | null | undefined>
   /** Replace the whole value; returns `false` when unchanged or cancelled. */
   changeModelValue: (value: T[], reason?: CheckboxGroupChangeReason | BaseChangeReason, event?: Event) => boolean
-  /** Add `value` when absent, remove it when present (ohash `isEqual`); returns `false` when cancelled. */
+  /** Add `value` when absent, remove it when present (structural `isEqual`); returns `false` when cancelled. */
   toggleValue: (value: T, reason?: CheckboxGroupChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Details of the last change attempt; initially `{ reason: 'none' }`. */
   lastChangeDetails: Readonly<Ref<ChangeEventDetails<CheckboxGroupChangeReason>>>

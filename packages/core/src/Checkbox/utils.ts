@@ -10,7 +10,7 @@ export function isIndeterminate(checked?: CheckedState): checked is 'indetermina
 
 /**
  * Membership toggle shared by `useCheckbox` (group mode) and
- * `useCheckboxGroup().toggleValue`: removes `value` when an equal item (ohash
+ * `useCheckboxGroup().toggleValue`: removes `value` when an equal item (structural
  * `isEqual`) already exists, appends it otherwise. Always returns a new array.
  */
 export function toggleArrayValue<T>(array: T[] | undefined, value: T): T[] {

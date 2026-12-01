@@ -87,7 +87,7 @@ function defaultPropOf(model: string) {
 /**
  * Model values compared as data (a reset to an equal array is no change). What
  * JSON can't represent (a `File` and a `Map` are both `{}`) only equals itself.
- * JSON rather than `isEqual`, which would pull ohash into every element's runtime.
+ * JSON rather than `isEqual`, which would pull the structural serializer into every element's runtime.
  */
 function sameValue(a: unknown, b: unknown) {
   if (Object.is(a, b))
