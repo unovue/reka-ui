@@ -9,7 +9,7 @@ import { excludeTouch } from './utils'
 // Headless composable for the HoverCard (overlay) family — issue #2723.
 //
 // Follows the overlay contract validated on Menu and applied to Dialog/Popover:
-// the root renders NO attrs (`HoverCardRoot` is `<PopperRoot><slot/></PopperRoot>`),
+// the root renders NO attrs (`HoverCardRoot` renders only its `<slot/>`),
 // so `useHoverCard()` returns state + the context object the SFC provides, and
 // the surfaces begin at Trigger / Content. Both parts derive purely from the
 // root context, so the builders are idempotent `get<Part>Surface(context)`
@@ -310,6 +310,12 @@ export function useHoverCard(props: UseHoverCardProps = {}): UseHoverCardReturn 
     notifyOpenComplete: value => props.onOpenComplete?.(value),
   }
 
+  // The part surfaces are for standalone consumers (the part SFCs build their
+  // own from the context), so each is built on first read. The trigger is built
+  // in this call's scope, which clears its leave timer on dispose.
+  const scope = getCurrentScope()
+  let triggerSurface: PartSurface<HoverCardTriggerState> | undefined
+  let contentSurface: PartSurface<HoverCardContentState> | undefined
   return {
     open,
     onOpenChange,
@@ -318,8 +324,11 @@ export function useHoverCard(props: UseHoverCardProps = {}): UseHoverCardReturn 
     onDismiss,
     lastChangeDetails,
     isControlled,
-    trigger: getHoverCardTriggerSurface(context),
-    content: getHoverCardContentSurface(context),
+    get trigger() {
+      return triggerSurface ??= (scope?.active ? scope.run(() => getHoverCardTriggerSurface(context)) : undefined)
+        ?? getHoverCardTriggerSurface(context)
+    },
+    get content() { return contentSurface ??= getHoverCardContentSurface(context) },
     context,
   }
 }

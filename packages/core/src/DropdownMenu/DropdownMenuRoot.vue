@@ -43,10 +43,13 @@ export const [injectDropdownMenuRootContext, provideDropdownMenuRootContext]
 <script setup lang="ts" generic="Payload = unknown">
 import { toRefs } from 'vue'
 import { provideMenuContext, provideMenuRootContext } from '@/Menu/MenuRoot.vue'
-import { PopperRoot } from '@/Popper'
+import { providePopperRoot } from '@/Popper/PopperRootContext'
 import { usePopupHandleAttachment } from '@/shared/popupHandle'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
 import { useDropdownMenu } from './useDropdownMenu'
+
+// Renders only its slot, so attrs have no element to land on (dropped, without a warning).
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<DropdownMenuRootProps<Payload>>(), {
   modal: true,
@@ -95,17 +98,14 @@ provideDropdownMenuRootContext(context)
 useAgentRegistration('menu', context, props)
 // Client-only: the Root's state reaches a (possibly module-scope) handle only once mounted.
 usePopupHandleAttachment(handleStore)
+
+providePopperRoot('menu', () => handleStore.handle.value ? handleStore.anchor.value : undefined)
 </script>
 
 <template>
-  <PopperRoot
-    scope="menu"
-    :reference="handleStore.handle.value ? handleStore.anchor.value : undefined"
-  >
-    <slot
-      :open="open"
-      :payload="payload"
-      :active-trigger-id="activeTriggerId"
-    />
-  </PopperRoot>
+  <slot
+    :open="open"
+    :payload="payload"
+    :active-trigger-id="activeTriggerId"
+  />
 </template>

@@ -72,8 +72,11 @@ export const [injectHoverCardRootContext, provideHoverCardRootContext]
 </script>
 
 <script setup lang="ts">
-import { PopperRoot } from '@/Popper'
+import { providePopperRoot } from '@/Popper/PopperRootContext'
 import { useHoverCard } from './useHoverCard'
+
+// Renders only its slot, so attrs have no element to land on (dropped, without a warning).
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<HoverCardRootProps>(), {
   defaultOpen: false,
@@ -106,10 +109,10 @@ const { open, context } = useHoverCard({
 })
 
 provideHoverCardRootContext(context)
+
+providePopperRoot('hover-card')
 </script>
 
 <template>
-  <PopperRoot scope="hover-card">
-    <slot :open="open" />
-  </PopperRoot>
+  <slot :open="open" />
 </template>

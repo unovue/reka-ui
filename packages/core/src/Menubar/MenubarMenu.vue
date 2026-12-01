@@ -30,9 +30,12 @@ export const [injectMenubarMenuContext, provideMenubarMenuContext]
 
 <script setup lang="ts">
 import { provideMenuContext, provideMenuRootContext } from '@/Menu/MenuRoot.vue'
-import { PopperRoot } from '@/Popper'
+import { providePopperRoot } from '@/Popper/PopperRootContext'
 import { injectMenubarRootContext } from './MenubarRoot.vue'
 import { useMenubarMenu } from './useMenubar'
+
+// Renders only its slot, so attrs have no element to land on (dropped, without a warning).
+defineOptions({ inheritAttrs: false })
 
 const props = defineProps<MenubarMenuProps>()
 const emits = defineEmits<MenubarMenuEmits>()
@@ -52,10 +55,10 @@ const { context, menuContext, menuRootContext } = useMenubarMenu(rootContext, {
 provideMenuContext(menuContext)
 provideMenuRootContext(menuRootContext)
 provideMenubarMenuContext(context)
+
+providePopperRoot('menu')
 </script>
 
 <template>
-  <PopperRoot scope="menu">
-    <slot />
-  </PopperRoot>
+  <slot />
 </template>
