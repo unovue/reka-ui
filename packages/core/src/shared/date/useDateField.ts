@@ -64,7 +64,7 @@ function daySegmentAttrs(props: SegmentAttrProps) {
 
   const valueNow = segmentValues.day ?? date.day
   const valueMin = 1
-  const valueMax = getDaysInMonth(date)
+  const valueMax = Math.max(getDaysInMonth(date), valueNow)
   const valueText = isEmpty ? props.t('dateFieldEmpty') : `${valueNow}`
 
   return {

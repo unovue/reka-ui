@@ -121,6 +121,7 @@ function createContentObj(props: CreateContentObjProps) {
              *   so that the typed day is shown as is.
              */
             month: isSegmentDayValid(props.dateRef, segmentValues) ? segmentValues.month ?? 1 : 1,
+            year: segmentValues.year ?? props.dateRef.year,
           }), part, { hourCycle: normalizeHourCycle(props.hourCycle) })
         }
         return formatter.part(props.dateRef.set({ [part]: value }), part, {
@@ -140,6 +141,7 @@ function createContentObj(props: CreateContentObjProps) {
               [part]: value,
               // Same logic as above for the day field
               month: isSegmentDayValid(props.dateRef, segmentValues) ? segmentValues.month ?? 1 : 1,
+              year: segmentValues.year ?? props.dateRef.year,
             }), part)
           }
 
