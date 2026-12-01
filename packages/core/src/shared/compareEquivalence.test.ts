@@ -29,6 +29,20 @@ function iterating(items: unknown[], yields: unknown[]) {
   return value
 }
 
+/** A typed array whose own iterator yields `yields` instead of its items. */
+function iteratingBytes(items: number[], yields: number[]) {
+  const value = new Uint8Array(items)
+  Object.defineProperty(value, Symbol.iterator, { value: () => yields[Symbol.iterator]() })
+  return value
+}
+
+const file = new File(['x'], 'x.txt')
+function formData() {
+  const value = new FormData()
+  value.append('file', file)
+  return value
+}
+
 function cycle(label: string) {
   const value: Record<string, unknown> = { label }
   value.self = value
@@ -167,6 +181,8 @@ const pairs: Array<[string, () => unknown, () => unknown, boolean]> = [
   ['null-prototype records holding a PlainDate', () => Object.assign(Object.create(null), { d: date(1) }), () => Object.assign(Object.create(null), { d: date(1) }), true],
   ['records with a plain-object prototype / null prototype, holding a PlainDate', () => Object.assign(Object.create({}), { d: date(1) }), () => Object.assign(Object.create(null), { d: date(1) }), false],
   ['an array whose own iterator hides its items', () => iterating([1], [2]), () => [2], false],
+  ['a typed array whose own iterator hides its items', () => iteratingBytes([1], [2]), () => new Uint8Array([2]), false],
+  ['two FormData holding the same File', () => formData(), () => formData(), false],
   ['an array whose own iterator hides its items, beside a PlainDate', () => [iterating([1], [2]), date(1)], () => [[2], date(1)], false],
   // No structural form
   ['two empty Blobs', () => new Blob([]), () => new Blob([]), false],

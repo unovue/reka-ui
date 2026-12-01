@@ -201,11 +201,13 @@ function entriesOf(value: any, walk: Walk): string {
   if (tag === 'ArrayBuffer')
     return `ArrayBuffer[${new Uint8Array(value)}]`
   if (TYPED_ARRAY.test(tag))
-    return `${tag}[${Array.from(value, String)}]`
+    // By index, so its own iterator can't hide its items.
+    return `${tag}[${Array.prototype.join.call(value, ',')}]`
   if (walk.lenient && tag.startsWith('Temporal.'))
     return `${tag}(${String(value)})`
-  // `Map`, `URLSearchParams`, `FormData`, `Headers`…
-  if (typeof value.entries === 'function')
+  // `Map`, `URLSearchParams`, `FormData`, `Headers`… The second pass only reads
+  // a `Map` this way: anything else is read by identity, as before.
+  if ((!walk.lenient || tag === 'Map') && typeof value.entries === 'function')
     return sortedEntries(tag, value.entries(), walk)
   throw NO_FORM
 }
