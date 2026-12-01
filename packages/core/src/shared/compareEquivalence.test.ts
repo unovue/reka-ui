@@ -15,6 +15,13 @@ class WithJSON {
   }
 }
 
+class ThrowingJSON {
+  constructor(public id: number) {}
+  toJSON(): never {
+    throw new Error('toJSON')
+  }
+}
+
 function cycle(label: string) {
   const value: Record<string, unknown> = { label }
   value.self = value
@@ -130,6 +137,14 @@ const pairs: Array<[string, () => unknown, () => unknown, boolean]> = [
   ['ranges of PlainDate', () => ({ start: date(1), end: date(2) }), () => ({ end: date(2), start: date(1) }), true],
   ['ranges of PlainDate differ', () => ({ start: date(1), end: date(2) }), () => ({ start: date(1), end: date(3) }), false],
   ['Temporal cycle copies', () => temporalCycle(), () => temporalCycle(), false],
+  ['cycles beside a PlainDate', () => ({ d: date(1), node: cycle('x') }), () => ({ d: date(1), node: cycle('x') }), true],
+  ['a key holding delimiters beside a PlainDate', () => ({ 'd': date(1), 'x:1,y': 2 }), () => ({ d: date(1), x: 1, y: 2 }), false],
+  ['Map with equal object keys, reversed, beside a PlainDate', () => new Map([[{ k: 1 }, date(1)], [{ k: 1 }, date(2)]]), () => new Map([[{ k: 1 }, date(2)], [{ k: 1 }, date(1)]]), true],
+  ['records with a null constructor', () => ({ constructor: null, id: 1 }), () => ({ constructor: null, id: 1 }), true],
+  ['records with a null constructor differ', () => ({ constructor: null, id: 1 }), () => ({ constructor: null, id: 2 }), false],
+  ['a throwing toJSON: same fields', () => new ThrowingJSON(1), () => new ThrowingJSON(1), true],
+  ['a throwing toJSON: different fields', () => new ThrowingJSON(1), () => new ThrowingJSON(2), false],
+  ['a throwing toJSON / plain object', () => new ThrowingJSON(1), () => ({ id: 1 }), false],
   // No structural form
   ['two empty Blobs', () => new Blob([]), () => new Blob([]), false],
   ['two WeakMaps', () => new WeakMap(), () => new WeakMap(), false],

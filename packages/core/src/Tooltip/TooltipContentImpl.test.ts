@@ -26,6 +26,14 @@ async function popperProps(content: Partial<TooltipContentProps>, provider?: Par
   return props
 }
 
+// DOM nodes compare by `isEqualNode` under `toEqual`: check each by identity.
+function expectElements(actual: unknown, expected: Element[]) {
+  expect(Array.isArray(actual)).toBe(true)
+  const list = actual as unknown[]
+  expect(list).toHaveLength(expected.length)
+  expected.forEach((element, index) => expect(list[index]).toBe(element))
+}
+
 describe('tooltipContent props passed to the popper', () => {
   const elA = document.createElement('div')
   const elB = document.createElement('div')
@@ -40,11 +48,11 @@ describe('tooltipContent props passed to the popper', () => {
   })
 
   it('concatenates the content and provider collisionBoundary arrays', async () => {
-    expect((await popperProps({ collisionBoundary: [elA] }, { collisionBoundary: [elB, elC] })).collisionBoundary).toEqual([elA, elB, elC])
+    expectElements((await popperProps({ collisionBoundary: [elA] }, { collisionBoundary: [elB, elC] })).collisionBoundary, [elA, elB, elC])
   })
 
   it('takes the provider collisionBoundary array when the content sets none', async () => {
-    expect((await popperProps({}, { collisionBoundary: [elB] })).collisionBoundary).toEqual([elB])
+    expectElements((await popperProps({}, { collisionBoundary: [elB] })).collisionBoundary, [elB])
   })
 
   it('keeps a single content collisionBoundary over a provider array', async () => {
@@ -52,7 +60,7 @@ describe('tooltipContent props passed to the popper', () => {
   })
 
   it('keeps a content collisionBoundary array over a single provider element', async () => {
-    expect((await popperProps({ collisionBoundary: [elA] }, { collisionBoundary: elB })).collisionBoundary).toEqual([elA])
+    expectElements((await popperProps({ collisionBoundary: [elA] }, { collisionBoundary: elB })).collisionBoundary, [elA])
   })
 
   it('merges object collisionPadding values', async () => {

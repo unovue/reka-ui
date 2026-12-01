@@ -57,6 +57,15 @@ function objectForm(value: object, walk: Walk): string {
     return known
   if (walk.lenient && (walk.forms.has(value) || walk.spent > WALK_BUDGET))
     return identity(value)
+  if (walk.lenient) {
+    // A part the first pass can read keeps that form, cycles included.
+    try {
+      const form = formOf(value, { lenient: false, forms: new Map(), spent: 0 })
+      walk.forms.set(value, form)
+      return form
+    }
+    catch {}
+  }
   walk.forms.set(value, walk.lenient ? undefined : `#${walk.forms.size}`)
   let form: string
   try {
@@ -74,8 +83,12 @@ function objectForm(value: object, walk: Walk): string {
 }
 
 function sortedEntries(prefix: string, entries: Iterable<[unknown, unknown]>, walk: Walk): string {
-  // Values are walked in key order, so a link back into a cycle reads the same
-  // whatever order the keys were added in.
+  // Second pass: each entry is a `[key,value]` form (a key is quoted, so it
+  // can't pass for several), sorted whole so equal keys can't tie.
+  if (walk.lenient)
+    return `${prefix}{${Array.from(entries, ([key, item]) => `[${child(key, walk)},${child(item, walk)}]`).sort()}}`
+  // First pass: values are walked in key order, so a link back into a cycle
+  // reads the same whatever order the keys were added in.
   const keyed = Array.from(entries, ([key, item]) => [child(key, walk, true), item] as const)
     .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   return `${prefix}{${keyed.map(([key, item]) => `${key}:${child(item, walk)}`)}}`
@@ -85,14 +98,21 @@ function entriesOf(value: any, walk: Walk): string {
   let tag: string = Object.prototype.toString.call(value).slice(8, -1)
   if (tag === 'Object') {
     const constructor = value.constructor
-    const name: string = constructor === Object || constructor === undefined ? '' : constructor.name
+    const name: string = constructor === Object || constructor == null ? '' : String(constructor.name)
     if (name && (globalThis as any)[name] === constructor) {
       tag = name
     }
     else {
       if (typeof value.toJSON === 'function') {
-        const json = value.toJSON()
-        return name + (json !== null && typeof json === 'object' ? formOf(json, walk) : `(${formOf(json, walk)})`)
+        try {
+          const json = value.toJSON()
+          return name + (json !== null && typeof json === 'object' ? formOf(json, walk) : `(${formOf(json, walk)})`)
+        }
+        catch (error) {
+          // Second pass: the fields are still readable.
+          if (!walk.lenient)
+            throw error
+        }
       }
       // `#`: a class can be named `Map` or `Object`, and must not read as the
       // built-in or a plain object once a value only the second pass reads is involved.
@@ -130,6 +150,7 @@ function entriesOf(value: any, walk: Walk): string {
  * equal-shaped cycles compare equal.
  *
  * Anything else makes the first pass throw, and the value is read again with:
+ * - any part the first pass can read on its own: that form;
  * - Temporal: its type and ISO string, which include the calendar and time zone.
  *   Unlike `.equals` this works for every Temporal type, across types and
  *   against non-Temporal values;
