@@ -259,6 +259,14 @@ describe('useAccordion — item surface', () => {
     expect(collapsible.modelValue.value).toBeUndefined()
   })
 
+  it('gives each content surface its own style object', () => {
+    const accordion = useAccordion({ defaultValue: 'one' })
+    const one = accordion.getItemSurface('one').content.props.value.style
+    one['--reka-accordion-content-width'] = '10px'
+    expect(accordion.getItemSurface('two').content.props.value.style['--reka-accordion-content-width'])
+      .toBe('var(--reka-collapsible-content-width)')
+  })
+
   it('builds header and content surfaces from the same item state', () => {
     const accordion = useAccordion({ defaultValue: 'one', orientation: 'horizontal' })
     const item = accordion.getItemSurface('one', { triggerId: 'trigger-one' })

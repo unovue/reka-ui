@@ -121,7 +121,8 @@ function getAccordionContentProps(itemContext: AccordionItemSurfaceContext): Rec
     ...contentIdAttr(itemContext, 'id'),
     'role': 'region',
     'aria-labelledby': toValue(itemContext.triggerId),
-    'style': ACCORDION_CONTENT_STYLE,
+    // A copy per read: a standalone caller may add its own overrides to it.
+    'style': { ...ACCORDION_CONTENT_STYLE },
   }
 }
 
