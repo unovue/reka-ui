@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
-import { isEqual } from './compare'
+import { isEqual, serializeValue } from './compare'
 
 class Foo {
   constructor(public a: unknown) {}
@@ -141,5 +141,19 @@ describe('isEqual equivalence', () => {
   it.each(pairs)('%s', (_, makeA, makeB, expected) => {
     expect(isEqual(makeA(), makeB())).toBe(expected)
     expect(isEqual(makeB(), makeA())).toBe(expected)
+  })
+})
+
+// Selection and label lookups key object values by `serializeValue` (Listbox,
+// Select and Combobox without `by`): equal values must share a key, and a
+// value must keep its key from one call to the next.
+describe('serializeValue keys', () => {
+  it.each(pairs)('%s', (_, makeA, makeB, expected) => {
+    const a = makeA()
+    const b = makeB()
+    expect(serializeValue(a)).toBe(serializeValue(a))
+    if (a === b || (typeof a === 'number' && typeof b === 'number'))
+      return
+    expect(serializeValue(a) === serializeValue(b)).toBe(expected)
   })
 })
