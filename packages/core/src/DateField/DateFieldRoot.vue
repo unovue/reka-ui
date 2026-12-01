@@ -19,6 +19,7 @@ import {
   normalizeHourCycle,
   normalizeInputValue,
   syncSegmentValues,
+  useFieldSegmentElements,
   useSegmentNavigation,
 } from '@/shared/date'
 
@@ -91,9 +92,9 @@ export const [injectDateFieldRootContext, provideDateFieldRootContext]
 
 <script setup lang="ts">
 import { useVModel } from '@vueuse/core'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRefs, useAttrs, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, toRefs, useAttrs, watch } from 'vue'
 import { injectFieldRootContext } from '@/Field'
-import { Primitive, usePrimitiveElement } from '@/Primitive'
+import { Primitive } from '@/Primitive'
 import { VisuallyHidden } from '@/VisuallyHidden'
 
 defineOptions({
@@ -136,13 +137,7 @@ const resolvedRequired = computed(() => (fieldContext ? (props.required || field
 const formatter = useDateFormatter(locale.value, {
   hourCycle: normalizeHourCycle(props.hourCycle),
 })
-const { primitiveElement, currentElement: parentElement }
-  = usePrimitiveElement()
-const segmentElements = ref<Set<HTMLElement>>(new Set())
-
-onMounted(() => {
-  getSegmentElements(parentElement.value).forEach(item => segmentElements.value.add(item as HTMLElement))
-})
+const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, getSegmentElements)
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: defaultValue.value,
@@ -205,15 +200,8 @@ const segmentContents = computed(() => allSegmentContent.value.arr)
 const editableSegmentContents = computed(() => segmentContents.value.filter(({ part }) => part !== 'literal'))
 
 watch(locale, (value) => {
-  if (formatter.getLocale() !== value) {
+  if (formatter.getLocale() !== value)
     formatter.setLocale(value)
-    // Locale changed, so we need to clear the segment elements and re-get them (different order)
-    // Get the focusable elements again on the next tick
-    nextTick(() => {
-      segmentElements.value.clear()
-      getSegmentElements(parentElement.value).forEach(item => segmentElements.value.add(item as HTMLElement))
-    })
-  }
 })
 
 watch(modelValue, (value, previous) => {
@@ -309,6 +297,13 @@ onMounted(() => {
 onBeforeUnmount(() => unregisterControl?.())
 
 const isFocusWithin = ref(false)
+watch(parentElement, (element, previous) => {
+  // Removing a focused segment can leave the field without a focusout event.
+  if (previous && isFocusWithin.value && !element?.matches(':focus-within')) {
+    isFocusWithin.value = false
+    fieldContext?.reportControlState({ focused: false })
+  }
+}, { flush: 'post' })
 
 // A value change while focus is inside the segments is the user editing it;
 // anything else is programmatic, which updates `filled` but isn't dirtying.
@@ -361,7 +356,6 @@ defineExpose({
 <template>
   <Primitive
     v-bind="{ ...fieldContext?.dataAttributes.value, ...$attrs, ...getFieldAriaAttrs() }"
-    ref="primitiveElement"
     :as="as"
     :as-child="asChild"
     role="group"
@@ -370,6 +364,8 @@ defineExpose({
     :data-readonly="readonly ? '' : undefined"
     :data-invalid="isInvalid || fieldContext?.invalid.value ? '' : undefined"
     :dir="dir"
+    @vue:mounted="syncRoot"
+    @vue:updated="syncRoot"
     @keydown.left.right="handleKeydown"
     @focusin="handleFocusin"
     @focusout="handleFocusout"
