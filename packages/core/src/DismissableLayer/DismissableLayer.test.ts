@@ -455,6 +455,34 @@ describe('given a DismissableLayer inside a positioned popper wrapper', () => {
     wrapper.unmount()
   })
 
+  it('should read the anchor\'s computed style once, and still lift a static anchor above the backdrop', async () => {
+    const getComputedStyle = vi.spyOn(window, 'getComputedStyle')
+    onTestFinished(() => { getComputedStyle.mockRestore() })
+    const wrapper = mount(defineComponent({
+      setup() {
+        return () => [
+          h(DismissableLayerPrimitive, { 'disableOutsidePointerEvents': true, 'data-testid': 'static' }, () => 'Static'),
+          h(DismissableLayerPrimitive, { 'disableOutsidePointerEvents': true, 'style': 'position: fixed; z-index: 30', 'data-testid': 'fixed' }, () => 'Fixed'),
+        ]
+      },
+    }), { attachTo: document.body })
+    await sleep(1)
+
+    const staticLayer = document.querySelector<HTMLElement>('[data-testid="static"]')!
+    const fixedLayer = document.querySelector<HTMLElement>('[data-testid="fixed"]')!
+    const readsOf = (el: Element) => getComputedStyle.mock.calls.filter(([target]) => target === el).length
+    expect(readsOf(staticLayer)).toBe(1)
+    expect(readsOf(fixedLayer)).toBe(1)
+
+    expect(backdrops().map(el => el.style.zIndex)).toEqual(['', '30'])
+    expect(staticLayer.style.position).toBe('relative')
+    expect(fixedLayer.style.position).toBe('fixed')
+
+    wrapper.unmount()
+    expect(staticLayer.style.position).toBe('')
+    expect(backdrops()).toHaveLength(0)
+  })
+
   it('should mount the backdrop in body, with a hole over the layer, when a transformed ancestor would contain it', async () => {
     const wrapper = mount(defineComponent({
       setup() {
