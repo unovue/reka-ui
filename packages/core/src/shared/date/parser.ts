@@ -42,6 +42,10 @@ export function syncSegmentValues(props: SyncDateSegmentValuesProps) {
   return Object.fromEntries(dateValues) as SegmentValueObj
 }
 
+export function segmentsFormDate(dateRef: DateValue, segmentValues: SegmentValueObj) {
+  return !('day' in segmentValues) || dateRef.set({ ...segmentValues } as DateFields).day === segmentValues.day
+}
+
 export function initializeTimeSegmentValues(granularity: 'hour' | 'minute' | 'second'): SegmentValueObj {
   return Object.fromEntries(
     TIME_SEGMENT_PARTS.map((part) => {
@@ -111,13 +115,10 @@ function createContentObj(props: CreateContentObjProps) {
             /**
              * Edge case for the day field:
              *
-             * 1. If the month is filled,
-             *   we need to ensure that the day snaps to the maximum value of that month.
-             * 2. If the month is not filled,
-             *   we default to the month with the maximum number of days (here just using January, 31 days),
-             *   so that user can input any possible day.
+             * Use the month with the maximum number of days (here just using January, 31 days),
+             * so that the typed day is shown as is, even if the typed month doesn't have it.
              */
-            month: segmentValues.month ?? 1,
+            month: 1,
           }), part, { hourCycle: normalizeHourCycle(props.hourCycle) })
         }
         return formatter.part(props.dateRef.set({ [part]: value }), part, {
@@ -136,7 +137,7 @@ function createContentObj(props: CreateContentObjProps) {
             return formatter.part(props.dateRef.set({
               [part]: value,
               // Same logic as above for the day field
-              month: segmentValues.month ?? 1,
+              month: 1,
             }), part)
           }
 

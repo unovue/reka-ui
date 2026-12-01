@@ -23,6 +23,7 @@ import {
   normalizeDateStep,
   normalizeHourCycle,
 
+  segmentsFormDate,
   syncSegmentValues,
   useSegmentNavigation,
 } from '@/shared/date'
@@ -285,7 +286,7 @@ watch([startValue, locale], ([_startValue]) => {
     startSegmentValues.value = { ...syncSegmentValues({ value: _startValue, formatter }) }
   }
   // If segment has null value, means that user modified it, thus do not reset the segmentValues
-  else if (Object.values(startSegmentValues.value).every(value => value !== null) && _startValue === undefined) {
+  else if (Object.values(startSegmentValues.value).every(value => value !== null) && _startValue === undefined && segmentsFormDate(placeholder.value, startSegmentValues.value)) {
     startSegmentValues.value = { ...initialSegments }
   }
 })
@@ -312,7 +313,7 @@ watch([endValue, locale], ([_endValue]) => {
     endSegmentValues.value = { ...syncSegmentValues({ value: _endValue, formatter }) }
   }
   // If segment has null value, means that user modified it, thus do not reset the segmentValues
-  else if (Object.values(endSegmentValues.value).every(value => value !== null) && _endValue === undefined) {
+  else if (Object.values(endSegmentValues.value).every(value => value !== null) && _endValue === undefined && segmentsFormDate(placeholder.value, endSegmentValues.value)) {
     endSegmentValues.value = { ...initialSegments }
   }
 })

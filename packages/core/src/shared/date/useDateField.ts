@@ -8,6 +8,7 @@ import {
 import { computed } from 'vue'
 import { getDaysInMonth, toDate } from '@/date'
 import { getActiveElement, snapValueToStep, useKbd, useTranslations } from '@/shared'
+import { segmentsFormDate } from './parser'
 import { isAcceptableSegmentKey, isNumberString, isSegmentNavigationKey } from './segment'
 
 const DIGIT_REG = /^\d$/
@@ -650,15 +651,8 @@ export function useDateField(props: UseDateFieldProps) {
 
     if (isNumberString(e.key)) {
       const num = Number.parseInt(e.key)
-      const segmentMonthValue = props.segmentValues.value.month
-
-      const daysInMonth = segmentMonthValue
-        ? getDaysInMonth(props.placeholder.value.set({ month: segmentMonthValue }))
-        // if the month is not set, we default to the maximum number of days in a month
-        // so that user can input any possible day
-        : 31
-
-      const { value, moveToNext } = updateDayOrMonth(daysInMonth, num, prevValue)
+      // allow any possible day, whether it exists in the month is checked once every segment is filled
+      const { value, moveToNext } = updateDayOrMonth(31, num, prevValue)
 
       props.segmentValues.value.day = value
 
@@ -916,7 +910,7 @@ export function useDateField(props: UseDateFieldProps) {
         // (e.g., setting day: 31 before month: 3 would incorrectly constrain the day)
         const dateRef = props.placeholder.value.set(updateObject)
 
-        props.modelValue.value = dateRef.copy()
+        props.modelValue.value = segmentsFormDate(props.placeholder.value, props.segmentValues.value) ? dateRef.copy() : undefined
       }
     }
   }
@@ -943,7 +937,7 @@ export function useDateField(props: UseDateFieldProps) {
 
     if (Object.values(props.segmentValues.value).every(item => item !== null)) {
       const dateRef = props.placeholder.value.set({ ...props.segmentValues.value as Record<AnyExceptLiteral, number> })
-      props.modelValue.value = dateRef.copy()
+      props.modelValue.value = segmentsFormDate(props.placeholder.value, props.segmentValues.value) ? dateRef.copy() : undefined
     }
   }
 

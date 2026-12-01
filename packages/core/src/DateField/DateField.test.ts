@@ -269,6 +269,49 @@ describe('dateField', async () => {
     expect(day).toHaveTextContent('31')
   })
 
+  it('allows typing 31 into the day when the shown month is shorter', async () => {
+    const { user, day, month, value, rerender } = setup({
+      dateFieldProps: { modelValue: new CalendarDate(2026, 11, 30), locale: 'en-GB' },
+      emits: {
+        'onUpdate:modelValue': (data: DateValue) => rerender({ dateFieldProps: { modelValue: data, locale: 'en-GB' } }),
+      },
+    })
+
+    await user.click(day)
+    await user.keyboard('31')
+    expect(day).toHaveTextContent('31')
+    expect(month).toHaveFocus()
+    await user.keyboard('12')
+    expect(value).toHaveTextContent('2026-12-31')
+  })
+
+  it('doesn\'t clamp a day that the typed year makes valid', async () => {
+    const { user, day, value, rerender } = setup({
+      dateFieldProps: { modelValue: new CalendarDate(2026, 11, 30), locale: 'en-GB' },
+      emits: {
+        'onUpdate:modelValue': (data: DateValue) => rerender({ dateFieldProps: { modelValue: data, locale: 'en-GB' } }),
+      },
+    })
+
+    await user.click(day)
+    await user.keyboard('29022028')
+    expect(day).toHaveTextContent('29')
+    expect(value).toHaveTextContent('2028-02-29')
+  })
+
+  it('doesn\'t commit a day that doesn\'t exist in the typed month', async () => {
+    const { user, day, month, year, value } = setup({
+      dateFieldProps: { locale: 'en-GB', placeholder: new CalendarDate(2026, 1, 1) },
+    })
+
+    await user.click(day)
+    await user.keyboard('31112026')
+    expect(day).toHaveTextContent('31')
+    expect(month).toHaveTextContent('11')
+    expect(year).toHaveTextContent('2026')
+    expect(value).toBeEmptyDOMElement()
+  })
+
   it('navigates segments using the arrow keys', async () => {
     const { getByTestId, user, day, month, year } = setup({
       dateFieldProps: {
