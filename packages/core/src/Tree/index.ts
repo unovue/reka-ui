@@ -16,5 +16,6 @@ export {
 } from './TreeRoot.vue'
 export {
   default as TreeVirtualizer,
+  type TreeVirtualizerEmits,
   type TreeVirtualizerProps,
 } from './TreeVirtualizer.vue'

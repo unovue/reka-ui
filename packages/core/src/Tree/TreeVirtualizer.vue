@@ -1,11 +1,24 @@
 <script lang="ts">
 export interface TreeVirtualizerProps {
+  /** Whether another page is available. Defaults to false. Adds one row for the `loading` slot. */
+  hasMore?: boolean
+  /** Emit `infinite-scroll` when the end of the expanded items enters the rendered range. Independent of `hasMore`. */
+  infiniteScroll?: boolean
+  /** Number of root items requested by each `load-more` event. */
+  loadMoreChunkSize?: number
   /** Number of items rendered outside the visible area */
   overscan?: number
   /** Estimated size (in px) of each item */
   estimateSize?: number | ((index: number) => number)
   /** Text content for each item to achieve type-ahead feature */
   textContent?: (item: Record<string, any>) => string
+}
+
+export type TreeVirtualizerEmits = {
+  /** Emitted with the requested chunk size when the loading row enters the rendered range. */
+  loadMore: [chunkSize: number]
+  /** Emitted when the last item enters the rendered range. */
+  infiniteScroll: []
 }
 </script>
 
@@ -15,18 +28,27 @@ import type { Ref } from 'vue'
 import type { FlattenedItem } from './TreeRoot.vue'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { refAutoReset, useParentElement } from '@vueuse/core'
-import { cloneVNode, computed, nextTick, useSlots } from 'vue'
+import { cloneVNode, computed, nextTick, useSlots, watch } from 'vue'
 import { useCollection } from '@/Collection'
 import { MAP_KEY_TO_FOCUS_INTENT } from '@/RovingFocus/utils'
-import { getActiveElement } from '@/shared'
+import { getActiveElement, renderSlotFragments } from '@/shared'
 import { getNextMatch } from '@/shared/useTypeahead'
 import { injectTreeRootContext } from './TreeRoot.vue'
 
-const props = defineProps<TreeVirtualizerProps>()
+const props = withDefaults(defineProps<TreeVirtualizerProps>(), {
+  hasMore: false,
+  infiniteScroll: false,
+  loadMoreChunkSize: 25,
+})
+const emits = defineEmits<TreeVirtualizerEmits>()
 
 defineSlots<{
   default?: (props: {
     item: FlattenedItem<Record<string, any>>
+    virtualizer: Virtualizer<Element | Window, Element>
+    virtualItem: VirtualItem
+  }) => any
+  loading?: (props: {
     virtualizer: Virtualizer<Element | Window, Element>
     virtualItem: VirtualItem
   }) => any
@@ -74,10 +96,11 @@ const virtualizer = useVirtualizer(
   {
     get scrollPaddingStart() { return padding.value.start },
     get scrollPaddingEnd() { return padding.value.end },
-    get count() { return rootContext.expandedItems.value.length ?? 0 },
+    get count() { return rootContext.expandedItems.value.length + (props.hasMore ? 1 : 0) },
     get horizontal() { return false },
     getItemKey(index) {
-      return index + rootContext.getKey(rootContext.expandedItems.value[index].value)
+      const item = rootContext.expandedItems.value[index]
+      return item ? `${index}${rootContext.getKey(item.value)}` : `load-more-${index}`
     },
     estimateSize(index) {
       if (typeof props.estimateSize === 'function')
@@ -90,14 +113,22 @@ const virtualizer = useVirtualizer(
   },
 )
 
-const virtualizedItems = computed(() => virtualizer.value.getVirtualItems().map((item) => {
-  return {
+const virtualizedItems = computed(() => virtualizer.value.getVirtualItems().flatMap((item) => {
+  const expandedItem = rootContext.expandedItems.value[item.index]
+  const slotProps = {
+    virtualizer: virtualizer.value,
+    virtualItem: item,
+  }
+  const slotNodes = expandedItem
+    ? slots.default?.({ item: expandedItem, ...slotProps })
+    : slots.loading?.(slotProps)
+  const targetNode = renderSlotFragments(slotNodes).find(child => typeof child.type !== 'symbol')
+  if (!targetNode)
+    return []
+
+  return [{
     item,
-    is: cloneVNode(slots.default!({
-      item: rootContext.expandedItems.value[item.index],
-      virtualizer: virtualizer.value,
-      virtualItem: item,
-    })![0], {
+    is: cloneVNode(targetNode, {
       'data-index': item.index,
       'style': {
         position: 'absolute',
@@ -107,8 +138,32 @@ const virtualizedItems = computed(() => virtualizer.value.getVirtualItems().map(
         overflowAnchor: 'none',
       },
     }),
-  }
+  }]
 }))
+
+let loadMoreCount: number | undefined
+let infiniteScrollCount: number | undefined
+watch([() => virtualizer.value.getVirtualItems().at(-1)?.index, () => rootContext.expandedItems.value.length, () => props.hasMore, () => props.infiniteScroll], ([lastIndex, count, hasMore, infiniteScroll]) => {
+  if (hasMore) {
+    if (lastIndex === count && loadMoreCount !== count) {
+      loadMoreCount = count
+      emits('loadMore', props.loadMoreChunkSize)
+    }
+  }
+  else {
+    loadMoreCount = undefined
+  }
+
+  if (infiniteScroll) {
+    if (lastIndex !== undefined && count > 0 && lastIndex >= count - 1 && infiniteScrollCount !== count) {
+      infiniteScrollCount = count
+      emits('infiniteScroll')
+    }
+  }
+  else {
+    infiniteScrollCount = undefined
+  }
+})
 
 function scrollToIndexAndFocus(index: number) {
   virtualizer.value.scrollToIndex(index, { align: 'start' })
