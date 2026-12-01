@@ -27,8 +27,8 @@ export type RadioGroupItemState = { state: SelectionState, disabled: boolean }
 export type RadioGroupState = { disabled: boolean }
 
 /**
- * Inputs of the leaf radio surface. `Radio.vue` feeds its own props in; the
- * group item builder feeds the context-derived values in. Either way the
+ * Inputs of the leaf radio surface. `RadioGroupItem.vue` and the group item
+ * builder feed the context-derived values in. Either way the
  * role/aria/`disabled`/`value`/`required`/`name` bindings and the click
  * protocol come from ONE derivation.
  */
@@ -63,7 +63,7 @@ export interface RadioGroupItemSurfaceOptions extends Pick<RadioSurfaceOptions, 
 
 /**
  * The leaf radio surface — `role="radio"`, `aria-checked`, `disabled`, `value`,
- * `required`, `name` + the click protocol ported verbatim from `Radio.vue`.
+ * `required`, `name` + the click protocol `RadioGroupItem.vue` binds.
  * Pure: derives everything from its options, safe to call any number of times.
  */
 export function getRadioSurface(options: RadioSurfaceOptions): PartSurface<RadioGroupItemState> {
@@ -97,7 +97,7 @@ export function getRadioSurface(options: RadioSurfaceOptions): PartSurface<Radio
     () => ({
       'role': 'radio',
       'aria-checked': isChecked(),
-      // `''` (not `true`) — Radio.vue binds `:disabled="disabled ? '' : undefined"`.
+      // `''` (not `true`), the value the radio has always rendered.
       'disabled': isDisabled() ? '' : undefined,
       'value': toValue(options.value),
       // `''` or absent: `required="false"` would still mark the radio required.
@@ -149,8 +149,7 @@ export function getRadioGroupItemState(
  * The per-item surface, derived purely from `(context, value)`: `checked` is
  * `isEqual(context.modelValue, value)` (ohash, so object values match
  * structurally), `disabled`/`required` inherit from the group. Composes
- * `getRadioSurface` so `RadioGroupItem.vue` (state) and `Radio.vue` (attrs)
- * share the derivation with a standalone `useRadioGroup().getItemSurface()`.
+ * `getRadioSurface` so `RadioGroupItem.vue` shares the derivation with a standalone `useRadioGroup().getItemSurface()`.
  * Adds the `Enter` `preventDefault` of `RadioGroupItem`'s `@keydown.enter.prevent`.
  */
 export function getRadioGroupItemSurface(
