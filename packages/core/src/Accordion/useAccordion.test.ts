@@ -269,7 +269,10 @@ describe('useAccordion — item surface', () => {
       'role': 'region',
       'aria-labelledby': 'trigger-one',
     })
-    expect(item.content.props.value.style).toContain('--reka-accordion-content-width')
+    expect(item.content.props.value.style).toEqual({
+      '--reka-accordion-content-width': 'var(--reka-collapsible-content-width)',
+      '--reka-accordion-content-height': 'var(--reka-collapsible-content-height)',
+    })
     expect(item.content.state).toBe(item.item.state)
   })
 

@@ -110,15 +110,18 @@ export function getAccordionHeaderSurface(
   )
 }
 
+// An object, not a style string: merging it with the collapsible's style would parse a string on every render.
+const ACCORDION_CONTENT_STYLE = {
+  '--reka-accordion-content-width': 'var(--reka-collapsible-content-width)',
+  '--reka-accordion-content-height': 'var(--reka-collapsible-content-height)',
+}
+
 function getAccordionContentProps(itemContext: AccordionItemSurfaceContext): Record<string, any> {
   return {
     ...contentIdAttr(itemContext, 'id'),
     'role': 'region',
     'aria-labelledby': toValue(itemContext.triggerId),
-    'style': `
-        --reka-accordion-content-width: var(--reka-collapsible-content-width);
-        --reka-accordion-content-height: var(--reka-collapsible-content-height);
-      `,
+    'style': ACCORDION_CONTENT_STYLE,
   }
 }
 

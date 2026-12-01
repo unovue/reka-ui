@@ -341,6 +341,28 @@ describe('accordion characterization contract', () => {
     wrapper.unmount()
   })
 
+  it('keeps the content style attribute, on the client and in server-rendered markup', async () => {
+    const fixture = {
+      components: { AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger },
+      template: `
+        <AccordionRoot type="single" default-value="one">
+          <AccordionItem value="one">
+            <AccordionHeader><AccordionTrigger>One</AccordionTrigger></AccordionHeader>
+            <AccordionContent>Content one</AccordionContent>
+          </AccordionItem>
+        </AccordionRoot>
+      `,
+    }
+    const server = document.createElement('div')
+    server.innerHTML = await renderToString(createSSRApp(fixture))
+    expect(server.querySelector('[role="region"]')?.getAttribute('style')).toMatchInlineSnapshot(`"--reka-accordion-content-width:var(--reka-collapsible-content-width);--reka-accordion-content-height:var(--reka-collapsible-content-height);--reka-collapsible-content-height:0px;--reka-collapsible-content-width:0px;"`)
+
+    const wrapper = mount(fixture, { attachTo: document.body })
+    await nextTick()
+    expect(wrapper.find('[role="region"]').attributes('style')).toMatchInlineSnapshot(`"--reka-accordion-content-width: var(--reka-collapsible-content-width); --reka-accordion-content-height: var(--reka-collapsible-content-height); --reka-collapsible-content-height: 0px; --reka-collapsible-content-width: 0px; transition-duration: 0s; animation-name: none;"`)
+    wrapper.unmount()
+  })
+
   it('labels content rendered before its trigger, on the client and in server-rendered markup', async () => {
     const contentFirstFixture = {
       components: {
