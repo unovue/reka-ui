@@ -235,9 +235,6 @@ importers:
       aria-hidden:
         specifier: ^1.2.4
         version: 1.2.4
-      defu:
-        specifier: ^6.1.5
-        version: 6.1.6
       ohash:
         specifier: ^2.0.11
         version: 2.0.11

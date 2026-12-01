@@ -59,7 +59,7 @@ export interface UseCheckboxProps<T = boolean> {
 export interface UseCheckboxReturn<T = boolean> {
   /** The raw model: a controlled `null` / `undefined` passes through; `checked` / `checkedState` normalise it. */
   modelValue: ComputedRef<T | 'indeterminate' | null | undefined>
-  /** `true` when `modelValue` equals `trueValue` (ohash `isEqual`). */
+  /** `true` when `modelValue` equals `trueValue` (structural `isEqual`). */
   checked: ComputedRef<boolean>
   /** Group membership when grouped, else `'indeterminate'` or `checked`. */
   checkedState: ComputedRef<CheckedState>

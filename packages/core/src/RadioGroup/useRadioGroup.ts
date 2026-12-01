@@ -147,7 +147,7 @@ export function getRadioGroupItemState(
 
 /**
  * The per-item surface, derived purely from `(context, value)`: `checked` is
- * `isEqual(context.modelValue, value)` (ohash, so object values match
+ * `isEqual(context.modelValue, value)` (structural, so object values match
  * structurally), `disabled`/`required` inherit from the group. Composes
  * `getRadioSurface` so `RadioGroupItem.vue` shares the derivation with a standalone `useRadioGroup().getItemSurface()`.
  * Adds the `Enter` `preventDefault` of `RadioGroupItem`'s `@keydown.enter.prevent`.

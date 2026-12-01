@@ -1,7 +1,6 @@
 <script lang="ts">
 import type { PopperContentProps } from '@/Popper'
 import type { PrimitiveProps } from '@/Primitive'
-import { defu } from 'defu'
 import { containsComposed, useAncestorScroll, useContentElement, useContentMounted, useForwardElement } from '@/shared'
 import { injectTooltipProviderContext } from './TooltipProvider.vue'
 
@@ -10,6 +9,46 @@ export type TooltipContentImplEmits = {
   escapeKeyDown: [event: KeyboardEvent]
   /** Event handler called when a pointer event occurs outside the bounds of the component. It can be prevented by calling `event.preventDefault`. */
   pointerDownOutside: [event: Event]
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Symbol.iterator in value || Symbol.toStringTag in value)
+    return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === null || Object.getPrototypeOf(prototype) === null
+}
+
+/**
+ * The content props, then the provider's `content`, then the defaults: the
+ * first value that isn't `null` or `undefined` wins, except that arrays
+ * (`collisionBoundary`) are concatenated and plain objects (`collisionPadding`)
+ * merged, each key again by the first value that isn't `null` or `undefined`.
+ */
+function mergeContentProps(...sources: Array<Record<string, any>>): Record<string, any> {
+  const merged: Record<string, any> = {}
+  for (const source of sources) {
+    for (const key in source) {
+      const value = source[key]
+      const current = merged[key]
+      if (value == null)
+        continue
+      if (current == null) {
+        merged[key] = value
+      }
+      else if (Array.isArray(current) && Array.isArray(value)) {
+        merged[key] = [...current, ...value]
+      }
+      else if (isPlainObject(current) && isPlainObject(value)) {
+        const nested = { ...value }
+        for (const inner in current) {
+          if (current[inner] != null)
+            nested[inner] = current[inner]
+        }
+        merged[key] = nested
+      }
+    }
+  }
+  return merged
 }
 
 export interface TooltipContentImplProps
@@ -155,7 +194,7 @@ onBeforeUnmount(() => observer?.disconnect())
 const popperContentProps = computed(() => {
   const { ariaLabel: _, ...restProps } = props
 
-  return defu(restProps, providerContext.content.value ?? {}, {
+  return mergeContentProps(restProps, providerContext.content.value ?? {}, {
     side: 'top',
     sideOffset: 0,
     align: 'center',

@@ -2,7 +2,6 @@ import type { Ref } from 'vue'
 import type { Granularity } from './comparators'
 import type { DateInputType, DateStep, DateValue, HourCycle } from './types'
 import type { Translate } from '@/shared/translations'
-import { defu } from 'defu'
 import { nextTick, watch } from 'vue'
 import { toCalendar, toIsoString } from '@/date/temporal'
 import { getActiveElement } from '@/shared/getActiveElement'
@@ -86,16 +85,15 @@ type GetDefaultDateStepProps = {
   step?: DateStep
 }
 
+/** `step` over a default of 1 for every unit: a unit given as `null` or `undefined` keeps its default. */
 export function normalizeDateStep(props?: GetDefaultDateStepProps): DateStep {
-  return defu(props?.step, {
-    year: 1,
-    month: 1,
-    day: 1,
-    hour: 1,
-    minute: 1,
-    second: 1,
-    millisecond: 1,
-  } satisfies DateStep)
+  const step: Record<string, unknown> = { year: 1, month: 1, day: 1, hour: 1, minute: 1, second: 1, millisecond: 1 }
+  const given = props?.step as Record<string, unknown> | undefined
+  for (const key in given) {
+    if (given[key] != null && key !== '__proto__' && key !== 'constructor')
+      step[key] = given[key]
+  }
+  return step
 }
 
 export function handleCalendarInitialFocus(calendar: HTMLElement | undefined) {

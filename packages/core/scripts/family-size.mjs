@@ -1,10 +1,10 @@
 // Measures what each component family costs a Vite app: bundles the built
 // `dist/index.js` with Vite's production build (vue external, dependencies
-// bundled in), minifies, gzips, and checks the result against the limits in
-// `family-size.json`.
+// bundled in), minifies, compresses with brotli (the unit `.size-limit.json`
+// reports in), and checks the result against the limits in `family-size.json`.
 //
-// Usage: node scripts/family-size.mjs [--brotli]
-//   --brotli  also print the brotli size of each family
+// Usage: node scripts/family-size.mjs [--gzip]
+//   --gzip  also print the gzip size of each family
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import process from 'node:process'
@@ -16,7 +16,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = resolve(root, 'dist/index.js')
 const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'))
 const families = JSON.parse(readFileSync(resolve(root, 'family-size.json'), 'utf8'))
-const showBrotli = process.argv.includes('--brotli')
+const showGzip = process.argv.includes('--gzip')
 const ENTRY = 'virtual:family-size-entry'
 const WHOLE_KB = /^(\d+)\s*kB$/i
 
@@ -80,22 +80,22 @@ const failures = []
 const rows = []
 for (const family of families) {
   const code = await bundle(family.import)
-  const gzip = gzipSync(code, { level: 9 }).length
+  const brotli = brotliCompressSync(code).length
   const limit = parseLimit(family.limit)
-  const row = { name: family.name, gzip, limit: family.limit }
-  if (showBrotli)
-    row.brotli = brotliCompressSync(code).length
+  const row = { name: family.name, brotli, limit: family.limit }
+  if (showGzip)
+    row.gzip = gzipSync(code, { level: 9 }).length
   rows.push(row)
-  if (gzip === 0)
+  if (brotli === 0)
     failures.push(`${family.name}: measured 0 B, the imports were dropped`)
-  else if (gzip > limit)
-    failures.push(`${family.name}: ${gzip} B gzipped exceeds the ${family.limit} limit`)
+  else if (brotli > limit)
+    failures.push(`${family.name}: ${brotli} B brotlied exceeds the ${family.limit} limit`)
 }
 
 const width = Math.max(...rows.map(row => row.name.length))
-process.stdout.write(`${'Family'.padEnd(width)} | gzip B | limit${showBrotli ? ' | brotli B' : ''}\n`)
+process.stdout.write(`${'Family'.padEnd(width)} | brotli B |  limit${showGzip ? ' | gzip B' : ''}\n`)
 for (const row of rows)
-  process.stdout.write(`${row.name.padEnd(width)} | ${String(row.gzip).padStart(6)} | ${row.limit.padStart(5)}${showBrotli ? ` | ${String(row.brotli).padStart(8)}` : ''}\n`)
+  process.stdout.write(`${row.name.padEnd(width)} | ${String(row.brotli).padStart(8)} | ${row.limit.padStart(6)}${showGzip ? ` | ${String(row.gzip).padStart(6)}` : ''}\n`)
 
 if (failures.length) {
   console.error(`\nPer-family size check failed:\n${failures.map(f => `  - ${f}`).join('\n')}`)

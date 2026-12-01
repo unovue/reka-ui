@@ -75,7 +75,7 @@ All commands run from the repo root.
 | Docs dev | `pnpm --filter reka-ui build && pnpm docs:install && pnpm docs:dev` |
 | Docs API regen | `pnpm docs:gen` (regenerates `docs/content/meta/*.md`) |
 | Bundle size | `pnpm --filter reka-ui size` |
-| Per-family bundle size (Vite production build, gzip; limits in `packages/core/family-size.json` = measured size rounded up to whole kB + 1 kB) | `pnpm --filter reka-ui size:families` (needs `dist`) |
+| Per-family bundle size (Vite production build, brotli, the unit `.size-limit.json` uses; limits in `packages/core/family-size.json` = measured size rounded up to whole kB + 1 kB) | `pnpm --filter reka-ui size:families` (needs `dist`) |
 | Browser benchmark | `pnpm bench` (see [Benchmarks](#benchmarks)) |
 | Subpath exports regen | `pnpm --filter reka-ui gen:exports` (after adding or removing a family in `src/index.ts`) |
 | Published package (exports, types, Node load) | `pnpm build && pnpm package:check` |
