@@ -384,6 +384,7 @@ export function useDateField(props: UseDateFieldProps) {
 
       if (num === 0) {
         props.lastKeyZero.value = true
+        props.modelValue.value = undefined
         return { value: null, moveToNext }
       }
       /**

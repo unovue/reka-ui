@@ -371,6 +371,20 @@ describe('dateField', async () => {
     expect(year).toHaveTextContent(initialValues.year)
   })
 
+  it('clears `modelValue` when 0 is typed over a segment', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, month } = setup({
+      dateFieldProps: { modelValue: calendarDate },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(month)
+    await user.keyboard('{0}')
+
+    expect(month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
+  })
+
   it('should clear all segment when `modelValue` is set to nullish', async () => {
     const { day, month, year, rerender } = setup({
       dateFieldProps: {
