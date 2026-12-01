@@ -153,6 +153,10 @@ function removeTags(value: AcceptableValue, withSelection: boolean) {
   if (!allowsRemoving() || disabled.value)
     return
 
+  // A controlled selection update can synchronously trigger another removal.
+  if (instance?.vnode.props?.onRemoveOnce)
+    usedRemoveOnce = true
+
   // Removing a selected tag with the keyboard removes the whole selection,
   // except for disabled tags, which the user cannot interact with.
   const values = withSelection && isSelected(value)
@@ -162,8 +166,6 @@ function removeTags(value: AcceptableValue, withSelection: boolean) {
     const next = selectedValues.value.filter(item => !valueComparator(values, item, props.by))
     setSelection(next)
   }
-  if (instance?.vnode.props?.onRemoveOnce)
-    usedRemoveOnce = true
   emits('remove', values)
 }
 

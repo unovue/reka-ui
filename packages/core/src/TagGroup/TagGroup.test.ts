@@ -186,6 +186,26 @@ describe('tagGroup', () => {
       expect(onRemove).toHaveBeenCalledTimes(1)
     })
 
+    it('keeps the first removal when a controlled selection listener clicks another delete button', async () => {
+      const onRemove = vi.fn()
+      const onUpdate = vi.fn()
+      const wrapper = mount({
+        components: { TagGroupRoot, TagGroupItem, TagGroupItemDelete },
+        methods: { onRemove, onUpdate },
+        template: `
+          <TagGroupRoot model-value="Vue" selection-mode="single" @update:model-value="onUpdate" @remove.once="onRemove">
+            <TagGroupItem value="Vue"><TagGroupItemDelete /></TagGroupItem>
+            <TagGroupItem value="Nuxt"><TagGroupItemDelete /></TagGroupItem>
+          </TagGroupRoot>
+        `,
+      })
+      const [first, second] = wrapper.findAll('button')
+      onUpdate.mockImplementationOnce(() => second.element.click())
+      await first.trigger('click')
+      expect(onUpdate).toHaveBeenCalledTimes(1)
+      expect(onRemove.mock.calls).toEqual([[['Vue']]])
+    })
+
     it('removes only its tag from the delete button', async () => {
       const user = userEvent.setup()
       const { wrapper, deleteButton } = mountTagGroup({ selectionMode: 'multiple', defaultValue: ['Vue', 'Nuxt'] })
