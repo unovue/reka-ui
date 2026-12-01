@@ -42,7 +42,7 @@ export function syncSegmentValues(props: SyncDateSegmentValuesProps) {
   return Object.fromEntries(dateValues) as SegmentValueObj
 }
 
-export function segmentsFormDate(dateRef: DateValue, segmentValues: SegmentValueObj) {
+export function isSegmentDayValid(dateRef: DateValue, segmentValues: SegmentValueObj) {
   return !('day' in segmentValues) || dateRef.set({ ...segmentValues } as DateFields).day === segmentValues.day
 }
 
@@ -115,10 +115,12 @@ function createContentObj(props: CreateContentObjProps) {
             /**
              * Edge case for the day field:
              *
-             * Use the month with the maximum number of days (here just using January, 31 days),
-             * so that the typed day is shown as is, even if the typed month doesn't have it.
+             * 1. If the month is filled and has the typed day, we use that month.
+             * 2. Otherwise,
+             *   we default to the month with the maximum number of days (here just using January, 31 days),
+             *   so that the typed day is shown as is.
              */
-            month: 1,
+            month: isSegmentDayValid(props.dateRef, segmentValues) ? segmentValues.month ?? 1 : 1,
           }), part, { hourCycle: normalizeHourCycle(props.hourCycle) })
         }
         return formatter.part(props.dateRef.set({ [part]: value }), part, {
@@ -137,7 +139,7 @@ function createContentObj(props: CreateContentObjProps) {
             return formatter.part(props.dateRef.set({
               [part]: value,
               // Same logic as above for the day field
-              month: 1,
+              month: isSegmentDayValid(props.dateRef, segmentValues) ? segmentValues.month ?? 1 : 1,
             }), part)
           }
 

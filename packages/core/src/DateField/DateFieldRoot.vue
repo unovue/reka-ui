@@ -14,11 +14,11 @@ import {
   getInputType,
   getSegmentElements,
   initializeSegmentValues,
+  isSegmentDayValid,
   isSegmentNavigationKey,
   normalizeDateStep,
   normalizeHourCycle,
   normalizeInputValue,
-  segmentsFormDate,
   syncSegmentValues,
   useSegmentNavigation,
 } from '@/shared/date'
@@ -230,7 +230,7 @@ watch([modelValue, locale], ([_modelValue]) => {
     segmentValues.value = { ...syncSegmentValues({ value: _modelValue, formatter }) }
   }
   // If segment has null value, means that user modified it, thus do not reset the segmentValues
-  else if (Object.values(segmentValues.value).every(value => value !== null) && isNullish(_modelValue) && segmentsFormDate(placeholder.value, segmentValues.value)) {
+  else if (Object.values(segmentValues.value).every(value => value !== null) && isNullish(_modelValue) && isSegmentDayValid(placeholder.value, segmentValues.value)) {
     segmentValues.value = { ...initialSegments }
   }
 })

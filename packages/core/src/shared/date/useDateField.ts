@@ -8,7 +8,7 @@ import {
 import { computed } from 'vue'
 import { getDaysInMonth, toDate } from '@/date'
 import { getActiveElement, snapValueToStep, useKbd, useTranslations } from '@/shared'
-import { segmentsFormDate } from './parser'
+import { isSegmentDayValid } from './parser'
 import { isAcceptableSegmentKey, isNumberString, isSegmentNavigationKey } from './segment'
 
 const DIGIT_REG = /^\d$/
@@ -62,7 +62,7 @@ function daySegmentAttrs(props: SegmentAttrProps) {
 
   const date = Object.keys(dateFields).length > 0 ? placeholder.set(dateFields) : placeholder
 
-  const valueNow = date.day
+  const valueNow = segmentValues.day ?? date.day
   const valueMin = 1
   const valueMax = getDaysInMonth(date)
   const valueText = isEmpty ? props.t('dateFieldEmpty') : `${valueNow}`
@@ -910,7 +910,7 @@ export function useDateField(props: UseDateFieldProps) {
         // (e.g., setting day: 31 before month: 3 would incorrectly constrain the day)
         const dateRef = props.placeholder.value.set(updateObject)
 
-        props.modelValue.value = segmentsFormDate(props.placeholder.value, props.segmentValues.value) ? dateRef.copy() : undefined
+        props.modelValue.value = isSegmentDayValid(props.placeholder.value, props.segmentValues.value) ? dateRef.copy() : undefined
       }
     }
   }
@@ -937,7 +937,7 @@ export function useDateField(props: UseDateFieldProps) {
 
     if (Object.values(props.segmentValues.value).every(item => item !== null)) {
       const dateRef = props.placeholder.value.set({ ...props.segmentValues.value as Record<AnyExceptLiteral, number> })
-      props.modelValue.value = segmentsFormDate(props.placeholder.value, props.segmentValues.value) ? dateRef.copy() : undefined
+      props.modelValue.value = isSegmentDayValid(props.placeholder.value, props.segmentValues.value) ? dateRef.copy() : undefined
     }
   }
 
