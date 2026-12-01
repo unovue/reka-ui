@@ -11,11 +11,12 @@ const fieldThumbCounts = new WeakMap<object, number>()
 
 <script setup lang="ts">
 import { useMounted } from '@vueuse/core'
-import { computed, mergeProps, onBeforeUpdate, onMounted, onUnmounted, shallowRef, useAttrs } from 'vue'
+import { computed, mergeProps, onBeforeUpdate, onMounted, onUnmounted, shallowRef } from 'vue'
 import { useCollection } from '@/Collection'
 import { COLLECTION_ITEM_ATTRS, useCollectionItem } from '@/Collection/Collection'
 import { renderAs } from '@/Primitive/renderAs'
 import { useForwardElement, useSize } from '@/shared'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { injectSliderRootContext } from './SliderRoot.vue'
 import { getSliderThumbSurface } from './useSlider'
 import { injectSliderFieldContext, injectSliderOrientationContext } from './utils'
@@ -47,8 +48,9 @@ if (field) {
 const position = computed(() => thumbElement.value ? getItems(true).findIndex(i => i.ref === thumbElement.value) : -1)
 
 // An `index` attribute names the thumb's position instead of its place in the
-// collection, and stays off the element.
-const attrs = useAttrs()
+// collection, and stays off the element. Read in setup, in `onBeforeUpdate`
+// and in render only, so untracked: an attrs change re-renders the thumb.
+const attrs = useUntrackedAttrs()
 const consumerIndex = shallowRef(attrs.index as number | undefined)
 onBeforeUpdate(() => {
   consumerIndex.value = attrs.index as number | undefined
@@ -140,7 +142,7 @@ function fieldAttrs(consumerAttrs: Record<string, unknown>, label: string | unde
   <component
     :is="renderAs(as, asChild)"
     :ref="forwardRef"
-    v-bind="elementAttrs($attrs)"
+    v-bind="elementAttrs(attrs)"
   >
     <slot />
   </component>

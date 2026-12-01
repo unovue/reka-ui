@@ -35,6 +35,7 @@ import { computed, mergeProps, useAttrs, watch } from 'vue'
 import { useFieldBinding } from '@/Field/useFieldBinding'
 import { renderAsControl } from '@/Primitive/renderAs'
 import { formResetBinder } from '@/shared/formReset'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
 import { resetControllableState } from '@/shared/useControllableState'
 import { useTogglePressed } from './useTogglePressed'
@@ -70,7 +71,12 @@ defineExpose(expose)
 // `nested-interactive` a11y violation; forward the parent scope id for scoped styles.
 const scopeIdAttrs = useForwardScopeId()
 const toggleGroupContext = injectToggleGroupRootContext(null)
+// The Field reads the `id` attr through `attrs` from other components' render
+// (a `FieldLabel`'s `for`), so that read stays tracked; it only happens inside
+// a Field. Every other read is in this part's render, which an attrs change
+// re-runs, so it needs no tracking.
 const attrs = useAttrs()
+const consumerAttrs = useUntrackedAttrs()
 
 // Optional Field participation: `null` outside a `FieldRoot`, so every
 // binding below is inert without a Field. A toggle in a `ToggleGroupRoot` is
@@ -148,7 +154,7 @@ const bindFormReset = formResetBinder(onFormReset)
     :is="renderAsControl(as, props.asChild)"
     :ref="forwardRef"
     :type="as === 'button' ? 'button' : undefined"
-    v-bind="renderAttrs($attrs)"
+    v-bind="renderAttrs(consumerAttrs)"
     @vue:mounted="bindFormReset"
     @click="root.props.value.onClick"
   >

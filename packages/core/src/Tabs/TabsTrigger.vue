@@ -20,6 +20,7 @@ export interface TabsTriggerProps extends PrimitiveProps {
 import { mergeProps, onActivated, onDeactivated, onScopeDispose } from 'vue'
 import { renderAsControl } from '@/Primitive/renderAs'
 import { useRovingFocusItem } from '@/RovingFocus/useRovingFocusItem'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useAgentItem } from '@/shared/useAgentRegistration'
 import { injectTabsRootContext } from './TabsRoot.vue'
 import { getTabsTriggerSurface } from './useTabs'
@@ -70,13 +71,16 @@ function renderAttrs(attrs: Record<string, unknown>) {
   const own = surface.attrs.value
   return mergeProps(attrs, roving.attrs(), { type: props.as === 'button' ? 'button' : undefined, ...own, id: props.id || own.id })
 }
+
+// Fallthrough attrs, read in render only: an attrs change re-renders the part.
+const consumerAttrs = useUntrackedAttrs()
 </script>
 
 <template>
   <component
     :is="renderAsControl(as, asChild)"
     :ref="forwardRef"
-    v-bind="renderAttrs($attrs)"
+    v-bind="renderAttrs(consumerAttrs)"
   >
     <slot />
   </component>

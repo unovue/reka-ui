@@ -52,6 +52,7 @@ import { renderAs } from '@/Primitive/renderAs'
 import { RovingFocusGroup } from '@/RovingFocus'
 import { provideRovingFocusNoActiveItem } from '@/RovingFocus/useRovingFocusGroup'
 import { formResetBinder } from '@/shared/formReset'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
 import { resetControllableState } from '@/shared/useControllableState'
 import { useToggleGroup } from './useToggleGroup'
@@ -81,7 +82,12 @@ const dir = useDirection(() => props.dir)
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
 
+// The Field reads the `id` attr through `attrs` from other components' render
+// (a `FieldLabel`'s `for`), so that read stays tracked; it only happens inside
+// a Field. Every other read is in this part's render, which an attrs change
+// re-runs, so it needs no tracking.
 const attrs = useAttrs()
+const consumerAttrs = useUntrackedAttrs()
 
 // The item a Field focuses (an invalid submit, a non-native label's click):
 // the first pressed one, else the first enabled one.
@@ -161,7 +167,7 @@ const bindFormReset = formResetBinder(onFormReset)
     <component
       :is="renderAs(as, asChild)"
       :ref="forwardRef"
-      v-bind="renderAttrs($attrs)"
+      v-bind="renderAttrs(consumerAttrs)"
       @vue:mounted="bindFormReset"
     >
       <slot :model-value="modelValue" />
