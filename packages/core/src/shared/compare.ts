@@ -207,7 +207,9 @@ function entriesOf(value: any, walk: Walk): string {
     return `${tag}(${String(value)})`
   // `Map`, `URLSearchParams`, `FormData`, `Headers`… The second pass only reads
   // a `Map` this way: anything else is read by identity, as before.
-  if ((!walk.lenient || tag === 'Map') && typeof value.entries === 'function')
+  if (walk.lenient && tag === 'Map')
+    return sortedEntries(tag, value, walk) // by its iterator, as the previous fallback did
+  if (!walk.lenient && typeof value.entries === 'function')
     return sortedEntries(tag, value.entries(), walk)
   throw NO_FORM
 }
