@@ -1,4 +1,5 @@
 import { getActiveElement } from '@/shared'
+import { isSelectableInput, focusFirst as sharedFocusFirst } from '@/shared/focusFirst'
 
 export const AUTOFOCUS_ON_MOUNT = 'focusScope.autoFocusOnMount'
 export const AUTOFOCUS_ON_UNMOUNT = 'focusScope.autoFocusOnUnmount'
@@ -62,15 +63,11 @@ export function hasFocusLeftScope(container: EventTarget | null): boolean {
 
 /**
  * Attempts focusing the first element in a list of candidates.
- * Stops when focus has actually moved.
+ * Stops when focus has actually moved. A candidate that already has focus does
+ * not stop the walk: focusing it again moves nothing, so the next one is tried.
  */
-export function focusFirst(candidates: HTMLElement[], { select = false } = {}) {
-  const previouslyFocusedElement = getActiveElement()
-  for (const candidate of candidates) {
-    focus(candidate, { select })
-    if (getActiveElement() !== previouslyFocusedElement)
-      return true
-  }
+export function focusFirst(candidates: HTMLElement[], { select = false } = {}): true | undefined {
+  return sharedFocusFirst(candidates, { select, preventScroll: true, stopWhenAlreadyFocused: false }) || undefined
 }
 
 /**
@@ -213,11 +210,7 @@ export function isHidden(node: HTMLElement, { upTo }: { upTo?: HTMLElement }) {
   return false
 }
 
-export function isSelectableInput(
-  element: any,
-): element is FocusableTarget & { select: () => void } {
-  return element instanceof HTMLInputElement && 'select' in element
-}
+export { isSelectableInput }
 
 export function focus(
   element?: FocusableTarget | null,

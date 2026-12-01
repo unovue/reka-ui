@@ -1,14 +1,7 @@
 import { clamp } from '@/shared'
+import { linearScale } from '@/shared/linearScale'
 
-// https://github.com/tmcw-up-for-adoption/simple-linear-scale/blob/master/index.js
-export function linearScale(input: readonly [number, number], output: readonly [number, number]) {
-  return (value: number) => {
-    if (input[0] === input[1] || output[0] === output[1])
-      return output[0]
-    const ratio = (output[1] - output[0]) / (input[1] - input[0])
-    return output[0] + ratio * (value - input[0])
-  }
-}
+export { linearScale }
 
 export function convertValueToPercentage(value: number, min: number, max: number) {
   if (max === min)
