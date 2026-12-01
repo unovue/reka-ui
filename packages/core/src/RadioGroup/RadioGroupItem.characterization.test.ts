@@ -297,4 +297,37 @@ describe('radioGroupItem characterization', () => {
     // Neither listener lands on the element as an attribute.
     expect(normalize(buttons[0].outerHTML)).toMatchInlineSnapshot(`"<button type="button" data-state="checked" role="radio" aria-checked="true" data-reka-collection-item="" tabindex="-1" value="a" data-active=""></button>"`)
   })
+
+  it('runs a `.once` `update:checked` listener after the group change', async () => {
+    const log: string[] = []
+    const w = await render(`<RadioGroupRoot v-model="model">
+      <RadioGroupItem value="a" @update:checked.once="() => log.push('once:' + JSON.stringify(model))" />
+    </RadioGroupRoot>`, () => {
+      const model = ref<any>(undefined)
+      return { model, log }
+    })
+    await fireEvent.click(w.find('button').element)
+    expect(log).toEqual([`once:${JSON.stringify('a')}`])
+  })
+
+  it('hands a throwing listener to the app error handler and still changes the group', async () => {
+    const log: string[] = []
+    const errors: string[] = []
+    wrapper = mount(defineComponent({
+      components: { RadioGroupRoot, RadioGroupItem },
+      setup: () => {
+        const model = ref<any>(undefined)
+        watch(model, v => log.push(`model:${JSON.stringify(v)}`), { flush: 'sync' })
+        return { model, boom: () => {
+          throw new Error('boom')
+        } }
+      },
+      template: `<RadioGroupRoot v-model="model"><RadioGroupItem value="a" @update:checked="boom" /></RadioGroupRoot>`,
+    }), { attachTo: document.body, global: { config: { errorHandler: (err: unknown) => {
+      errors.push((err as Error).message)
+    } } } })
+    await flush()
+    await fireEvent.click(wrapper.find('button').element)
+    expect([...errors, ...log]).toEqual(['boom', `model:${JSON.stringify('a')}`])
+  })
 })

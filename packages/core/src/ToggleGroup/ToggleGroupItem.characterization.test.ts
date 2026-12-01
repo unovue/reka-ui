@@ -291,4 +291,37 @@ describe('toggleGroupItem characterization', () => {
     `)
     expect(normalize(buttons[0].outerHTML)).toMatchInlineSnapshot(`"<button type="button" data-state="unchecked" aria-pressed="false" data-reka-collection-item="" tabindex="-1" value="a"></button>"`)
   })
+
+  it('runs a `.once` `update:model-value` listener after the group change', async () => {
+    const log: string[] = []
+    const w = await render(`<ToggleGroupRoot type="single" v-model="model">
+      <ToggleGroupItem value="a" @update:model-value.once="() => log.push('once:' + JSON.stringify(model))" />
+    </ToggleGroupRoot>`, () => {
+      const model = ref<any>(undefined)
+      return { model, log }
+    })
+    await fireEvent.click(w.find('button').element)
+    expect(log).toEqual([`once:${JSON.stringify('a')}`])
+  })
+
+  it('hands a throwing listener to the app error handler and still changes the group', async () => {
+    const log: string[] = []
+    const errors: string[] = []
+    wrapper = mount(defineComponent({
+      components: { ToggleGroupRoot, ToggleGroupItem },
+      setup: () => {
+        const model = ref<any>(undefined)
+        watch(model, v => log.push(`model:${JSON.stringify(v)}`), { flush: 'sync' })
+        return { model, boom: () => {
+          throw new Error('boom')
+        } }
+      },
+      template: `<ToggleGroupRoot type="single" v-model="model"><ToggleGroupItem value="a" @update:model-value="boom" /></ToggleGroupRoot>`,
+    }), { attachTo: document.body, global: { config: { errorHandler: (err: unknown) => {
+      errors.push((err as Error).message)
+    } } } })
+    await flush()
+    await fireEvent.click(wrapper.find('button').element)
+    expect([...errors, ...log]).toEqual(['boom', `model:${JSON.stringify('a')}`])
+  })
 })

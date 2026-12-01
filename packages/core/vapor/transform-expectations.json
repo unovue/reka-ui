@@ -983,6 +983,7 @@
     },
     "RadioGroup/RadioGroupItem.vue": {
       "exposeElement": 1,
+      "getCurrentInstance": 1,
       "renderAs": 1,
       "sfcs": 1,
       "slotProps": 1
@@ -1436,6 +1437,7 @@
     },
     "ToggleGroup/ToggleGroupItem.vue": {
       "exposeElement": 1,
+      "getCurrentInstance": 1,
       "renderAs": 1,
       "sfcs": 1,
       "slotProps": 1
@@ -1562,7 +1564,7 @@
   },
   "totals": {
     "exposeElement": 290,
-    "getCurrentInstance": 33,
+    "getCurrentInstance": 35,
     "patches": 14,
     "presenceAttrs": 8,
     "renderAs": 134,

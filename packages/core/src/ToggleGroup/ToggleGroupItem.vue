@@ -12,7 +12,7 @@ export interface ToggleGroupItemProps extends Omit<ToggleProps, 'name' | 'requir
 </script>
 
 <script setup lang="ts">
-import { computed, mergeProps } from 'vue'
+import { computed, getCurrentInstance, mergeProps } from 'vue'
 import { renderAsControl } from '@/Primitive/renderAs'
 import { useRovingFocusItem } from '@/RovingFocus/useRovingFocusItem'
 import { emitToAttrs, hasModelListener, omitModelAttrs } from '@/shared/modelListenerAttrs'
@@ -79,14 +79,19 @@ const attrs = useUntrackedAttrs()
 const TOGGLE_ONLY_PROPS = ['name', 'required', 'modelValue', 'defaultValue']
 
 // A press changes the group's value (reason `item-press`). A consumer
-// `beforeUpdate:modelValue` / `update:modelValue` listener hears it first, with
-// the toggle's reason `trigger-press`, and can cancel it.
+// `beforeUpdate:modelValue` / `update:modelValue` listener hears it, with the
+// toggle's reason `trigger-press`, and can cancel it; the group's change is
+// chained after the `update:modelValue` listeners, as before.
+const instance = getCurrentInstance()
+function commitPress(_pressed: boolean, details: { event?: Event }) {
+  rootContext.changeModelValue(props.value, 'item-press', details.event)
+}
 function onClick(event: MouseEvent) {
   if (disabled.value)
     return
-  if (hasModelListener(attrs, 'modelValue') && !emitControlledChange((name, value, details) => emitToAttrs(attrs, name, value, details), 'modelValue', !pressed.value, 'trigger-press', event))
-    return
-  rootContext.changeModelValue(props.value, 'item-press', event)
+  if (!hasModelListener(attrs, 'modelValue'))
+    return commitPress(true, { event })
+  emitControlledChange((name, value, details) => emitToAttrs(instance, attrs, name, [value, details], name === 'update:modelValue' ? commitPress : undefined), 'modelValue', !pressed.value, 'trigger-press', event)
 }
 
 // The template renders the fragment a `Toggle` renders: its element, then the

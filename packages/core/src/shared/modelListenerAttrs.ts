@@ -1,4 +1,5 @@
-import { camelize } from 'vue'
+import type { ComponentInternalInstance } from 'vue'
+import { callWithAsyncErrorHandling, camelize, ErrorCodes } from 'vue'
 
 /**
  * A group item used to render a nested component that declared a model
@@ -52,32 +53,35 @@ export function hasModelListener(attrs: Record<string, unknown>, name: string): 
 
 const calledOnce = new WeakMap<object, Set<string>>()
 
-function call(handler: unknown, args: unknown[]) {
-  if (Array.isArray(handler)) {
-    for (const fn of handler)
-      fn(...args)
-  }
-  else if (typeof handler === 'function') {
-    handler(...args)
-  }
-}
-
 /**
- * Calls the attribute listeners of `event`, as `emit` would on the nested
- * component: `on<Event>`, then `on<Event>Once` the first time.
+ * Emits `event` to the attribute listeners as `emit` did on the nested
+ * component: `on<Event>` with `own` (the part's own listener the nested
+ * component got) chained after it, then `on<Event>Once` the first time. Each
+ * handler runs through Vue's error handling for `instance`, so a throwing
+ * consumer listener reaches the app's `errorHandler` and does not stop `own`.
  * @internal
  */
-export function emitToAttrs(attrs: Record<string, unknown>, event: string, ...args: unknown[]) {
+export function emitToAttrs(
+  instance: ComponentInternalInstance | null,
+  attrs: Record<string, unknown>,
+  event: string,
+  args: unknown[],
+  own?: (...args: any[]) => unknown,
+) {
   const key = `on${event[0].toUpperCase()}${event.slice(1)}`
-  call(attrs[key], args)
-  const once = attrs[`${key}Once`]
+  let handler = attrs[key] as ((...args: any[]) => unknown) | ((...args: any[]) => unknown)[] | undefined
+  if (own)
+    handler = handler ? ([] as ((...args: any[]) => unknown)[]).concat(handler, own) : own
+  if (handler)
+    callWithAsyncErrorHandling(handler, instance, ErrorCodes.COMPONENT_EVENT_HANDLER, args)
+  const once = attrs[`${key}Once`] as ((...args: any[]) => unknown) | undefined
   if (once) {
     let called = calledOnce.get(attrs)
     if (!called)
       calledOnce.set(attrs, called = new Set())
     if (!called.has(key)) {
       called.add(key)
-      call(once, args)
+      callWithAsyncErrorHandling(once, instance, ErrorCodes.COMPONENT_EVENT_HANDLER, args)
     }
   }
 }

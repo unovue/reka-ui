@@ -26,7 +26,7 @@ export const [injectRadioGroupItemContext, provideRadiogroupItemContext]
 </script>
 
 <script setup lang="ts">
-import { mergeProps } from 'vue'
+import { getCurrentInstance, mergeProps } from 'vue'
 import { renderAsControl } from '@/Primitive/renderAs'
 import { useRovingFocusItem } from '@/RovingFocus/useRovingFocusItem'
 import { emitToAttrs, hasModelListener, omitModelAttrs } from '@/shared/modelListenerAttrs'
@@ -112,15 +112,19 @@ const isFormControl = useFormControl(currentElement)
 const attrs = useUntrackedAttrs()
 
 // A consumer `beforeUpdate:checked` / `update:checked` listener hears the press
-// (and can cancel it) before the group's value changes, and a `checked` attr is
-// not rendered.
+// (and can cancel it), with the group's change chained after the
+// `update:checked` listeners as before, and a `checked` attr is not rendered.
+const instance = getCurrentInstance()
+function commitCheck(_checked: boolean, details: { event?: Event }) {
+  rootContext.changeModelValue(props.value, 'item-press', details.event)
+}
 function onCheckedChange(_checked: true, event: MouseEvent) {
   // A press on the checked radio changes nothing.
   if (checked.value)
     return
-  if (hasModelListener(attrs, 'checked') && !emitControlledChange((name, value, details) => emitToAttrs(attrs, name, value, details), 'checked', true, 'item-press', event))
-    return
-  rootContext.changeModelValue(props.value, 'item-press', event)
+  if (!hasModelListener(attrs, 'checked'))
+    return commitCheck(true, { event })
+  emitControlledChange((name, value, details) => emitToAttrs(instance, attrs, name, [value, details], name === 'update:checked' ? commitCheck : undefined), 'checked', true, 'item-press', event)
 }
 
 // role/aria-checked/disabled/value/required/name + data-state/data-disabled and
