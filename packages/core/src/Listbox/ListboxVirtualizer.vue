@@ -60,6 +60,10 @@ defineSlots<{
 
 const slots = useSlots()
 const rootContext = injectListboxRootContext()
+const getItemKey = computed(() => {
+  const optionCount = props.options.length
+  return (index: number) => index < optionCount ? index : `load-more-${index}`
+})
 const parentEl = useParentElement() as Ref<HTMLElement>
 const { getItems } = useCollection<{ value: T }>()
 
@@ -90,6 +94,7 @@ const virtualizer = useVirtualizer(
     get scrollPaddingEnd() { return padding.value.end },
     get count() { return props.options.length + (props.hasMore ? 1 : 0) },
     get horizontal() { return rootContext.orientation.value === 'horizontal' },
+    get getItemKey() { return getItemKey.value },
     estimateSize(index) {
       if (index >= props.options.length)
         return typeof props.estimateSize === 'number' ? props.estimateSize : 28
@@ -172,41 +177,43 @@ watch(() => props.options.slice(), (options) => {
   })
 })
 
-const virtualizedItems = computed(() => virtualizer.value.getVirtualItems().flatMap((item) => {
-  const slotProps = {
-    virtualizer: virtualizer.value,
-    virtualItem: item,
-  }
-  const slotNodes = item.index < props.options.length
-    ? slots.default?.({ option: props.options[item.index], ...slotProps })
-    : slots.loading?.(slotProps)
-  const defaultNode = slotNodes?.[0]
-  if (!defaultNode)
-    return []
+function getVirtualizedItems() {
+  return virtualizer.value.getVirtualItems().flatMap((item) => {
+    const slotProps = {
+      virtualizer: virtualizer.value,
+      virtualItem: item,
+    }
+    const slotNodes = item.index < props.options.length
+      ? slots.default?.({ option: props.options[item.index], ...slotProps })
+      : slots.loading?.(slotProps)
+    const defaultNode = slotNodes?.[0]
+    if (!defaultNode)
+      return []
 
-  const targetNode = defaultNode.type === Fragment && Array.isArray(defaultNode.children)
-    ? defaultNode.children.find(child => typeof (child as VNode).type !== 'symbol') as VNode
-    : defaultNode
-  if (!targetNode)
-    return []
+    const targetNode = defaultNode.type === Fragment && Array.isArray(defaultNode.children)
+      ? defaultNode.children.find(child => typeof (child as VNode).type !== 'symbol') as VNode
+      : defaultNode
+    if (!targetNode)
+      return []
 
-  return [{
-    item,
-    is: cloneVNode(targetNode, {
-      'key': `${item.key}`,
-      'data-index': item.index,
-      'aria-setsize': item.index < props.options.length ? props.options.length : undefined,
-      'aria-posinset': item.index < props.options.length ? item.index + 1 : undefined,
-      'style': {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        transform: `translateY(${item.start}px)`,
-        overflowAnchor: 'none',
-      },
-    }),
-  }]
-}))
+    return [{
+      item,
+      is: cloneVNode(targetNode, {
+        'key': `${item.key}`,
+        'data-index': item.index,
+        'aria-setsize': item.index < props.options.length ? props.options.length : undefined,
+        'aria-posinset': item.index < props.options.length ? item.index + 1 : undefined,
+        'style': {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          transform: `translateY(${item.start}px)`,
+          overflowAnchor: 'none',
+        },
+      }),
+    }]
+  })
+}
 
 let loadMoreCount: number | undefined
 let infiniteScrollCount: number | undefined
@@ -410,7 +417,7 @@ rootContext.virtualKeydownHook.on((event) => {
   >
     <component
       :is="is"
-      v-for="{ is, item } in virtualizedItems"
+      v-for="{ is, item } in getVirtualizedItems()"
       :key="item.index"
     />
   </div>

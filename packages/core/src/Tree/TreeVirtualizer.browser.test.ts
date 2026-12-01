@@ -35,6 +35,34 @@ function renderedIndexes() {
 }
 
 describe('given a virtualized Tree, in a real browser', () => {
+  it('updates the loading slot when its state changes without changing the tree items', async () => {
+    const loading = ref(true)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(TreeRoot, {
+        items: allItems.slice(0, 2),
+        getKey: (item: Item) => item.id,
+        style: 'height: 100px; overflow: auto; list-style: none; margin: 0; padding: 0;',
+      }, () => h(TreeVirtualizer, {
+        hasMore: true,
+        estimateSize: ROW_HEIGHT,
+      }, {
+        default: ({ item }: { item: FlattenedItem<Item> }) => h(
+          TreeItem,
+          { ...item.bind, style: `height: ${ROW_HEIGHT}px;` },
+          () => item.value.label,
+        ),
+        loading: () => loading.value
+          ? h('div', { 'data-testid': 'loading' }, 'Loading...')
+          : h('button', { 'data-testid': 'retry' }, 'Retry'),
+      })),
+    }), { attachTo: document.body })
+
+    await expect.poll(() => document.querySelector('[data-testid="loading"]')).not.toBeNull()
+    loading.value = false
+    await expect.poll(() => document.querySelector('[data-testid="retry"]')).not.toBeNull()
+    wrapper.unmount()
+  })
+
   it('does not load another chunk by default', async () => {
     const events: string[] = []
     const wrapper = mount(defineComponent({

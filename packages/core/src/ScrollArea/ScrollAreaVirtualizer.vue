@@ -56,6 +56,10 @@ defineSlots<{
 
 const slots = useSlots()
 const rootContext = injectScrollAreaRootContext()
+const getItemKey = computed(() => {
+  const optionCount = props.options.length
+  return (index: number) => index < optionCount ? index : `load-more-${index}`
+})
 
 const isRtl = computed(() => rootContext.dir.value === 'rtl')
 // Distance between the start of the viewport's scrollable content and this element,
@@ -66,6 +70,7 @@ const focusedIndex = shallowRef<number>()
 
 const virtualizer = useVirtualizer({
   get count() { return props.options.length + (props.hasMore ? 1 : 0) },
+  get getItemKey() { return getItemKey.value },
   get horizontal() { return props.horizontal ?? false },
   get isRtl() { return isRtl.value },
   get scrollMargin() { return scrollMargin.value },

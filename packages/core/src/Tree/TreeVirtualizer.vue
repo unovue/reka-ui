@@ -56,6 +56,13 @@ defineSlots<{
 
 const slots = useSlots()
 const rootContext = injectTreeRootContext()
+const getItemKey = computed(() => {
+  const itemCount = rootContext.expandedItems.value.length
+  return (index: number) => {
+    const item = index < itemCount ? rootContext.expandedItems.value[index] : undefined
+    return item ? `${index}${rootContext.getKey(item.value)}` : `load-more-${index}`
+  }
+})
 const parentEl = useParentElement() as Ref<HTMLElement>
 const { getItems } = useCollection()
 
@@ -98,10 +105,7 @@ const virtualizer = useVirtualizer(
     get scrollPaddingEnd() { return padding.value.end },
     get count() { return rootContext.expandedItems.value.length + (props.hasMore ? 1 : 0) },
     get horizontal() { return false },
-    getItemKey(index) {
-      const item = rootContext.expandedItems.value[index]
-      return item ? `${index}${rootContext.getKey(item.value)}` : `load-more-${index}`
-    },
+    get getItemKey() { return getItemKey.value },
     estimateSize(index) {
       if (index >= rootContext.expandedItems.value.length)
         return typeof props.estimateSize === 'number' ? props.estimateSize : 28
@@ -116,33 +120,35 @@ const virtualizer = useVirtualizer(
   },
 )
 
-const virtualizedItems = computed(() => virtualizer.value.getVirtualItems().flatMap((item) => {
-  const expandedItem = rootContext.expandedItems.value[item.index]
-  const slotProps = {
-    virtualizer: virtualizer.value,
-    virtualItem: item,
-  }
-  const slotNodes = expandedItem
-    ? slots.default?.({ item: expandedItem, ...slotProps })
-    : slots.loading?.(slotProps)
-  const targetNode = renderSlotFragments(slotNodes).find(child => typeof child.type !== 'symbol')
-  if (!targetNode)
-    return []
+function getVirtualizedItems() {
+  return virtualizer.value.getVirtualItems().flatMap((item) => {
+    const expandedItem = rootContext.expandedItems.value[item.index]
+    const slotProps = {
+      virtualizer: virtualizer.value,
+      virtualItem: item,
+    }
+    const slotNodes = expandedItem
+      ? slots.default?.({ item: expandedItem, ...slotProps })
+      : slots.loading?.(slotProps)
+    const targetNode = renderSlotFragments(slotNodes).find(child => typeof child.type !== 'symbol')
+    if (!targetNode)
+      return []
 
-  return [{
-    item,
-    is: cloneVNode(targetNode, {
-      'data-index': item.index,
-      'style': {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        transform: `translateY(${item.start}px)`,
-        overflowAnchor: 'none',
-      },
-    }),
-  }]
-}))
+    return [{
+      item,
+      is: cloneVNode(targetNode, {
+        'data-index': item.index,
+        'style': {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          transform: `translateY(${item.start}px)`,
+          overflowAnchor: 'none',
+        },
+      }),
+    }]
+  })
+}
 
 let loadMoreCount: number | undefined
 let infiniteScrollCount: number | undefined
@@ -253,7 +259,7 @@ rootContext.virtualKeydownHook.on((event) => {
   >
     <component
       :is="is"
-      v-for="{ is, item } in virtualizedItems"
+      v-for="{ is, item } in getVirtualizedItems()"
       :key="item.key"
     />
   </div>

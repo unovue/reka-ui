@@ -66,6 +66,29 @@ async function highlightWithArrowDown(text: string, presses: number) {
 const on = (text: string) => ({ highlighted: [text], focused: text, tabStop: [text] })
 
 describe('given a virtualized Listbox whose options change, in a real browser', () => {
+  it('updates the loading slot when its state changes without changing the options', async () => {
+    const loading = ref(true)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ListboxRoot, {}, () => h(ListboxContent, {
+        style: 'height: 280px; overflow: auto;',
+      }, () => h(ListboxVirtualizer, {
+        options: options.slice(0, 10),
+        hasMore: true,
+        estimateSize: ROW_HEIGHT,
+      }, {
+        default: ({ option }: { option: string }) => h(ListboxItem, { value: option }, () => option),
+        loading: () => loading.value
+          ? h('div', { 'data-testid': 'loading' }, 'Loading...')
+          : h('button', { 'data-testid': 'retry' }, 'Retry'),
+      }))),
+    }), { attachTo: document.body })
+
+    await expect.poll(() => document.querySelector('[data-testid="loading"]')).not.toBeNull()
+    loading.value = false
+    await expect.poll(() => document.querySelector('[data-testid="retry"]')).not.toBeNull()
+    wrapper.unmount()
+  })
+
   it('does not load another chunk by default', async () => {
     const events: string[] = []
     mountListbox(

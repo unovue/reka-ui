@@ -57,6 +57,42 @@ describe('vertical ScrollArea virtualization in a real browser', () => {
   const ROW = 32
   const items = Array.from({ length: 10_000 }, (_, index) => `Item ${index}`)
 
+  it('remeasures an option when it replaces a measured loading row at the same index', async () => {
+    const shown = shallowRef<string[]>([])
+    const hasMore = ref(true)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { style: 'width: 300px; height: 200px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h(ScrollAreaVirtualizer, {
+          options: shown.value,
+          hasMore: hasMore.value,
+          estimateSize: ROW,
+          overscan: 0,
+        }, {
+          default: ({ option, virtualizer }: { option: string, virtualizer: Virtualizer<HTMLElement, Element> }) => h('div', {
+            'data-testid': 'option',
+            'ref': (element: Element | null) => virtualizer.measureElement(element),
+            'style': 'height: 32px;',
+          }, option),
+          loading: ({ virtualizer }: { virtualizer: Virtualizer<HTMLElement, Element> }) => h('div', {
+            'data-testid': 'loading-row',
+            'ref': (element: Element | null) => virtualizer.measureElement(element),
+            'style': 'height: 80px;',
+          }, 'Loading...'),
+        })),
+      ]),
+    }), { attachTo: document.body })
+    const virtualizer = wrapper.findComponent(ScrollAreaVirtualizer).vm.virtualizer as Virtualizer<HTMLElement, Element>
+
+    await expect.poll(() => virtualizer.getVirtualItemForIndex(0)?.size).toBe(80)
+    const loadingKey = virtualizer.getVirtualItemForIndex(0)?.key
+
+    shown.value = ['New option']
+    hasMore.value = false
+    await expect.poll(() => virtualizer.getVirtualItemForIndex(0)?.size).toBe(32)
+    expect(virtualizer.getVirtualItemForIndex(0)?.key).not.toBe(loadingKey)
+    wrapper.unmount()
+  })
+
   function mountList() {
     const wrapper = mount(defineComponent({
       setup: () => () => h(ScrollAreaRoot, { type: 'always', style: 'width: 300px; height: 320px;' }, () => [
