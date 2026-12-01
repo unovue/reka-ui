@@ -311,7 +311,9 @@ export function useHoverCard(props: UseHoverCardProps = {}): UseHoverCardReturn 
   }
 
   // The part surfaces are for standalone consumers (the part SFCs build their
-  // own from the context), so each is built on first read.
+  // own from the context), so each is built on first read. The trigger is built
+  // in this call's scope, which clears its leave timer on dispose.
+  const scope = getCurrentScope()
   let triggerSurface: PartSurface<HoverCardTriggerState> | undefined
   let contentSurface: PartSurface<HoverCardContentState> | undefined
   return {
@@ -322,7 +324,10 @@ export function useHoverCard(props: UseHoverCardProps = {}): UseHoverCardReturn 
     onDismiss,
     lastChangeDetails,
     isControlled,
-    get trigger() { return triggerSurface ??= getHoverCardTriggerSurface(context) },
+    get trigger() {
+      return triggerSurface ??= (scope?.active ? scope.run(() => getHoverCardTriggerSurface(context)) : undefined)
+        ?? getHoverCardTriggerSurface(context)
+    },
     get content() { return contentSurface ??= getHoverCardContentSurface(context) },
     context,
   }
