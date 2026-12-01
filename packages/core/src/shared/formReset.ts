@@ -152,7 +152,13 @@ export function injectFormResetOwner(): FormResetHandler | undefined {
  * @internal
  */
 export function injectParentFormResetOwner(): FormResetHandler | undefined {
-  const provides = (getCurrentInstance()?.parent as { provides?: Record<symbol, unknown> } | null | undefined)?.provides
+  const instance = getCurrentInstance()
+  const parent = instance?.parent as { provides?: Record<symbol, unknown> } | null | undefined
+  // The parent rendered this control itself only when its render made the
+  // vnode: slot content is made by the render of the component that wrote it.
+  if (!parent || (instance!.vnode as { ctx?: unknown }).ctx !== parent)
+    return undefined
+  const provides = parent.provides
   return provides && Object.hasOwn(provides, FORM_RESET_OWNER)
     ? provides[FORM_RESET_OWNER as symbol] as FormResetHandler
     : undefined
