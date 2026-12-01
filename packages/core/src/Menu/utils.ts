@@ -1,6 +1,6 @@
 import type { MenuContentHideEvent, MenuContext } from './MenuRoot.vue'
 import { getCurrentScope, onScopeDispose, toRaw } from 'vue'
-import { getActiveElement } from '@/shared'
+import { focusFirst as sharedFocusFirst } from '@/shared/focusFirst'
 
 export type CheckedState = boolean | 'indeterminate'
 export type Direction = 'ltr' | 'rtl'
@@ -69,16 +69,8 @@ export function focusMenuContent(element: HTMLElement | undefined, options?: Foc
     element.focus(options)
 }
 
-export function focusFirst(candidates: HTMLElement[]) {
-  const PREVIOUSLY_FOCUSED_ELEMENT = getActiveElement()
-  for (const candidate of candidates) {
-    // if focus is already where we want to go, we don't want to keep going through the candidates
-    if (candidate === PREVIOUSLY_FOCUSED_ELEMENT)
-      return
-    candidate.focus()
-    if (getActiveElement() !== PREVIOUSLY_FOCUSED_ELEMENT)
-      return
-  }
+export function focusFirst(candidates: HTMLElement[]): void {
+  sharedFocusFirst(candidates)
 }
 
 export interface Point {

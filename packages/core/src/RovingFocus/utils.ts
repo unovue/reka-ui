@@ -1,4 +1,4 @@
-import { getActiveElement } from '@/shared'
+import { focusFirst as sharedFocusFirst } from '@/shared/focusFirst'
 
 export type Orientation = 'horizontal' | 'vertical'
 export type Direction = 'ltr' | 'rtl'
@@ -42,16 +42,8 @@ export function getFocusIntent(
   return MAP_KEY_TO_FOCUS_INTENT[key]
 }
 
-export function focusFirst(candidates: HTMLElement[], preventScroll = false) {
-  const PREVIOUSLY_FOCUSED_ELEMENT = getActiveElement()
-  for (const candidate of candidates) {
-    // if focus is already where we want to go, we don't want to keep going through the candidates
-    if (candidate === PREVIOUSLY_FOCUSED_ELEMENT)
-      return
-    candidate.focus({ preventScroll })
-    if (getActiveElement() !== PREVIOUSLY_FOCUSED_ELEMENT)
-      return
-  }
+export function focusFirst(candidates: HTMLElement[], preventScroll = false): void {
+  sharedFocusFirst(candidates, { preventScroll })
 }
 
 /**

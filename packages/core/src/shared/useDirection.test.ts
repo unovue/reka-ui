@@ -2,6 +2,7 @@ import type { Direction } from './types'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref, toValue } from 'vue'
+import { AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger } from '@/Accordion'
 import { useAccordion } from '@/Accordion/useAccordion'
 import { useCalendar } from '@/Calendar/useCalendar'
 import { useColorArea } from '@/ColorArea/useColorArea'
@@ -23,6 +24,7 @@ import { useScrollArea } from '@/ScrollArea/useScrollArea'
 import { useSelectRoot } from '@/Select/useSelect'
 import { useSlider } from '@/Slider/useSlider'
 import { useStepper } from '@/Stepper/useStepper'
+import { TabsList, TabsRoot, TabsTrigger } from '@/Tabs'
 import { useTabs } from '@/Tabs/useTabs'
 import { useTagGroup } from '@/TagGroup/useTagGroup'
 import { useTagsInput } from '@/TagsInput/useTagsInput'
@@ -150,6 +152,49 @@ describe('resolveDirection', () => {
     await nextTick()
     expect(resolved.value).toBe('ltr')
     expect(wrapper.find('div').attributes('dir')).toBe('ltr')
+    wrapper.unmount()
+  })
+
+  it('hands back a `useDirection` ref as it is, still reactive', async () => {
+    const own = ref<Direction | undefined>('rtl')
+    let direction: ReturnType<typeof useDirection> | undefined
+    let resolved: ReturnType<typeof resolveDirection> | undefined
+    const Child = defineComponent(() => {
+      direction = useDirection(own)
+      resolved = resolveDirection(direction)
+      return () => h('div', { dir: resolved!.value })
+    })
+    const providerDir = ref<Direction>('rtl')
+    const wrapper = mount(defineComponent(() => () => h(ConfigProvider, { dir: providerDir.value }, () => h(Child))))
+    expect(resolved).toBe(direction)
+    expect(resolved!.value).toBe('rtl')
+    own.value = undefined
+    providerDir.value = 'ltr'
+    await nextTick()
+    expect(resolved!.value).toBe('ltr')
+    providerDir.value = 'rtl'
+    await nextTick()
+    expect(wrapper.find('div').attributes('dir')).toBe('rtl')
+    wrapper.unmount()
+  })
+})
+
+describe('configProvider dir reaches the Accordion and Tabs roots', () => {
+  it('accordion: ArrowLeft moves forward under an rtl ConfigProvider', () => {
+    const wrapper = mount(defineComponent(() => () => h(ConfigProvider, { dir: 'rtl' }, () =>
+      h(AccordionRoot, { type: 'single', orientation: 'horizontal' }, () => ['a', 'b'].map(v =>
+        h(AccordionItem, { value: v }, () => h(AccordionHeader, () => h(AccordionTrigger, () => v))))))), { attachTo: document.body })
+    const [first, second] = wrapper.findAll('button').map(b => b.element)
+    first.focus()
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    expect(document.activeElement).toBe(second)
+    wrapper.unmount()
+  })
+
+  it('tabs: the list renders the rtl direction', () => {
+    const wrapper = mount(defineComponent(() => () => h(ConfigProvider, { dir: 'rtl' }, () =>
+      h(TabsRoot, { defaultValue: 'a' }, () => h(TabsList, () => h(TabsTrigger, { value: 'a' }, () => 'A'))))))
+    expect(wrapper.find('[dir]').attributes('dir')).toBe('rtl')
     wrapper.unmount()
   })
 })

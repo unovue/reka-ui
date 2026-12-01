@@ -88,4 +88,46 @@ describe('useSize', () => {
     // unmount should not throw even though no observer was created
     expect(() => wrapper.unmount()).not.toThrow()
   })
+
+  it('shares one observer between instances and releases it with the last one', async () => {
+    const Measured = defineComponent({
+      setup() {
+        const elRef = ref<HTMLElement | null>(null)
+        useSize(elRef)
+        return { elRef }
+      },
+      render() {
+        return h('div', { ref: 'elRef' })
+      },
+    })
+    const first = mount(Measured, { attachTo: document.body })
+    const second = mount(Measured, { attachTo: document.body })
+
+    expect(MockResizeObserver).toHaveBeenCalledTimes(1)
+    expect(observeMock).toHaveBeenCalledTimes(2)
+
+    first.unmount()
+    expect(disconnectMock).not.toHaveBeenCalled()
+    second.unmount()
+    expect(disconnectMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('updates the size from resize entries', async () => {
+    const TestComponent = defineComponent({
+      setup() {
+        const elRef = ref<HTMLElement | null>(null)
+        const { width, height } = useSize(elRef)
+        return { elRef, width, height }
+      },
+      render() {
+        return h('div', { ref: 'elRef' })
+      },
+    })
+    const wrapper = mount(TestComponent, { attachTo: document.body })
+    const callback = MockResizeObserver.mock.calls[0][0] as ResizeObserverCallback
+    callback([{ target: wrapper.element, borderBoxSize: [{ inlineSize: 30, blockSize: 12 }] } as unknown as ResizeObserverEntry], {} as ResizeObserver)
+    expect(wrapper.vm.width).toBe(30)
+    expect(wrapper.vm.height).toBe(12)
+    wrapper.unmount()
+  })
 })

@@ -150,7 +150,7 @@ describe('useRadioGroup — item surface', () => {
     expect(r.getItemSurface('a').attrs.value).not.toHaveProperty('data-disabled')
     const disabled = r.getItemSurface('b', true)
     expect(disabled.attrs.value).toMatchObject({ 'aria-checked': false, 'data-state': 'unchecked', 'data-disabled': '' })
-    // `''`, not `true` — the exact value shape Radio.vue binds.
+    // `''`, not `true` — the exact value shape RadioGroupItem binds.
     expect(disabled.props.value.disabled).toBe('')
   })
 
