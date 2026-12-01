@@ -9,6 +9,8 @@ export interface ToolbarLinkProps extends PrimitiveProps {}
 import { mergeProps } from 'vue'
 import { renderAs } from '@/Primitive/renderAs'
 import { useRovingFocusItem } from '@/RovingFocus/useRovingFocusItem'
+import { ownElementProps } from '@/shared/partSurface'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { getToolbarLinkSurface } from './useToolbar'
 
 defineOptions({
@@ -23,13 +25,15 @@ defineExpose(expose)
 const surface = getToolbarLinkSurface()
 // Arrow-key navigation (as a composable; the toolbar handles the keys).
 const roving = useRovingFocusItem({ element: currentElement })!
+// Fallthrough attrs, read in render only: an attrs change re-renders the part.
+const attrs = useUntrackedAttrs()
 </script>
 
 <template>
   <component
     :is="renderAs(as, asChild)"
     :ref="forwardRef"
-    v-bind="mergeProps($attrs, roving.attrs(), surface.attrs.value)"
+    v-bind="ownElementProps(attrs, mergeProps(roving.attrs(), surface.attrs.value))"
   >
     <slot />
   </component>
