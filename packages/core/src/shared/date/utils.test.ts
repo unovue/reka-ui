@@ -1,4 +1,6 @@
+import type { DateStep } from './types'
 import { describe, expect, it } from 'vitest'
+import { isReactive, reactive } from 'vue'
 import { getOptsByGranularity, normalizeDateStep } from './utils'
 
 // #2789: direct tests for the step and format helpers the date and time fields share.
@@ -21,6 +23,31 @@ describe('normalizeDateStep', () => {
       second: 1,
       millisecond: 1,
     })
+  })
+
+  it('fills a unit given as null or undefined', () => {
+    expect(normalizeDateStep({ step: { minute: null as unknown as number, hour: undefined, second: 0 } })).toEqual({
+      year: 1,
+      month: 1,
+      day: 1,
+      hour: 1,
+      minute: 1,
+      second: 0,
+      millisecond: 1,
+    })
+  })
+
+  it('reads a reactive step and returns a new object each call', () => {
+    const step = reactive({ minute: 15 })
+    const first = normalizeDateStep({ step })
+    expect(first).toEqual({ year: 1, month: 1, day: 1, hour: 1, minute: 15, second: 1, millisecond: 1 })
+    expect(isReactive(first)).toBe(false)
+    expect(normalizeDateStep({ step })).not.toBe(first)
+    expect(normalizeDateStep()).not.toBe(normalizeDateStep())
+  })
+
+  it('keeps a key it has no default for', () => {
+    expect(normalizeDateStep({ step: { minute: 15, extra: 2 } as DateStep })).toMatchObject({ minute: 15, extra: 2 })
   })
 
   it('does not mutate the given step', () => {
