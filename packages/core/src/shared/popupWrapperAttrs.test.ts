@@ -171,8 +171,7 @@ describe('consumer attrs named after a wrapper prop', () => {
     for (const exiting of [{ exiting: true }, { exiting: '' }]) {
       const { wrapper, layer, element } = await mountFamily(name, exiting)
       expect(layer.exiting!()).toBe(true)
-      // The Combobox content binds its attrs on the element once more.
-      expect(element.hasAttribute('exiting')).toBe(name === 'Combobox')
+      expect(element.hasAttribute('exiting')).toBe(false)
       wrapper.unmount()
       document.body.innerHTML = ''
     }
@@ -208,11 +207,21 @@ describe('attrs that are not the wrappers\' reach the element', () => {
     const { wrapper, element } = await mountFamily(name, { class: 'c', style: 'color: red', trapped: false, loop: false })
     expect(element.classList.contains('c')).toBe(true)
     expect(element.style.color).toBe('red')
-    // Dialog and Drawer bind their attrs once more on the layer, and Combobox on
-    // the element, so a focus scope prop given as an attr renders there too.
-    const rendersScopeAttrs = ['Dialog', 'Drawer', 'Combobox'].includes(name)
     for (const attr of ['trapped', 'loop'])
-      expect(element.hasAttribute(attr), attr).toBe(rendersScopeAttrs)
+      expect(element.hasAttribute(attr), attr).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe('wrapper-only attrs configure their wrapper once and never render', () => {
+  it.each(['Dialog', 'Drawer', 'Combobox'])('%s', async (name) => {
+    const { wrapper, element, focusScope, layer } = await mountFamily(name, { 'trapped': false, 'loop': false, 'exiting': '', 'aria-label': 'Content' })
+    expect(focusScope.trapped!()).toBe(false)
+    expect(focusScope.loop!()).toBe(false)
+    expect(layer.exiting!()).toBe(true)
+    for (const attr of ['trapped', 'loop', 'exiting'])
+      expect(element.hasAttribute(attr), attr).toBe(false)
+    expect(element.getAttribute('aria-label')).toBe('Content')
     wrapper.unmount()
   })
 })
