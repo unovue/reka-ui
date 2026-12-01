@@ -524,27 +524,6 @@ const PATCHES = {
     ['import { inject, provide } from \'vue\'', `import { inject, provide } from 'vue'\nimport { prepareReferencedIds } from ${JSON.stringify(resolve(here, 'src/shared/useReferencedId.ts'))}`],
     ['provide(injectionKey, contextValue)', 'provide(injectionKey, prepareReferencedIds(contextValue))'],
   ],
-  // A Vapor component's props change without an update, so `onBeforeUpdate` never sees a new `id`
-  // prop: the part id watches it instead.
-  [src('shared/usePartId.ts')]: [
-    ['    refresh()\n    onBeforeUpdate(refresh)', '    refresh()\n    watch(() => toValue(id), refresh, { flush: \'sync\' })'],
-  ],
-  // Same for a Tabs part's `id` and `value`: the part keeps watching them.
-  [src('Tabs/utils.ts')]: [
-    ['  if (propsOnly && getCurrentInstance()) {', '  if (false) {'],
-  ],
-  // Vapor calls a component's `@vue:mounted` hook without a vnode; `Primitive` calls it again with
-  // its element (see vapor/src/Primitive.ts), so the binder skips the call that has none
-  [src('shared/formReset.ts')]: [
-    ['vnode => bind(vnodeElement(vnode),', 'vnode => vnode && bind(vnodeElement(vnode),'],
-  ],
-  // `vShowOnComponents` turns ComboboxContent's `v-show` into a `display: none` style that reaches this
-  // component through `$attrs`, and the `:style` below (bound after `v-bind="$attrs"`) sets `display: flex`
-  // over it. VDOM's `v-show` writes `el.style.display` after props, so it wins there. Fold the same
-  // condition (`present`, which ComboboxContent passes with the `v-show` value) into the display.
-  [src('Combobox/ComboboxContentImpl.vue')]: [
-    ['display: (props.hideWhenEmpty && surface.state.value.empty) ? \'none\' : \'flex\',', 'display: (!props.present || (props.hideWhenEmpty && surface.state.value.empty)) ? \'none\' : \'flex\','],
-  ],
   [src('ScrollArea/ScrollAreaVirtualizer.vue')]: [
     [/\/\/ not a computed: slots aren't reactive[^\n]*\nfunction getVirtualizedItems\(\) \{[\s\S]*?\n\}\n/, `function rowAttrs(item: VirtualItem) {
   const start = item.start - scrollMargin.value

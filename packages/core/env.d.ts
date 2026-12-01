@@ -11,6 +11,11 @@ import 'vitest'
 declare global {
   /** Exact package version, injected at build time. */
   const __REKA_UI_VERSION__: string | undefined
+  /**
+   * `true` only in the `reka-ui/vapor` build, `false` in the main build, absent when `src` is
+   * compiled without the define. Read it through a module-local `IS_VAPOR` (see vapor/README.md).
+   */
+  const __VAPOR__: boolean | undefined
 }
 
 declare module 'vitest' {

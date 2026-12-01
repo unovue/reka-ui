@@ -3,6 +3,9 @@ import type { StringOrNumber } from '@/shared/types'
 import { getCurrentInstance, onBeforeUpdate, onMounted, onScopeDispose, shallowRef, watch } from 'vue'
 import { rendersForeignId } from '@/shared/usePartId'
 
+// `true` only in the `reka-ui/vapor` build (see vapor/README.md)
+const IS_VAPOR = !!(typeof __VAPOR__ === 'boolean' && __VAPOR__)
+
 /**
  * Whether the current component renders inside a `KeepAlive`, so that it can
  * be deactivated (Vue walks the same parent chain for `onDeactivated`).
@@ -109,7 +112,8 @@ class TabsPartId {
  *
  * Without a `hydratedId`, `value` and `id` are the part's own props: a new prop
  * value always re-renders the part, so the entry is then checked before each
- * update instead of by a watcher of its own.
+ * update instead of by a watcher of its own. Vapor props change without an
+ * update, so the Vapor build keeps the watcher.
  *
  * @lifecycle setup
  */
@@ -120,7 +124,7 @@ export function useTabsPartId(
 ) {
   const part = new TabsPartId(ids, props, hydratedId)
   const propsOnly = !hydratedId
-  if (propsOnly && getCurrentInstance()) {
+  if (!IS_VAPOR && propsOnly && getCurrentInstance()) {
     const check = () => part.check()
     check()
     onBeforeUpdate(check)

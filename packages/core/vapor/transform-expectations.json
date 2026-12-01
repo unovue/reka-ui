@@ -151,7 +151,6 @@
     "Combobox/ComboboxContentImpl.vue": {
       "exposeElement": 1,
       "getCurrentInstance": 1,
-      "patches": 1,
       "renderAs": 1,
       "sfcs": 1,
       "slotProps": 1
@@ -174,7 +173,9 @@
     },
     "Combobox/ComboboxItem.vue": {
       "exposeElement": 1,
-      "sfcs": 1
+      "renderAs": 1,
+      "sfcs": 1,
+      "slotProps": 1
     },
     "Combobox/ComboboxItemIndicator.vue": {
       "exposeElement": 1,
@@ -544,7 +545,6 @@
     },
     "Listbox/ListboxItem.vue": {
       "exposeElement": 1,
-      "getCurrentInstance": 1,
       "renderAs": 1,
       "sfcs": 1,
       "slotProps": 1
@@ -571,6 +571,9 @@
     },
     "Listbox/useListVirtualizer.ts": {
       "patches": 3
+    },
+    "Listbox/useListboxItem.ts": {
+      "getCurrentInstance": 1
     },
     "Menu/MenuAnchor.vue": {
       "exposeElement": 1,
@@ -1322,8 +1325,7 @@
       "slotProps": 1
     },
     "Tabs/utils.ts": {
-      "getCurrentInstance": 1,
-      "patches": 1
+      "getCurrentInstance": 1
     },
     "TagsInput/TagsInputClear.vue": {
       "exposeElement": 1,
@@ -1527,8 +1529,7 @@
       "patches": 2
     },
     "shared/formReset.ts": {
-      "getCurrentInstance": 1,
-      "patches": 1
+      "getCurrentInstance": 1
     },
     "shared/splitWrapperAttrs.ts": {
       "getCurrentInstance": 1
@@ -1543,8 +1544,7 @@
       "getCurrentInstance": 1
     },
     "shared/usePartId.ts": {
-      "getCurrentInstance": 1,
-      "patches": 1
+      "getCurrentInstance": 1
     }
   },
   "overrides": {
@@ -1552,7 +1552,7 @@
     "Presence/Presence.ts": 1,
     "Primitive/Primitive.ts": 2,
     "Primitive/Slot.ts": 2,
-    "Primitive/renderAs.ts": 130,
+    "Primitive/renderAs.ts": 131,
     "Teleport/portalGate.ts": 19,
     "shared/useEmitAsProps.ts": 2,
     "shared/useForwardElement.ts": 5,
@@ -1565,11 +1565,11 @@
   "totals": {
     "exposeElement": 291,
     "getCurrentInstance": 33,
-    "patches": 18,
+    "patches": 14,
     "presenceAttrs": 8,
-    "renderAs": 132,
+    "renderAs": 133,
     "sfcs": 291,
-    "slotProps": 155,
+    "slotProps": 156,
     "vShow": 3,
     "vShowWhenKept": 4,
     "vueuse": 5
