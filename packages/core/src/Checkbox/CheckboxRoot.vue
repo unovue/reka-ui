@@ -6,7 +6,7 @@ import type { CheckedState } from './utils'
 import type { PrimitiveProps } from '@/Primitive'
 import type { ChangeEventDetails } from '@/shared'
 import type { AcceptableValue, FormFieldProps } from '@/shared/types'
-import { computed, getCurrentScope, mergeProps, onScopeDispose, watch } from 'vue'
+import { getCurrentScope, mergeProps, onScopeDispose, watch } from 'vue'
 import { createRekaContext, disabledAttr, getRootNode, useFormControl, useForwardElement, useForwardScopeId } from '@/shared'
 import { useId } from '@/shared/useId'
 import { injectCheckboxGroupRootContext } from './CheckboxGroupRoot.vue'
@@ -223,15 +223,15 @@ const isFormControl = useFormControl(currentElement)
 const scopeIdAttrs = useForwardScopeId()
 // Read in render only, so untracked: an attrs change re-renders the checkbox.
 const attrs = useUntrackedAttrs()
-// The text of a `<label for>`. Render reads it only without an explicit
-// `aria-label`, so the (potentially expensive) lookup is skipped entirely
-// then — this matters when rendering many checkboxes at once.
-const labelText = computed(() => {
+// The text of a `<label for>`, looked up in render, and only without an
+// explicit `aria-label`: the (potentially expensive) lookup is skipped
+// entirely then — this matters when rendering many checkboxes at once.
+function labelText() {
   const id = resolvedId()
   return id && currentElement.value
     ? (getRootNode(currentElement.value).querySelector(`[for="${id}"]`) as HTMLLabelElement)?.innerText
     : undefined
-})
+}
 
 provideCheckboxRootContext(context)
 useAgentRegistration('checkbox', context, props, currentElement, setChecked)
@@ -254,7 +254,7 @@ function renderAttrs() {
   const own = {
     'id': resolvedId(),
     'type': props.as === 'button' ? 'button' : undefined,
-    'aria-label': attrs['aria-label'] || labelText.value,
+    'aria-label': attrs['aria-label'] || labelText(),
     'onFocus': field?.onFocus,
     'onBlur': field?.onBlur,
     // An enabled plain non-button tag gets no `disabled="false"`; a component still receives `false`.

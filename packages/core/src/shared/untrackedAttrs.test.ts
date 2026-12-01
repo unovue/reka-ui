@@ -92,14 +92,21 @@ describe('aria-label follows changes', () => {
   })
 
   it('checkboxRoot with a `<label for>` falls back to the label text once `aria-label` is removed', async () => {
-    const set = mountWithAttrs({ 'aria-label': 'Explicit' }, a => [
-      h('label', { for: 'cb' }, 'From label'),
+    const set = mountWithAttrs({ 'aria-label': 'Explicit' }, ({ text, ...a }) => [
+      h('label', { for: 'cb' }, (text as string | undefined) ?? 'From label'),
       h(CheckboxRoot, { id: 'cb', ...a }),
     ])
     // jsdom has no layout, so `innerText` is not implemented: read `textContent`.
     const innerText = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'innerText')
     Object.defineProperty(HTMLElement.prototype, 'innerText', { configurable: true, get(this: HTMLElement) { return this.textContent } })
     try {
+      // A fallback resolved before an explicit label is not reused after it goes.
+      await set({ text: 'First' })
+      expect(q('[role=checkbox]')!.getAttribute('aria-label')).toBe('First')
+      await set({ 'aria-label': 'Explicit', 'text': 'Second' })
+      await set({ text: 'Second' })
+      expect(q('[role=checkbox]')!.getAttribute('aria-label')).toBe('Second')
+
       await set({ 'aria-label': 'Explicit' })
       expect(q('[role=checkbox]')!.getAttribute('aria-label')).toBe('Explicit')
       await set({})
