@@ -893,7 +893,7 @@ export function useDateField(props: UseDateFieldProps) {
     const readonly = props.readonly.value
     if (disabled || readonly)
       return
-    if (e.key !== kbd.TAB)
+    if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE)
       e.preventDefault()
     const segmentKeydownHandlers = {
       day: handleDaySegmentKeydown,
