@@ -2,62 +2,62 @@
   {
     "name": "AspectRatio",
     "import": "{ AspectRatio }",
-    "limit": "5 kB"
+    "limit": "4 kB"
   },
   {
     "name": "Dialog",
     "import": "{ DialogRoot, DialogContent, DialogOverlay, DialogTrigger }",
-    "limit": "21 kB"
+    "limit": "19 kB"
   },
   {
     "name": "Select",
     "import": "{ SelectRoot, SelectTrigger, SelectContent, SelectItem, SelectViewport, SelectPortal }",
-    "limit": "44 kB"
+    "limit": "39 kB"
   },
   {
     "name": "Combobox",
     "import": "{ ComboboxRoot, ComboboxInput, ComboboxContent, ComboboxItem, ComboboxVirtualizer }",
-    "limit": "51 kB"
+    "limit": "45 kB"
   },
   {
     "name": "Calendar",
     "import": "{ CalendarRoot, CalendarHeader, CalendarGrid, CalendarCell, CalendarCellTrigger }",
-    "limit": "18 kB"
+    "limit": "16 kB"
   },
   {
     "name": "DateField",
     "import": "{ DateFieldRoot, DateFieldInput }",
-    "limit": "19 kB"
+    "limit": "18 kB"
   },
   {
     "name": "Tree",
     "import": "{ TreeRoot, TreeItem, TreeVirtualizer }",
-    "limit": "19 kB"
+    "limit": "18 kB"
   },
   {
     "name": "Popover",
     "import": "{ PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal }",
-    "limit": "31 kB"
+    "limit": "28 kB"
   },
   {
     "name": "Tooltip",
     "import": "{ TooltipProvider, TooltipRoot, TooltipTrigger, TooltipContent }",
-    "limit": "26 kB"
+    "limit": "24 kB"
   },
   {
     "name": "Carousel",
     "import": "{ CarouselRoot, CarouselViewport, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext, CarouselIndicatorGroup, CarouselIndicator, CarouselAutoplayToggle }",
-    "limit": "16 kB"
+    "limit": "15 kB"
   },
   {
     "name": "DropdownMenu",
     "import": "{ DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem }",
-    "limit": "39 kB"
+    "limit": "35 kB"
   },
   {
     "name": "Tabs",
     "import": "{ TabsRoot, TabsList, TabsTrigger, TabsContent }",
-    "limit": "13 kB"
+    "limit": "12 kB"
   },
   {
     "name": "Accordion",
@@ -67,36 +67,36 @@
   {
     "name": "Checkbox",
     "import": "{ CheckboxRoot, CheckboxIndicator }",
-    "limit": "12 kB"
+    "limit": "11 kB"
   },
   {
     "name": "Slider",
     "import": "{ SliderRoot, SliderTrack, SliderRange, SliderThumb }",
-    "limit": "14 kB"
+    "limit": "13 kB"
   },
   {
     "name": "Listbox",
     "import": "{ ListboxRoot, ListboxContent, ListboxItem }",
-    "limit": "18 kB"
+    "limit": "17 kB"
   },
   {
     "name": "NavigationMenu",
     "import": "{ NavigationMenuRoot, NavigationMenuList, NavigationMenuItem, NavigationMenuTrigger, NavigationMenuContent, NavigationMenuLink }",
-    "limit": "19 kB"
+    "limit": "18 kB"
   },
   {
     "name": "Toast",
     "import": "{ ToastProvider, ToastRoot, ToastViewport, ToastTitle }",
-    "limit": "17 kB"
+    "limit": "15 kB"
   },
   {
     "name": "Drawer",
     "import": "{ DrawerRoot, DrawerTrigger, DrawerPortal, DrawerBackdrop, DrawerPopup }",
-    "limit": "25 kB"
+    "limit": "23 kB"
   },
   {
     "name": "Full library",
     "import": "*",
-    "limit": "266 kB"
+    "limit": "204 kB"
   }
 ]
