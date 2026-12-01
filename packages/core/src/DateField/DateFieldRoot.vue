@@ -216,6 +216,11 @@ watch(locale, (value) => {
   }
 })
 
+watch(modelValue, (value) => {
+  if (value === undefined && props.modelValue === undefined)
+    emits('update:modelValue', undefined)
+})
+
 watch(modelValue, (value, previous) => {
   if (isSameDateSelection(previous, value, isSameDateValue))
     return

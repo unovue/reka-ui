@@ -385,6 +385,20 @@ describe('dateField', async () => {
     expect(emitted).toEqual([undefined])
   })
 
+  it('emits `undefined` when 0 is typed over the month of an uncontrolled field', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, month } = setup({
+      dateFieldProps: { defaultValue: calendarDate },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(month)
+    await user.keyboard('{0}')
+
+    expect(month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
+  })
+
   it('should clear all segment when `modelValue` is set to nullish', async () => {
     const { day, month, year, rerender } = setup({
       dateFieldProps: {
