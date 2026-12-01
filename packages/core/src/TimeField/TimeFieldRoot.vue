@@ -324,6 +324,8 @@ defineExpose({
   <Primitive
     v-bind="$attrs"
     ref="primitiveElement"
+    :as="as"
+    :as-child="asChild"
     role="group"
     :aria-disabled="disabled ? true : undefined"
     :data-disabled="disabled ? '' : undefined"
