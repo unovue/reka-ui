@@ -954,6 +954,20 @@ describe('dateField', async () => {
   })
 })
 
+describe('escape key', () => {
+  it('does not prevent the default of Escape on a segment', async () => {
+    const { day, user } = setup({ dateFieldProps: { modelValue: calendarDate } })
+
+    await user.click(day)
+
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    day.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(day).toHaveTextContent(String(calendarDate.day))
+  })
+})
+
 describe('handle IME composition', () => {
   it('should block direct text insertion into the segment (Safari fires beforeinput before keydown with an IME active)', async () => {
     const { day, user } = setup()
