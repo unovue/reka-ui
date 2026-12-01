@@ -371,7 +371,7 @@ describe('dateField', async () => {
     expect(year).toHaveTextContent(initialValues.year)
   })
 
-  it('clears `modelValue` when 0 is typed over a segment', async () => {
+  it('clears `modelValue` when 0 is typed over the month or day', async () => {
     const emitted: (DateValue | undefined)[] = []
     const { user, month } = setup({
       dateFieldProps: { modelValue: calendarDate },
