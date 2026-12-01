@@ -1,10 +1,17 @@
 <script lang="ts">
 import type { ComputedRef } from 'vue'
-import type { RadioProps } from './Radio.vue'
 import type { SelectEvent } from './utils'
-import { createRekaContext, useForwardElement, useForwardScopeId } from '@/shared'
+import type { PrimitiveProps } from '@/Primitive'
+import type { AcceptableValue, FormFieldProps } from '@/shared/types'
+import { createRekaContext, getRootNode, useFormControl, useForwardElement, useForwardScopeId } from '@/shared'
 
-export interface RadioGroupItemProps extends Omit<RadioProps, 'checked'> {}
+export interface RadioGroupItemProps extends PrimitiveProps, FormFieldProps {
+  id?: string
+  /** The value given as data when submitted with a `name`. */
+  value?: AcceptableValue
+  /** When `true`, prevents the user from interacting with the radio item. */
+  disabled?: boolean
+}
 export type RadioGroupItemEmits = {
   select: [event: SelectEvent]
 }
@@ -20,12 +27,15 @@ export const [injectRadioGroupItemContext, provideRadiogroupItemContext]
 
 <script setup lang="ts">
 import { mergeProps } from 'vue'
+import { renderAsControl } from '@/Primitive/renderAs'
 import { useRovingFocusItem } from '@/RovingFocus/useRovingFocusItem'
+import { emitToAttrs, hasModelListener, omitModelAttrs } from '@/shared/modelListenerAttrs'
 import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useAgentItem } from '@/shared/useAgentRegistration'
-import Radio from './Radio.vue'
+import { emitControlledChange } from '@/shared/useControllableState'
+import { VisuallyHiddenInput } from '@/VisuallyHidden'
 import { injectRadioGroupRootContext } from './RadioGroupRoot.vue'
-import { getRadioGroupItemState, preventEnterKeydown } from './useRadioGroup'
+import { getRadioGroupItemState, getRadioSurface, preventEnterKeydown } from './useRadioGroup'
 import { isArrowKeyPressed } from './utils'
 
 defineOptions({
@@ -57,8 +67,7 @@ const rootContext = injectRadioGroupRootContext()
 
 // checked (`isEqual(modelValue, value)`) and the group-inherited disabled/required
 // come from the state the shared surface builder derives from (single source with
-// `useRadioGroup()`); the leaf `Radio` binds the attrs from the same builder, so
-// only that state is read here and handed down as props.
+// `useRadioGroup()`).
 const { checked, disabled, required } = getRadioGroupItemState(rootContext, () => props.value, () => props.disabled, () => props.required)
 
 provideRadiogroupItemContext({ disabled, checked })
@@ -82,9 +91,12 @@ function handleFocus() {
       element.click()
   }, 0)
 }
-// `RadioGroupItem` sets `inheritAttrs: false` and wraps the multi-root `Radio`, so the
-// parent's scoped-style id is not auto-forwarded; pass it through manually so consumer
-// `<style scoped>` keeps working. (issue #2751)
+// The item's own listeners, chained after the roving and consumer ones.
+const itemListeners = { onKeydown: preventEnterKeydown, onFocus: handleFocus }
+
+// `RadioGroupItem` sets `inheritAttrs: false` and renders a hidden input next to
+// its element, so the parent's scoped-style id is not auto-forwarded; pass it
+// through manually so consumer `<style scoped>` keeps working. (issue #2751)
 const scopeIdAttrs = useForwardScopeId()
 
 // Arrow-key navigation (as a composable; the group handles the keys).
@@ -94,26 +106,79 @@ const roving = useRovingFocusItem({
   active: () => checked.value,
 })!
 
+const isFormControl = useFormControl(currentElement)
+
 // Fallthrough attrs, read in render only: an attrs change re-renders the part.
 const attrs = useUntrackedAttrs()
+
+// A consumer `beforeUpdate:checked` / `update:checked` listener hears the press
+// (and can cancel it) before the group's value changes, and a `checked` attr is
+// not rendered.
+function onCheckedChange(_checked: true, event: MouseEvent) {
+  // A press on the checked radio changes nothing.
+  if (checked.value)
+    return
+  if (hasModelListener(attrs, 'checked') && !emitControlledChange((name, value, details) => emitToAttrs(attrs, name, value, details), 'checked', true, 'item-press', event))
+    return
+  rootContext.changeModelValue(props.value, 'item-press', event)
+}
+
+// role/aria-checked/disabled/value/required/name + data-state/data-disabled and
+// the click protocol (`radio.select` → check → in-form propagation stop) come
+// from the shared surface builder.
+const radio = getRadioSurface({
+  checked,
+  disabled,
+  required,
+  value: () => props.value,
+  name: () => props.name,
+  onSelect: event => emits('select', event),
+  isFormControl,
+  onCheckedChange,
+})
+
+// DOM-bound: resolves the associated `[for]` label text through the element's
+// root (shadow-safe).
+function ariaLabel() {
+  const element = props.id ? currentElement.value : undefined
+  return element ? (getRootNode(element).querySelector(`[for="${props.id}"]`) as HTMLLabelElement)?.innerText : undefined
+}
+
+// Listener order is part of the contract: consumer listeners run before the
+// surface's click (they observe the pre-check state), so its `onClick` is bound
+// separately, after the attrs. Consumer attrs win over the surface's attrs; the
+// roving attrs come before the consumer's, as they did.
+function elementProps() {
+  const { onClick: _onClick, ...radioAttrs } = radio.attrs.value
+  return mergeProps(radioAttrs, mergeProps(roving.attrs(), { ...scopeIdAttrs, ...omitModelAttrs(attrs, 'checked', ['checked']) }, itemListeners))
+}
 </script>
 
 <template>
-  <Radio
-    v-bind="mergeProps(roving.attrs(), { ...scopeIdAttrs, ...attrs, ...props })"
+  <component
+    :is="renderAsControl(as, asChild)"
+    :id="id"
     :ref="forwardRef"
-    :checked="checked"
-    :required="required"
-    :disabled="disabled"
-    @update:checked="(_checked, details) => rootContext.changeModelValue(value, 'item-press', details?.event)"
-    @select="emits('select', $event)"
-    @keydown="preventEnterKeydown"
-    @focus="handleFocus"
+    :type="as === 'button' ? 'button' : undefined"
+    :aria-label="ariaLabel()"
+    v-bind="elementProps()"
+    @click="radio.props.value.onClick"
   >
     <slot
       :checked="checked"
       :required="required"
       :disabled="disabled"
     />
-  </Radio>
+  </component>
+
+  <VisuallyHiddenInput
+    v-if="name && isFormControl"
+    type="radio"
+    tabindex="-1"
+    :value="value"
+    :checked="!!checked"
+    :name="name"
+    :disabled="disabled"
+    :required="required"
+  />
 </template>
