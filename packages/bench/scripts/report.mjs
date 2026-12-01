@@ -150,7 +150,8 @@ function heapGrew(row, b, h, c, { base, head, threshold, floor }) {
     return false
   const cb = c?.[base]
   const ch = c?.[head]
-  if (!cb?.ok || !ch?.ok)
+  // A confirmation with any failed sample can't clear the regression.
+  if (!cb?.ok || !ch?.ok || cb.failed || ch.failed)
     return true
   const delta = ch.med.heapPerInstKB - cb.med.heapPerInstKB
   row.heapConfirm = { deltaKB: delta, ratio: 1 + delta / b.med.heapPerInstKB, clear: ch.heapMin > cb.heapMax }
@@ -230,6 +231,8 @@ export function summarizeCollection(raw) {
       o.errors.push(r.error ?? 'no metrics')
       continue
     }
+    if (r.errors?.length)
+      o.errors.push(r.errors[0])
     o.ok++
     const m = r.metrics
     const c = m.counts ?? {}

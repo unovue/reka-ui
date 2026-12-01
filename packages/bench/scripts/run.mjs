@@ -123,13 +123,15 @@ export async function runBench({ root, labels, jobs, runs, warmup, concurrency =
     })
     const cdp = await ctx.newCDPSession(page)
     await cdp.send('Performance.enable')
-    // `withCode`: also the compiled-code bytes, read after the counters (the snapshot allocates).
+    // `withCode`: also the compiled-code bytes. The snapshot runs a GC of its own (which can
+    // flush aged code), so the heap is read after it: both figures from the same heap state.
     await page.exposeFunction('__heap', async (withCode) => {
       await cdp.send('HeapProfiler.collectGarbage')
       await cdp.send('HeapProfiler.collectGarbage')
+      const code = withCode ? await codeBytes(cdp) : null
       const { metrics } = await cdp.send('Performance.getMetrics')
       const dom = await cdp.send('Memory.getDOMCounters')
-      return { jsHeapUsed: metrics.find(x => x.name === 'JSHeapUsedSize')?.value, nodes: dom.nodes, listeners: dom.jsEventListeners, code: withCode ? await codeBytes(cdp) : null }
+      return { jsHeapUsed: metrics.find(x => x.name === 'JSHeapUsedSize')?.value, nodes: dom.nodes, listeners: dom.jsEventListeners, code }
     })
     let result
     try {

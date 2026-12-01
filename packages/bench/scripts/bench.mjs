@@ -255,9 +255,17 @@ if (process.platform === 'darwin' && !opts['no-caffeinate']) {
   caffeinate = spawn('caffeinate', ['-dimsu', '-w', String(process.pid)], { stdio: 'ignore' })
   caffeinate.on('error', () => (caffeinate = null))
 }
-const gateLoad = opts['gate-load'] ? Number(opts['gate-load']) : null
+// A non-numeric limit would compare false and silently never wait.
+function nonNegative(name) {
+  const v = Number(opts[name])
+  if (!Number.isFinite(v) || v < 0)
+    throw new Error(`--${name} must be a non-negative number, got ${JSON.stringify(opts[name])}`)
+  return v
+}
+const gateLoad = opts['gate-load'] != null ? nonNegative('gate-load') : null
+const gateWait = nonNegative('gate-wait')
 const gate = gateLoad != null || opts.gate
-  ? loadGate({ limit: gateLoad ?? cpus().length / 2, busy: gateLoad != null ? gateLoad + 3 : cpus().length / 2, waitMin: Number(opts['gate-wait']), log })
+  ? loadGate({ limit: gateLoad ?? cpus().length / 2, busy: gateLoad != null ? gateLoad + 3 : cpus().length / 2, waitMin: gateWait, log })
   : null
 const out = opts.out ?? join(BENCH_ROOT, 'dist/results.json')
 const done = `${out}.done`
@@ -306,7 +314,16 @@ if (baseDir && hasMount) {
 }
 const tRan = Date.now()
 
-const headSha = opts.lib ? execFileSync('git', ['-C', CORE, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() : git('rev-parse', 'HEAD')
+// A --lib directory need not be a git checkout (an extracted build, for example).
+function libSha() {
+  try {
+    return execFileSync('git', ['-C', CORE, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  }
+  catch {
+    return 'unknown'
+  }
+}
+const headSha = opts.lib ? libSha() : git('rev-parse', 'HEAD')
 const meta = [
   `Chromium ${raw.chromium}, Vue ${execFileSync('node', ['-p', 'require("vue/package.json").version'], { cwd: BENCH_ROOT, encoding: 'utf8' }).trim()}, production build`,
   `${runs} run(s) per family and build${warmup ? ` (+${warmup} warm-up)` : ''}, medians${opts.concurrency !== '1' ? `, ${opts.concurrency} families in parallel` : ''}`,

@@ -10,8 +10,8 @@
 //   DOM nodes / components / listeners per instance
 //   update:            one representative action on K instances spread over the list,
 //                      timed until the expected DOM state + double rAF (median of K)
-// then an untimed counted pass (families with an action): mount n instances again with the
-// counters installed and run the action on COUNTED_ACTS instances:
+// then an untimed counted pass (families with an action): mount min(n, COUNTED_N) instances
+// with the counters installed and run the action on COUNTED_ACTS of them:
 //   updates / mounts / querySelectorAll calls per action
 //
 // Scenario `collection` (families in ./collection.js): see collectionScenario().
@@ -24,6 +24,9 @@ const fixtures = import.meta.glob('./fixtures/*.vue', { eager: true })
 // Loaded only by the collection scenario, so the mount scenario's page is unchanged.
 const collectionFixtures = import.meta.glob('./collection/*.vue')
 const COUNTED_ACTS = 5
+// Instances mounted in the counted pass. Enough that an action re-rendering every sibling
+// shows (+49 updates), few enough that the pass stays a small part of the run.
+const COUNTED_N = 50
 const heap = (withCode = false) => (window.__heap ? window.__heap(withCode) : Promise.resolve(null))
 const NO_CODE = new URLSearchParams(location.search).get('heap') === 'nocode'
 const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
@@ -259,8 +262,9 @@ async function flow(family, items, { presses, types, count = false }) {
 
     // `presses` key presses, cut short (never below MIN_SAMPLES) once they have taken BUDGET_MS:
     // a list that needs 300 ms per key has made its point after a few.
+    // never past the last item: lists that don't loop stop moving there
     const navStart = performance.now()
-    for (let p = 0; p < presses && (p < MIN_SAMPLES || performance.now() - navStart < BUDGET_MS); p++) {
+    for (let p = 0; p < Math.min(presses, items - 1) && (p < MIN_SAMPLES || performance.now() - navStart < BUDGET_MS); p++) {
       const before = spec.marker(root)
       const a = performance.now()
       key(document.activeElement ?? document.body, spec.navKey)
@@ -343,7 +347,7 @@ async function run() {
   await pass(family, n, metrics)
   // Untimed, after every timed measurement: the counters' mixin changes mount cost.
   if (FAMILIES[family].act)
-    await countPass(family, n, metrics)
+    await countPass(family, Math.min(n, COUNTED_N), metrics)
   return { metrics }
 }
 
