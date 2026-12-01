@@ -215,12 +215,27 @@ Chromium. Every sample is a fresh page, and it measures:
 - **Update time**: one representative action (open, toggle, select, arrow key)
   on 10 instances, timed until the expected DOM state.
 - DOM nodes, components and event listeners per instance.
+- **Updates per action**: component updates, component mounts and
+  `querySelectorAll` calls per action, counted in a separate pass after the
+  timed ones. The counters (a global mixin and a patched `querySelectorAll`)
+  change mount cost, so they are never installed in a timed pass; the bench's
+  own DOM queries use the unpatched `querySelectorAll`. These counts are exact.
+
+`--scenario collection` (opt-in, not run in CI) mounts ONE instance of a list
+family with 1,000 and 5,000 items (`--sizes`) and times mount, open, each arrow
+key, one typeahead or filter character and a selection, then counts updates and
+`querySelectorAll` calls per key, character and selection. Its fixtures are in
+`src/collection/`, separate from the mount fixtures, and its hooks in
+`src/collection.js`.
 
 ```bash
 pnpm bench                                  # all families, this checkout, prints a table
 pnpm bench --only Dialog,Popover,Select     # a subset
 pnpm bench --compare origin/v3              # base → this checkout, interleaved
 pnpm bench:full --compare origin/v3         # 10 runs per build instead of 3
+pnpm bench --only Listbox,Select --scenario mount,collection --sizes 1000
+pnpm bench --gate --out /tmp/run.json       # wait for a quiet machine; /tmp/run.json.done marks the end
+pnpm bench --lib ../other/packages/core     # measure another checkout's built dist
 pnpm bench --help                           # all options
 ```
 
@@ -234,7 +249,8 @@ checkout: they take turns building `packages/core` under a lock. If a killed run
 left that lock behind, the next run stops and tells you to remove it with
 `pnpm bench --unlock`; run that only when no other bench is running. Runs do
 share the default `dist/results.json`, so give each run its own `--out` if you
-need every result. The first time, install the browser with
+need every result. `<out>.done` is written last: wait for it, not for the
+results file, before reading a run's results. The first time, install the browser with
 `pnpm --filter bench exec playwright install chromium`. Raw samples go to
 `packages/bench/dist/results.json`.
 
@@ -246,11 +262,19 @@ summary. The job fails when any of these holds for a family:
   0.2 KB per instance, with every PR sample above every base sample;
 - its DOM nodes, component instances or event listeners per instance grow by
   one or more (these counts are exact, so there is no noise allowance);
+- its component updates per action grow by more than 0.5 (averaged over 5
+  actions), with every PR sample above every base sample;
 - its update time is more than 2x base **and** more than 5 ms slower, with
   every PR sample above every base sample.
 
-A PR that adds a node, component or listener per instance on purpose (a new
-part, for example) should say so; merging it accepts the new baseline.
+JSHeapUsed also counts compiled code, and the code V8 frees or compiles while
+a page is measured is a fixed few KB per page that differs between builds. On a
+family with few instances that alone can look like growth per instance. So a
+family whose heap fails the first check is measured again on both builds with
+compiled code left out (from a heap snapshot), and only that delta decides.
+
+A PR that adds a node, component, listener or update per action on purpose (a
+new part, for example) should say so; merging it accepts the new baseline.
 
 Mount times are reported but never fail the job, because shared runners are too
 noisy for them. Smaller update-time changes don't fail it for the same reason.
@@ -258,6 +282,13 @@ noisy for them. Smaller update-time changes don't fail it for the same reason.
 When you add a component family, add a fixture to `src/fixtures/` and an entry
 (instance count and update action) to `src/families.js`. If a fixture imports
 something the base build doesn't export, that family is reported as `new`.
+Keep the instance count high enough that the family's total heap is well above
+a few KB (40 or more for heavy families), or per-page noise reads as growth per
+instance. For a list family, a large-collection scenario is a fixture in
+`src/collection/` and an entry in `src/collection.js`.
+
+Earlier one-off measurements of a second harness (since merged into this one)
+are kept in `packages/bench/results/`.
 
 ## Documentation
 
