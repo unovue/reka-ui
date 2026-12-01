@@ -73,12 +73,12 @@ export const [injectSliderRootContext, provideSliderRootContext]
 </script>
 
 <script setup lang="ts">
-import { computed, getCurrentInstance, mergeProps, useAttrs, watch } from 'vue'
+import { computed, getCurrentInstance, mergeProps, watch } from 'vue'
 import { useFieldBinding } from '@/Field/useFieldBinding'
 import { useFieldFocusWithin } from '@/Field/useFieldFocusWithin'
 import { renderAs } from '@/Primitive/renderAs'
 import { formResetBinder, injectParentFormResetOwner } from '@/shared/formReset'
-import { createWrapperEmit, splitWrapperAttrs } from '@/shared/splitWrapperAttrs'
+import { createWrapperEmit, splitWrapperAttrs, useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
 import { resetControllableState } from '@/shared/useControllableState'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
@@ -178,8 +178,9 @@ const fieldElementAttrs = focusWithin && { onFocusin: focusWithin.onFocusin, onF
 provideSliderOrientationContext(orientationGeometry)
 
 // A consumer's `@slide-start` / `@slide-move` / `@slide-end` still hears the
-// slide events, before the slider's own, and never reaches the element.
-const attrs = useAttrs()
+// slide events, before the slider's own, and never reaches the element. The
+// attrs are read when a slide event fires and in render, so untracked.
+const attrs = useUntrackedAttrs()
 // Held for the emit recreated in a watcher, where there's no current instance.
 const instance = getCurrentInstance()
 const SLIDE_EVENTS = { props: {}, emits: ['slideStart', 'slideMove', 'slideEnd'] }
@@ -247,7 +248,7 @@ const bindFormReset = formResetBinder(onFormReset)
     :is="renderAs(as, asChild)"
     :key="orientation === 'horizontal' ? 'horizontal' : 'vertical'"
     :ref="forwardRef"
-    v-bind="elementProps($attrs)"
+    v-bind="elementProps(attrs)"
     @vue:mounted="bindFormReset"
   >
     <slot :model-value="modelValue ?? null" />

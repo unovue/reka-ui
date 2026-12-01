@@ -28,9 +28,10 @@ export const [injectListboxItemContext, provideListboxItemContext]
 </script>
 
 <script setup lang="ts"  generic="T extends AcceptableValue = AcceptableValue">
-import { computed, getCurrentInstance, onUnmounted, onUpdated, ref, watch, watchPostEffect } from 'vue'
+import { computed, getCurrentInstance, getCurrentScope, onMounted, onUnmounted, onUpdated, ref, watch } from 'vue'
 import { useCollectionItem } from '@/Collection'
 import { renderAs } from '@/Primitive/renderAs'
+import { serializeValue } from '@/shared/compare'
 import { getterRef, ownElementProps } from '@/shared/partSurface'
 import { useAgentItem } from '@/shared/useAgentRegistration'
 import { injectListboxGroupContext } from './ListboxGroup.vue'
@@ -91,27 +92,26 @@ const isSelected = getterRef(surface.isSelected)
 // `v-memo` on that `v-for` keeps it to the items whose data changed.
 
 // Sticky: registered once mounted, never unregistered (#2824). Re-registered
-// whenever `value` / `textValue` / `disabled` change (the post effect) or the
-// item re-renders (`onUpdated`, which covers slot text that is not a prop);
-// the registry ignores a rewrite that changes nothing. Text that changes
-// without re-rendering this item (a child component updating on its own) is
-// what `textValue` is for.
+// from the item's own lifecycle: `onMounted`, then `onUpdated`, since every
+// input `syncLabel` reads re-renders the item when it changes (its props, the
+// slot text, the root `disabled` the surface reads, `isFilteredOut` that the
+// template reads). The exceptions get their own narrow watcher: the root
+// `disabled` (a filtered-out item renders nothing, so it reads none of it) and
+// an object value mutated in place (under a string `by` its key, otherwise its
+// whole content), which the item's render may not read. A new input to
+// `syncLabel` must likewise re-render the item or get its own watcher. The
+// registry ignores a rewrite that changes nothing. Text that changes without
+// re-rendering this item (a child component updating on its own) is what
+// `textValue` is for.
 //
 // A filtered-out item (#2824 item 7) renders nothing, so it has no text to
 // read: it keeps the label it last rendered with.
 const label = ref<string>()
-// A reused item (index-keyed `v-for`) that now holds another value must not
-// keep the old value's text: forget it, so the item renders once and re-measures.
-watch(() => props.value, (value, old) => {
-  if (!compare(value, old, rootContext.by))
-    label.value = undefined
-})
 // What this item last registered: a re-render that changes none of it (a
 // filter keystroke re-rendering a still-visible item) skips the registry.
-// The skip compares the value's registry key, read here so the post effect
-// tracks it: an object mutated in place under `by: 'id'` changes its key and
-// must re-register. An object the registry keys by its whole content (no `by`,
-// or a function `by`) always registers, which reads (and tracks) its fields.
+// The skip compares the value's registry key: an object mutated in place under
+// `by: 'id'` changes its key and must re-register. An object the registry keys
+// by its whole content (no `by`, or a function `by`) always registers.
 const ALWAYS_REGISTER = Symbol('always')
 function registryKey(value: T): unknown {
   if (value === null || typeof value !== 'object')
@@ -121,6 +121,17 @@ function registryKey(value: T): unknown {
 }
 let registered: { value: T, key: unknown, text: string, disabled: boolean } | undefined
 function syncLabel() {
+  // A reused item (index-keyed `v-for`) that now holds another value must not
+  // keep the old value's text: forget it, so the item renders once and re-measures.
+  // Only a new value: one whose key never equals itself (`NaN`) is not new.
+  if (registered && !Object.is(props.value, registered.value) && !compare(props.value, registered.value, rootContext.by)) {
+    const wasFilteredOut = isFilteredOut.value
+    label.value = undefined
+    // It rendered nothing with the new value: forgetting the label un-hides it,
+    // and the render that follows measures it.
+    if (wasFilteredOut && props.textValue === undefined)
+      return
+  }
   const text = props.textValue ?? (isFilteredOut.value ? label.value : currentElement.value?.textContent ?? '')
   if (text === undefined)
     return
@@ -132,6 +143,29 @@ function syncLabel() {
     return
   registered = { value, key, text, disabled: isDisabled }
   rootContext.labels.register(value, text, isDisabled)
+  if (typeof rootContext.by !== 'string' && !watchingContent && value !== null && typeof value === 'object')
+    watchContent()
+}
+// With no `by`, the registry keys an object value by its serialized content;
+// with a function `by`, it matches it by whatever fields the function reads.
+// Either way a field changed in place changes the match without re-rendering
+// this item. The watcher is created the first time an object value registers,
+// so an item holding a primitive never pays for it.
+const scope = getCurrentScope()
+let watchingContent = false
+function watchContent() {
+  watchingContent = true
+  scope?.run(() => watch(() => {
+    const value = props.value
+    return value !== null && typeof value === 'object' ? serializeValue(value) : value
+  }, syncInPlace, { flush: 'post' }))
+}
+// The key watchers are for a value changed in place. A new value re-renders
+// the item, and `onUpdated` handles it (calling `syncLabel` twice in one flush
+// would measure before the item rendered).
+function syncInPlace() {
+  if (registered && Object.is(props.value, registered.value))
+    syncLabel()
 }
 
 // Filtering: the item stays mounted (so it keeps its registrations) but
@@ -146,8 +180,22 @@ const unregisterFilterItem = rootContext.registerFilterItem(id, {
 onUnmounted(unregisterFilterItem)
 const isFilteredOut = computed(() => rootContext.isFilteredOut(id))
 
-watchPostEffect(syncLabel)
+onMounted(syncLabel)
 onUpdated(syncLabel)
+// An object mutated in place under `by: 'id'` changes its registry key without
+// re-rendering this item. The raw `value[by]` is watched, not `registryKey`,
+// so replacing an object-valued key (which `registryKey` folds into one
+// sentinel) still triggers.
+if (typeof rootContext.by === 'string') {
+  const by = rootContext.by
+  watch(() => {
+    const value = props.value
+    return value !== null && typeof value === 'object' ? (value as Record<string, unknown>)[by] : value
+  }, syncInPlace, { flush: 'post' })
+}
+// A filtered-out item renders nothing, so nothing in its render reads the
+// root `disabled`: watch it so the registry's flag follows.
+watch(() => rootContext.disabled.value, syncInPlace, { flush: 'post' })
 
 provideListboxItemContext({
   isSelected,
