@@ -67,5 +67,6 @@ export {
 } from './ComboboxViewport.vue'
 export {
   default as ComboboxVirtualizer,
+  type ComboboxVirtualizerEmits,
   type ComboboxVirtualizerProps,
 } from './ComboboxVirtualizer.vue'

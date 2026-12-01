@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, reactive, ref, shallowRef } from 'vue'
-import { ComboboxAnchor, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxRoot, ComboboxViewport, ComboboxVirtualizer } from '.'
+import { ComboboxAnchor, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxRoot, ComboboxTrigger, ComboboxViewport, ComboboxVirtualizer } from '.'
 
 const ROW_HEIGHT = 28
 const options = Array.from({ length: 420 }, (_, index) => `Option ${index}`)
@@ -67,7 +67,11 @@ describe('given a virtualized Combobox, in a real browser', () => {
 
 type Option = string | { id: number, label: string }
 
-function mountOptionsCombobox(initial: Option[], rootProps: Record<string, unknown> = {}) {
+function mountOptionsCombobox(
+  initial: Option[],
+  rootProps: Record<string, unknown> = {},
+  virtualizerProps: { hasMore?: boolean, infiniteScroll?: boolean, loadMoreChunkSize?: number, onLoadMore?: (chunkSize: number) => void, onInfiniteScroll?: () => void } = {},
+) {
   const shown = shallowRef(initial)
   const selected = ref<Option>()
   const label = (option: Option) => typeof option === 'string' ? option : option.label
@@ -84,14 +88,75 @@ function mountOptionsCombobox(initial: Option[], rootProps: Record<string, unkno
         h(ComboboxContent, null, () => h(ComboboxViewport, {
           'data-testid': 'viewport',
           'style': { maxHeight: '280px' },
-        }, () => h(ComboboxVirtualizer, { options: shown.value, estimateSize: ROW_HEIGHT }, {
+        }, () => h(ComboboxVirtualizer, {
+          options: shown.value,
+          estimateSize: ROW_HEIGHT,
+          ...virtualizerProps,
+        }, {
           default: ({ option }: { option: Option }) => h(ComboboxItem, { value: option, style: { height: `${ROW_HEIGHT}px` } }, () => label(option)),
+          loading: () => h('div', { 'data-testid': 'loading-row', 'style': { height: `${ROW_HEIGHT}px` } }, 'Loading more...'),
         }))),
       ])
     },
   })
   mount(Fixture, { attachTo: document.body })
   return { shown, selected }
+}
+
+function mountPositionedCombobox() {
+  const shown = shallowRef(options.slice(0, 25))
+  const open = ref(false)
+  const hasMore = ref(true)
+  function loadMore(chunkSize: number) {
+    shown.value = options.slice(0, shown.value.length + chunkSize)
+    hasMore.value = shown.value.length < options.length
+  }
+
+  const Fixture = defineComponent({
+    setup() {
+      return () => h('div', { style: 'display: flex; justify-content: center; width: 100%;' }, [
+        h(ComboboxRoot, {
+          'open': open.value,
+          'ignoreFilter': true,
+          'onUpdate:open': (value: boolean) => { open.value = value },
+        }, () => [
+          h(ComboboxAnchor, {
+            'data-testid': 'anchor',
+            'style': 'display: flex; width: 240px; height: 35px;',
+          }, () => [
+            h(ComboboxInput),
+            h(ComboboxTrigger, { 'data-testid': 'trigger' }, () => 'Open'),
+          ]),
+          h(ComboboxContent, {
+            'position': 'popper',
+            'side': 'bottom',
+            'align': 'start',
+            'sideOffset': 4,
+            'data-testid': 'content',
+            'style': 'width: 240px;',
+          }, () => h(ComboboxViewport, {
+            'data-testid': 'viewport',
+            'style': 'max-height: 280px; overflow: auto;',
+          }, () => h(ComboboxVirtualizer, {
+            options: shown.value,
+            estimateSize: ROW_HEIGHT,
+            overscan: 2,
+            loadMoreChunkSize: 25,
+            hasMore: hasMore.value,
+            onLoadMore: loadMore,
+          }, {
+            default: ({ option }: { option: string }) => h(ComboboxItem, {
+              value: option,
+              style: { height: `${ROW_HEIGHT}px` },
+            }, () => option),
+            loading: () => h('div', { 'data-testid': 'loading-row', 'style': { height: `${ROW_HEIGHT}px` } }, 'Loading more...'),
+          }))),
+        ]),
+      ])
+    },
+  })
+  const wrapper = mount(Fixture, { attachTo: document.body })
+  return { shown, wrapper }
 }
 
 async function settle() {
@@ -117,6 +182,44 @@ async function highlightWithArrowDown(text: string, presses: number) {
 }
 
 describe('given a virtualized Combobox whose options change, in a real browser', () => {
+  it('does not load more or infinite-scroll by default', async () => {
+    const events: string[] = []
+    mountOptionsCombobox(options, {}, {
+      onLoadMore: () => events.push('load-more'),
+      onInfiniteScroll: () => events.push('infinite-scroll'),
+    })
+
+    viewport().scrollTop = viewport().scrollHeight
+    await settle()
+
+    expect(events).toEqual([])
+    expect(document.querySelector('[data-testid="loading-row"]')).toBeNull()
+  })
+
+  it('keeps the anchor and popup in place when opened and when another chunk loads on scroll', async () => {
+    const { shown, wrapper } = mountPositionedCombobox()
+    const anchor = wrapper.get('[data-testid="anchor"]').element
+    const popup = () => document.querySelector<HTMLElement>('[data-testid="content"]')
+    const initialLeft = anchor.getBoundingClientRect().left
+    const initialTop = anchor.getBoundingClientRect().top
+
+    await userEvent.click(wrapper.get('[data-testid="trigger"]').element)
+    await expect.poll(() => popup()?.dataset.state).toBe('open')
+    await settle()
+    expect(popup()!.getBoundingClientRect().left).toBeCloseTo(initialLeft, 0)
+
+    const listViewport = wrapper.get('[data-testid="viewport"]').element as HTMLElement
+    listViewport.scrollTop = listViewport.scrollHeight
+    await expect.poll(() => shown.value.length).toBe(50)
+    await settle()
+
+    expect(anchor.getBoundingClientRect().left).toBeCloseTo(initialLeft, 0)
+    expect(anchor.getBoundingClientRect().top).toBeCloseTo(initialTop, 0)
+    expect(popup()!.getBoundingClientRect().left).toBeCloseTo(initialLeft, 0)
+    expect(document.querySelector('[data-testid="loading-row"]')).toBeNull()
+    wrapper.unmount()
+  })
+
   it('keeps the highlight on its option when options before it are removed', async () => {
     const { shown, selected } = mountOptionsCombobox(['A', 'B', 'C'])
     await highlightWithArrowDown('B', 1)
@@ -179,6 +282,51 @@ describe('given a virtualized Combobox whose options change, in a real browser',
     await settle()
     await userEvent.keyboard('{ArrowDown}')
     await expect.poll(() => highlight()).toEqual({ activedescendant: 'Option 6', highlighted: ['Option 6'] })
+  })
+
+  it('emits successive infiniteScroll events without a chunk-size limit or loader row', async () => {
+    const requestedCounts: number[] = []
+    let currentCount = 100
+    const { shown } = mountOptionsCombobox(options.slice(0, currentCount), {}, {
+      infiniteScroll: true,
+      onInfiniteScroll: () => requestedCounts.push(currentCount),
+    })
+
+    await settle()
+    expect(requestedCounts).toEqual([])
+
+    viewport().scrollTop = viewport().scrollHeight
+    await expect.poll(() => requestedCounts).toEqual([100])
+    expect(document.querySelector('[data-testid="loading-row"]')).toBeNull()
+    await settle()
+    expect(requestedCounts).toEqual([100])
+
+    currentCount = 200
+    shown.value = options.slice(0, currentCount)
+    await settle()
+    expect(requestedCounts).toEqual([100])
+
+    viewport().scrollTop = viewport().scrollHeight
+    await expect.poll(() => requestedCounts).toEqual([100, 200])
+  })
+
+  it('emits bounded loadMore chunks repeatedly with hasMore and no infiniteScroll', async () => {
+    const requestedSizes: number[] = []
+    const { shown } = mountOptionsCombobox(options.slice(0, 100), {}, {
+      hasMore: true,
+      loadMoreChunkSize: 11,
+      onLoadMore: chunkSize => requestedSizes.push(chunkSize),
+    })
+
+    viewport().scrollTop = viewport().scrollHeight
+    await expect.poll(() => requestedSizes).toEqual([11])
+    expect(document.querySelector('[data-testid="loading-row"]')).not.toBeNull()
+
+    shown.value = options.slice(0, 200)
+    await settle()
+    viewport().scrollTop = viewport().scrollHeight
+    await settle()
+    await expect.poll(() => requestedSizes).toEqual([11, 11])
   })
 
   it('follows object options by the `by` key when the parent replaces them with new objects', async () => {

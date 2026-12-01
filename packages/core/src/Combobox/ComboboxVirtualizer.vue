@@ -1,5 +1,12 @@
 <script lang="ts">
 export interface ComboboxVirtualizerProps<T extends AcceptableValue = AcceptableValue> extends ListboxVirtualizerProps<T> {}
+
+export type ComboboxVirtualizerEmits = {
+  /** Emitted when the loading row enters the rendered range. */
+  loadMore: [chunkSize: number]
+  /** Emitted when the last option enters the rendered range. */
+  infiniteScroll: []
+}
 </script>
 
 <script setup lang="ts" generic="T extends AcceptableValue = AcceptableValue">
@@ -9,11 +16,20 @@ import type { AcceptableValue } from '@/shared/types'
 import ListboxVirtualizer from '@/Listbox/ListboxVirtualizer.vue'
 import { injectComboboxRootContext } from './ComboboxRoot.vue'
 
-const props = defineProps<ComboboxVirtualizerProps<T>>()
+const props = withDefaults(defineProps<ComboboxVirtualizerProps<T>>(), {
+  hasMore: false,
+  infiniteScroll: false,
+  loadMoreChunkSize: 25,
+})
+const emits = defineEmits<ComboboxVirtualizerEmits>()
 
 defineSlots<{
   default?: (props: {
     option: T
+    virtualizer: Virtualizer<HTMLElement, Element>
+    virtualItem: VirtualItem
+  }) => any
+  loading?: (props: {
     virtualizer: Virtualizer<HTMLElement, Element>
     virtualItem: VirtualItem
   }) => any
@@ -26,9 +42,18 @@ rootContext.isVirtual.value = true
 
 <template>
   <ListboxVirtualizer
-    v-slot="slotProps"
     v-bind="props"
+    @load-more="chunkSize => emits('loadMore', chunkSize)"
+    @infinite-scroll="emits('infiniteScroll')"
   >
-    <slot v-bind="slotProps" />
+    <template #default="slotProps">
+      <slot v-bind="slotProps" />
+    </template>
+    <template #loading="loadingSlotProps">
+      <slot
+        name="loading"
+        v-bind="loadingSlotProps"
+      />
+    </template>
   </ListboxVirtualizer>
 </template>

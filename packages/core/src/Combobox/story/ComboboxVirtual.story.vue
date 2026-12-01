@@ -8,10 +8,31 @@ import { ComboboxAnchor, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxI
 const { startsWith } = useFilter({ sensitivity: 'base' })
 
 const filterText = ref('')
+const allOptions = countryList.map(label => ({ label, value: label }))
+const loadMoreChunkSize = 25
 const filteredOptions = computed(() => {
-  const options = countryList.map(a => ({ label: a, value: a }))
-  return filterText.value ? options.filter(opt => startsWith(opt.label, filterText.value)) : options
+  return filterText.value ? allOptions.filter(opt => startsWith(opt.label, filterText.value)) : allOptions
 })
+
+const pagedOptions = ref(allOptions.slice(0, loadMoreChunkSize))
+const hasMore = ref(true)
+const isLoading = ref(false)
+
+async function loadMore(chunkSize: number) {
+  if (isLoading.value || !hasMore.value)
+    return
+
+  isLoading.value = true
+  try {
+    await new Promise(resolve => setTimeout(resolve, 600))
+    const start = pagedOptions.value.length
+    pagedOptions.value.push(...allOptions.slice(start, start + chunkSize))
+    hasMore.value = pagedOptions.value.length < allOptions.length
+  }
+  finally {
+    isLoading.value = false
+  }
+}
 </script>
 
 <template>
@@ -62,6 +83,114 @@ const filteredOptions = computed(() => {
                     {{ option.label }}
                   </span>
                 </ComboboxItem>
+              </ComboboxVirtualizer>
+            </ComboboxViewport>
+          </ComboboxContent>
+        </ComboboxRoot>
+      </div>
+    </Variant>
+
+    <Variant
+      title="Infinite Scroll"
+      auto-props-disabled
+    >
+      <div class="flex justify-center">
+        <ComboboxRoot ignore-filter>
+          <ComboboxAnchor class="relative inline-flex h-[35px] w-[200px] items-center justify-between gap-[5px] rounded bg-white px-[15px] text-[13px] leading-none text-grass11 shadow-[0_2px_10px] shadow-black/10 outline-none hover:bg-mauve3 focus:shadow-[0_0_0_2px] focus:shadow-black">
+            <ComboboxInput
+              class="bg-transparent outline-none"
+              placeholder="Scroll through all options"
+              aria-label="Countries"
+            />
+            <ComboboxTrigger>
+              <Icon
+                icon="radix-icons:chevron-down"
+                class="h-4 w-4 text-grass11"
+                aria-hidden="true"
+              />
+            </ComboboxTrigger>
+          </ComboboxAnchor>
+          <ComboboxContent
+            position="popper"
+            align="start"
+            :side-offset="4"
+            class="z-50 w-[200px] overflow-hidden rounded bg-white p-[5px] shadow-lg"
+          >
+            <ComboboxViewport class="max-h-80 overflow-y-auto">
+              <ComboboxVirtualizer
+                :options="allOptions"
+                :estimate-size="25"
+                :overscan="2"
+                :infinite-scroll="true"
+                :text-content="opt => opt.label"
+              >
+                <template #default="{ option }">
+                  <ComboboxItem
+                    :value="option"
+                    class="text-[13px] flex h-[25px] w-full items-center rounded-[3px] px-[25px] text-grass11 data-[highlighted]:bg-grass9 data-[highlighted]:text-grass1"
+                  >
+                    {{ option.label }}
+                  </ComboboxItem>
+                </template>
+              </ComboboxVirtualizer>
+            </ComboboxViewport>
+          </ComboboxContent>
+        </ComboboxRoot>
+      </div>
+    </Variant>
+
+    <Variant
+      title="Load More"
+      auto-props-disabled
+    >
+      <div class="flex justify-center">
+        <ComboboxRoot ignore-filter>
+          <ComboboxAnchor class="relative inline-flex h-[35px] w-[200px] items-center justify-between gap-[5px] rounded bg-white px-[15px] text-[13px] leading-none text-grass11 shadow-[0_2px_10px] shadow-black/10 outline-none hover:bg-mauve3 focus:shadow-[0_0_0_2px] focus:shadow-black">
+            <ComboboxInput
+              class="bg-transparent outline-none"
+              placeholder="Scroll to load the next chunk"
+              aria-label="Countries"
+            />
+            <ComboboxTrigger>
+              <Icon
+                icon="radix-icons:chevron-down"
+                class="h-4 w-4 text-grass11"
+                aria-hidden="true"
+              />
+            </ComboboxTrigger>
+          </ComboboxAnchor>
+          <ComboboxContent
+            position="popper"
+            align="start"
+            :side-offset="4"
+            class="z-50 w-[200px] overflow-hidden rounded bg-white p-[5px] shadow-lg"
+          >
+            <ComboboxViewport class="max-h-80 overflow-y-auto">
+              <ComboboxVirtualizer
+                :options="pagedOptions"
+                :estimate-size="25"
+                :overscan="2"
+                :has-more="hasMore"
+                :load-more-chunk-size="loadMoreChunkSize"
+                :text-content="opt => opt.label"
+                @load-more="loadMore"
+              >
+                <template #default="{ option }">
+                  <ComboboxItem
+                    :value="option"
+                    class="text-[13px] flex h-[25px] w-full items-center rounded-[3px] px-[25px] text-grass11 data-[highlighted]:bg-grass9 data-[highlighted]:text-grass1"
+                  >
+                    {{ option.label }}
+                  </ComboboxItem>
+                </template>
+                <template #loading>
+                  <div
+                    class="flex h-[25px] w-full items-center justify-center text-center text-xs text-gray-500"
+                    role="status"
+                  >
+                    {{ isLoading ? 'Loading more...' : 'Scroll to load more' }}
+                  </div>
+                </template>
               </ComboboxVirtualizer>
             </ComboboxViewport>
           </ComboboxContent>
