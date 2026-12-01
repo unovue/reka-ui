@@ -14,6 +14,7 @@ export interface ToggleGroupItemProps extends Omit<ToggleProps, 'name' | 'requir
 <script setup lang="ts">
 import { computed, mergeProps } from 'vue'
 import { useRovingFocusItem } from '@/RovingFocus/useRovingFocusItem'
+import { ownElementProps } from '@/shared/partSurface'
 import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useAgentItem } from '@/shared/useAgentRegistration'
 import { Toggle } from '@/Toggle'
@@ -67,11 +68,16 @@ const roving = rootContext.rovingFocus.value
 
 // Fallthrough attrs, read in render only: an attrs change re-renders the part.
 const attrs = useUntrackedAttrs()
+// Without attrs or roving focus, the part's own props are bound with no merge.
+function itemProps() {
+  const own = { ...scopeIdAttrs, ...props }
+  return ownElementProps(attrs, roving ? mergeProps(roving.attrs(), own) : own)
+}
 </script>
 
 <template>
   <Toggle
-    v-bind="mergeProps(attrs, roving ? roving.attrs() : {}, { ...scopeIdAttrs, ...props })"
+    v-bind="itemProps()"
     :ref="forwardRef"
     v-slot="slotProps"
     :disabled="disabled"
