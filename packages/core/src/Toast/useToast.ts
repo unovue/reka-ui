@@ -405,8 +405,12 @@ export function useToastTimer(options: UseToastTimerOptions): UseToastTimerRetur
   }
 
   function resume() {
-    startTimer(closeTimerRemainingTimeRef.value)
-    remainingRaf.resume()
+    // The viewport resumes every toast on pointer leave, focus out and window focus, closed ones
+    // included. A closed toast has no timer to continue; it starts afresh when it opens again.
+    if (toValue(options.open)) {
+      startTimer(closeTimerRemainingTimeRef.value)
+      remainingRaf.resume()
+    }
     options.onResume?.()
   }
 
