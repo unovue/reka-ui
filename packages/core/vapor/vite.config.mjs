@@ -137,7 +137,8 @@ export default {
   resolve: { alias: { '@': resolve(core, 'src') } },
   plugins: [...rekaVaporPlugins(), transformExpectations(), noVdomImports(), vaporEntryFiles(), pureAnnotations()],
   // Its own context keys: a page mixing the VDOM and Vapor builds keeps their contexts apart
-  define: { __REKA_UI_VERSION__: JSON.stringify(`${version}+vapor`) },
+  // `__VAPOR__` keeps the Vapor-only branches in `src` (see vapor/README.md)
+  define: { __REKA_UI_VERSION__: JSON.stringify(`${version}+vapor`), __VAPOR__: 'true' },
   build: {
     outDir: resolve(core, 'dist/vapor'),
     emptyOutDir: true,

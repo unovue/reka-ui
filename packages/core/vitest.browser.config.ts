@@ -32,6 +32,9 @@ for (const name of engines) {
 
 export default defineConfig({
   plugins: [vue()],
+  define: {
+    __VAPOR__: 'false',
+  },
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),

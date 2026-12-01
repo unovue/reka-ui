@@ -1,6 +1,9 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import { getCurrentInstance, onBeforeUpdate, onMounted, onScopeDispose, onUpdated, toValue, watch } from 'vue'
 
+// `true` only in the `reka-ui/vapor` build (see vapor/README.md)
+const IS_VAPOR = !!(typeof __VAPOR__ === 'boolean' && __VAPOR__)
+
 const generatedIds = new WeakMap<object, Record<string, string>>()
 /** Per context and slot: the mounted parts' ids, in the order they claimed the slot. */
 const slotClaims = new WeakMap<object, Map<string, Array<{ id: string }>>>()
@@ -146,8 +149,12 @@ export function usePartId<K extends string>(
     // A getter over the part's own props (every caller passes `() => props.id`):
     // a new prop value always re-renders the part, so re-checking before each
     // update matches a pre-flush watcher without one per part.
+    // Vapor props change without an update, so the Vapor build watches the id instead.
     refresh()
-    onBeforeUpdate(refresh)
+    if (IS_VAPOR)
+      watch(() => toValue(id), refresh, { flush: 'sync' })
+    else
+      onBeforeUpdate(refresh)
   }
   else {
     watch(() => toValue(id), refresh, { immediate: true })
