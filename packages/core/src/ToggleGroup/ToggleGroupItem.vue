@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { AcceptableValue } from '@/shared/types'
-import type { ToggleEmits, ToggleProps } from '@/Toggle'
+import type { ToggleProps } from '@/Toggle'
 import { useForwardElement, useForwardScopeId } from '@/shared'
 
 export interface ToggleGroupItemProps extends Omit<ToggleProps, 'name' | 'required' | 'modelValue' | 'defaultValue'> {
@@ -13,17 +13,19 @@ export interface ToggleGroupItemProps extends Omit<ToggleProps, 'name' | 'requir
 
 <script setup lang="ts">
 import { computed, mergeProps } from 'vue'
+import { renderAsControl } from '@/Primitive/renderAs'
 import { useRovingFocusItem } from '@/RovingFocus/useRovingFocusItem'
+import { emitToAttrs, hasModelListener, omitModelAttrs } from '@/shared/modelListenerAttrs'
 import { ownElementProps } from '@/shared/partSurface'
 import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useAgentItem } from '@/shared/useAgentRegistration'
-import { Toggle } from '@/Toggle'
+import { emitControlledChange } from '@/shared/useControllableState'
 import { injectToggleGroupRootContext } from './ToggleGroupRoot.vue'
 import { getToggleGroupItemSurface } from './useToggleGroup'
 
 defineOptions({
-  // `$attrs` are merged under the roving and toggle bindings: the precedence
-  // the former `RovingFocusItem` / `Primitive` wrapper gave them.
+  // `$attrs` are merged under the roving bindings and over the toggle's own:
+  // the precedence the former nested `Toggle` gave them.
   inheritAttrs: false,
 })
 
@@ -31,28 +33,31 @@ const props = withDefaults(defineProps<ToggleGroupItemProps>(), {
   as: 'button',
 })
 
+defineSlots<{
+  default?: (props: {
+    /** Current value */
+    modelValue: boolean | null | undefined
+    /** Current state */
+    state: typeof surface.state.value.state
+    /** Current pressed state */
+    pressed: boolean | null | undefined
+    /** Current disabled state */
+    disabled: boolean
+  }) => any
+}>()
+
 const rootContext = injectToggleGroupRootContext()
-// pressed/disabled come from the shared surface builder (single derivation with
-// `useToggleGroup().getItemSurface`); the rendered attrs still come from the
-// nested `Toggle`, which is fed those two values below.
+// pressed/disabled and the toggle attrs (`aria-pressed`, `disabled`,
+// `data-state`, `data-disabled`) come from the shared surface builder (single
+// derivation with `useToggleGroup().getItemSurface`).
 const surface = getToggleGroupItemSurface(rootContext, () => props.value, () => props.disabled)
 const disabled = computed(() => surface.state.value.disabled)
 const pressed = computed(() => surface.state.value.state === 'checked')
 
-// The nested `Toggle` composes `useTogglePressed` with its own `emit`, so its
-// `beforeUpdate:modelValue` / `update:modelValue` form an inner channel that
-// only reports the press of this item's controlled `pressed`. The group value
-// change is routed through `rootContext.changeModelValue` (reason `item-press`,
-// the Toggle's native event), so the `beforeUpdate:modelValue` a consumer
-// cancels is the one emitted by `ToggleGroupRoot`.
-function onTogglePressed(_value: boolean, details: ToggleEmits['update:modelValue'][1]) {
-  rootContext.changeModelValue(props.value, 'item-press', details.event)
-}
-
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
 useAgentItem(rootContext, props, currentElement)
-// `ToggleGroupItem` wraps the multi-root `Toggle`, so the parent's scoped-style id
+// `ToggleGroupItem` renders a two-node fragment, so the parent's scoped-style id
 // is not auto-forwarded; pass it through manually so consumer `<style scoped>` works.
 const scopeIdAttrs = useForwardScopeId()
 
@@ -68,22 +73,52 @@ const roving = rootContext.rovingFocus.value
 
 // Fallthrough attrs, read in render only: an attrs change re-renders the part.
 const attrs = useUntrackedAttrs()
-// Without attrs or roving focus, the part's own props are bound with no merge.
-function itemProps() {
-  const own = { ...scopeIdAttrs, ...props }
-  return ownElementProps(attrs, roving ? mergeProps(roving.attrs(), own) : own)
+
+// The props a toggle takes that an item does not: a consumer attr for one is
+// not rendered.
+const TOGGLE_ONLY_PROPS = ['name', 'required', 'modelValue', 'defaultValue']
+
+// A press changes the group's value (reason `item-press`). A consumer
+// `beforeUpdate:modelValue` / `update:modelValue` listener hears it first, with
+// the toggle's reason `trigger-press`, and can cancel it.
+function onClick(event: MouseEvent) {
+  if (disabled.value)
+    return
+  if (hasModelListener(attrs, 'modelValue') && !emitControlledChange((name, value, details) => emitToAttrs(attrs, name, value, details), 'modelValue', !pressed.value, 'trigger-press', event))
+    return
+  rootContext.changeModelValue(props.value, 'item-press', event)
+}
+
+// The template renders the fragment a `Toggle` renders: its element, then the
+// slot of its hidden input, which a group item never fills (`v-if="false"`).
+// Same nodes as before, and no scoped-style fallthrough onto the element.
+//
+// Consumer attrs win over the toggle attrs, roving attrs win over the consumer
+// attrs, and the click handler runs after the consumer's (which observes the
+// pre-press state). Without attrs or roving focus, nothing is merged but the
+// toggle attrs.
+function elementProps() {
+  const { onClick: _onClick, ...toggleAttrs } = surface.attrs.value
+  const own = { ...scopeIdAttrs, value: props.value }
+  const consumer = ownElementProps(omitModelAttrs(attrs, 'modelValue', TOGGLE_ONLY_PROPS), roving ? mergeProps(roving.attrs(), own) : own)
+  return mergeProps(toggleAttrs, consumer)
 }
 </script>
 
 <template>
-  <Toggle
-    v-bind="itemProps()"
+  <component
+    :is="renderAsControl(as, asChild)"
     :ref="forwardRef"
-    v-slot="slotProps"
-    :disabled="disabled"
-    :model-value="pressed"
-    @update:model-value="onTogglePressed"
+    :type="as === 'button' ? 'button' : undefined"
+    v-bind="elementProps()"
+    @click="onClick"
   >
-    <slot v-bind="slotProps" />
-  </Toggle>
+    <slot
+      :model-value="pressed"
+      :disabled="disabled"
+      :pressed="pressed"
+      :state="surface.state.value.state"
+    />
+  </component>
+  <template v-if="false" />
 </template>

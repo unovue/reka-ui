@@ -975,12 +975,6 @@
       "sfcs": 1,
       "slotProps": 1
     },
-    "RadioGroup/Radio.vue": {
-      "exposeElement": 1,
-      "renderAs": 1,
-      "sfcs": 1,
-      "slotProps": 1
-    },
     "RadioGroup/RadioGroupIndicator.vue": {
       "exposeElement": 1,
       "renderAs": 1,
@@ -989,7 +983,9 @@
     },
     "RadioGroup/RadioGroupItem.vue": {
       "exposeElement": 1,
-      "sfcs": 1
+      "renderAs": 1,
+      "sfcs": 1,
+      "slotProps": 1
     },
     "RadioGroup/RadioGroupRoot.vue": {
       "exposeElement": 1,
@@ -1440,7 +1436,9 @@
     },
     "ToggleGroup/ToggleGroupItem.vue": {
       "exposeElement": 1,
-      "sfcs": 1
+      "renderAs": 1,
+      "sfcs": 1,
+      "slotProps": 1
     },
     "ToggleGroup/ToggleGroupRoot.vue": {
       "exposeElement": 1,
@@ -1552,7 +1550,7 @@
     "Presence/Presence.ts": 1,
     "Primitive/Primitive.ts": 2,
     "Primitive/Slot.ts": 2,
-    "Primitive/renderAs.ts": 131,
+    "Primitive/renderAs.ts": 132,
     "Teleport/portalGate.ts": 19,
     "shared/useEmitAsProps.ts": 2,
     "shared/useForwardElement.ts": 5,
@@ -1563,13 +1561,13 @@
     "shared/useTriggerId.ts": 1
   },
   "totals": {
-    "exposeElement": 291,
+    "exposeElement": 290,
     "getCurrentInstance": 33,
     "patches": 14,
     "presenceAttrs": 8,
-    "renderAs": 133,
-    "sfcs": 291,
-    "slotProps": 156,
+    "renderAs": 134,
+    "sfcs": 290,
+    "slotProps": 157,
     "vShow": 3,
     "vShowWhenKept": 4,
     "vueuse": 5
