@@ -1,6 +1,5 @@
 <script lang="ts">
 import type { ListboxRootEmits, ListboxRootProps } from '@/Listbox'
-import { useVModel } from '@vueuse/core'
 import { useForwardPropsEmits } from '@/shared'
 
 export interface ColorSwatchPickerRootProps extends Omit<ListboxRootProps, 'by' | 'keepFocusOnValueChange'> {
@@ -25,26 +24,22 @@ const props = withDefaults(defineProps<ColorSwatchPickerRootProps>(), {
 
 const emits = defineEmits<ColorSwatchPickerRootEmits>()
 
-const modelValue = useVModel(props, 'modelValue', emits, {
-  defaultValue: props.defaultValue ?? (props.multiple ? [] : ''),
-  // Cast required for VueUse's passive option type; enables passive sync when modelValue is undefined
-  passive: (props.modelValue === undefined) as false,
-})
-
 const forwarded = useForwardPropsEmits(props, emits)
 </script>
 
 <template>
+  <!-- @vue-generic {string} -->
   <ListboxRoot
+    v-slot="slotProps"
     v-bind="forwarded"
-    v-model="modelValue"
+    :default-value="defaultValue ?? (multiple ? [] : '')"
     as-child
   >
     <ListboxContent
       :as-child="asChild"
       :as="as"
     >
-      <slot :model-value="modelValue" />
+      <slot :model-value="slotProps.modelValue" />
     </ListboxContent>
   </ListboxRoot>
 </template>
