@@ -57,7 +57,7 @@ const { forwardRef, expose, attrs, elementId, surface, isSelected, isFilteredOut
 defineExpose(expose)
 
 // Binding order is part of the v2 contract: `v-bind="$attrs"` sat after `:id`
-// and before every other binding, so a consumer `id` (e.g. ComboboxItem's)
+// and before every other binding, so a consumer `id`
 // overrides the generated one, the surface's role/aria/data-* override
 // same-named `$attrs`, and a consumer listener runs before the surface's
 // handler. `mergeProps($attrs, surface.attrs.value)` keeps exactly that
