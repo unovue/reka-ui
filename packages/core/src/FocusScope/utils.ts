@@ -96,15 +96,18 @@ export function getTabbableCandidates(container: HTMLElement) {
   const nodes: HTMLElement[] = []
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT, {
     acceptNode: (node: any) => {
-      const isHiddenInput = node.tagName === 'INPUT' && node.type === 'hidden'
-      if (isDisabled(node) || node.hidden || isHiddenInput)
-        return NodeFilter.FILTER_SKIP
       // `.tabIndex` is not the same as the `tabindex` attribute. It works on the
       // runtime's understanding of tabbability, so this automatically accounts
-      // for any kind of element that could be tabbed to.
-      return node.tabIndex >= 0
-        ? NodeFilter.FILTER_ACCEPT
-        : NodeFilter.FILTER_SKIP
+      // for any kind of element that could be tabbed to. Checked first: most
+      // nodes are not tabbable, and the `:disabled` match below is the costly part.
+      // `FILTER_SKIP` (not `FILTER_REJECT`) still walks every node's children. Written
+      // as `!(>= 0)` so an element without `tabIndex` (a generic XML element) is skipped too.
+      if (!(node.tabIndex >= 0))
+        return NodeFilter.FILTER_SKIP
+      const isHiddenInput = node.tagName === 'INPUT' && node.type === 'hidden'
+      return isDisabled(node) || node.hidden || isHiddenInput
+        ? NodeFilter.FILTER_SKIP
+        : NodeFilter.FILTER_ACCEPT
     },
   })
   while (walker.nextNode()) nodes.push(walker.currentNode as HTMLElement)
