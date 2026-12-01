@@ -25,7 +25,10 @@ interface Walk {
   failed?: WeakSet<object>
 }
 
-/** Thrown by the first pass on a value with no form. Not an `Error`, so it captures no stack trace. */
+/**
+ * Thrown by the first pass on a value with no form, and by the second once it
+ * has spent its budget. Not an `Error`, so it captures no stack trace.
+ */
 const NO_FORM = /* @__PURE__ */ Object.freeze({})
 
 /** A first pass over `value`. When it fails, the objects on its path are added to `failed`. */
@@ -49,6 +52,9 @@ function identity(value: unknown): string {
 }
 
 function child(value: unknown, walk: Walk, key?: boolean): string {
+  // Past the budget the whole value reads as its identity: stop reading it.
+  if (walk.lenient && walk.spent > WALK_BUDGET)
+    throw NO_FORM
   const form = formOf(value, walk, key)
   walk.spent += form.length
   return form
@@ -120,9 +126,9 @@ function sortedEntries(prefix: string, entries: Iterable<[unknown, unknown]>, wa
     return `${prefix}{${Array.from(entries, ([key, item]) => `[${child(key, walk)},${child(item, walk)}]`).sort()}}`
   // First pass: values are walked in key order, so a link back into a cycle
   // reads the same whatever order the keys were added in.
-  const keyed: [string, unknown][] = []
+  const keyed: [string, unknown, unknown][] = []
   for (const [key, item] of entries)
-    keyed.push([child(key, walk, true), item])
+    keyed.push([child(key, walk, true), item, key])
   keyed.sort(byKey)
   let form = `${prefix}{`
   for (let i = 0; i < keyed.length; i++)
@@ -130,7 +136,10 @@ function sortedEntries(prefix: string, entries: Iterable<[unknown, unknown]>, wa
   return `${form}}`
 }
 
-function byKey([a]: [string, unknown], [b]: [string, unknown]): number {
+/** Number keys (of a `Map`) in numeric order, so `2, 10` and `'2', '10'` don't read the same; others by form. */
+function byKey([a, , rawA]: [string, unknown, unknown], [b, , rawB]: [string, unknown, unknown]): number {
+  if (typeof rawA === 'number' && typeof rawB === 'number')
+    return rawA - rawB
   return a < b ? -1 : a > b ? 1 : 0
 }
 
@@ -144,7 +153,9 @@ function entriesOf(value: any, walk: Walk): string {
       tag = name
     }
     else {
-      if (typeof value.toJSON === 'function') {
+      // Second pass: a value reaches it only once the first pass failed on it,
+      // `toJSON` included, so it reads the fields.
+      if (!walk.lenient && typeof value.toJSON === 'function') {
         try {
           const json = value.toJSON()
           return name + (json !== null && typeof json === 'object' ? formOf(json, walk) : `(${formOf(json, walk)})`)
@@ -155,17 +166,29 @@ function entriesOf(value: any, walk: Walk): string {
             throw error
         }
       }
-      // `#`: a class can be named `Map` or `Object`, and must not read as the
-      // built-in or a plain object once a value only the second pass reads is involved.
-      return sortedEntries(walk.lenient && name ? `#${name}` : name, Object.entries(value), walk)
+      // Second pass: `#` and the constructor name for anything but a plain
+      // object, so a class named `Map` or `Object`, or a record with a null or
+      // other prototype, doesn't read as the built-in or a plain object.
+      const prefix = !walk.lenient
+        ? name
+        : Object.getPrototypeOf(value) === Object.prototype ? '' : `#${constructor?.name}`
+      return sortedEntries(prefix, Object.entries(value), walk)
     }
   }
   if (tag === 'Array') {
     let form = '['
-    let first = true
-    for (const item of value) {
-      form += `${first ? '' : ','}${child(item, walk)}`
-      first = false
+    if (walk.lenient) {
+      // Second pass: by its iterator, as the previous fallback did.
+      let first = true
+      for (const item of value) {
+        form += `${first ? '' : ','}${child(item, walk)}`
+        first = false
+      }
+    }
+    else {
+      // First pass: by index, so an array's own iterator can't hide its items.
+      for (let i = 0; i < value.length; i++)
+        form += `${i ? ',' : ''}${child(value[i], walk)}`
     }
     return `${form}]`
   }

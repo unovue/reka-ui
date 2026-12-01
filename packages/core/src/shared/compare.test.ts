@@ -304,6 +304,25 @@ describe('isEqual on values ohash cannot serialize', () => {
       expect(serializeValue(chain(1000)).length).toBeLessThan(100)
     })
 
+    it('stops reading once the budget is spent', () => {
+      let reads = 0
+      const date = Temporal.PlainDate.from('2024-01-15')
+      // A PlainDate, then 1,000 strings of 100,000 characters: the budget runs
+      // out about two thirds of the way. The second pass reads them in turn.
+      const value: unknown[] = [date]
+      Object.defineProperty(value, Symbol.iterator, {
+        * value() {
+          yield date
+          for (let i = 0; i < 1000; i++) {
+            reads++
+            yield 'x'.repeat(100_000)
+          }
+        },
+      })
+      expect(serializeValue(value).length).toBeLessThan(100)
+      expect(reads).toBeLessThan(700)
+    })
+
     it('gives a value the same form whatever another call walked', () => {
       const large = dag(20)
       const small = dag(2)

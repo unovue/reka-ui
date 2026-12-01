@@ -22,6 +22,13 @@ class ThrowingJSON {
   }
 }
 
+/** An array whose own iterator yields `yields` instead of its items. */
+function iterating(items: unknown[], yields: unknown[]) {
+  const value = [...items]
+  Object.defineProperty(value, Symbol.iterator, { value: () => yields[Symbol.iterator]() })
+  return value
+}
+
 function cycle(label: string) {
   const value: Record<string, unknown> = { label }
   value.self = value
@@ -38,6 +45,13 @@ function crossed(order: 'ab' | 'ba') {
 const sym = Symbol('s')
 const fn = () => 1
 const date = (day: number) => Temporal.PlainDate.from({ year: 2024, month: 1, day })
+
+class DateJSON {
+  constructor(public id: number) {}
+  toJSON() {
+    return date(1)
+  }
+}
 
 const cycleA = cycle('a')
 const element = document.createElement('span')
@@ -145,6 +159,15 @@ const pairs: Array<[string, () => unknown, () => unknown, boolean]> = [
   ['a throwing toJSON: same fields', () => new ThrowingJSON(1), () => new ThrowingJSON(1), true],
   ['a throwing toJSON: different fields', () => new ThrowingJSON(1), () => new ThrowingJSON(2), false],
   ['a throwing toJSON / plain object', () => new ThrowingJSON(1), () => ({ id: 1 }), false],
+  ['a toJSON giving a PlainDate: same fields', () => new DateJSON(1), () => new DateJSON(1), true],
+  ['a toJSON giving a PlainDate: different fields', () => new DateJSON(1), () => new DateJSON(2), false],
+  ['Map with number keys / string keys', () => new Map([[2, 'a'], [10, 'b']]), () => new Map([['2', 'a'], ['10', 'b']]), false],
+  ['Map with number keys, reversed', () => new Map([[10, 'b'], [2, 'a']]), () => new Map([[2, 'a'], [10, 'b']]), true],
+  ['null-prototype / plain record holding a PlainDate', () => Object.assign(Object.create(null), { d: date(1) }), () => ({ d: date(1) }), false],
+  ['null-prototype records holding a PlainDate', () => Object.assign(Object.create(null), { d: date(1) }), () => Object.assign(Object.create(null), { d: date(1) }), true],
+  ['records with a plain-object prototype / null prototype, holding a PlainDate', () => Object.assign(Object.create({}), { d: date(1) }), () => Object.assign(Object.create(null), { d: date(1) }), false],
+  ['an array whose own iterator hides its items', () => iterating([1], [2]), () => [2], false],
+  ['an array whose own iterator hides its items, beside a PlainDate', () => [iterating([1], [2]), date(1)], () => [[2], date(1)], false],
   // No structural form
   ['two empty Blobs', () => new Blob([]), () => new Blob([]), false],
   ['two WeakMaps', () => new WeakMap(), () => new WeakMap(), false],
