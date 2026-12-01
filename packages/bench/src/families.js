@@ -4,6 +4,9 @@
 //   done:   end-state predicate for the update (default: the instance's HTML changed)
 //   reset:  undo the update after it was timed (untimed), e.g. close an overlay
 //   ref:    reference row (the cost of the wrapper layers, not a component family)
+//   updatesVary: its updates per action vary between runs (live timers), so they are
+//           reported but not gated
+// The large-collection scenario has its own table: ./collection.js.
 import { nextTick } from 'vue'
 
 export const raf = () => new Promise(r => requestAnimationFrame(() => r()))
@@ -12,7 +15,11 @@ export async function doubleRaf() {
   await raf()
 }
 export const $ = (sel, root = document) => root.querySelector(sel)
-export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)]
+// The originals: the driver's own queries must not show up in the querySelectorAll counter
+// (main.js patches the prototypes during the counted pass). Node imports this module too, for
+// the family table: there is no DOM there.
+const queryAll = typeof Element === 'undefined' ? {} : { el: Element.prototype.querySelectorAll, doc: Document.prototype.querySelectorAll }
+export const $$ = (sel, root = document) => [...(root === document ? queryAll.doc : queryAll.el).call(root, sel)]
 
 export async function waitFor(cond, what, timeout = 5000) {
   await nextTick()
@@ -25,7 +32,7 @@ export async function waitFor(cond, what, timeout = 5000) {
 }
 
 // Events are dispatched in the page, so timings don't include Playwright's IPC round trip.
-function press(el) {
+export function press(el) {
   const r = el.getBoundingClientRect()
   const base = { bubbles: true, cancelable: true, composed: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0, view: window }
   const ptr = { ...base, pointerId: 1, pointerType: 'mouse', isPrimary: true }
@@ -35,12 +42,12 @@ function press(el) {
   el.dispatchEvent(new MouseEvent('mouseup', { ...base, buttons: 0 }))
   el.dispatchEvent(new MouseEvent('click', { ...base, buttons: 0, detail: 1 }))
 }
-function key(el, k) {
+export function key(el, k) {
   const o = { key: k, code: k.length === 1 ? `Key${k.toUpperCase()}` : k, bubbles: true, cancelable: true, composed: true }
   el.dispatchEvent(new KeyboardEvent('keydown', o))
   el.dispatchEvent(new KeyboardEvent('keyup', o))
 }
-function hover(el, type) {
+export function hover(el, type) {
   const r = el.getBoundingClientRect()
   el.dispatchEvent(new PointerEvent(type, { bubbles: type !== 'pointerleave' && type !== 'pointerenter', cancelable: true, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: r.x + 2, clientY: r.y + 2 }))
 }
@@ -49,7 +56,7 @@ function contextmenu(el) {
   el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 2, buttons: 2, clientX: r.x + 2, clientY: r.y + 2 }))
   el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true, button: 2, clientX: r.x + 2, clientY: r.y + 2 }))
 }
-function typeInto(input, text) {
+export function typeInto(input, text) {
   input.focus()
   input.value = text
   input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }))
@@ -159,7 +166,9 @@ export const FAMILIES = {
   Rating: { n: 300, act: i => press($$('[role="radio"]', i)[3]) },
   ScrollArea: { n: 300 },
   Select: { n: 500, ...overlay(i => press($('.trg', i)), '[role="listbox"]') },
-  SelectLarge: { n: 10, ...overlay(i => press($('.trg', i)), '[role="listbox"]') },
+  // 40, not 10: a page carries a fixed few KB of compiled-code churn (warm-up code freed inside
+  // the measured window), and at n=10 that alone read as +1 KB/inst on this ~33 KB/inst family.
+  SelectLarge: { n: 40, ...overlay(i => press($('.trg', i)), '[role="listbox"]') },
   SelectFormObjects: {
     n: 3,
     act: i => focusKey($('.trg', i), 'o'),
@@ -177,6 +186,8 @@ export const FAMILIES = {
   // ToastRoot teleports into the shared viewport, so the .ci wrapper is empty: close the first remaining toast.
   Toast: {
     n: 200,
+    // Now and then an action also re-renders every remaining toast once more.
+    updatesVary: true,
     act: () => {
       window.__toasts = $$('.close').length
       press($('.close'))
