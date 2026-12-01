@@ -258,6 +258,21 @@ describe('isEqual on values ohash cannot serialize', () => {
     expect(isEqual([shared, shared], [{ date }, { date }])).toBe(true)
   })
 
+  it('reads each part once on the first pass, however deep the value it fails on', () => {
+    let reads = 0
+    let value: unknown = [{
+      toJSON: () => {
+        reads++
+        return 'json'
+      },
+    }, Temporal.PlainDate.from('2024-01-15')]
+    for (let i = 0; i < 50; i++)
+      value = [value, i]
+    serializeValue(value)
+    // Once by the first pass of the whole value, once by the first pass of its own part.
+    expect(reads).toBe(2)
+  })
+
   describe('past the budget of one call', () => {
     const dag = (depth: number, day = 15) => {
       let value: unknown = [Temporal.PlainDate.from({ year: 2024, month: 1, day })]

@@ -15,6 +15,30 @@ interface Walk {
   forms: Map<object, string | undefined>
   /** Characters of every child form so far. */
   spent: number
+  /** First pass: the objects being walked, outermost first. */
+  path: object[]
+  /**
+   * Second pass: the objects a first pass was walking when it failed. A first
+   * pass of any of them reaches the same failure, so none is given one again;
+   * without this a deep value is read again at every level.
+   */
+  failed?: WeakSet<object>
+}
+
+/** Thrown by the first pass on a value with no form. Not an `Error`, so it captures no stack trace. */
+const NO_FORM = /* @__PURE__ */ Object.freeze({})
+
+/** A first pass over `value`. When it fails, the objects on its path are added to `failed`. */
+function strictForm(value: unknown, failed: WeakSet<object>): string {
+  const walk: Walk = { lenient: false, forms: new Map(), spent: 0, path: [] }
+  try {
+    return formOf(value, walk)
+  }
+  catch (error) {
+    for (const item of walk.path)
+      failed.add(item)
+    throw error
+  }
 }
 
 function identity(value: unknown): string {
@@ -57,10 +81,10 @@ function objectForm(value: object, walk: Walk): string {
     return known
   if (walk.lenient && (walk.forms.has(value) || walk.spent > WALK_BUDGET))
     return identity(value)
-  if (walk.lenient) {
+  if (walk.lenient && !walk.failed!.has(value)) {
     // A part the first pass can read keeps that form, cycles included.
     try {
-      const form = formOf(value, { lenient: false, forms: new Map(), spent: 0 })
+      const form = strictForm(value, walk.failed!)
       walk.forms.set(value, form)
       return form
     }
@@ -69,7 +93,14 @@ function objectForm(value: object, walk: Walk): string {
   walk.forms.set(value, walk.lenient ? undefined : `#${walk.forms.size}`)
   let form: string
   try {
-    form = entriesOf(value, walk)
+    if (walk.lenient) {
+      form = entriesOf(value, walk)
+    }
+    else {
+      walk.path.push(value)
+      form = entriesOf(value, walk)
+      walk.path.pop()
+    }
   }
   catch (error) {
     if (!walk.lenient)
@@ -89,13 +120,23 @@ function sortedEntries(prefix: string, entries: Iterable<[unknown, unknown]>, wa
     return `${prefix}{${Array.from(entries, ([key, item]) => `[${child(key, walk)},${child(item, walk)}]`).sort()}}`
   // First pass: values are walked in key order, so a link back into a cycle
   // reads the same whatever order the keys were added in.
-  const keyed = Array.from(entries, ([key, item]) => [child(key, walk, true), item] as const)
-    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
-  return `${prefix}{${keyed.map(([key, item]) => `${key}:${child(item, walk)}`)}}`
+  const keyed: [string, unknown][] = []
+  for (const [key, item] of entries)
+    keyed.push([child(key, walk, true), item])
+  keyed.sort(byKey)
+  let form = `${prefix}{`
+  for (let i = 0; i < keyed.length; i++)
+    form += `${i ? ',' : ''}${keyed[i][0]}:${child(keyed[i][1], walk)}`
+  return `${form}}`
+}
+
+function byKey([a]: [string, unknown], [b]: [string, unknown]): number {
+  return a < b ? -1 : a > b ? 1 : 0
 }
 
 function entriesOf(value: any, walk: Walk): string {
-  let tag: string = Object.prototype.toString.call(value).slice(8, -1)
+  const raw: string = Object.prototype.toString.call(value)
+  let tag = raw === '[object Object]' ? 'Object' : raw.slice(8, -1)
   if (tag === 'Object') {
     const constructor = value.constructor
     const name: string = constructor === Object || constructor == null ? '' : String(constructor.name)
@@ -119,8 +160,15 @@ function entriesOf(value: any, walk: Walk): string {
       return sortedEntries(walk.lenient && name ? `#${name}` : name, Object.entries(value), walk)
     }
   }
-  if (tag === 'Array')
-    return `[${Array.from(value, item => child(item, walk))}]`
+  if (tag === 'Array') {
+    let form = '['
+    let first = true
+    for (const item of value) {
+      form += `${first ? '' : ','}${child(item, walk)}`
+      first = false
+    }
+    return `${form}]`
+  }
   if (tag === 'Set')
     return `Set[${Array.from(value, item => child(item, walk)).sort()}]`
   if (tag === 'Date')
@@ -136,7 +184,7 @@ function entriesOf(value: any, walk: Walk): string {
   // `Map`, `URLSearchParams`, `FormData`, `Headers`…
   if (typeof value.entries === 'function')
     return sortedEntries(tag, value.entries(), walk)
-  throw new TypeError(`No form for ${tag}`)
+  throw NO_FORM
 }
 
 /**
@@ -168,12 +216,16 @@ function entriesOf(value: any, walk: Walk): string {
  * @internal
  */
 export function serializeValue(value: unknown): string {
+  const first: Walk = { lenient: false, forms: new Map(), spent: 0, path: [] }
+  let failed: WeakSet<object>
   try {
-    return formOf(value, { lenient: false, forms: new Map(), spent: 0 })
+    return formOf(value, first)
   }
-  catch {}
+  catch {
+    failed = new WeakSet(first.path)
+  }
   try {
-    return formOf(value, { lenient: true, forms: new Map(), spent: 0 })
+    return formOf(value, { lenient: true, forms: new Map(), spent: 0, path: [], failed })
   }
   catch {}
   return identity(value)
