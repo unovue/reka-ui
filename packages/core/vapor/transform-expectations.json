@@ -151,7 +151,6 @@
     "Combobox/ComboboxContentImpl.vue": {
       "exposeElement": 1,
       "getCurrentInstance": 1,
-      "patches": 1,
       "renderAs": 1,
       "sfcs": 1,
       "slotProps": 1
@@ -1322,8 +1321,7 @@
       "slotProps": 1
     },
     "Tabs/utils.ts": {
-      "getCurrentInstance": 1,
-      "patches": 1
+      "getCurrentInstance": 1
     },
     "TagsInput/TagsInputClear.vue": {
       "exposeElement": 1,
@@ -1527,8 +1525,7 @@
       "patches": 2
     },
     "shared/formReset.ts": {
-      "getCurrentInstance": 1,
-      "patches": 1
+      "getCurrentInstance": 1
     },
     "shared/splitWrapperAttrs.ts": {
       "getCurrentInstance": 1
@@ -1543,8 +1540,7 @@
       "getCurrentInstance": 1
     },
     "shared/usePartId.ts": {
-      "getCurrentInstance": 1,
-      "patches": 1
+      "getCurrentInstance": 1
     }
   },
   "overrides": {
@@ -1565,7 +1561,7 @@
   "totals": {
     "exposeElement": 291,
     "getCurrentInstance": 33,
-    "patches": 18,
+    "patches": 14,
     "presenceAttrs": 8,
     "renderAs": 132,
     "sfcs": 291,

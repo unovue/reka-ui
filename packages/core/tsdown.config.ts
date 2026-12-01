@@ -100,6 +100,8 @@ export default defineConfig({
     'import.meta.env.MODE': 'undefined',
     // Keys reka-ui's internal contexts by exact version, see `shared/createContext.ts`
     '__REKA_UI_VERSION__': JSON.stringify(version),
+    // Drops the Vapor-only branches in `src` (see vapor/README.md)
+    '__VAPOR__': 'false',
   },
 
   inputOptions: {
