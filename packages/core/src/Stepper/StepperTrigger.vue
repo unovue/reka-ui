@@ -107,9 +107,11 @@ watchPostEffect((cleanup) => {
   if (!element)
     return
   rootContext.stepperItemValues.set(element, () => itemContext.step.value)
+  rootContext.stepperItemDisabled.set(element, itemContext.disabled)
   rootContext.totalStepperItems.value.add(element)
   cleanup(() => {
     rootContext.stepperItemValues.delete(element)
+    rootContext.stepperItemDisabled.delete(element)
     rootContext.totalStepperItems.value.delete(element)
   })
 })

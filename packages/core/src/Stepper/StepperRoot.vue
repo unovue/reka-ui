@@ -15,6 +15,7 @@ export interface StepperRootContext {
   linear: Ref<boolean>
   totalStepperItems: Ref<Set<HTMLElement>>
   stepperItemValues: Map<HTMLElement, () => number>
+  stepperItemDisabled: WeakMap<HTMLElement, Ref<boolean>>
 }
 
 export interface StepperRootProps extends PrimitiveProps {
@@ -92,6 +93,7 @@ const dir = useDirection(propDir)
 
 const totalStepperItems = ref<Set<HTMLElement>>(new Set())
 const stepperItemValues = new Map<HTMLElement, () => number>()
+const stepperItemDisabled = new WeakMap<HTMLElement, Ref<boolean>>()
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: props.defaultValue,
@@ -128,7 +130,9 @@ function goToStep(step: number) {
   if (step < 1)
     return
 
-  if (totalStepperItems.value.size && !!totalStepperItemsArray.value[step] && !!totalStepperItemsArray.value[step].getAttribute('disabled'))
+  // The DOM disabled attribute also reflects the linear limit and may still describe a previous render.
+  const target = totalStepperItemsArray.value.find(element => stepperItemValues.get(element)?.() === step)
+  if (target && stepperItemDisabled.get(target)?.value)
     return
 
   if (linear.value) {
@@ -183,6 +187,7 @@ provideStepperRootContext({
   linear,
   totalStepperItems,
   stepperItemValues,
+  stepperItemDisabled,
 })
 
 defineExpose({
