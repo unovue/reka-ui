@@ -10,6 +10,7 @@ let sharedObserver: ResizeObserver | undefined
 const listeners = new Map<Element, Set<(size: Size) => void>>()
 
 function entrySize(entry: ResizeObserverEntry): Size {
+  const el = entry.target as HTMLElement
   if ('borderBoxSize' in entry) {
     const borderSizeEntry = entry.borderBoxSize
     // iron out differences between browsers
@@ -20,7 +21,6 @@ function entrySize(entry: ResizeObserverEntry): Size {
   }
   // for browsers that don't support `borderBoxSize`
   // we calculate it ourselves to get the correct border box.
-  const el = entry.target as HTMLElement
   return { width: el.offsetWidth, height: el.offsetHeight }
 }
 
