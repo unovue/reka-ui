@@ -48,6 +48,7 @@ import { computed, mergeProps, watch } from 'vue'
 import { useFieldBinding } from '@/Field/useFieldBinding'
 import { renderAsControl } from '@/Primitive/renderAs'
 import { formResetBinder } from '@/shared/formReset'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
 import { resetControllableState } from '@/shared/useControllableState'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
@@ -154,6 +155,9 @@ function renderAttrs(attrs: Record<string, unknown>) {
 }
 
 const bindFormReset = formResetBinder(onFormReset)
+
+// Fallthrough attrs, read in render only: an attrs change re-renders the part.
+const consumerAttrs = useUntrackedAttrs()
 </script>
 
 <template>
@@ -162,8 +166,8 @@ const bindFormReset = formResetBinder(onFormReset)
     :id="resolvedId()"
     :ref="forwardRef"
     :type="as === 'button' ? 'button' : undefined"
-    :aria-label="$attrs['aria-label'] || ariaLabel"
-    v-bind="renderAttrs($attrs)"
+    :aria-label="consumerAttrs['aria-label'] || ariaLabel"
+    v-bind="renderAttrs(consumerAttrs)"
     @vue:mounted="bindFormReset"
     @click="root.props.value.onClick"
     @keydown="root.props.value.onKeydown"
