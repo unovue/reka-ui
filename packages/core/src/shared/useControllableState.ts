@@ -30,7 +30,6 @@ export function createChangeEventDetails<R extends string = string, E extends Ev
     ...(trigger ? { trigger } : {}),
     cancel: () => {
       if (closedDetails.has(details)) {
-        // eslint-disable-next-line node/prefer-global/process
         if (process.env.NODE_ENV !== 'production') {
           console.warn(
             '[reka-ui] `ChangeEventDetails.cancel()` was called after the `beforeUpdate` phase; '
@@ -314,4 +313,27 @@ export function resetControllableState(isControlled: ComputedRef<boolean>, event
   if (isShallowEqual(initial, toRaw(model.read())))
     return false
   return model.set(Array.isArray(initial) ? initial.slice() : { ...initial }, 'none', event)
+}
+
+/**
+ * The `beforeUpdate:<name>` / `update:<name>` pair a controlled model emits for
+ * a change, without the model: for a part whose value its group owns, which
+ * reports the change through `emit` and then hands it to the group. Returns the
+ * details, or `undefined` when a `beforeUpdate` listener cancelled the change.
+ * @internal
+ */
+export function emitControlledChange<T, R extends string>(
+  emit: (event: string, value: T, details: ChangeEventDetails<R>) => void,
+  name: string,
+  value: T,
+  reason: R,
+  event?: Event,
+): ChangeEventDetails<R> | undefined {
+  const details = createChangeEventDetails<R>(reason, event)
+  emit(`beforeUpdate:${name}`, value, details)
+  closeDetails(details)
+  if (details.isCanceled)
+    return undefined
+  emit(`update:${name}`, value, details)
+  return details
 }
