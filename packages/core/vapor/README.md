@@ -37,7 +37,9 @@ new `.ts` module renders VNodes and needs a Vapor version in `MODULE_OVERRIDES`.
 
 **"the patch for … no longer applies"**
 
-`PATCHES` in `plugins.mjs` edits a few files by text. Update the patch to the new source of that file.
+`PATCHES` in `plugins.mjs` edits a few files by text. Update the patch to the new source of that file. If the
+edit is a branch rather than a template rewrite, move it into `src/` behind `IS_VAPOR` instead (see
+below).
 
 **"MODULE_OVERRIDES … no longer exists"**
 
@@ -52,6 +54,36 @@ key to `REFERENCED_KEYS` there.
 **Other `renderAsToPrimitive`, `presenceRootAttrs`, `vShowOnComponents` or `exposeElementPlugin` errors**
 
 The message says what the transform could not handle and how to fix the template by hand.
+
+## Vapor-only code in `src/`
+
+The build defines `__VAPOR__`: `true` in the Vapor build (`vapor/vite.config.mjs`,
+`vitest.vapor.config.ts`), `false` in the main build and the jsdom and browser test configs. A module
+that needs a Vapor-only branch declares it once, at module level, and branches on it:
+
+```ts
+// `true` only in the `reka-ui/vapor` build (see vapor/README.md)
+const IS_VAPOR = !!(typeof __VAPOR__ === 'boolean' && __VAPOR__)
+```
+
+- `typeof` keeps `src/` working when it is compiled without the define (`false` then).
+- Module-local, not imported from a shared file: the main build folds a constant only within its
+  own module, so an imported flag would ship both branches. With the local constant the main
+  `dist/` is byte-for-byte what it would be without the branch.
+- `!!(…)` rather than a bare `&&`, so that an SFC template can read it: the SFC compiler treats a
+  `&&` constant as a possible ref and wraps it in `unref()`, which the build cannot fold.
+
+Prefer this to a new `PATCHES` entry. `Tabs/utils.ts`, `shared/usePartId.ts`, `shared/formReset.ts` and
+`Combobox/ComboboxContentImpl.vue` use it. The remaining `PATCHES` entries are rewrites a branch can't
+express:
+
+- `shared/createContext.ts`: `provide` goes through `prepareReferencedIds` from
+  `vapor/src/shared/useReferencedId.ts`, which `src/` cannot import. Registering it from
+  `vapor/src/shared/internals.ts` instead closes an import cycle (`internals` → `useReferencedId` →
+  `Primitive` → `internals`) that fails at load.
+- `ScrollArea/ScrollAreaVirtualizer.vue`, `Tree/TreeVirtualizer.vue`, `Listbox/useListVirtualizer.ts`
+  and `Listbox/ListboxVirtualizer.vue`: the template renders each row by cloning the slot VNode, which
+  Vapor cannot do, so the Vapor build renders an `asChild` `Primitive` per row instead.
 
 ## Checking a change
 

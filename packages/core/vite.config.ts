@@ -10,6 +10,7 @@ export default defineConfig({
   plugins: [vue()],
   define: {
     __REKA_UI_VERSION__: JSON.stringify(version),
+    __VAPOR__: 'false',
   },
   resolve: {
     alias: {
