@@ -10,13 +10,18 @@ function injectConfigDir() {
   return getCurrentInstance() ? injectConfigProviderContext(null)?.dir : undefined
 }
 
+/** Refs made by `directionRef`: always a resolved direction, so `resolveDirection` hands them back as they are. */
+const directionRefs = new WeakSet<object>()
+
 /**
  * An uncached readonly ref over `dir`, then `fallback`, then `'ltr'`: the lookup
  * is two reads, and a `computed` per instance would keep a value and dependency
  * links alive in every family that reads the direction.
  */
 function directionRef(dir: MaybeRefOrGetter<Direction | undefined>, fallback: Ref<Direction> | undefined) {
-  return getterRef<Direction>(() => toValue(dir) || fallback?.value || 'ltr')
+  const ref = getterRef<Direction>(() => toValue(dir) || fallback?.value || 'ltr')
+  directionRefs.add(ref)
+  return ref
 }
 
 /**
@@ -46,5 +51,8 @@ export function injectDirectionFallback(dir: MaybeRefOrGetter<Direction | undefi
  * option, then the nearest `ConfigProvider`, then `'ltr'`.
  */
 export function resolveDirection(dir: MaybeRefOrGetter<Direction | undefined>): ComputedRef<Direction> {
+  // A component's `useDirection()` ref already resolves to the option, the provider or `'ltr'`.
+  if (directionRefs.has(dir as object))
+    return dir as ComputedRef<Direction>
   return directionRef(dir, injectDirectionFallback(dir))
 }
