@@ -8,7 +8,8 @@ import vue from '@vitejs/plugin-vue'
 import { build } from 'vite'
 
 export const BENCH_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const FIXTURES = resolve(BENCH_ROOT, 'src/fixtures')
+// Mount-scenario fixtures, keyed by family; large-collection fixtures, keyed `collection/<Family>`.
+const FIXTURE_DIRS = [[resolve(BENCH_ROOT, 'src/fixtures'), ''], [resolve(BENCH_ROOT, 'src/collection'), 'collection/']]
 const VUE_FILE = /\.vue$/
 const REKA_ID = /^reka-ui$/
 const VUE_ID = /^vue$/
@@ -25,11 +26,13 @@ function benchImports() {
       if (s !== `\0${id}`)
         return
       const used = {}
-      for (const f of readdirSync(FIXTURES).filter(f => f.endsWith('.vue'))) {
-        const src = readFileSync(resolve(FIXTURES, f), 'utf8')
-        const names = [...src.matchAll(REKA_IMPORT)]
-          .flatMap(m => m[1].split(',').map(s => s.trim()).filter(Boolean))
-        used[f.replace(VUE_FILE, '')] = names
+      for (const [dir, prefix] of FIXTURE_DIRS) {
+        for (const f of readdirSync(dir).filter(f => f.endsWith('.vue'))) {
+          const src = readFileSync(resolve(dir, f), 'utf8')
+          const names = [...src.matchAll(REKA_IMPORT)]
+            .flatMap(m => m[1].split(',').map(s => s.trim()).filter(Boolean))
+          used[`${prefix}${f.replace(VUE_FILE, '')}`] = names
+        }
       }
       const all = [...new Set(Object.values(used).flat())].sort()
       return [

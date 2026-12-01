@@ -2,7 +2,7 @@
 // SelectLarge: N closed Selects of 1,000 items each (popper position)
 import { SelectContent, SelectIcon, SelectItem, SelectItemIndicator, SelectItemText, SelectPortal, SelectRoot, SelectTrigger, SelectValue, SelectViewport } from 'reka-ui'
 
-defineProps({ n: { type: Number, default: 10 } })
+defineProps({ n: { type: Number, default: 40 } })
 const opts = Array.from({ length: 1000 }, (_, i) => `Option ${i}`)
 </script>
 
