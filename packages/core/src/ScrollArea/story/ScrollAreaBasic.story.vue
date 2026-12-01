@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import { ScrollAreaRoot, ScrollAreaScrollbar, ScrollAreaThumb, ScrollAreaViewport, ScrollAreaVirtualizer } from '..'
 import ScrollAreaCopy from './_ScrollAreaCopy.vue'
 import ScrollAreaStory from './_ScrollAreaStory.vue'
@@ -16,6 +16,45 @@ const contentChangeState = reactive({
 })
 
 const virtualItems = Array.from({ length: 10_000 }, (_, index) => `Item ${index + 1}`)
+const infiniteTextBlocks = Array.from({ length: 100 }, (_, index) => index)
+const loadMorePageSize = 8
+const allLoadMoreSections = createTextSections(0, 100)
+const textSections = ref(allLoadMoreSections.slice(0, 12))
+const isLoadingMore = ref(false)
+const hasMoreText = ref(true)
+
+function createTextSections(start: number, count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    id: start + index,
+    title: `Section ${start + index + 1}`,
+    text: `This section is part of the scroll area content. Continue scrolling to reach the next chunk. Section ${start + index + 1} keeps the reading flow continuous.`,
+  }))
+}
+
+async function loadMoreText() {
+  if (isLoadingMore.value || !hasMoreText.value)
+    return
+
+  isLoadingMore.value = true
+  try {
+    await new Promise(resolve => setTimeout(resolve, 600))
+    const start = textSections.value.length
+    textSections.value.push(...allLoadMoreSections.slice(start, start + loadMorePageSize))
+    hasMoreText.value = textSections.value.length < allLoadMoreSections.length
+  }
+  finally {
+    isLoadingMore.value = false
+  }
+}
+
+function handleLoadMoreScroll(event: Event) {
+  const viewport = event.currentTarget
+  if (!(viewport instanceof HTMLElement))
+    return
+
+  if (viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 80)
+    void loadMoreText()
+}
 </script>
 
 <template>
@@ -106,6 +145,97 @@ const virtualItems = Array.from({ length: 10_000 }, (_, index) => `Item ${index 
           orientation="vertical"
         >
           <ScrollAreaThumb class="flex-1 bg-gray-400 rounded" />
+        </ScrollAreaScrollbar>
+      </ScrollAreaRoot>
+    </Variant>
+
+    <Variant
+      auto-props-disabled
+      title="Infinite Scroll"
+    >
+      <ScrollAreaRoot class="h-[300px] w-[400px] overflow-hidden rounded bg-white text-gray-900 shadow-lg">
+        <ScrollAreaViewport
+          role="region"
+          aria-label="Scrollable text content"
+          class="h-full w-full"
+        >
+          <ScrollAreaVirtualizer
+            :options="infiniteTextBlocks"
+            :estimate-size="80"
+            :infinite-scroll="true"
+          >
+            <template #default="{ option }">
+              <div
+                class="h-20 w-[4000px]"
+                :aria-hidden="option > 0 ? 'true' : undefined"
+              >
+                <ScrollAreaCopy />
+              </div>
+            </template>
+          </ScrollAreaVirtualizer>
+        </ScrollAreaViewport>
+        <ScrollAreaScrollbar
+          class="flex w-2.5 select-none touch-none bg-black/10 p-0.5"
+          aria-hidden="true"
+          orientation="vertical"
+        >
+          <ScrollAreaThumb class="flex-1 rounded bg-gray-400" />
+        </ScrollAreaScrollbar>
+        <ScrollAreaScrollbar
+          class="flex h-2.5 select-none touch-none bg-black/10 p-0.5"
+          aria-hidden="true"
+          orientation="horizontal"
+        >
+          <ScrollAreaThumb class="flex-1 rounded bg-gray-400" />
+        </ScrollAreaScrollbar>
+      </ScrollAreaRoot>
+    </Variant>
+
+    <Variant
+      auto-props-disabled
+      title="Load More"
+    >
+      <ScrollAreaRoot class="h-[300px] w-[360px] overflow-hidden rounded border bg-white">
+        <ScrollAreaViewport
+          role="region"
+          aria-label="Scrollable sections that load more"
+          class="h-full w-full"
+          @scroll.passive="handleLoadMoreScroll"
+        >
+          <div class="w-[700px] space-y-4 p-4">
+            <article
+              v-for="section in textSections"
+              :key="section.id"
+            >
+              <h3 class="font-medium text-gray-900">
+                {{ section.title }}
+              </h3>
+              <p class="mt-1 text-sm leading-6 text-gray-600">
+                {{ section.text }}
+              </p>
+            </article>
+            <div
+              v-if="isLoadingMore"
+              class="w-full py-3 text-center text-sm text-gray-500"
+              role="status"
+            >
+              Loading more...
+            </div>
+          </div>
+        </ScrollAreaViewport>
+        <ScrollAreaScrollbar
+          class="flex w-2.5 select-none touch-none bg-black/10 p-0.5"
+          aria-hidden="true"
+          orientation="vertical"
+        >
+          <ScrollAreaThumb class="flex-1 rounded bg-gray-400" />
+        </ScrollAreaScrollbar>
+        <ScrollAreaScrollbar
+          class="flex h-2.5 select-none touch-none bg-black/10 p-0.5"
+          aria-hidden="true"
+          orientation="horizontal"
+        >
+          <ScrollAreaThumb class="flex-1 rounded bg-gray-400" />
         </ScrollAreaScrollbar>
       </ScrollAreaRoot>
     </Variant>

@@ -533,7 +533,7 @@ useStateMachine
 useToastManager
 withDefault
 
-# types (587)
+# types (591)
 AcceptableInputValue
 AcceptableValue
 AccordionContentProps
@@ -658,6 +658,7 @@ ComboboxRootProps
 ComboboxSeparatorProps
 ComboboxTriggerProps
 ComboboxViewportProps
+ComboboxVirtualizerEmits
 ComboboxVirtualizerProps
 ConfigProviderProps
 ContextMenuArrowProps
@@ -848,6 +849,7 @@ ListboxItemProps
 ListboxItemSelectEvent
 ListboxRootEmits
 ListboxRootProps
+ListboxVirtualizerEmits
 ListboxVirtualizerProps
 MenubarArrowProps
 MenubarCheckboxItemEmits
@@ -975,6 +977,7 @@ ScrollAreaScrollbarGlimpseProps
 ScrollAreaScrollbarProps
 ScrollAreaThumbProps
 ScrollAreaViewportProps
+ScrollAreaVirtualizerEmits
 ScrollAreaVirtualizerProps
 ScrollBodyOption
 SegmentPart
@@ -1095,6 +1098,7 @@ TreeItemSelectEvent
 TreeItemToggleEvent
 TreeRootEmits
 TreeRootProps
+TreeVirtualizerEmits
 TreeVirtualizerProps
 UseToastManagerReturn
 ViewportProps

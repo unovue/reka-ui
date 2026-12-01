@@ -26,5 +26,6 @@ export {
 } from './ScrollAreaViewport.vue'
 export {
   default as ScrollAreaVirtualizer,
+  type ScrollAreaVirtualizerEmits,
   type ScrollAreaVirtualizerProps,
 } from './ScrollAreaVirtualizer.vue'

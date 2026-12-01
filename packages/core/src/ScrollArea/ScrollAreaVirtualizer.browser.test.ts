@@ -2,7 +2,7 @@ import type { Virtualizer } from '@tanstack/vue-virtual'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 import { ScrollAreaRoot, ScrollAreaScrollbar, ScrollAreaThumb, ScrollAreaViewport, ScrollAreaVirtualizer } from '.'
 
 const options = Array.from({ length: 1000 }, (_, index) => `Item ${index}`)
@@ -80,6 +80,30 @@ describe('vertical ScrollArea virtualization in a real browser', () => {
     expect(viewport().scrollHeight).toBe(items.length * ROW)
   })
 
+  it('does not infinite-scroll by default', async () => {
+    const events: string[] = []
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { style: 'width: 300px; height: 320px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h(ScrollAreaVirtualizer, {
+          options: items,
+          estimateSize: ROW,
+          onInfiniteScroll: () => events.push('infinite-scroll'),
+        }, {
+          default: ({ option }: { option: string }) => h('div', { style: `height: ${ROW}px;` }, option),
+          loading: () => h('div', { 'data-testid': 'loading-row' }, 'Loading more...'),
+        })),
+      ]),
+    }), { attachTo: document.body })
+
+    await expect.poll(() => renderedIndexes().length).toBeGreaterThan(0)
+    viewport().scrollTop = viewport().scrollHeight
+    await settle()
+
+    expect(events).toEqual([])
+    expect(document.querySelector('[data-testid="loading-row"]')).toBeNull()
+    wrapper.unmount()
+  })
+
   it('renders the rows under the scroll position after a wheel scroll', async () => {
     mountList()
     await expect.poll(() => renderedIndexes().length).toBeGreaterThan(0)
@@ -125,6 +149,86 @@ describe('vertical ScrollArea virtualization in a real browser', () => {
     virtualizer.scrollToIndex(items.length - 1)
     await expect.poll(() => viewport().scrollTop).toBe(viewport().scrollHeight - viewport().clientHeight)
     await expect.poll(() => renderedIndexes().at(-1)).toBe(items.length - 1)
+  })
+
+  it('emits infiniteScroll near the end, then again after more items are loaded', async () => {
+    const allItems = Array.from({ length: 100 }, (_, index) => `Page item ${index}`)
+    const shown = shallowRef(allItems.slice(0, 50))
+    const loadedCounts: number[] = []
+    let currentCount = shown.value.length
+    const ROW_HEIGHT = 32
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { type: 'always', style: 'width: 300px; height: 100px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h(ScrollAreaVirtualizer, {
+          options: shown.value,
+          infiniteScroll: true,
+          estimateSize: ROW_HEIGHT,
+          onInfiniteScroll: () => loadedCounts.push(currentCount),
+        }, {
+          default: ({ option }: { option: string }) => h('div', { style: `height: ${ROW_HEIGHT}px;` }, option),
+        })),
+        h(ScrollAreaScrollbar, { orientation: 'vertical' }),
+      ]),
+    }), { attachTo: document.body })
+
+    await expect.poll(() => renderedIndexes().length).toBeGreaterThan(0)
+    expect(loadedCounts).toEqual([])
+
+    await userEvent.wheel(viewport(), { delta: { y: 200 }, times: 5 })
+    await expect.poll(() => viewport().scrollTop).toBe(1000)
+    expect(loadedCounts).toEqual([])
+
+    await userEvent.wheel(viewport(), { delta: { y: 200 }, times: 5 })
+    await expect.poll(() => renderedIndexes().at(-1)).toBe(49)
+    await expect.poll(() => loadedCounts).toEqual([50])
+    expect(document.querySelector('[data-testid="loading-row"]')).toBeNull()
+
+    currentCount = allItems.length
+    shown.value = allItems
+    await settle()
+    expect(loadedCounts).toEqual([50])
+
+    await userEvent.wheel(viewport(), { delta: { y: 200 }, times: 10 })
+    await expect.poll(() => loadedCounts).toEqual([50, 100])
+    wrapper.unmount()
+  })
+
+  it('emits loadMore again for each appended chunk without enabling infiniteScroll', async () => {
+    const allItems = Array.from({ length: 100 }, (_, index) => `Page item ${index}`)
+    const shown = shallowRef(allItems.slice(0, 50))
+    const requestedCounts: number[] = []
+    let currentCount = shown.value.length
+    const hasMore = ref(true)
+    const ROW_HEIGHT = 32
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { type: 'always', style: 'width: 300px; height: 100px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h(ScrollAreaVirtualizer, {
+          options: shown.value,
+          hasMore: hasMore.value,
+          estimateSize: ROW_HEIGHT,
+          onLoadMore: () => requestedCounts.push(currentCount),
+        }, {
+          default: ({ option }: { option: string }) => h('div', { style: `height: ${ROW_HEIGHT}px;` }, option),
+          loading: () => h('div', { 'data-testid': 'loading-row', 'style': `height: ${ROW_HEIGHT}px;` }, 'Loading more...'),
+        })),
+        h(ScrollAreaScrollbar, { orientation: 'vertical' }),
+      ]),
+    }), { attachTo: document.body })
+
+    await expect.poll(() => renderedIndexes().length).toBeGreaterThan(0)
+    viewport().scrollTop = viewport().scrollHeight
+    await expect.poll(() => requestedCounts).toEqual([50])
+
+    currentCount = 75
+    shown.value = allItems.slice(0, currentCount)
+    await settle()
+    viewport().scrollTop = viewport().scrollHeight
+    await expect.poll(() => requestedCounts).toEqual([50, 75])
+
+    hasMore.value = false
+    await settle()
+    expect(document.querySelector('[data-testid="loading-row"]')).toBeNull()
+    wrapper.unmount()
   })
 })
 

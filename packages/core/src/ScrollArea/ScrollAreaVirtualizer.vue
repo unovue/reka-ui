@@ -2,6 +2,10 @@
 export interface ScrollAreaVirtualizerProps<T = any> {
   /** List of items */
   options: T[]
+  /** Whether another page is available. Defaults to false. Adds one row for the `loading` slot. */
+  hasMore?: boolean
+  /** Emit `infinite-scroll` when the end of the options enters the rendered range. Independent of `hasMore`. */
+  infiniteScroll?: boolean
   /** Number of items rendered outside the visible area */
   overscan?: number
   /**
@@ -15,6 +19,13 @@ export interface ScrollAreaVirtualizerProps<T = any> {
   /** Whether to virtualize items horizontally. */
   horizontal?: boolean
 }
+
+export type ScrollAreaVirtualizerEmits = {
+  /** Emitted when the loading row enters the rendered range. */
+  loadMore: []
+  /** Emitted when the last item enters the rendered range. */
+  infiniteScroll: []
+}
 </script>
 
 <script setup lang="ts" generic="T = any">
@@ -25,11 +36,19 @@ import { cloneVNode, computed, ref, shallowRef, useSlots, watch } from 'vue'
 import { getActiveElement, renderSlotFragments, useForwardExpose } from '@/shared'
 import { injectScrollAreaRootContext } from './ScrollAreaRoot.vue'
 
-const props = defineProps<ScrollAreaVirtualizerProps<T>>()
+const props = withDefaults(defineProps<ScrollAreaVirtualizerProps<T>>(), {
+  hasMore: false,
+  infiniteScroll: false,
+})
+const emits = defineEmits<ScrollAreaVirtualizerEmits>()
 
 defineSlots<{
   default?: (props: {
     option: T
+    virtualizer: Virtualizer<HTMLElement, Element>
+    virtualItem: VirtualItem
+  }) => any
+  loading?: (props: {
     virtualizer: Virtualizer<HTMLElement, Element>
     virtualItem: VirtualItem
   }) => any
@@ -46,7 +65,7 @@ const scrollMargin = ref(0)
 const focusedIndex = shallowRef<number>()
 
 const virtualizer = useVirtualizer({
-  get count() { return props.options.length },
+  get count() { return props.options.length + (props.hasMore ? 1 : 0) },
   get horizontal() { return props.horizontal ?? false },
   get isRtl() { return isRtl.value },
   get scrollMargin() { return scrollMargin.value },
@@ -125,6 +144,30 @@ useResizeObserver(rootContext.content, updateScrollMargin)
 // and measuring again discards the sizes collected through `measureElement`.
 watch(() => typeof props.estimateSize === 'number' ? props.estimateSize : undefined, () => virtualizer.value.measure())
 
+let loadMoreCount: number | undefined
+let infiniteScrollCount: number | undefined
+watch([() => virtualizer.value.getVirtualItems().at(-1)?.index, () => props.options.length, () => props.hasMore, () => props.infiniteScroll], ([lastIndex, count, hasMore, infiniteScroll]) => {
+  if (hasMore) {
+    if (lastIndex === count && loadMoreCount !== count) {
+      loadMoreCount = count
+      emits('loadMore')
+    }
+  }
+  else {
+    loadMoreCount = undefined
+  }
+
+  if (infiniteScroll) {
+    if (lastIndex !== undefined && count > 0 && lastIndex >= count - 1 && infiniteScrollCount !== count) {
+      infiniteScrollCount = count
+      emits('infiniteScroll')
+    }
+  }
+  else {
+    infiniteScrollCount = undefined
+  }
+})
+
 function handleFocusIn(event: FocusEvent) {
   const container = currentElement.value
   let row = event.target as HTMLElement | null
@@ -145,11 +188,14 @@ function handleFocusOut(event: FocusEvent) {
 // not a computed: slots aren't reactive, so a replaced slot would keep rendering the cached nodes
 function getVirtualizedItems() {
   return virtualizer.value.getVirtualItems().flatMap((item) => {
-    const targetNode = renderSlotFragments(slots.default?.({
-      option: props.options[item.index],
+    const slotProps = {
       virtualizer: virtualizer.value,
       virtualItem: item,
-    })).find(child => typeof child.type !== 'symbol')
+    }
+    const slotNodes = item.index < props.options.length
+      ? slots.default?.({ option: props.options[item.index], ...slotProps })
+      : slots.loading?.(slotProps)
+    const targetNode = renderSlotFragments(slotNodes).find(child => typeof child.type !== 'symbol')
 
     if (!targetNode)
       return []
