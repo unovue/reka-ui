@@ -2,12 +2,25 @@
 export interface ListboxVirtualizerProps<T extends AcceptableValue = AcceptableValue> {
   /** List of items */
   options: T[]
+  /** Whether another page is available. Defaults to false. Adds one row for the `loading` slot. */
+  hasMore?: boolean
+  /** Emit `infinite-scroll` when the end of the options enters the rendered range. Independent of `hasMore`. */
+  infiniteScroll?: boolean
+  /** Number of options requested by each `load-more` event. */
+  loadMoreChunkSize?: number
   /** Number of items rendered outside the visible area */
   overscan?: number
   /** Estimated size (in px) of each item */
   estimateSize?: number | ((index: number) => number)
   /** Text content for each item to achieve type-ahead feature */
   textContent?: (option: T) => string
+}
+
+export type ListboxVirtualizerEmits = {
+  /** Emitted with the requested chunk size when the loading row enters the rendered range. */
+  loadMore: [chunkSize: number]
+  /** Emitted when the last option enters the rendered range. */
+  infiniteScroll: []
 }
 </script>
 
@@ -26,11 +39,20 @@ import { getNextMatch } from '@/shared/useTypeahead'
 import { injectListboxRootContext } from './ListboxRoot.vue'
 import { compare, queryCheckedElement } from './utils'
 
-const props = defineProps<ListboxVirtualizerProps<T>>()
+const props = withDefaults(defineProps<ListboxVirtualizerProps<T>>(), {
+  hasMore: false,
+  infiniteScroll: false,
+  loadMoreChunkSize: 25,
+})
+const emits = defineEmits<ListboxVirtualizerEmits>()
 
 defineSlots<{
   default?: (props: {
     option: T
+    virtualizer: Virtualizer<HTMLElement, Element>
+    virtualItem: VirtualItem
+  }) => any
+  loading?: (props: {
     virtualizer: Virtualizer<HTMLElement, Element>
     virtualItem: VirtualItem
   }) => any
@@ -66,7 +88,7 @@ const virtualizer = useVirtualizer(
   {
     get scrollPaddingStart() { return padding.value.start },
     get scrollPaddingEnd() { return padding.value.end },
-    get count() { return props.options.length },
+    get count() { return props.options.length + (props.hasMore ? 1 : 0) },
     get horizontal() { return rootContext.orientation.value === 'horizontal' },
     estimateSize(index) {
       if (typeof props.estimateSize === 'function')
@@ -147,24 +169,31 @@ watch(() => props.options.slice(), (options) => {
   })
 })
 
-const virtualizedItems = computed(() => virtualizer.value.getVirtualItems().map((item) => {
-  const defaultNode = slots.default!({
-    option: props.options[item.index],
+const virtualizedItems = computed(() => virtualizer.value.getVirtualItems().flatMap((item) => {
+  const slotProps = {
     virtualizer: virtualizer.value,
     virtualItem: item,
-  })[0]
+  }
+  const slotNodes = item.index < props.options.length
+    ? slots.default?.({ option: props.options[item.index], ...slotProps })
+    : slots.loading?.(slotProps)
+  const defaultNode = slotNodes?.[0]
+  if (!defaultNode)
+    return []
 
   const targetNode = defaultNode.type === Fragment && Array.isArray(defaultNode.children)
     ? defaultNode.children.find(child => typeof (child as VNode).type !== 'symbol') as VNode
     : defaultNode
+  if (!targetNode)
+    return []
 
-  return {
+  return [{
     item,
     is: cloneVNode(targetNode, {
       'key': `${item.key}`,
       'data-index': item.index,
-      'aria-setsize': props.options.length,
-      'aria-posinset': item.index + 1,
+      'aria-setsize': item.index < props.options.length ? props.options.length : undefined,
+      'aria-posinset': item.index < props.options.length ? item.index + 1 : undefined,
       'style': {
         position: 'absolute',
         top: 0,
@@ -173,8 +202,32 @@ const virtualizedItems = computed(() => virtualizer.value.getVirtualItems().map(
         overflowAnchor: 'none',
       },
     }),
-  }
+  }]
 }))
+
+let loadMoreCount: number | undefined
+let infiniteScrollCount: number | undefined
+watch([() => virtualizer.value.getVirtualItems().at(-1)?.index, () => props.options.length, () => props.hasMore, () => props.infiniteScroll], ([lastIndex, count, hasMore, infiniteScroll]) => {
+  if (hasMore) {
+    if (lastIndex === count && loadMoreCount !== count) {
+      loadMoreCount = count
+      emits('loadMore', props.loadMoreChunkSize)
+    }
+  }
+  else {
+    loadMoreCount = undefined
+  }
+
+  if (infiniteScroll) {
+    if (lastIndex !== undefined && count > 0 && lastIndex >= count - 1 && infiniteScrollCount !== count) {
+      infiniteScrollCount = count
+      emits('infiniteScroll')
+    }
+  }
+  else {
+    infiniteScrollCount = undefined
+  }
+})
 
 rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
   // `scroll` is `false` only for the initial mount highlight. There we set the

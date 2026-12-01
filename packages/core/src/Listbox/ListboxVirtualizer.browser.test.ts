@@ -7,9 +7,17 @@ import { ListboxContent, ListboxItem, ListboxRoot, ListboxVirtualizer } from '.'
 const ROW_HEIGHT = 28
 const options = Array.from({ length: 420 }, (_, index) => `Option ${index}`)
 
-function mountListbox(initial: string[]) {
+function mountListbox(
+  initial: string[],
+  onLoadMore?: (chunkSize: number) => void,
+  hasMore = false,
+  infiniteScroll = false,
+  onInfiniteScroll?: () => void,
+  loadMoreChunkSize = 25,
+) {
   const shown = shallowRef(initial)
   const selected = ref<string>()
+  const canLoadMore = ref(hasMore)
   const Fixture = defineComponent({
     setup() {
       return () => h(ListboxRoot, {
@@ -18,13 +26,14 @@ function mountListbox(initial: string[]) {
       }, () => h(ListboxContent, {
         'data-testid': 'content',
         'style': { height: '280px', overflow: 'auto' },
-      }, () => h(ListboxVirtualizer, { options: shown.value, estimateSize: ROW_HEIGHT }, {
+      }, () => h(ListboxVirtualizer, { options: shown.value, estimateSize: ROW_HEIGHT, hasMore: canLoadMore.value, infiniteScroll, loadMoreChunkSize, onLoadMore, onInfiniteScroll }, {
         default: ({ option }: { option: string }) => h(ListboxItem, { value: option, style: { height: `${ROW_HEIGHT}px` } }, () => option),
+        loading: () => h('div', { 'data-testid': 'loading-row', 'style': { height: `${ROW_HEIGHT}px` } }, 'Loading more...'),
       })))
     },
   })
   mount(Fixture, { attachTo: document.body })
-  return { shown, selected }
+  return { shown, selected, canLoadMore }
 }
 
 async function settle() {
@@ -56,6 +65,42 @@ async function highlightWithArrowDown(text: string, presses: number) {
 const on = (text: string) => ({ highlighted: [text], focused: text, tabStop: [text] })
 
 describe('given a virtualized Listbox whose options change, in a real browser', () => {
+  it('does not load another chunk by default', async () => {
+    const events: string[] = []
+    mountListbox(
+      options,
+      () => events.push('load-more'),
+      false,
+      false,
+      () => events.push('infinite-scroll'),
+    )
+    await expect.poll(() => renderedIndexes().length).toBeGreaterThan(0)
+
+    content().scrollTop = content().scrollHeight
+    await settle()
+
+    expect(events).toEqual([])
+    expect(content().querySelector('[data-testid="loading-row"]')).toBeNull()
+  })
+
+  it('loads successive bounded chunks without enabling infiniteScroll', async () => {
+    const loadedCounts: number[] = []
+    let currentCount = 100
+    const { shown } = mountListbox(options.slice(0, currentCount), () => loadedCounts.push(currentCount), true)
+    await expect.poll(() => renderedIndexes().length).toBeGreaterThan(0)
+
+    content().scrollTop = content().scrollHeight
+    await expect.poll(() => loadedCounts).toEqual([100])
+
+    currentCount = 200
+    shown.value = options.slice(0, currentCount)
+    await settle()
+    content().scrollTop = content().scrollHeight
+    await expect.poll(() => loadedCounts).toEqual([100, 200])
+
+    expect(loadedCounts).toEqual([100, 200])
+  })
+
   it('keeps the highlight and the focus on its option when options before it are removed', async () => {
     const { shown, selected } = mountListbox(['Option 0', 'B', 'C'])
     await highlightWithArrowDown('B', 1)
@@ -119,6 +164,59 @@ describe('given a virtualized Listbox whose options change, in a real browser', 
 
     await userEvent.keyboard('{Enter}')
     expect(selected.value).toBeUndefined()
+  })
+
+  it('keeps infinite-scroll and load-more independent when both are enabled', async () => {
+    const loadedCounts: number[] = []
+    const infiniteCounts: number[] = []
+    let currentCount = 100
+    const { shown, canLoadMore } = mountListbox(
+      options.slice(0, currentCount),
+      () => loadedCounts.push(currentCount),
+      true,
+      true,
+      () => infiniteCounts.push(currentCount),
+    )
+
+    await settle()
+    expect(loadedCounts).toEqual([])
+    expect(infiniteCounts).toEqual([])
+
+    content().scrollTop = content().scrollHeight
+    await expect.poll(() => loadedCounts).toEqual([100])
+    await expect.poll(() => infiniteCounts).toEqual([100])
+    await expect.poll(() => content().querySelector('[data-testid="loading-row"]')).not.toBeNull()
+    await settle()
+    expect(loadedCounts).toEqual([100])
+
+    currentCount = 200
+    shown.value = options.slice(0, currentCount)
+    await settle()
+    expect(loadedCounts).toEqual([100])
+
+    content().scrollTop = content().scrollHeight
+    await expect.poll(() => loadedCounts).toEqual([100, 200])
+    await expect.poll(() => infiniteCounts).toEqual([100, 200])
+    canLoadMore.value = false
+    await settle()
+    expect(content().querySelector('[data-testid="loading-row"]')).toBeNull()
+  })
+
+  it('emits successive infiniteScroll events without a chunk-size limit or loader row', async () => {
+    const requestedCounts: number[] = []
+    let currentCount = 100
+    const { shown } = mountListbox(options.slice(0, currentCount), undefined, false, true, () => requestedCounts.push(currentCount))
+
+    await settle()
+    content().scrollTop = content().scrollHeight
+    await expect.poll(() => requestedCounts).toEqual([100])
+    expect(content().querySelector('[data-testid="loading-row"]')).toBeNull()
+
+    currentCount = 200
+    shown.value = options.slice(0, currentCount)
+    await settle()
+    content().scrollTop = content().scrollHeight
+    await expect.poll(() => requestedCounts).toEqual([100, 200])
   })
 
   it.each([

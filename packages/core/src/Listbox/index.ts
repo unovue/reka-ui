@@ -39,5 +39,6 @@ export {
 } from './ListboxRoot.vue'
 export {
   default as ListboxVirtualizer,
+  type ListboxVirtualizerEmits,
   type ListboxVirtualizerProps,
 } from './ListboxVirtualizer.vue'
