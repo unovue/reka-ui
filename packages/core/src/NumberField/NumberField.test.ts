@@ -104,6 +104,25 @@ describe('numberField', () => {
     expect(input.value).toBe('10')
   })
 
+  it.each([
+    [1e-7, '0.0000001'],
+    [1.5e-7, '0.00000015'],
+  ] as const)('should increment and decrement with a step of %s', async (step, expected) => {
+    const { input, increment, user } = setup({
+      defaultValue: 0,
+      step,
+      stepSnapping: true,
+      formatOptions: { maximumFractionDigits: 8 },
+    })
+
+    expect(increment).toBeEnabled()
+    await user.click(increment)
+    expect(input.value).toBe(expected)
+
+    await fireEvent.keyDown(input, { key: kbd.ARROW_DOWN })
+    expect(input.value).toBe('0')
+  })
+
   it('should increase and decrease based on given step', async () => {
     const { input, increment, decrement } = setup({ defaultValue: 0, step: 3 })
     expect(input.value).toBe('0')
