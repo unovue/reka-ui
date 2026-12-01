@@ -11,7 +11,7 @@ import { createPopupRootStore, definePopupRootIds } from '@/shared/popupHandle'
 // Headless composable for the Popover (overlay) family — issue #2723.
 //
 // Follows the overlay contract validated on Menu: the root renders NO attrs
-// (`PopoverRoot` is `<PopperRoot><slot/></PopperRoot>`), so `usePopover()`
+// (`PopoverRoot` renders only its `<slot/>`), so `usePopover()`
 // returns state + the context object the SFC provides, and the surfaces begin
 // at Trigger / Close / Content. Unlike Menu's per-item factories, every Popover
 // part derives purely from the root context, so the builders are idempotent
