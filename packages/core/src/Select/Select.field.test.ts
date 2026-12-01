@@ -5,7 +5,6 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { FieldControl, FieldLabel, FieldRoot } from '@/Field'
 import { FormRoot } from '@/Form'
-import { PopperRoot } from '@/Popper'
 import { describeFieldControlContract, providedContext } from '@/test/fieldControlContract'
 import { SelectContent, SelectItem, SelectPortal, SelectRoot, SelectTrigger, SelectViewport } from '.'
 
@@ -167,7 +166,7 @@ describe('given a Select and a Field', () => {
 describe('given a Select whose trigger unmounts', () => {
   const rootTrigger = (wrapper: VueWrapper) => providedContext<{ triggerElement: { value: HTMLElement | undefined } }>(wrapper, SelectRoot, 'onTriggerChange').triggerElement.value
 
-  const anchor = (wrapper: VueWrapper) => providedContext<{ anchor: { value: unknown } }>(wrapper, PopperRoot, 'onAnchorChange').anchor.value
+  const anchor = (wrapper: VueWrapper) => providedContext<{ anchor: { value: unknown } }>(wrapper, SelectRoot, 'onAnchorChange').anchor.value
 
   for (const selectFirst of [true, false]) {
     it(`an invalid submit focuses a mounted control, not the removed trigger (select ${selectFirst ? 'before' : 'after'} it)`, async () => {

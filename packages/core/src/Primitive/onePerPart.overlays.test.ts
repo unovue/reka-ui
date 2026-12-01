@@ -140,7 +140,7 @@ describe('one component per part: overlays', () => {
     }), { attachTo: document.body })
     await nextTick()
     const anchorOf = (w: typeof plain) => {
-      const root = w.findComponent({ name: 'PopperRoot' }).vm.$ as unknown as { provides: Record<string | symbol, { anchor: { value: unknown } }> }
+      const root = w.findComponent({ name: 'PopoverRoot' }).vm.$ as unknown as { provides: Record<string | symbol, { anchor: { value: unknown } }> }
       const context = Reflect.ownKeys(root.provides).map(key => root.provides[key]).find(value => value && 'anchor' in value)
       return context?.anchor.value
     }
@@ -181,7 +181,7 @@ describe('one component per part: overlays', () => {
       ]),
     }), { attachTo: document.body })
     await nextTick()
-    const root = wrapper.findComponent({ name: 'PopperRoot' }).vm.$ as unknown as { provides: Record<string | symbol, { anchor: { value: unknown } }> }
+    const root = wrapper.findComponent({ name: 'PopoverRoot' }).vm.$ as unknown as { provides: Record<string | symbol, { anchor: { value: unknown } }> }
     const context = Reflect.ownKeys(root.provides).map(key => root.provides[key]).find(value => value && 'anchor' in value)
     expect(context?.anchor.value).toBe(target)
     expect(wrapper.find('.trigger').attributes('reference')).toBeUndefined()

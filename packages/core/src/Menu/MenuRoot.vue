@@ -91,8 +91,11 @@ export const [injectMenuRootContext, provideMenuRootContext]
 
 <script setup lang="ts">
 import { toRefs } from 'vue'
-import { PopperRoot } from '@/Popper'
+import { providePopperRoot } from '@/Popper/PopperRootContext'
 import { useMenuRoot } from './useMenu'
+
+// Renders only its slot, so attrs have no element to land on (dropped, without a warning).
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<MenuProps>(), {
   open: undefined,
@@ -118,10 +121,10 @@ const { menuContext, menuRootContext } = useMenuRoot({
 
 provideMenuContext(menuContext)
 provideMenuRootContext(menuRootContext)
+
+providePopperRoot('menu')
 </script>
 
 <template>
-  <PopperRoot scope="menu">
-    <slot />
-  </PopperRoot>
+  <slot />
 </template>

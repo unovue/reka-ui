@@ -1,7 +1,7 @@
 import { fireEvent, render } from '@testing-library/vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { defineComponent, nextTick, ref } from 'vue'
+import { defineComponent, effectScope, nextTick, ref } from 'vue'
 import * as Reka from '../index'
 import { useTooltip } from './useTooltip'
 
@@ -277,6 +277,19 @@ describe('useTooltip — trigger surface', () => {
     t.trigger.props.value.onBlur(blur)
     expect(t.open.value).toBe(false)
     expect(onUpdate).toHaveBeenLastCalledWith(false, expect.objectContaining({ reason: 'trigger-blur', event: blur }))
+  })
+
+  it('a trigger surface first read after setup still drops its document listener with the call\'s scope', () => {
+    const scope = effectScope()
+    const t = scope.run(() => useTooltip({ baseId: 'x' }))!
+    // Built on first read, outside the scope that called `useTooltip()`.
+    const trigger = t.trigger
+    expect(t.trigger).toBe(trigger)
+    const remove = vi.spyOn(document, 'removeEventListener')
+    trigger.props.value.onPointerdown(pointerEvent('pointerdown'))
+    scope.stop()
+    expect(remove).toHaveBeenCalledWith('pointerup', expect.any(Function))
+    remove.mockRestore()
   })
 
   it('ignores the focus that follows a pointerdown until 1ms after pointerup', () => {

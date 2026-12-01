@@ -36,9 +36,12 @@ import {
   ref,
   watch,
 } from 'vue'
-import { PopperRoot } from '@/Popper'
+import { providePopperRoot } from '@/Popper/PopperRootContext'
 import { injectMenuContext, provideMenuContext } from './MenuRoot.vue'
 import { createMenuContext } from './utils'
+
+// Renders only its slot, so attrs have no element to land on (dropped, without a warning).
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<MenuSubProps>(), {
   open: undefined,
@@ -87,10 +90,10 @@ provideMenuSubContext(defineReactiveIds<MenuSubContext, 'triggerId' | 'contentId
   // content, and the trigger's `aria-controls` must name it on the first open.
   contentId: useId(undefined, 'reka-menu-sub-content'),
 }))
+
+providePopperRoot('menu')
 </script>
 
 <template>
-  <PopperRoot scope="menu">
-    <slot />
-  </PopperRoot>
+  <slot />
 </template>

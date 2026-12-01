@@ -114,10 +114,13 @@ export const [injectTooltipRootContext, provideTooltipRootContext]
 
 <script setup lang="ts">
 import { watch } from 'vue'
-import { PopperRoot } from '@/Popper'
+import { providePopperRoot } from '@/Popper/PopperRootContext'
 import { injectTooltipProviderContext } from './TooltipProvider.vue'
 import { useTooltip } from './useTooltip'
 import { TOOLTIP_OPEN } from './utils'
+
+// Renders only its slot, so attrs have no element to land on (dropped, without a warning).
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<TooltipRootProps>(), {
   defaultOpen: false,
@@ -180,10 +183,10 @@ watch(open, (isOpen) => {
 })
 
 provideTooltipRootContext(context)
+
+providePopperRoot('tooltip')
 </script>
 
 <template>
-  <PopperRoot scope="tooltip">
-    <slot :open="open" />
-  </PopperRoot>
+  <slot :open="open" />
 </template>

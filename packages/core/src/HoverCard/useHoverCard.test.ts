@@ -289,6 +289,19 @@ describe('useHoverCard — trigger surface', () => {
     expect(onUpdate).toHaveBeenCalledWith(true, expect.objectContaining({ reason: 'trigger-hover', event }))
   })
 
+  it('a trigger surface first read after setup still cleans up with the call\'s scope', () => {
+    const scope = effectScope()
+    const h = scope.run(() => useHoverCard({ defaultOpen: true }))!
+    const onCancelOpen = vi.fn()
+    h.context.onCancelOpen = onCancelOpen
+    // Built on first read, outside the scope that called `useHoverCard()`.
+    const trigger = h.trigger
+    expect(h.trigger).toBe(trigger)
+    trigger.props.value.onPointerleave(pointerEvent('pointerleave'))
+    scope.stop()
+    expect(onCancelOpen).toHaveBeenCalledTimes(1)
+  })
+
   it('a focus that follows a hover leaves one pending open for pointerleave to cancel', () => {
     const onUpdate = vi.fn()
     const h = useHoverCard({ onUpdate })
