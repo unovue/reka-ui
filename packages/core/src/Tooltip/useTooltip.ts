@@ -9,7 +9,7 @@ import { createTimeout } from '@/shared/timeout'
 // Headless composable for the Tooltip (overlay) family — issue #2723.
 //
 // Follows the overlay contract validated on Menu: the root renders NO attrs
-// (`TooltipRoot` is `<PopperRoot><slot/></PopperRoot>`), so `useTooltip()`
+// (`TooltipRoot` renders only its `<slot/>`), so `useTooltip()`
 // returns state + the context object the SFC provides, and the surfaces begin
 // at Trigger / Content. The content and label surfaces are pure
 // `get<Part>Surface(context)` derivations (idempotent, shared by the SFCs and
@@ -402,6 +402,13 @@ export function useTooltip(props: UseTooltipProps = {}): UseTooltipReturn {
     notifyOpenComplete: value => props.onOpenComplete?.(value),
   }, { contentId: `${baseId}-content` })
 
+  // The part surfaces are for standalone consumers (the part SFCs build their
+  // own from the context), so each is built on first read. The trigger factory
+  // runs in this call's scope, which removes its `document` listener on dispose.
+  const scope = getCurrentScope()
+  let triggerSurface: PartSurface<TooltipTriggerState> | undefined
+  let contentSurface: PartSurface<TooltipContentState> | undefined
+  let labelSurface: PartSurface<Record<string, never>> | undefined
   return {
     open,
     isDelayed,
@@ -411,9 +418,12 @@ export function useTooltip(props: UseTooltipProps = {}): UseTooltipReturn {
     onTriggerLeave,
     lastChangeDetails,
     isControlled,
-    trigger: createTooltipTriggerSurface(context),
-    content: getTooltipContentSurface(context),
-    label: getTooltipLabelSurface(context),
+    get trigger() {
+      return triggerSurface ??= (scope?.active ? scope.run(() => createTooltipTriggerSurface(context)) : undefined)
+        ?? createTooltipTriggerSurface(context)
+    },
+    get content() { return contentSurface ??= getTooltipContentSurface(context) },
+    get label() { return labelSurface ??= getTooltipLabelSurface(context) },
     context,
   }
 }

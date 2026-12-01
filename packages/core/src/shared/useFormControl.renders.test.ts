@@ -66,7 +66,7 @@ function mountCounted(template: string) {
 // Optimisation-pinning: a form control without a `name` can never render its hidden
 // input, so it must not look up its form on mount, nor re-render once its element is
 // known. The components listed per case are the ones whose render holds the hidden
-// input (Select's sits in the slot `PopperRoot` renders). Some cases see updates with
+// input (Select's sits in `SelectRoot`'s own render). Some cases see updates with
 // other causes (in components not listed), which this does not pin.
 describe('form controls mount with one render', () => {
   it.each([
@@ -75,7 +75,7 @@ describe('form controls mount with one render', () => {
     ['RadioGroupRoot', `<RadioGroupRoot><RadioGroupItem value="a" /><RadioGroupItem value="b" /><RadioGroupItem value="c" /></RadioGroupRoot>`, ['Radio', 'RadioGroupItem']],
     ['ToggleGroupRoot', `<ToggleGroupRoot type="single"><ToggleGroupItem value="a" /><ToggleGroupItem value="b" /><ToggleGroupItem value="c" /></ToggleGroupRoot>`, ['ToggleGroupRoot', 'ToggleGroupItem', 'Toggle']],
     ['SliderRoot', `<SliderRoot :default-value="[50]"><SliderTrack><SliderRange /></SliderTrack><SliderThumb /></SliderRoot>`, ['SliderRoot']],
-    ['SelectRoot', `<SelectRoot><SelectTrigger><SelectValue /></SelectTrigger></SelectRoot>`, ['SelectRoot', 'PopperRoot']],
+    ['SelectRoot', `<SelectRoot><SelectTrigger><SelectValue /></SelectTrigger></SelectRoot>`, ['SelectRoot']],
   ])('%s without a name does not re-render after mount', async (_, template, owners) => {
     const closest = vi.spyOn(Element.prototype, 'closest')
     const { updates } = mountCounted(template)

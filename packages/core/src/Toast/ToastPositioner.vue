@@ -17,7 +17,8 @@ export const [injectToastPositionerContext, provideToastPositionerContext]
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { PopperContent, PopperContentPropsDefaultValue, PopperRoot } from '@/Popper'
+import { PopperContent, PopperContentPropsDefaultValue } from '@/Popper'
+import { providePopperRoot } from '@/Popper/PopperRootContext'
 
 defineOptions({
   inheritAttrs: false,
@@ -60,16 +61,16 @@ const resolvedProps = computed(() => {
 const anchor = computed(() => props.anchor ?? props.toast.positionerProps?.anchor ?? undefined)
 
 provideToastPositionerContext({})
+
+providePopperRoot()
 </script>
 
 <template>
-  <PopperRoot>
-    <PopperContent
-      v-bind="{ ...resolvedProps, ...$attrs }"
-      :ref="forwardRef"
-      :reference="anchor"
-    >
-      <slot />
-    </PopperContent>
-  </PopperRoot>
+  <PopperContent
+    v-bind="{ ...resolvedProps, ...$attrs }"
+    :ref="forwardRef"
+    :reference="anchor"
+  >
+    <slot />
+  </PopperContent>
 </template>

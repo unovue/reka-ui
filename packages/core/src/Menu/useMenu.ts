@@ -94,8 +94,8 @@ export interface UseMenuRootReturn {
 }
 
 /**
- * Headless Menu root. Renders NO element attributes (the SFC keeps `<PopperRoot>`
- * as a wrapper), so there is NO `PartSurface` — the return is pure state plus the
+ * Headless Menu root. Renders NO element attributes (the SFC renders only
+ * its slot), so there is NO `PartSurface` — the return is pure state plus the
  * two context objects. This is the overlay-root contract: `{ state, context }`.
  *
  * NOT callable outside `setup()` — `useIsUsingKeyboard` binds a mount lifecycle.
