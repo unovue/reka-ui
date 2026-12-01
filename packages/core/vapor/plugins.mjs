@@ -868,7 +868,7 @@ export function rekaVaporPlugins() {
 }
 
 /** Dependencies left to the consumer's bundler, as in the main build. */
-export const EXTERNAL = /^(?:vue|@vue\/|@vueuse\/|@floating-ui\/|@internationalized\/|@tanstack\/|aria-hidden|defu|ohash)/
+export const EXTERNAL = /^(?:vue|@vue\/|@vueuse\/|@floating-ui\/|@internationalized\/|@tanstack\/|aria-hidden|ohash)/
 
 export function isExternal(id) {
   return EXTERNAL.test(id)
