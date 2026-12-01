@@ -66,19 +66,17 @@ export function useFocusScope(options: UseFocusScopeOptions) {
   // `nextTick` callbacks do (a Combobox focusing its input inside a Dialog
   // must find the Dialog's trap already paused).
   const element = shallowRef<HTMLElement | null | undefined>()
-  watch(() => options.element.value, (value) => {
-    element.value = value
-  }, { flush: 'post', immediate: true })
 
   // Lets `hasFocusLeftScope` tell the scopes nested in this one from unrelated ones.
   const hasInstance = !!getCurrentInstance()
   const scopeNode: FocusScopeNode = { parent: hasInstance ? inject<FocusScopeNode | undefined>(FOCUS_SCOPE_NODE_KEY, undefined) : undefined }
   if (hasInstance)
     provide(FOCUS_SCOPE_NODE_KEY, scopeNode)
-  watch(element, (container) => {
-    if (container)
-      focusScopeNodes.set(container, scopeNode)
-  }, { immediate: true })
+  watch(() => options.element.value, (value) => {
+    element.value = value
+    if (value)
+      focusScopeNodes.set(value, scopeNode)
+  }, { flush: 'post', immediate: true })
 
   const lastFocusedElementRef = ref<HTMLElement | null>(null)
   const focusScopesStack = createFocusScopesStack()

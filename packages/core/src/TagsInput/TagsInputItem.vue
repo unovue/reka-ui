@@ -2,7 +2,7 @@
 import type { ComputedRef, Ref } from 'vue'
 import type { AcceptableInputValue } from './TagsInputRoot.vue'
 import type { PrimitiveProps } from '@/Primitive'
-import { computed, mergeProps, toRef } from 'vue'
+import { computed, toRef } from 'vue'
 import { createRekaContext, useForwardElement } from '@/shared'
 import { injectTagsInputRootContext } from './TagsInputRoot.vue'
 import { createTagsInputItemContext, getTagsInputItemSurface } from './useTagsInput'
@@ -37,7 +37,8 @@ export const [injectTagsInputItemContext, provideTagsInputItemContext]
 import { useCollectionItem } from '@/Collection'
 import { renderAs } from '@/Primitive/renderAs'
 import { useSelectorKey } from '@/shared/createKeyedSelector'
-import { getterRef } from '@/shared/partSurface'
+import { getterRef, ownElementProps } from '@/shared/partSurface'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useAgentItem } from '@/shared/useAgentRegistration'
 
 defineOptions({
@@ -71,6 +72,8 @@ const itemContext = provideTagsInputItemContext(createTagsInputItemContext(conte
 useCollectionItem(currentElement, () => props.value, { meta: itemContext })
 const item = getTagsInputItemSurface(itemContext)
 useAgentItem(context, props, currentElement)
+// Fallthrough attrs, read in render only: an attrs change re-renders the part.
+const attrs = useUntrackedAttrs()
 </script>
 
 <template>
@@ -78,7 +81,7 @@ useAgentItem(context, props, currentElement)
     :is="renderAs(as, asChild)"
     :ref="forwardRef"
     data-reka-collection-item=""
-    v-bind="mergeProps($attrs, item.attrs.value)"
+    v-bind="ownElementProps(attrs, item.attrs.value)"
   >
     <slot />
   </component>

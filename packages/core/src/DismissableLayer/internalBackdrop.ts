@@ -121,8 +121,8 @@ function resolveBackdropPlacement(layer: HTMLElement, view: Window): BackdropPla
  * confined to the anchor's stacking context and must not raise the backdrop
  * above the anchor.
  */
-function resolveBackdropZIndex(anchor: Element, layer: HTMLElement, view: Window): string {
-  const zIndex = getZIndex(view.getComputedStyle(anchor))
+function resolveBackdropZIndex(anchor: Element, anchorStyle: CSSStyleDeclaration, layer: HTMLElement, view: Window): string {
+  const zIndex = getZIndex(anchorStyle)
   if (zIndex)
     return zIndex
   if (anchor !== layer && anchor.matches(POSITIONING_WRAPPER_SELECTOR)) {
@@ -157,8 +157,8 @@ function trackCutouts(backdrop: HTMLElement, cutouts: Element[], view: Window): 
  * not move) while the backdrop is mounted, which puts it back above the
  * backdrop in tree order. Returns the restore.
  */
-function liftStaticAnchor(anchor: Element, view: Window): (() => void) | undefined {
-  if (!(anchor as Partial<HTMLElement>).style || view.getComputedStyle(anchor).position !== 'static')
+function liftStaticAnchor(anchor: Element, anchorStyle: CSSStyleDeclaration): (() => void) | undefined {
+  if (!(anchor as Partial<HTMLElement>).style || anchorStyle.position !== 'static')
     return undefined
   const { style } = anchor as HTMLElement
   const original = style.position
@@ -199,6 +199,9 @@ export function mountInternalBackdrop(layer: HTMLElement, cutout?: Element | nul
   if (!parent)
     return () => {}
   const cutouts = [...(inBody ? [anchor] : []), ...(cutout ? [cutout] : [])]
+  // Read once for the z-index and the lift below: nothing writes a style in
+  // between (the backdrop is not in the document yet), and the declaration is live.
+  const anchorStyle = view.getComputedStyle(anchor)
 
   const backdrop = layer.ownerDocument.createElement('div')
   backdrop.setAttribute(INTERNAL_BACKDROP_ATTRIBUTE, '')
@@ -210,13 +213,13 @@ export function mountInternalBackdrop(layer: HTMLElement, cutout?: Element | nul
     right: '0',
     bottom: '0',
     left: '0',
-    zIndex: below ? getZIndex(view.getComputedStyle(below)) : resolveBackdropZIndex(anchor, layer, view),
+    zIndex: below ? getZIndex(anchorStyle) : resolveBackdropZIndex(anchor, anchorStyle, layer, view),
     userSelect: 'none',
     webkitUserSelect: 'none',
   })
   // In `<body>` the anchor is reached through a hole in the backdrop instead.
-  const restoreAnchor = inBody ? undefined : liftStaticAnchor(anchor, view)
-  const restoreLayerAnchor = below ? liftStaticAnchor(placement.anchor, view) : undefined
+  const restoreAnchor = inBody ? undefined : liftStaticAnchor(anchor, anchorStyle)
+  const restoreLayerAnchor = below ? liftStaticAnchor(placement.anchor, view.getComputedStyle(placement.anchor)) : undefined
   if (inBody)
     layer.ownerDocument.body.append(backdrop)
   else

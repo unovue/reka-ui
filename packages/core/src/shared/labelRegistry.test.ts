@@ -162,3 +162,48 @@ describe('createLabelRegistry with values ohash cannot serialize', () => {
     expect(labels.get(new File([], 'a'))).toBeUndefined()
   })
 })
+
+describe('createLabelRegistry under a function `by`', () => {
+  const byId = (a: { id: number }, b: { id: number }) => a.id === b.id
+
+  it('finds a label by a new object that matches', () => {
+    const labels = createLabelRegistry<{ id: number }>(byId)
+    labels.register({ id: 1 }, 'One')
+    labels.register({ id: 2 }, 'Two')
+    labels.register({ id: 3 }, 'Three')
+    expect(labels.get({ id: 2 })).toBe('Two')
+  })
+
+  it('a different object that matches replaces the entry', () => {
+    const labels = createLabelRegistry<{ id: number }>(byId)
+    labels.register({ id: 1 }, 'A')
+    labels.register({ id: 1 }, 'A2')
+    expect(labels.entries()).toHaveLength(1)
+    expect(labels.get({ id: 1 })).toBe('A2')
+  })
+
+  it('re-registering the same objects compares each once', () => {
+    const by = vi.fn(byId)
+    const labels = createLabelRegistry<{ id: number }>(by)
+    const values = Array.from({ length: 200 }, (_, id) => ({ id }))
+    for (const value of values)
+      labels.register(value, String(value.id))
+    const afterFirst = by.mock.calls.length
+    for (const value of values)
+      labels.register(value, String(value.id))
+    // 200: one compare each, at the remembered index. A scan per registration took 20,100.
+    expect(by.mock.calls.length - afterFirst).toBeLessThanOrEqual(200)
+  })
+
+  it('ignores a remembered index that no longer matches', () => {
+    const labels = createLabelRegistry<{ id: number }>(byId)
+    const a = { id: 1 }
+    labels.register(a, 'A')
+    a.id = 5
+    const b = { id: 1 }
+    labels.register(b, 'B')
+    expect(labels.get(b)).toBe('B')
+    expect(labels.get({ id: 1 })).toBe('B')
+    expect(labels.get(a)).toBe('A')
+  })
+})

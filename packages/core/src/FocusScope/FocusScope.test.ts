@@ -10,6 +10,7 @@ import { ComboboxAnchor, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxP
 import { DialogContent, DialogRoot, DialogTitle, DialogTrigger } from '../Dialog'
 import { SelectContent, SelectItem, SelectPortal, SelectRoot, SelectTrigger, SelectValue, SelectViewport } from '../Select'
 import { createFocusScopesStack } from './stack'
+import { hasFocusLeftScope } from './utils'
 
 const INNER_NAME_INPUT_LABEL = 'Name'
 const INNER_EMAIL_INPUT_LABEL = 'Email'
@@ -820,5 +821,37 @@ describe('given a paused scope whose focused element is removed', () => {
     expect(lowerInput).toHaveFocus()
     outside.remove()
     wrapper.unmount()
+  })
+})
+
+describe('given a FocusScope nested in another one through a teleport', () => {
+  const Nested = defineComponent({
+    components: { FocusScope },
+    template: `
+      <FocusScope data-testid="outer">
+        <button>outer</button>
+        <Teleport to="body">
+          <FocusScope data-testid="inner">
+            <button data-testid="inner-button">inner</button>
+          </FocusScope>
+        </Teleport>
+      </FocusScope>
+    `,
+  })
+
+  it('should count focus in the nested scope as still inside the outer one', async () => {
+    const rendered = render(Nested)
+    await nextTick()
+    await nextTick()
+    const outer = rendered.getByTestId('outer')
+    const innerButton = rendered.getByTestId('inner-button')
+    // The nested scope is outside the outer one in the DOM.
+    expect(outer.contains(innerButton)).toBe(false)
+
+    innerButton.focus()
+    expect(hasFocusLeftScope(outer)).toBe(false)
+    expect(hasFocusLeftScope(rendered.getByTestId('inner'))).toBe(false)
+
+    rendered.unmount()
   })
 })

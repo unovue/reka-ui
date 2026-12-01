@@ -13,10 +13,11 @@ export interface MenuItemImplProps extends PrimitiveProps {
 </script>
 
 <script setup lang="ts">
-import { mergeProps } from 'vue'
 import { useCollectionItem } from '@/Collection'
 import { renderAs } from '@/Primitive/renderAs'
 import { useForwardElement } from '@/shared'
+import { ownElementProps } from '@/shared/partSurface'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { injectMenuContentContext } from './MenuContentImpl.vue'
 import { createMenuItemSurface } from './useMenu'
 
@@ -38,6 +39,8 @@ const surface = createMenuItemSurface(contentContext, {
   disabled: () => props.disabled,
   currentElement,
 })
+// Fallthrough attrs, read in render only: an attrs change re-renders the part.
+const attrs = useUntrackedAttrs()
 </script>
 
 <template>
@@ -45,7 +48,7 @@ const surface = createMenuItemSurface(contentContext, {
     :is="renderAs(as, asChild)"
     :ref="forwardRef"
     data-reka-collection-item=""
-    v-bind="mergeProps(surface.attrs.value, $attrs)"
+    v-bind="ownElementProps(attrs, surface.attrs.value, true)"
   >
     <slot />
   </component>

@@ -145,8 +145,10 @@ export function useDismissableLayer(options: UseDismissableLayerOptions) {
   // order-independent, and nothing is ever mounted during SSR (`element`
   // only resolves on the client).
   // The backdrop follows presence, not `exiting`: a leaving layer keeps blocking.
+  // While the backdrop is off, the common case for a non-modal layer, the
+  // presence and cutout sources read nothing but `disableOutsidePointerEvents`.
   watch(
-    [element, disableOutsidePointerEvents, () => isPresent.value, () => options.backdropCutout?.(), () => options.backdropBefore?.()],
+    [element, disableOutsidePointerEvents, () => disableOutsidePointerEvents() && isPresent.value, () => disableOutsidePointerEvents() ? options.backdropCutout?.() : null, () => disableOutsidePointerEvents() ? options.backdropBefore?.() : null],
     ([element, disableOutsidePointerEvents, present, cutout, before], _, onCleanup) => {
       if (!element || !present || !disableOutsidePointerEvents)
         return
