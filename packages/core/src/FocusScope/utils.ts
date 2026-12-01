@@ -100,8 +100,9 @@ export function getTabbableCandidates(container: HTMLElement) {
       // runtime's understanding of tabbability, so this automatically accounts
       // for any kind of element that could be tabbed to. Checked first: most
       // nodes are not tabbable, and the `:disabled` match below is the costly part.
-      // `FILTER_SKIP` (not `FILTER_REJECT`) still walks every node's children.
-      if (node.tabIndex < 0)
+      // `FILTER_SKIP` (not `FILTER_REJECT`) still walks every node's children. Written
+      // as `!(>= 0)` so an element without `tabIndex` (a generic XML element) is skipped too.
+      if (!(node.tabIndex >= 0))
         return NodeFilter.FILTER_SKIP
       const isHiddenInput = node.tagName === 'INPUT' && node.type === 'hidden'
       return isDisabled(node) || node.hidden || isHiddenInput

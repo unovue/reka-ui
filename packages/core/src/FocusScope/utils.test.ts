@@ -28,6 +28,12 @@ describe('getTabbableCandidates', () => {
     expect(getTabbableCandidates(container).map(node => node.id)).toEqual(['a', 'b', 'div-tabbable', 'c'])
   })
 
+  it('skips elements without a `tabIndex` (no HTML, SVG or MathML focus interface)', () => {
+    const container = fixture()
+    container.prepend(document.createElementNS('urn:example', 'item'))
+    expect(getTabbableCandidates(container).map(node => node.id)).toEqual(['a', 'b', 'div-tabbable', 'c'])
+  })
+
   it('matches `:disabled` only against elements that are tabbable', () => {
     const container = fixture()
     const tabbable = [...container.querySelectorAll<HTMLElement>('*')].filter(el => el.tabIndex >= 0).length
