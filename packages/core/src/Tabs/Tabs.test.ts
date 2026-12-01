@@ -386,6 +386,36 @@ describe('content mounting defaults (#2476)', () => {
     wrapper.unmount()
   })
 
+  it('suppresses the mount animation on the active panel for one frame only, never on inactive ones', async () => {
+    const wrapper = mount(TabsRoot, {
+      props: { defaultValue: 'a', unmountOnHide: false },
+      slots: {
+        default: () => [
+          h(TabsList, () => ['a', 'b', 'c'].map(v => h(TabsTrigger, { value: v }, () => v))),
+          ...['a', 'b', 'c'].map(v => h(TabsContent, { value: v }, () => v)),
+        ],
+      },
+      attachTo: document.body,
+    })
+    const panels = () => wrapper.findAll('[role="tabpanel"]')
+    expect(panels()).toHaveLength(3)
+    expect(panels()[0].attributes('style') ?? '').toContain('animation-duration: 0s')
+    for (const panel of panels().slice(1))
+      expect(panel.attributes('style') ?? '').not.toContain('animation-duration')
+
+    for (let i = 0; i < 2; i++)
+      await new Promise(resolve => requestAnimationFrame(resolve))
+    await nextTick()
+    for (const panel of panels())
+      expect(panel.attributes('style') ?? '').not.toContain('animation-duration')
+
+    await wrapper.findAll('[role="tab"]')[1].trigger('click')
+    await flushPromises()
+    for (const panel of panels())
+      expect(panel.attributes('style') ?? '').not.toContain('animation-duration')
+    wrapper.unmount()
+  })
+
   it('with `unmountOnHide` off, keeps every panel mounted, inactive ones `hidden`', async () => {
     const wrapper = mountTabs({ unmountOnHide: false })
     await flushPromises()

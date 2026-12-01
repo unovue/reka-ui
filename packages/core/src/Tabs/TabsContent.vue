@@ -20,7 +20,7 @@ export interface TabsContentProps extends PrimitiveProps {
 </script>
 
 <script setup lang="ts">
-import { onMounted, onScopeDispose, ref, watch } from 'vue'
+import { onMounted, onScopeDispose, shallowRef, watch } from 'vue'
 import { ManagedPresence } from '@/Presence/usePresence'
 import { renderAs } from '@/Primitive/renderAs'
 import { onNextFrame } from '@/shared/timeout'
@@ -45,14 +45,21 @@ useTabsPartId(rootContext.customContentIds, props, hydratedId)
 // mount-animation `style` stay in the SFC.
 
 // No mount animation either while the root has yet to select its first tab
-// (`undefined`): the automatic selection lands before the next frame.
-const isMountAnimationPreventedRef = ref(surface.state.value.state === 'checked' || rootContext.modelValue.value === undefined)
-
-onMounted(() => {
-  onNextFrame(() => {
-    isMountAnimationPreventedRef.value = false
+// (`undefined`): the automatic selection lands before the next frame. A panel
+// that starts inactive under a selected root never suppresses it, so it gets
+// a constant instead of a ref and a mount hook.
+const preventedRef = surface.state.value.state === 'checked' || rootContext.modelValue.value === undefined
+  ? shallowRef(true)
+  : undefined
+if (preventedRef) {
+  onMounted(() => {
+    onNextFrame(() => {
+      preventedRef.value = false
+    })
   })
-})
+}
+// Read in the template, which unwraps the ref.
+const isMountAnimationPreventedRef = preventedRef ?? false
 
 // What a `<Presence>` around the element did, without its component instance:
 // the same state, transitions and lifecycle attributes.
