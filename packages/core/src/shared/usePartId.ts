@@ -1,5 +1,5 @@
-import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
-import { getCurrentInstance, onBeforeUpdate, onMounted, onScopeDispose, onUpdated, toValue, watch } from 'vue'
+import type { ComputedRef, EffectScope, MaybeRefOrGetter, Ref } from 'vue'
+import { getCurrentInstance, getCurrentScope, onBeforeUpdate, onMounted, onScopeDispose, onUpdated, toValue, watch } from 'vue'
 
 // `true` only in the `reka-ui/vapor` build (see vapor/README.md)
 const IS_VAPOR = !!(typeof __VAPOR__ === 'boolean' && __VAPOR__)
@@ -90,6 +90,9 @@ class PartId<K extends string> {
   // An id the rendered element has of its own (an `asChild` child's), which wins.
   childId: string | undefined = undefined
   last: string | undefined = undefined
+  // The scope that releases the claim, registered with the first claim; unset when the
+  // caller releases it on dispose itself.
+  scope: EffectScope | undefined = undefined
 
   constructor(
     readonly id: MaybeRefOrGetter<string | undefined>,
@@ -122,7 +125,10 @@ class PartId<K extends string> {
   update(next: string | undefined) {
     if (!next)
       return this.release()
-    this.claim ??= { id: '' }
+    if (!this.claim) {
+      this.claim = { id: '' }
+      this.scope?.run(() => onScopeDispose(() => this.release()))
+    }
     this.claim.id = next
     const claims = getClaims(this.context, this.key)
     if (!claims.includes(this.claim))
@@ -144,6 +150,10 @@ export function usePartId<K extends string>(
   element?: Readonly<Ref<Element | null | undefined>>,
 ): ComputedRef<string> {
   const part = new PartId(id, context, key, getGeneratedId(context, key) ?? context[key])
+  const watchesChild = !!element && rendersForeignId()
+  // An id-less part never claims the slot, so it registers no dispose callback.
+  if (!watchesChild)
+    part.scope = getCurrentScope()
   const refresh = () => part.refresh()
   if (typeof id === 'function' && getCurrentInstance()) {
     // A getter over the part's own props (every caller passes `() => props.id`):
@@ -167,7 +177,7 @@ export function usePartId<K extends string>(
   // id, and gets no hooks for it.
   let observer: MutationObserver | undefined
   let observed: Element | undefined
-  if (element && rendersForeignId()) {
+  if (watchesChild) {
     const syncChild = () => {
       const el = element.value ?? undefined
       const rendered = el?.id
@@ -187,9 +197,6 @@ export function usePartId<K extends string>(
       observer?.disconnect()
       part.release()
     })
-  }
-  else {
-    onScopeDispose(() => part.release())
   }
 
   return part as unknown as ComputedRef<string>

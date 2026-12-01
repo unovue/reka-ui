@@ -1,5 +1,4 @@
 import { isDisabled, keepRadioTabStops } from '@/FocusScope/utils'
-import { getActiveElement } from '@/shared'
 
 export type Orientation = 'vertical' | 'horizontal'
 export type Direction = 'ltr' | 'rtl'
@@ -54,16 +53,7 @@ export function getTabbableNodes(container: HTMLElement) {
   return nodes
 }
 
-export function focusFirst(candidates: HTMLElement[]) {
-  const previouslyFocusedElement = getActiveElement()
-  return candidates.some((candidate) => {
-    // if focus is already where we want to go, we don't want to keep going through the candidates
-    if (candidate === previouslyFocusedElement)
-      return true
-    candidate.focus()
-    return getActiveElement() !== previouslyFocusedElement
-  })
-}
+export { focusFirst } from '@/shared/focusFirst'
 
 export function removeFromTabOrder(candidates: HTMLElement[]) {
   candidates.forEach((candidate) => {
