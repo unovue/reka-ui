@@ -59,31 +59,19 @@ const kbd = useKbd()
 const stepperItems = computed(() => Array.from(rootContext.totalStepperItems.value))
 
 function handleMouseDown(event: MouseEvent) {
-  if (itemContext.disabled.value)
-    return
-  if (rootContext.linear.value) {
-    if (itemContext.step.value <= rootContext.modelValue.value! || itemContext.step.value === rootContext.modelValue.value! + 1) {
-      if (event.ctrlKey === false) {
-        rootContext.changeModelValue(itemContext.step.value)
-        return
-      }
-    }
-  }
-  else {
-    if (event.ctrlKey === false) {
-      rootContext.changeModelValue(itemContext.step.value)
-      return
-    }
-  }
+  if (event.ctrlKey || !itemContext.isFocusable.value)
+    event.preventDefault()
+}
 
-  // prevent focus to avoid accidental activation
-  event.preventDefault()
+function handleClick(event: MouseEvent) {
+  if (!event.ctrlKey && itemContext.isFocusable.value)
+    rootContext.changeModelValue(itemContext.step.value)
 }
 
 function handleKeyDown(event: KeyboardEvent) {
   event.preventDefault()
 
-  if (itemContext.disabled.value)
+  if (!itemContext.isFocusable.value)
     return
 
   if ((event.key === kbd.ENTER || event.key === kbd.SPACE) && !event.ctrlKey && !event.shiftKey)
@@ -130,6 +118,7 @@ watchPostEffect((cleanup) => {
     :aria-describedby="getAriaDescribedby()"
     :aria-labelledby="getAriaLabelledby()"
     @mousedown.left="handleMouseDown"
+    @click.left="handleClick"
     @keydown.enter.space.left.right.up.down="handleKeyDown"
   >
     <slot />
