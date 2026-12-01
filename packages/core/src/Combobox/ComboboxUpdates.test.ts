@@ -72,9 +72,10 @@ describe.each(['inline', 'popper'] as const)('given a Combobox with many items (
     updates.reset()
     await input.trigger('keydown', { key: 'ArrowDown' })
     expect(document.querySelector('[data-highlighted]')?.textContent?.trim()).toBe('Option 2')
-    // ComboboxItem never re-renders: the ListboxItem it wraps follows its own highlight.
-    expect(updates.of('ComboboxItem')).toBe(0)
-    expect(updates.of('ListboxItem')).toBe(2)
+    // Each option is one ComboboxItem (no ListboxItem inside it), which follows
+    // its own highlight.
+    expect(updates.of('ListboxItem')).toBe(0)
+    expect(updates.of('ComboboxItem')).toBe(2)
     expect(updates.of('Primitive')).toBeLessThan(10)
   })
 
@@ -87,9 +88,9 @@ describe.each(['inline', 'popper'] as const)('given a Combobox with many items (
     expect(items()).toHaveLength(MATCHING_9)
     // The items that stay are not touched (apart from the highlight moving to the
     // first match), and no item renders twice.
-    expect(updates.of('ComboboxItem')).toBe(0)
-    expect(updates.of('ListboxItem')).toBeGreaterThanOrEqual(ITEMS - MATCHING_9)
-    expect(updates.of('ListboxItem')).toBeLessThanOrEqual(ITEMS - MATCHING_9 + 2)
+    expect(updates.of('ListboxItem')).toBe(0)
+    expect(updates.of('ComboboxItem')).toBeGreaterThanOrEqual(ITEMS - MATCHING_9)
+    expect(updates.of('ComboboxItem')).toBeLessThanOrEqual(ITEMS - MATCHING_9 + 2)
     expect(updates.of('CollectionItem')).toBe(0)
   })
 
@@ -102,8 +103,8 @@ describe.each(['inline', 'popper'] as const)('given a Combobox with many items (
     await input.setValue('')
     await nextTick()
     expect(items()).toHaveLength(ITEMS)
-    expect(updates.of('ComboboxItem')).toBe(0)
-    expect(updates.of('ListboxItem')).toBeGreaterThanOrEqual(ITEMS - MATCHING_9)
-    expect(updates.of('ListboxItem')).toBeLessThanOrEqual(ITEMS - MATCHING_9 + 2)
+    expect(updates.of('ListboxItem')).toBe(0)
+    expect(updates.of('ComboboxItem')).toBeGreaterThanOrEqual(ITEMS - MATCHING_9)
+    expect(updates.of('ComboboxItem')).toBeLessThanOrEqual(ITEMS - MATCHING_9 + 2)
   })
 })
