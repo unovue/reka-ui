@@ -21,6 +21,7 @@ export type CollapsibleContentEmits = {
 
 <script setup lang="ts">
 import { renderAs } from '@/Primitive/renderAs'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useCollapsibleContent } from './useCollapsibleContent'
 
 defineOptions({
@@ -32,12 +33,15 @@ const emits = defineEmits<CollapsibleContentEmits>()
 
 const content = useCollapsibleContent(props, event => emits('contentFound', event))
 defineExpose(content.expose)
+
+// Fallthrough attrs, read in render only: an attrs change re-renders the part.
+const attrs = useUntrackedAttrs()
 </script>
 
 <template>
   <component
     :is="renderAs(as, props.asChild)"
-    v-bind="content.attrs($attrs)"
+    v-bind="content.attrs(attrs)"
     :ref="content.forwardRef"
   >
     <slot v-if="content.showsSlot()" />
