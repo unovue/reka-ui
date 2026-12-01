@@ -1,6 +1,9 @@
 import type { InjectionKey, VNode } from 'vue'
 import { getCurrentInstance, inject, provide } from 'vue'
 
+// `true` only in the `reka-ui/vapor` build (see vapor/README.md)
+const IS_VAPOR = !!(typeof __VAPOR__ === 'boolean' && __VAPOR__)
+
 /** Called with the native `reset` event of the form the element is associated with. */
 export type FormResetHandler = (event: Event) => void
 
@@ -95,7 +98,9 @@ function bind(element: Element | null | undefined, handler: FormResetHandler, re
  * @internal
  */
 export function formResetBinder(handler: FormResetHandler | null | undefined, field = false): ((vnode: VNode) => void) | undefined {
-  return handler ? vnode => bind(vnodeElement(vnode), handler, field ? fields : controls) : undefined
+  // Vapor calls a component's `@vue:mounted` hook without a vnode; `Primitive` calls it again
+  // with its element (see vapor/src/Primitive.ts), so the call that has none is skipped
+  return handler ? vnode => (!IS_VAPOR || vnode) && bind(vnodeElement(vnode), handler, field ? fields : controls) : undefined
 }
 
 /**

@@ -7,6 +7,9 @@ import type { PopperContentProps } from '@/Popper'
 import { createRekaContext, getActiveElement, getOwnerDocument, isHTMLElement, useContentId, useContentMounted, useFocusGuards, useForwardElement, useForwardProps, useHideOthers } from '@/shared'
 import { useBodyScrollLock } from '@/shared/useBodyScrollLock'
 
+// `true` only in the `reka-ui/vapor` build (see vapor/README.md)
+const IS_VAPOR = !!(typeof __VAPOR__ === 'boolean' && __VAPOR__)
+
 export type ComboboxContentImplEmits = DismissableLayerEmits
 
 export interface ComboboxContentImplProps extends PopperContentProps, DismissableLayerProps {
@@ -347,8 +350,10 @@ const layer = useDismissableLayer({
     :memo-dependencies="popperMemoDependencies"
     :style="{
       // flex layout so we can place the scroll buttons properly
-      // When hideWhenEmpty is true, hide the content when no items match
-      display: (props.hideWhenEmpty && surface.state.value.empty) ? 'none' : 'flex',
+      // When hideWhenEmpty is true, hide the content when no items match.
+      // Vapor: ComboboxContent's `v-show` arrives as a `display: none` in `$attrs`, which this
+      // style would override, so the Vapor build folds `present` (the `v-show` value) in here
+      display: ((IS_VAPOR && !props.present) || (props.hideWhenEmpty && surface.state.value.empty)) ? 'none' : 'flex',
       flexDirection: 'column',
       // reset the outline by default as the content MAY get focused
       outline: 'none',
