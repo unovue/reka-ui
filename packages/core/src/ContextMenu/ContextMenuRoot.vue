@@ -30,7 +30,7 @@ export const [injectContextMenuRootContext, provideContextMenuRootContext]
 <script setup lang="ts">
 import { toRefs } from 'vue'
 import { provideMenuContext, provideMenuRootContext } from '@/Menu/MenuRoot.vue'
-import { PopperRoot } from '@/Popper'
+import { providePopperRoot } from '@/Popper/PopperRootContext'
 import { useContextMenu } from './useContextMenu'
 
 defineOptions({
@@ -65,10 +65,10 @@ const { context, menuContext, menuRootContext } = useContextMenu({
 provideMenuContext(menuContext)
 provideMenuRootContext(menuRootContext)
 provideContextMenuRootContext(context)
+
+providePopperRoot('menu')
 </script>
 
 <template>
-  <PopperRoot scope="menu">
-    <slot />
-  </PopperRoot>
+  <slot />
 </template>

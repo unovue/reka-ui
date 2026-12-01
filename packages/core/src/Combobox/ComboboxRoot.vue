@@ -205,7 +205,7 @@ import { camelize, getCurrentScope, mergeProps, nextTick, toRef, useAttrs, watch
 import { useCollection } from '@/Collection'
 import { useFieldBinding } from '@/Field/useFieldBinding'
 import { provideListboxRootContext } from '@/Listbox/ListboxRoot.vue'
-import { PopperRoot } from '@/Popper'
+import { providePopperRoot } from '@/Popper/PopperRootContext'
 import { renderAs } from '@/Primitive/renderAs'
 import { formResetBinder } from '@/shared/formReset'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
@@ -394,29 +394,29 @@ function onFormReset(event: Event) {
 }
 
 const bindFormReset = formResetBinder(onFormReset)
+
+providePopperRoot('combobox')
 </script>
 
 <template>
-  <PopperRoot scope="combobox">
-    <component
-      :is="renderAs(as, asChild)"
-      :ref="forwardRef"
-      v-bind="mergeProps(root.attrs.value, $attrs)"
-      @vue:mounted="bindFormReset"
-    >
-      <slot
-        :open="open"
-        :model-value="modelValue"
-      />
+  <component
+    :is="renderAs(as, asChild)"
+    :ref="forwardRef"
+    v-bind="mergeProps(root.attrs.value, $attrs)"
+    @vue:mounted="bindFormReset"
+  >
+    <slot
+      :open="open"
+      :model-value="modelValue"
+    />
 
-      <!-- Base UI: a multiple combobox with any selection (`['']` included) is not missing a value. -->
-      <VisuallyHiddenInput
-        v-if="(field ? field.name(name) : name) && isFormControl"
-        :name="(field ? field.name(name) : name)!"
-        :value="modelValue"
-        :disabled="resolvedDisabled()"
-        :required="(field ? field.required(required) : required) && !(multiple && hasComboboxValue(modelValue))"
-      />
-    </component>
-  </PopperRoot>
+    <!-- Base UI: a multiple combobox with any selection (`['']` included) is not missing a value. -->
+    <VisuallyHiddenInput
+      v-if="(field ? field.name(name) : name) && isFormControl"
+      :name="(field ? field.name(name) : name)!"
+      :value="modelValue"
+      :disabled="resolvedDisabled()"
+      :required="(field ? field.required(required) : required) && !(multiple && hasComboboxValue(modelValue))"
+    />
+  </component>
 </template>

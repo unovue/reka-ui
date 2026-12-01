@@ -132,7 +132,7 @@ import { createPendingFieldInput } from '@/Field/pendingFieldInput'
 import { injectFieldForControl } from '@/Field/useFieldBinding'
 import { provideFieldFocusExtension } from '@/Field/useFieldFocusWithin'
 import { providePopoverRootContext } from '@/Popover/PopoverRoot.vue'
-import { PopperRoot } from '@/Popper'
+import { providePopperRoot } from '@/Popper/PopperRootContext'
 import { isEqual } from '@/shared/compare'
 import { isSegmentFieldChange } from '@/shared/date/segmentField'
 import { provideFormResetDefault } from '@/shared/formReset'
@@ -270,13 +270,13 @@ providePopoverRootContext(popover.context)
 provideDateRangePickerRootContext(context)
 // The field goes back to it on a native reset of the owning form.
 provideFormResetDefault(props.defaultValue)
+
+providePopperRoot('popover')
 </script>
 
 <template>
-  <PopperRoot scope="popover">
-    <slot
-      :model-value="modelValue"
-      :open="open"
-    />
-  </PopperRoot>
+  <slot
+    :model-value="modelValue"
+    :open="open"
+  />
 </template>

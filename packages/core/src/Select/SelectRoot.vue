@@ -150,7 +150,7 @@ export const [injectSelectFieldContext, provideSelectFieldContext]
 <script setup lang="ts" generic="T extends AcceptableValue = AcceptableValue, M extends boolean = false">
 import { computed, onBeforeUnmount, onMounted, toRef, watch } from 'vue'
 import { useFieldBinding } from '@/Field/useFieldBinding'
-import { PopperRoot } from '@/Popper'
+import { providePopperRoot } from '@/Popper/PopperRootContext'
 import { provideFormResetOwner } from '@/shared/formReset'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
 import { resetControllableState } from '@/shared/useControllableState'
@@ -342,42 +342,42 @@ useAgentRegistration('select', context, props)
 // all of it alive for the life of the component.
 const { isControlled } = select
 provideFormResetOwner((event: Event) => { resetControllableState(isControlled, event) })
+
+providePopperRoot('select')
 </script>
 
 <template>
-  <PopperRoot scope="select">
-    <slot
-      :model-value="modelValue"
-      :open="open"
-    />
+  <slot
+    :model-value="modelValue"
+    :open="open"
+  />
 
-    <BubbleSelect
-      v-if="resolvedName() && isFormControl"
-      aria-hidden="true"
-      tabindex="-1"
-      :multiple="multiple"
-      :required="context.required.value"
-      :name="resolvedName()"
-      :autocomplete="autocomplete"
-      :disabled="context.disabled.value"
-      :value="modelValue"
+  <BubbleSelect
+    v-if="resolvedName() && isFormControl"
+    aria-hidden="true"
+    tabindex="-1"
+    :multiple="multiple"
+    :required="context.required.value"
+    :name="resolvedName()"
+    :autocomplete="autocomplete"
+    :disabled="context.disabled.value"
+    :value="modelValue"
+  >
+    <option
+      v-if="isNullish(modelValue) || (props.multiple && props.modelValue === null)"
+      data-nullable
+      :value="nullableValue"
+      selected
+    />
+    <option
+      v-for="(option, index) in nativeOptions"
+      :key="index"
+      :value="option.value ?? ''"
+      :data-null-value="option.value == null ? '' : undefined"
+      :disabled="option.disabled"
+      :selected="option.selected"
     >
-      <option
-        v-if="isNullish(modelValue) || (props.multiple && props.modelValue === null)"
-        data-nullable
-        :value="nullableValue"
-        selected
-      />
-      <option
-        v-for="(option, index) in nativeOptions"
-        :key="index"
-        :value="option.value ?? ''"
-        :data-null-value="option.value == null ? '' : undefined"
-        :disabled="option.disabled"
-        :selected="option.selected"
-      >
-        {{ option.label }}
-      </option>
-    </BubbleSelect>
-  </PopperRoot>
+      {{ option.label }}
+    </option>
+  </BubbleSelect>
 </template>
