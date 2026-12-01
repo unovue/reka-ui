@@ -50,7 +50,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  *
  * Only a function `by` (no stable key exists) and the rare leftovers (an
  * `undefined` value, a non-primitive `value[by]`) fall back to a `compare`
- * scan. The entries array is mutated in place and the ref triggered, so a
+ * scan, and the index a value was last found at is tried first. The
+ * entries array is mutated in place and the ref triggered, so a
  * registration never copies the whole registry.
  *
  * @internal
@@ -78,10 +79,34 @@ export function createLabelRegistry<T>(by?: By<T>): LabelRegistry<T> {
     return undefined
   }
 
+  // Under a function `by` (or a value with no usable key) a lookup is a scan.
+  // Remember where each value was last found; one compare confirms it, so a
+  // mutated or reused value still falls back to the exact scan. Entries are
+  // never removed or reordered, so a remembered index stays a valid slot.
+  const objectHint = new WeakMap<object, number>()
+  const primitiveHint = new Map<unknown, number>()
+
+  function hintOf(value: T): number | undefined {
+    return value !== null && typeof value === 'object' ? objectHint.get(value) : primitiveHint.get(value)
+  }
+  function remember(value: T, index: number) {
+    if (index === -1)
+      return
+    if (value !== null && typeof value === 'object')
+      objectHint.set(value, index)
+    else
+      primitiveHint.set(value, index)
+  }
+
   function labelIndexOf(value: T, key = labelKey(value)) {
     if (key !== undefined)
       return labelIndex.get(key) ?? -1
-    return list.findIndex(i => compare(i.value, value, by))
+    const hint = hintOf(value)
+    if (hint !== undefined && list[hint] && compare(list[hint].value, value, by))
+      return hint
+    const index = list.findIndex(i => compare(i.value, value, by))
+    remember(value, index)
+    return index
   }
 
   return {
@@ -106,6 +131,8 @@ export function createLabelRegistry<T>(by?: By<T>): LabelRegistry<T> {
       if (index === -1) {
         if (key !== undefined)
           labelIndex.set(key, list.length)
+        else
+          remember(value, list.length)
         list.push(entry)
       }
       else {
