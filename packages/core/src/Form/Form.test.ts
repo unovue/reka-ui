@@ -181,6 +181,29 @@ describe('given a Form submission', () => {
     expect(onFormSubmit).toHaveBeenCalledWith({ email: 'jane@example.com', username: 'jane' }, event)
   })
 
+  it('prevents the first valid submit handled by @form-submit.once and allows the next native submit', async () => {
+    const onFormSubmit = vi.fn()
+    const wrapper = mount({
+      components,
+      methods: { onFormSubmit },
+      template: `
+        <FormRoot @form-submit.once="onFormSubmit">
+          <FieldRoot name="email" required><FieldControl /></FieldRoot>
+        </FormRoot>
+      `,
+    })
+
+    expect((await submit(wrapper)).defaultPrevented).toBe(true)
+    expect(onFormSubmit).not.toHaveBeenCalled()
+
+    await wrapper.get('input').setValue('jane@example.com')
+    const first = await submit(wrapper)
+    expect(first.defaultPrevented).toBe(true)
+    expect(onFormSubmit).toHaveBeenCalledWith({ email: 'jane@example.com' }, first)
+    expect((await submit(wrapper)).defaultPrevented).toBe(false)
+    expect(onFormSubmit).toHaveBeenCalledTimes(1)
+  })
+
   it('focuses the first invalid control in document order, not registration order', async () => {
     const wrapper = mount({
       components,

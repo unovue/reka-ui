@@ -140,10 +140,13 @@ function toggleSelection(value: AcceptableValue) {
   }
 }
 
+let usedRemoveOnce = false
+
 // Tags are removable only when the consumer listens to `remove`, as there is
 // nothing to remove them from otherwise.
 function allowsRemoving() {
-  return Boolean(instance?.vnode.props?.onRemove)
+  const listeners = instance?.vnode.props
+  return Boolean(listeners?.onRemove || (listeners?.onRemoveOnce && !usedRemoveOnce))
 }
 
 function removeTags(value: AcceptableValue, withSelection: boolean) {
@@ -159,6 +162,8 @@ function removeTags(value: AcceptableValue, withSelection: boolean) {
     const next = selectedValues.value.filter(item => !valueComparator(values, item, props.by))
     setSelection(next)
   }
+  if (instance?.vnode.props?.onRemoveOnce)
+    usedRemoveOnce = true
   emits('remove', values)
 }
 
