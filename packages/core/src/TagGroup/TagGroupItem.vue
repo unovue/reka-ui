@@ -29,6 +29,8 @@ export const [injectTagGroupItemContext, provideTagGroupItemContext]
 import { mergeProps, onBeforeUnmount } from 'vue'
 import { renderAs } from '@/Primitive/renderAs'
 import { useRovingFocusItem } from '@/RovingFocus/useRovingFocusItem'
+import { ownElementProps } from '@/shared/partSurface'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { injectTagGroupRootContext } from './TagGroupRoot.vue'
 import { createTagGroupItem } from './useTagGroup'
 
@@ -77,13 +79,15 @@ const roving = useRovingFocusItem({
   tabStopId: () => context.id,
   focusable: () => !disabled.value,
 })!
+// Fallthrough attrs, read in render only: an attrs change re-renders the part.
+const attrs = useUntrackedAttrs()
 </script>
 
 <template>
   <component
     :is="renderAs(as, asChild)"
     :ref="forwardRef"
-    v-bind="mergeProps($attrs, roving.attrs(), row.attrs.value)"
+    v-bind="ownElementProps(attrs, mergeProps(roving.attrs(), row.attrs.value))"
   >
     <slot
       v-if="asChild"

@@ -11,6 +11,8 @@ export interface ToolbarButtonProps extends PrimitiveProps {
 import { mergeProps } from 'vue'
 import { renderAsControl } from '@/Primitive/renderAs'
 import { useRovingFocusItem } from '@/RovingFocus/useRovingFocusItem'
+import { ownElementProps } from '@/shared/partSurface'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { getToolbarButtonSurface } from './useToolbar'
 
 defineOptions({
@@ -26,8 +28,11 @@ const surface = getToolbarButtonSurface(() => props.disabled)
 // Arrow-key navigation (as a composable; the toolbar handles the keys).
 const roving = useRovingFocusItem({ element: currentElement, focusable: () => !props.disabled })!
 
-function renderAttrs(attrs: Record<string, unknown>) {
-  return mergeProps(attrs, roving.attrs(), { type: props.as === 'button' ? 'button' : undefined, ...surface.attrs.value })
+// Fallthrough attrs, read in render only: an attrs change re-renders the part.
+const attrs = useUntrackedAttrs()
+
+function renderAttrs() {
+  return ownElementProps(attrs, mergeProps(roving.attrs(), { type: props.as === 'button' ? 'button' : undefined, ...surface.attrs.value }))
 }
 </script>
 
@@ -35,7 +40,7 @@ function renderAttrs(attrs: Record<string, unknown>) {
   <component
     :is="renderAsControl(as, asChild)"
     :ref="forwardRef"
-    v-bind="renderAttrs($attrs)"
+    v-bind="renderAttrs()"
   >
     <slot />
   </component>
