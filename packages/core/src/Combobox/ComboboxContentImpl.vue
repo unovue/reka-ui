@@ -339,12 +339,28 @@ const layer = useDismissableLayer({
   disableOutsidePointerEvents: liveWrapperProp(getLayerWrapper, 'disableOutsidePointerEvents', () => props.disableOutsidePointerEvents, false),
   backdropCutout: liveWrapperProp(getLayerWrapper, 'backdropCutout', () => rootContext.parentElement.value, false),
 })
+
+// The render binds the content's attrs once more, over the props and the
+// surface, as it did: only those that none of the wrappers took (still in the
+// layer's `rest`), so that a wrapper prop or listener given as an attr
+// configures its wrapper and never renders. Read in render, untracked: an attrs
+// change re-renders the content.
+function remainingAttrs() {
+  const attrs = instance.attrs
+  const remaining: Record<string, unknown> = {}
+  const { rest } = layerWrapper.value
+  for (const key in attrs) {
+    if (key in rest)
+      remaining[key] = attrs[key]
+  }
+  return remaining
+}
 </script>
 
 <template>
   <component
     :is="position === 'popper' ? PopperContent : renderAs(as, asChild)"
-    v-bind="mergeProps(mergeProps(layer.attrs(), layerWrapper.rest), { ...$attrs, ...forwardedProps, ...surface.attrs.value })"
+    v-bind="mergeProps(mergeProps(layer.attrs(), layerWrapper.rest), { ...remainingAttrs(), ...forwardedProps, ...surface.attrs.value })"
     :ref="forwardRef"
     :scope="position === 'popper' ? 'combobox' : undefined"
     :memo-dependencies="popperMemoDependencies"
