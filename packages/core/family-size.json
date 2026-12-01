@@ -1,0 +1,102 @@
+[
+  {
+    "name": "AspectRatio",
+    "import": "{ AspectRatio }",
+    "limit": "5 kB"
+  },
+  {
+    "name": "Dialog",
+    "import": "{ DialogRoot, DialogContent, DialogOverlay, DialogTrigger }",
+    "limit": "21 kB"
+  },
+  {
+    "name": "Select",
+    "import": "{ SelectRoot, SelectTrigger, SelectContent, SelectItem, SelectViewport, SelectPortal }",
+    "limit": "44 kB"
+  },
+  {
+    "name": "Combobox",
+    "import": "{ ComboboxRoot, ComboboxInput, ComboboxContent, ComboboxItem, ComboboxVirtualizer }",
+    "limit": "51 kB"
+  },
+  {
+    "name": "Calendar",
+    "import": "{ CalendarRoot, CalendarHeader, CalendarGrid, CalendarCell, CalendarCellTrigger }",
+    "limit": "18 kB"
+  },
+  {
+    "name": "DateField",
+    "import": "{ DateFieldRoot, DateFieldInput }",
+    "limit": "19 kB"
+  },
+  {
+    "name": "Tree",
+    "import": "{ TreeRoot, TreeItem, TreeVirtualizer }",
+    "limit": "19 kB"
+  },
+  {
+    "name": "Popover",
+    "import": "{ PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal }",
+    "limit": "31 kB"
+  },
+  {
+    "name": "Tooltip",
+    "import": "{ TooltipProvider, TooltipRoot, TooltipTrigger, TooltipContent }",
+    "limit": "26 kB"
+  },
+  {
+    "name": "Carousel",
+    "import": "{ CarouselRoot, CarouselViewport, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext, CarouselIndicatorGroup, CarouselIndicator, CarouselAutoplayToggle }",
+    "limit": "16 kB"
+  },
+  {
+    "name": "DropdownMenu",
+    "import": "{ DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem }",
+    "limit": "39 kB"
+  },
+  {
+    "name": "Tabs",
+    "import": "{ TabsRoot, TabsList, TabsTrigger, TabsContent }",
+    "limit": "13 kB"
+  },
+  {
+    "name": "Accordion",
+    "import": "{ AccordionRoot, AccordionItem, AccordionHeader, AccordionTrigger, AccordionContent }",
+    "limit": "11 kB"
+  },
+  {
+    "name": "Checkbox",
+    "import": "{ CheckboxRoot, CheckboxIndicator }",
+    "limit": "12 kB"
+  },
+  {
+    "name": "Slider",
+    "import": "{ SliderRoot, SliderTrack, SliderRange, SliderThumb }",
+    "limit": "14 kB"
+  },
+  {
+    "name": "Listbox",
+    "import": "{ ListboxRoot, ListboxContent, ListboxItem }",
+    "limit": "18 kB"
+  },
+  {
+    "name": "NavigationMenu",
+    "import": "{ NavigationMenuRoot, NavigationMenuList, NavigationMenuItem, NavigationMenuTrigger, NavigationMenuContent, NavigationMenuLink }",
+    "limit": "19 kB"
+  },
+  {
+    "name": "Toast",
+    "import": "{ ToastProvider, ToastRoot, ToastViewport, ToastTitle }",
+    "limit": "17 kB"
+  },
+  {
+    "name": "Drawer",
+    "import": "{ DrawerRoot, DrawerTrigger, DrawerPortal, DrawerBackdrop, DrawerPopup }",
+    "limit": "25 kB"
+  },
+  {
+    "name": "Full library",
+    "import": "*",
+    "limit": "266 kB"
+  }
+]

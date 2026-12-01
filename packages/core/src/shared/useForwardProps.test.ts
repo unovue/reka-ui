@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { reactivePick } from '@vueuse/shared'
 import { describe, expect, it } from 'vitest'
-import { computed, defineComponent, watch } from 'vue'
+import { computed, defineComponent, h, nextTick, watch } from 'vue'
 import { useForwardProps } from './useForwardProps'
 
 function setupTestComponent(props: Record<string, any>, options = { computed: false }) {
@@ -75,6 +75,51 @@ describe('useForwardProps', () => {
       expect(wrapper.emitted('log')?.[0][0]).toStrictEqual({ id: 'test' })
       await wrapper.setProps({ id: 'new-test' })
       expect(wrapper.emitted('log')?.[1][0]).toStrictEqual({ id: 'new-test' })
+    })
+  })
+  describe('chained forwards', () => {
+    const Inner = defineComponent({
+      props: { label: String },
+      setup(props) {
+        const forwarded = useForwardProps(props)
+        return () => h('div', { 'data-label': forwarded.value.label })
+      },
+    })
+    const Outer = defineComponent({
+      props: { label: String },
+      setup(props) {
+        const forwarded = useForwardProps(props)
+        return () => h(Inner, forwarded.value)
+      },
+    })
+
+    it('forwards a prop again after it was unset and set again', async () => {
+      const wrapper = mount(Outer, { props: { label: 'a' } })
+      expect(wrapper.get('div').attributes('data-label')).toBe('a')
+
+      await wrapper.setProps({ label: undefined })
+      await nextTick()
+      expect(wrapper.get('div').attributes('data-label')).toBeUndefined()
+
+      await wrapper.setProps({ label: 'b' })
+      await nextTick()
+      expect(wrapper.get('div').attributes('data-label')).toBe('b')
+    })
+
+    it('forwards a prop that becomes assigned without changing its value', async () => {
+      const Single = defineComponent({
+        props: { open: Boolean },
+        setup(props) {
+          const forwarded = useForwardProps(props)
+          return () => h('div', { 'data-keys': Object.keys(forwarded.value).join(',') })
+        },
+      })
+      const wrapper = mount(Single)
+      expect(wrapper.get('div').attributes('data-keys')).toBe('')
+
+      await wrapper.setProps({ open: false })
+      await nextTick()
+      expect(wrapper.get('div').attributes('data-keys')).toBe('open')
     })
   })
 })
