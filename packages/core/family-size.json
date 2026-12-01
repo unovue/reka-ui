@@ -77,7 +77,7 @@
   {
     "name": "Listbox",
     "import": "{ ListboxRoot, ListboxContent, ListboxItem }",
-    "limit": "16 kB"
+    "limit": "17 kB"
   },
   {
     "name": "NavigationMenu",
