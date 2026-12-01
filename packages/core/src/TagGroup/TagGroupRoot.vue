@@ -73,7 +73,7 @@ export const [injectTagGroupRootContext, provideTagGroupRootContext]
 </script>
 
 <script setup lang="ts" generic="T extends AcceptableValue = AcceptableValue">
-import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, toRefs } from 'vue'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, toRefs, watch } from 'vue'
 import { injectFieldRootContext } from '@/Field'
 import { compare, valueComparator } from '@/Listbox/utils'
 import { Primitive } from '@/Primitive'
@@ -237,6 +237,12 @@ const currentTabStopId = ref<string | null>()
 
 function mergeIds(consumerValue: unknown, fieldValue: string | undefined) {
   return [consumerValue as string | undefined, fieldValue].filter(Boolean).join(' ') || undefined
+}
+
+// Notify the field when the selection changes, including in-place edits to a
+// controlled array. A selection request that the parent rejects leaves it alone.
+if (fieldContext) {
+  watch(modelValue, value => fieldContext.handleControlInput({ value }), { deep: 1 })
 }
 
 let unregisterControl: (() => void) | undefined

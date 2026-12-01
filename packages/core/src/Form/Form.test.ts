@@ -6,6 +6,7 @@ import { CheckboxRoot } from '@/Checkbox'
 import { DateFieldRoot } from '@/DateField'
 import { FieldControl, FieldError, FieldLabel, FieldRoot } from '@/Field'
 import { SelectRoot, SelectTrigger } from '@/Select'
+import { TagGroupItem, TagGroupRoot } from '@/TagGroup'
 import { FormRoot } from '.'
 
 const components = { FormRoot, FieldRoot, FieldControl, FieldError, FieldLabel }
@@ -473,6 +474,54 @@ describe('given required non-native controls in a Form', () => {
 
     await submit(wrapper)
     expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it('revalidates a required TagGroup when a tag is selected or cleared', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      template: `
+        <FormRoot>
+          <FieldRoot name="framework" required>
+            <TagGroupRoot selection-mode="single">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    })
+    const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get('[role="row"]')
+    expect((await submit(wrapper)).defaultPrevented).toBe(true)
+    expect(field.attributes('data-invalid')).toBe('')
+
+    await tag.trigger('click')
+    expect(field.attributes('data-valid')).toBe('')
+    await tag.trigger('click')
+    expect(field.attributes('data-invalid')).toBe('')
+  })
+
+  it('validates the accepted selection of a controlled TagGroup', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: [] as string[] }),
+      template: `
+        <FormRoot>
+          <FieldRoot name="frameworks" required>
+            <TagGroupRoot selection-mode="multiple" :model-value="selected">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    })
+    const field = wrapper.getComponent(FieldRoot)
+    await submit(wrapper)
+    await wrapper.get('[role="row"]').trigger('click')
+    expect(field.attributes('data-invalid')).toBe('')
+
+    wrapper.vm.selected.push('vue')
+    await nextTick()
+    expect(field.attributes('data-valid')).toBe('')
   })
 
   it('blocks submission until a required Checkbox is checked', async () => {
