@@ -16,8 +16,8 @@ import { getLocalTimeZone, startOfMonth, startOfYear, toCalendar, today, toPlain
 // flags actually changed (the old and the new selection, the old and the new
 // focus target, the cells entering or leaving the hovered range).
 //
-// TODO: unify with the shared `createKeyedSelector` (perf/v3-lean-lists) once
-// that lands; this is the calendar's local equivalent.
+// The shared `createKeyedSelector` (shared/createKeyedSelector.ts) keys one value per item; the
+// calendar keeps this local index because each cell tracks several flags at once.
 // =============================================================================
 
 /** The cell is selected (Calendar) or inside the committed range, ends included (RangeCalendar). */
