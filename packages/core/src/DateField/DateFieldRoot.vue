@@ -144,9 +144,11 @@ onMounted(() => {
   getSegmentElements(parentElement.value).forEach(item => segmentElements.value.add(item as HTMLElement))
 })
 
+const isUncontrolled = props.modelValue === undefined
+
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: defaultValue.value,
-  passive: (props.modelValue === undefined) as false,
+  passive: isUncontrolled as false,
 }) as Ref<DateValue>
 
 const defaultDate = getDefaultDate({
@@ -217,7 +219,7 @@ watch(locale, (value) => {
 })
 
 watch(modelValue, (value) => {
-  if (value === undefined && props.modelValue === undefined)
+  if (isUncontrolled && value === undefined)
     emits('update:modelValue', undefined)
 })
 

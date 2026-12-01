@@ -385,6 +385,28 @@ describe('dateField', async () => {
     expect(emitted).toEqual([undefined])
   })
 
+  it('emits `undefined` once when 0 is typed over the month of a controlled field', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    let rerender: ReturnType<typeof setup>['rerender']
+    const returned = setup({
+      dateFieldProps: { modelValue: calendarDate },
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return rerender({ dateFieldProps: { modelValue: data } })
+        },
+      },
+    })
+    rerender = returned.rerender
+
+    await returned.user.click(returned.month)
+    await returned.user.keyboard('{0}')
+    await nextTick()
+
+    expect(returned.month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
+  })
+
   it('emits `undefined` when 0 is typed over the month of an uncontrolled field', async () => {
     const emitted: (DateValue | undefined)[] = []
     const { user, month } = setup({
