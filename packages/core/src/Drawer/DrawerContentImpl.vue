@@ -107,7 +107,11 @@ const getFocusScopeWrapper = () => focusScopeWrapper.value
 // `liveWrapperProp`, with the precedence the merge gave it (the content's attrs
 // came after these: a consumer attr wins). Add a new one there too, not to the
 // merged object. The layer's are still merged: the surface's attrs, which
-// change with the open state, reach the element through its `rest`.
+// change with the open state, reach the element through its `rest`. The
+// content's attrs come in again after the surface's, so that a consumer attr
+// still wins over it, but only what the focus scope left (its `rest`): a focus
+// scope prop or listener given as an attr configures the focus scope alone, and
+// never renders.
 const scope = useFocusScope({
   ...focusScopeOptions(currentElement, getFocusScopeWrapper),
   trapped: liveWrapperProp(getFocusScopeWrapper, 'trapped', () => props.trapFocus, true),
@@ -120,7 +124,7 @@ const layerWrapper = computed(() => splitWrapperAttrs(mergeProps(mergeProps(scop
   // Closed but still animating out: the layer below takes Escape and presses.
   exiting: !rootContext.open.value,
   disableOutsidePointerEvents: props.disableOutsidePointerEvents,
-}, mergeProps(content.attrs.value, instance.proxy!.$attrs), {
+}, mergeProps(content.attrs.value, focusScopeWrapper.value.rest), {
   onDismiss,
   onEscapeKeyDown,
   onFocusOutside,
