@@ -128,7 +128,7 @@ export const FAMILIES = {
   ColorSwatch: { n: 1000 },
   ColorSwatchPicker: { n: 200, act: i => press($$('[role="option"], [role="radio"]', i)[1]) },
   Combobox: { n: 300, ...overlay(i => press($('.trg', i)), '[role="listbox"]') },
-  ComboboxLong: { n: 2, act: longList().act },
+  ComboboxLong: { n: 8, act: longList().act },
   ContextMenu: { n: 500, ...overlay(i => contextmenu($('.trg', i)), '[role="menu"]') },
   DateField: { n: 200, act: i => focusKey($('[data-reka-date-field-segment="day"], [data-reka-date-field-segment]:not([data-reka-date-field-segment="literal"])', i), 'ArrowUp') },
   DatePicker: { n: 150, ...overlay(i => press($('.trg', i)), '[role="dialog"]') },
