@@ -237,6 +237,28 @@ describe('given a Field with a custom validate function', () => {
     expect(wrapper.text()).toContain('Already taken')
   })
 
+  it('discards a pending blur validation result when the user edits the value', async () => {
+    let finish!: (message: string) => void
+    const pending = new Promise<string>((resolve) => { finish = resolve })
+    const validate = vi.fn(() => pending)
+    const wrapper = mount(FieldRoot, {
+      props: { validationMode: 'onBlur', validate },
+      slots: { default: FieldControl },
+    })
+
+    const input = wrapper.get('input')
+    await input.setValue('taken')
+    await input.trigger('blur')
+    await input.setValue('available')
+    finish('Already taken')
+    await pending
+    await nextTick()
+
+    expect(validate).toHaveBeenCalledExactlyOnceWith('taken', expect.anything())
+    expect(input.element.validationMessage).toBe('')
+    expect(wrapper.attributes('data-invalid')).toBeUndefined()
+  })
+
   it('renders an async validation message once it resolves', async () => {
     const validate = (value: unknown) =>
       new Promise<string | null>(resolve => setTimeout(resolve, 10, value ? 'Server says no' : null))

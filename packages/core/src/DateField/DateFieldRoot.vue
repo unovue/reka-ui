@@ -10,6 +10,7 @@ import { hasTime, isBefore, isSameDateSelection, isSameDateValue } from '@/date'
 import { createRekaContext, isNullish, useDateFormatter, useDirection, useKbd, useLocale } from '@/shared'
 import {
   createContent,
+  createModelValueSetter,
   getDefaultDate,
   getInputType,
   getSegmentElements,
@@ -19,6 +20,7 @@ import {
   normalizeHourCycle,
   normalizeInputValue,
   syncSegmentValues,
+  useFieldSegmentElements,
   useSegmentNavigation,
 } from '@/shared/date'
 
@@ -91,9 +93,9 @@ export const [injectDateFieldRootContext, provideDateFieldRootContext]
 
 <script setup lang="ts">
 import { useVModel } from '@vueuse/core'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRefs, useAttrs, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, toRefs, useAttrs, watch } from 'vue'
 import { injectFieldRootContext } from '@/Field'
-import { Primitive, usePrimitiveElement } from '@/Primitive'
+import { Primitive } from '@/Primitive'
 import { VisuallyHidden } from '@/VisuallyHidden'
 
 defineOptions({
@@ -136,18 +138,25 @@ const resolvedRequired = computed(() => (fieldContext ? (props.required || field
 const formatter = useDateFormatter(locale.value, {
   hourCycle: normalizeHourCycle(props.hourCycle),
 })
-const { primitiveElement, currentElement: parentElement }
-  = usePrimitiveElement()
-const segmentElements = ref<Set<HTMLElement>>(new Set())
+const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, getSegmentElements)
 
-onMounted(() => {
-  getSegmentElements(parentElement.value).forEach(item => segmentElements.value.add(item as HTMLElement))
-})
+const isPassive = props.modelValue === undefined
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: defaultValue.value,
-  passive: (props.modelValue === undefined) as false,
+  passive: isPassive as false,
 }) as Ref<DateValue>
+
+// What the segments write to, so a field with no `modelValue` bound reports being cleared.
+const segmentModelValue = computed({
+  get: () => modelValue.value as DateValue | undefined,
+  set: createModelValueSetter<DateValue>({
+    modelValue,
+    isPassive,
+    getProp: () => props.modelValue,
+    emitClear: () => emits('update:modelValue', undefined),
+  }),
+})
 
 const defaultDate = getDefaultDate({
   defaultPlaceholder: props.placeholder,
@@ -205,15 +214,8 @@ const segmentContents = computed(() => allSegmentContent.value.arr)
 const editableSegmentContents = computed(() => segmentContents.value.filter(({ part }) => part !== 'literal'))
 
 watch(locale, (value) => {
-  if (formatter.getLocale() !== value) {
+  if (formatter.getLocale() !== value)
     formatter.setLocale(value)
-    // Locale changed, so we need to clear the segment elements and re-get them (different order)
-    // Get the focusable elements again on the next tick
-    nextTick(() => {
-      segmentElements.value.clear()
-      getSegmentElements(parentElement.value).forEach(item => segmentElements.value.add(item as HTMLElement))
-    })
-  }
 })
 
 watch(modelValue, (value, previous) => {
@@ -309,6 +311,13 @@ onMounted(() => {
 onBeforeUnmount(() => unregisterControl?.())
 
 const isFocusWithin = ref(false)
+watch(parentElement, (element, previous) => {
+  // Removing a focused segment can leave the field without a focusout event.
+  if (previous && isFocusWithin.value && !element?.matches(':focus-within')) {
+    isFocusWithin.value = false
+    fieldContext?.reportControlState({ focused: false })
+  }
+}, { flush: 'post' })
 
 // A value change while focus is inside the segments is the user editing it;
 // anything else is programmatic, which updates `filled` but isn't dirtying.
@@ -327,7 +336,9 @@ function handleFocusin() {
 }
 
 function handleFocusout(event: FocusEvent) {
-  if (parentElement.value?.contains(event.relatedTarget as Node | null))
+  const next = event.relatedTarget as Node | null
+  // With `asChild` the native input is a sibling of the root, and it hands focus straight back to a segment.
+  if (parentElement.value?.contains(next) || (next && next === nativeInput.value?.$el))
     return
   isFocusWithin.value = false
   fieldContext?.handleControlBlur()
@@ -336,7 +347,7 @@ function handleFocusout(event: FocusEvent) {
 provideDateFieldRootContext({
   isDateUnavailable: propsIsDateUnavailable.value,
   locale,
-  modelValue,
+  modelValue: segmentModelValue,
   placeholder,
   disabled,
   formatter,
@@ -361,13 +372,16 @@ defineExpose({
 <template>
   <Primitive
     v-bind="{ ...fieldContext?.dataAttributes.value, ...$attrs, ...getFieldAriaAttrs() }"
-    ref="primitiveElement"
+    :as="as"
+    :as-child="asChild"
     role="group"
     :aria-disabled="disabled ? true : undefined"
     :data-disabled="disabled ? '' : undefined"
     :data-readonly="readonly ? '' : undefined"
     :data-invalid="isInvalid || fieldContext?.invalid.value ? '' : undefined"
     :dir="dir"
+    @vue:mounted="syncRoot"
+    @vue:updated="syncRoot"
     @keydown.left.right="handleKeydown"
     @focusin="handleFocusin"
     @focusout="handleFocusout"

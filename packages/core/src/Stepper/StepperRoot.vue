@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import type { DataOrientation, Direction } from '../shared/types'
 import type { PrimitiveProps } from '@/Primitive'
 import { useMutationObserver, useVModel } from '@vueuse/core'
-import { computed, nextTick, ref, toRefs, watch, watchPostEffect } from 'vue'
+import { computed, ref, toRefs, watchPostEffect } from 'vue'
 import { Primitive } from '@/Primitive'
 import { createRekaContext, useDirection, useForwardExpose, useTranslations } from '@/shared'
 
@@ -15,6 +15,7 @@ export interface StepperRootContext {
   linear: Ref<boolean>
   totalStepperItems: Ref<Set<HTMLElement>>
   stepperItemValues: Map<HTMLElement, () => number>
+  stepperItemDisabled: WeakMap<HTMLElement, Ref<boolean>>
 }
 
 export interface StepperRootProps extends PrimitiveProps {
@@ -92,6 +93,7 @@ const dir = useDirection(propDir)
 
 const totalStepperItems = ref<Set<HTMLElement>>(new Set())
 const stepperItemValues = new Map<HTMLElement, () => number>()
+const stepperItemDisabled = new WeakMap<HTMLElement, Ref<boolean>>()
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: props.defaultValue,
@@ -121,6 +123,11 @@ function updateAnnouncement() {
 
 watchPostEffect(updateAnnouncement)
 
+// Triggers register in mount order, which can differ from their step order.
+function findStepperItem(step: number) {
+  return totalStepperItemsArray.value.find(element => stepperItemValues.get(element)?.() === step)
+}
+
 function goToStep(step: number) {
   if (step > totalSteps.value)
     return
@@ -128,7 +135,9 @@ function goToStep(step: number) {
   if (step < 1)
     return
 
-  if (totalStepperItems.value.size && !!totalStepperItemsArray.value[step] && !!totalStepperItemsArray.value[step].getAttribute('disabled'))
+  // The DOM disabled attribute also reflects the linear limit and may still describe a previous render.
+  const target = findStepperItem(step)
+  if (target && stepperItemDisabled.get(target)?.value)
     return
 
   if (linear.value) {
@@ -155,23 +164,14 @@ function hasPrev() {
   return (modelValue.value ?? 1) > 1
 }
 
-const nextStepperItem = ref<HTMLElement | null>(null)
-const prevStepperItem = ref<HTMLElement | null>(null)
-const isNextDisabled = computed(() => nextStepperItem.value ? nextStepperItem.value.getAttribute('disabled') === '' : true)
-const isPrevDisabled = computed(() => prevStepperItem.value ? prevStepperItem.value.getAttribute('disabled') === '' : true)
+// A step without a registered trigger cannot be navigated to, so it counts as disabled.
+function isStepDisabled(step: number) {
+  const target = findStepperItem(step)
+  return target ? !!stepperItemDisabled.get(target)?.value : true
+}
 
-watch(modelValue, async () => {
-  await nextTick(() => {
-    nextStepperItem.value = totalStepperItemsArray.value.length && modelValue.value! < totalStepperItemsArray.value.length ? totalStepperItemsArray.value[modelValue.value!] : null
-    prevStepperItem.value = totalStepperItemsArray.value.length && modelValue.value! > 1 ? totalStepperItemsArray.value[modelValue.value! - 2] : null
-  })
-})
-watch(totalStepperItemsArray, async () => {
-  await nextTick(() => {
-    nextStepperItem.value = totalStepperItemsArray.value.length && modelValue.value! < totalStepperItemsArray.value.length ? totalStepperItemsArray.value[modelValue.value!] : null
-    prevStepperItem.value = totalStepperItemsArray.value.length && modelValue.value! > 1 ? totalStepperItemsArray.value[modelValue.value! - 2] : null
-  })
-})
+const isNextDisabled = computed(() => isStepDisabled(modelValue.value! + 1))
+const isPrevDisabled = computed(() => isStepDisabled(modelValue.value! - 1))
 
 provideStepperRootContext({
   modelValue,
@@ -183,6 +183,7 @@ provideStepperRootContext({
   linear,
   totalStepperItems,
   stepperItemValues,
+  stepperItemDisabled,
 })
 
 defineExpose({

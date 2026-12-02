@@ -18,6 +18,10 @@ export type SliderOrientationPrivateEmits = {
   stepKeyDown: [event: KeyboardEvent, direction: number]
 }
 
+export function isSecondaryMouseButton(event: PointerEvent) {
+  return event.pointerType === 'mouse' && event.button !== 0
+}
+
 export function getNextSortedValues(prevValues: number[] = [], nextValue: number, atIndex: number) {
   const nextValues = [...prevValues]
   nextValues[atIndex] = nextValue
