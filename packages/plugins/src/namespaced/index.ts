@@ -1066,7 +1066,11 @@ export const YearRangePicker = {
   CellTrigger: typeof YearRangePickerCellTrigger
 }
 
-export { DismissableLayerBranch }
+export const DismissableLayer = {
+  Branch: DismissableLayerBranch,
+} as {
+  Branch: typeof DismissableLayerBranch
+}
 
 export { FocusScope }
 

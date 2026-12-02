@@ -611,7 +611,7 @@ export const components = {
     'ConfigProvider',
   ] as const,
 
-  dismissableLayerBranch: [
+  dismissableLayer: [
     'DismissableLayerBranch',
   ] as const,
 
