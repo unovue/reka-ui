@@ -125,4 +125,75 @@ describe('given an open Select whose item changes its value or disabled', () => 
     expect(valueText()).not.toBe('Zed')
     expect(nativeOption('y')?.textContent?.trim()).toBe('Zed')
   })
+
+  // Two texts in one item: the label registry keeps the last registration, so a
+  // change registers them again in their mount order and the later text's label stays.
+  it('keeps the later text\'s label when an item with two texts changes', async () => {
+    model.value = 'y'
+    const disabled = ref(false)
+    mounted = mount(defineComponent({
+      components: { SelectContent, SelectItem, SelectItemText, SelectPortal, SelectRoot, SelectTrigger, SelectValue, SelectViewport },
+      setup: () => ({ model, disabled }),
+      template: `<form>
+        <SelectRoot v-model="model" name="pick" :default-open="true">
+          <SelectTrigger><SelectValue class="value" placeholder="Pick" /></SelectTrigger>
+          <SelectPortal>
+            <SelectContent>
+              <SelectViewport>
+                <SelectItem value="y" :disabled="disabled">
+                  <SelectItemText>First</SelectItemText>
+                  <SelectItemText>Second</SelectItemText>
+                </SelectItem>
+              </SelectViewport>
+            </SelectContent>
+          </SelectPortal>
+        </SelectRoot></form>`,
+    }), { attachTo: document.body })
+    await flush()
+    expect(valueText()).toBe('Second')
+
+    disabled.value = true
+    await flush()
+    expect(nativeOption('y')?.disabled).toBe(true)
+    expect(valueText()).toBe('Second')
+    expect(nativeOption('y')?.textContent?.trim()).toBe('Second')
+
+    disabled.value = false
+    await flush()
+    expect(valueText()).toBe('Second')
+  })
+
+  it('keeps the later text\'s label when a second text mounts after the first', async () => {
+    model.value = 'y'
+    const disabled = ref(false)
+    const second = ref(false)
+    mounted = mount(defineComponent({
+      components: { SelectContent, SelectItem, SelectItemText, SelectPortal, SelectRoot, SelectTrigger, SelectValue, SelectViewport },
+      setup: () => ({ model, disabled, second }),
+      template: `<form>
+        <SelectRoot v-model="model" name="pick" :default-open="true">
+          <SelectTrigger><SelectValue class="value" placeholder="Pick" /></SelectTrigger>
+          <SelectPortal>
+            <SelectContent>
+              <SelectViewport>
+                <SelectItem value="y" :disabled="disabled">
+                  <SelectItemText>First</SelectItemText>
+                  <SelectItemText v-if="second">Second</SelectItemText>
+                </SelectItem>
+              </SelectViewport>
+            </SelectContent>
+          </SelectPortal>
+        </SelectRoot></form>`,
+    }), { attachTo: document.body })
+    await flush()
+    expect(valueText()).toBe('First')
+    second.value = true
+    await flush()
+    expect(valueText()).toBe('Second')
+
+    disabled.value = true
+    await flush()
+    expect(nativeOption('y')?.disabled).toBe(true)
+    expect(valueText()).toBe('Second')
+  })
 })

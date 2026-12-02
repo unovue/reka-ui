@@ -1563,9 +1563,15 @@ export function useSelectItemTextLabel<T extends AcceptableValue = AcceptableVal
 // Item text / indicator
 // -----------------------------------------------------------------------------
 
-// The update callback of each item text under a `SelectItem` SFC, by item
-// context: `null` while the item has none (see `onSelectItemUpdated`).
-const itemUpdates = new WeakMap<SelectItemContext<any>, (() => void) | null>()
+// What a `SelectItem` SFC's update checks for its item text, by item context: `null`
+// while it has no text, `false` once a second text made its texts watch (see
+// `onSelectItemUpdated`).
+interface ItemTextUpdate {
+  check: () => void
+  /** Makes the text watch instead, from now on. */
+  watch: () => void
+}
+const itemUpdates = new WeakMap<SelectItemContext<any>, ItemTextUpdate | null | false>()
 
 /**
  * For the `SelectItem` SFC, whose `value` and `disabled` are props, so that
@@ -1580,7 +1586,11 @@ export function onSelectItemUpdated(itemContext: SelectItemContext<any>): void {
   if (IS_VAPOR)
     return
   itemUpdates.set(itemContext, null)
-  onUpdated(() => itemUpdates.get(itemContext)?.())
+  onUpdated(() => {
+    const entry = itemUpdates.get(itemContext)
+    if (entry)
+      entry.check()
+  })
 }
 
 export interface UseSelectItemTextOptions<T = AcceptableValue> {
@@ -1641,23 +1651,37 @@ export function useSelectItemText<T extends AcceptableValue = AcceptableValue>(o
   })
   // A new value or `disabled` registers the text again. Under the `SelectItem` SFC,
   // where both are props, every such change re-renders the item: its update checks
-  // them, and the text needs no watcher of its own.
-  if (itemUpdates.get(itemContext) === null) {
-    let value = itemContext.value
-    let isDisabled = itemContext.disabled.value
-    itemUpdates.set(itemContext, () => {
-      const nextValue = itemContext.value
-      const nextDisabled = itemContext.disabled.value
-      if (Object.is(nextValue, value) && Object.is(nextDisabled, isDisabled))
-        return
-      value = nextValue
-      isDisabled = nextDisabled
-      register()
+  // them for its first text, which needs no watcher of its own. A second text in the
+  // same item makes both watch, so they register again in their mount order (the
+  // registry keeps the last one).
+  let value = itemContext.value
+  let isDisabled = itemContext.disabled.value
+  function check() {
+    const nextValue = itemContext.value
+    const nextDisabled = itemContext.disabled.value
+    if (Object.is(nextValue, value) && Object.is(nextDisabled, isDisabled))
+      return
+    value = nextValue
+    isDisabled = nextDisabled
+    register()
+  }
+  const watchItem = (immediate = false) => watch([() => itemContext.value, () => itemContext.disabled.value], check, { flush: 'post', immediate })
+  const slot = itemUpdates.get(itemContext)
+  if (slot === null) {
+    const scope = getCurrentScope()
+    const entry: ItemTextUpdate = { check, watch: () => scope?.run(() => watchItem(true)) }
+    itemUpdates.set(itemContext, entry)
+    onBeforeUnmount(() => {
+      if (itemUpdates.get(itemContext) === entry)
+        itemUpdates.set(itemContext, null)
     })
-    onBeforeUnmount(() => itemUpdates.set(itemContext, null))
   }
   else {
-    watch([() => itemContext.value, () => itemContext.disabled.value], () => register(), { flush: 'post' })
+    if (slot) {
+      itemUpdates.set(itemContext, false)
+      slot.watch()
+    }
+    watchItem()
   }
 
   const itemText = createPartSurface<Record<string, never>>(
