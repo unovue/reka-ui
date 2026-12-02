@@ -64,11 +64,33 @@ const rootContext = injectTooltipRootContext()
 const providerContext = injectTooltipProviderContext()
 
 const { forwardRef, currentElement } = useForwardExpose()
-const ariaLabel = computed(() => props.ariaLabel || currentElement.value?.textContent)
 
 // The element the trigger is described by.
 const description = ref<ComponentPublicInstance>()
 const descriptionElement = computed(() => resolveElement(description.value))
+
+// The hidden label sits inside the content element, so its own text is left
+// out of the fallback, or the label would repeat what it showed before (an
+// `ariaLabel` that was just removed, for example).
+function textWithout(node: Node, exclude: Node | undefined): string {
+  if (node === exclude)
+    return ''
+  if (node.nodeType === Node.TEXT_NODE)
+    return node.textContent ?? ''
+  if (node.nodeType !== Node.ELEMENT_NODE)
+    return ''
+  let text = ''
+  for (const child of node.childNodes)
+    text += textWithout(child, exclude)
+  return text
+}
+
+const ariaLabel = computed(() => {
+  if (props.ariaLabel)
+    return props.ariaLabel
+  const contentElement = currentElement.value
+  return contentElement ? textWithout(contentElement, descriptionElement.value) : undefined
+})
 useContentElement(rootContext, descriptionElement)
 useContentMounted(rootContext, descriptionElement)
 
