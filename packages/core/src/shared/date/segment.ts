@@ -51,14 +51,23 @@ export function useFieldSegmentElements(locale: Ref<string>, getSegments: (eleme
   const parentElement = shallowRef<HTMLElement>()
   const segmentElements = shallowRef(new Set<HTMLElement>())
 
-  // A Primitive can keep its component instance while rendering a new element.
-  function syncRoot(vnode: VNode) {
-    parentElement.value = resolveElement(vnode.component?.proxy)
+  function collect() {
+    segmentElements.value = new Set(getSegments(parentElement.value))
   }
 
-  watch([parentElement, locale], ([element]) => {
-    segmentElements.value = new Set(getSegments(element))
-  }, { flush: 'post' })
+  // A Primitive can keep its component instance while rendering a new element.
+  function syncRoot(vnode: VNode) {
+    const element = resolveElement(vnode.component?.proxy)
+    if (element === parentElement.value)
+      return
+    parentElement.value = element
+    // The segments are in the document by now. Collecting them here, not a flush later, lets a
+    // parent's `onMounted` already move focus into the field.
+    collect()
+  }
+
+  // A new locale reorders the segments, which are only in place once the field has rendered again.
+  watch(locale, collect, { flush: 'post' })
 
   return { syncRoot, parentElement, segmentElements }
 }
