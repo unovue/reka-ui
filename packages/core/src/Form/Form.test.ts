@@ -576,6 +576,120 @@ describe('given required non-native controls in a Form', () => {
     expect(field.attributes('data-invalid')).toBeUndefined()
   })
 
+  it('does not treat a parent reset as user input while the TagGroup has focus', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: ['vue'] as string[] }),
+      template: `
+        <FormRoot :errors="{ frameworks: 'Server says no' }">
+          <FieldRoot name="frameworks">
+            <TagGroupRoot v-model="selected" selection-mode="multiple">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    wrapper.get<HTMLElement>('[role="row"]').element.focus()
+    await nextTick()
+    expect(field.attributes('data-focused')).toBe('')
+
+    wrapper.vm.selected = []
+    await nextTick()
+    expect(field.attributes('data-filled')).toBeUndefined()
+    expect(field.attributes('data-dirty')).toBeUndefined()
+    expect(field.attributes('data-invalid')).toBe('')
+  })
+
+  it('validates a TagGroup selection the parent accepts after focus has left', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: [] as string[], requested: [] as string[] }),
+      template: `
+        <FormRoot>
+          <FieldRoot name="frameworks" required>
+            <TagGroupRoot selection-mode="multiple" :model-value="selected" @update:model-value="requested = $event">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+              <TagGroupItem value="nuxt">Nuxt</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+          <button type="button">After</button>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
+    await submit(wrapper)
+    expect(field.attributes('data-invalid')).toBe('')
+
+    tag.element.focus()
+    await tag.trigger('click')
+    wrapper.get<HTMLElement>('button').element.focus()
+    await nextTick()
+    expect(field.attributes('data-invalid')).toBe('')
+
+    wrapper.vm.selected = wrapper.vm.requested
+    await nextTick()
+    expect(field.attributes('data-valid')).toBe('')
+    expect(field.attributes('data-dirty')).toBe('')
+  })
+
+  it('leaves nothing behind when the parent rejects a TagGroup selection', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: ['vue'] as string[] }),
+      template: `
+        <FormRoot>
+          <FieldRoot name="frameworks">
+            <TagGroupRoot selection-mode="multiple" :model-value="selected">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+              <TagGroupItem value="nuxt">Nuxt</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tags = wrapper.findAll<HTMLElement>('[role="row"]')
+    tags[1].element.focus()
+    await tags[1].trigger('click')
+    expect(field.attributes('data-dirty')).toBeUndefined()
+
+    // A later change that is not the one the user asked for.
+    wrapper.vm.selected = ['nuxt']
+    await nextTick()
+    expect(field.attributes('data-dirty')).toBeUndefined()
+  })
+
+  it('reports an empty string TagGroup value as not filled', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: 'vue' as string | number }),
+      template: `
+        <FormRoot>
+          <FieldRoot name="framework">
+            <TagGroupRoot v-model="selected" selection-mode="single">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+              <TagGroupItem :value="0">Zero</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    })
+    const field = wrapper.getComponent(FieldRoot)
+    await nextTick()
+    expect(field.attributes('data-filled')).toBe('')
+
+    wrapper.vm.selected = ''
+    await nextTick()
+    expect(field.attributes('data-filled')).toBeUndefined()
+
+    wrapper.vm.selected = 0
+    await nextTick()
+    expect(field.attributes('data-filled')).toBe('')
+  })
+
   it('marks the field dirty when the parent accepts a TagGroup selection by editing its array in place', async () => {
     const wrapper = mount({
       components: { ...components, TagGroupRoot, TagGroupItem },
