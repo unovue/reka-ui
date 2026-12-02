@@ -537,6 +537,48 @@ describe('datePicker', async () => {
   })
 })
 
+describe('a typed day the month doesn\'t have', () => {
+  it('snaps to the month\'s last day when focus moves from the segments to the trigger', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, day, month, trigger, rerender } = setup({
+      datePickerProps: { modelValue: new CalendarDate(2026, 11, 30), granularity: 'day', locale: 'en-GB' },
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return rerender({ datePickerProps: { modelValue: data, granularity: 'day', locale: 'en-GB' } })
+        },
+      },
+    })
+
+    await user.click(day)
+    await user.keyboard('31')
+    expect(month).toHaveFocus()
+    expect(day).toHaveTextContent('31')
+    emitted.length = 0
+
+    trigger.focus()
+    await vi.waitFor(() => expect(day).toHaveTextContent('30'))
+    expect(emitted.map(String)).toEqual(['2026-11-30'])
+  })
+})
+
+describe('a typed date the month doesn\'t have, completed on the last segment', () => {
+  it('snaps as typing the last digit moves focus on to the trigger', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, day, trigger } = setup({
+      datePickerProps: { granularity: 'day', locale: 'en-GB', placeholder: new CalendarDate(2026, 1, 1) },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(day)
+    await user.keyboard('31112026')
+
+    expect(trigger).toHaveFocus()
+    await vi.waitFor(() => expect(day).toHaveTextContent('30'))
+    expect(emitted.map(String)).toEqual(['2026-11-30'])
+  })
+})
+
 describe('given a DatePickerContent with an openAutoFocus listener', () => {
   it('should emit openAutoFocus once per open', async () => {
     const user = userEvent.setup()

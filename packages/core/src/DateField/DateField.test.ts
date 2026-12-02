@@ -7,7 +7,9 @@ import { fireEvent, render } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 import { nextTick } from 'vue'
+import { FieldError, FieldRoot } from '@/Field'
 import { useTestKbd } from '@/shared'
+import { DateFieldInput, DateFieldRoot } from '.'
 import DateField from './story/_DateField.vue'
 
 const calendarDate = new CalendarDate(1980, 1, 20)
@@ -1039,6 +1041,224 @@ describe('dateField', async () => {
 
       expect(minute).toHaveTextContent('23')
     })
+  })
+})
+
+describe('a typed day the month doesn\'t have', () => {
+  const placeholder = new CalendarDate(2026, 1, 1)
+
+  it('snaps to the month\'s last day, in one update, when focus leaves the field', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, day, month, year, value } = setup({
+      dateFieldProps: { locale: 'en-GB', placeholder },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(day)
+    await user.keyboard('31112026')
+    expect(year).toHaveFocus()
+    expect(day).toHaveTextContent('31')
+    expect(value).toBeEmptyDOMElement()
+    expect(emitted).toEqual([])
+
+    await user.tab()
+    await nextTick()
+
+    expect(year).not.toHaveFocus()
+    expect(day).toHaveTextContent('30')
+    expect(month).toHaveTextContent('11')
+    expect(year).toHaveTextContent('2026')
+    expect(value).toHaveTextContent('2026-11-30')
+    expect(emitted.map(String)).toEqual(['2026-11-30'])
+  })
+
+  it('snaps in a month-first locale too', async () => {
+    const { user, day, month, value } = setup({
+      dateFieldProps: { locale: 'en-US', placeholder },
+    })
+
+    await user.click(month)
+    await user.keyboard('02302026')
+    expect(day).toHaveTextContent('30')
+    expect(value).toBeEmptyDOMElement()
+
+    await user.tab()
+    await nextTick()
+
+    expect(day).toHaveTextContent('28')
+    expect(value).toHaveTextContent('2026-02-28')
+  })
+
+  it('is kept while focus moves between the segments, so the month can still be typed', async () => {
+    const { user, day, month, value, rerender } = setup({
+      dateFieldProps: { modelValue: new CalendarDate(2026, 11, 30), locale: 'en-GB' },
+      emits: {
+        'onUpdate:modelValue': (data: DateValue) => rerender({ dateFieldProps: { modelValue: data, locale: 'en-GB' } }),
+      },
+    })
+
+    await user.click(day)
+    await user.keyboard('31')
+    expect(month).toHaveFocus()
+    await user.keyboard('{ArrowLeft}')
+    expect(day).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
+    await nextTick()
+
+    expect(day).toHaveTextContent('31')
+    expect(value).toBeEmptyDOMElement()
+
+    await user.keyboard('12')
+    expect(value).toHaveTextContent('2026-12-31')
+  })
+
+  it('snaps to the last day of the month in a non-Gregorian calendar', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, day, month } = setup({
+      dateFieldProps: {
+        // The second month of this year has 29 days.
+        defaultValue: new CalendarDate(new IslamicCivilCalendar(), 1448, 2, 10),
+        locale: 'en-GB-u-ca-islamic-civil',
+      },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(day)
+    await user.keyboard('30')
+    expect(month).toHaveFocus()
+    expect(day).toHaveTextContent('30')
+
+    await fireEvent.focusOut(month)
+    await nextTick()
+
+    expect(day).toHaveTextContent('29')
+    expect(emitted.at(-1)?.compare(new CalendarDate(new IslamicCivilCalendar(), 1448, 2, 29))).toBe(0)
+  })
+
+  it.each(['readonly', 'disabled'] as const)('is left alone when the field has become %s', async (prop) => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, day, value, rerender } = setup({
+      dateFieldProps: { locale: 'en-GB', placeholder },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(day)
+    await user.keyboard('31112026')
+    await rerender({ dateFieldProps: { locale: 'en-GB', placeholder, [prop]: true } })
+    await fireEvent.focusOut(day)
+    await nextTick()
+
+    expect(day).toHaveTextContent('31')
+    expect(value).toBeEmptyDOMElement()
+    expect(emitted).toEqual([])
+  })
+
+  it('emits nothing when focus leaves a field whose date exists', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, day, year, value } = setup({
+      dateFieldProps: { modelValue: new CalendarDate(2026, 11, 30), locale: 'en-GB' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(day)
+    await user.click(year)
+    await user.tab()
+    await nextTick()
+
+    expect(value).toHaveTextContent('2026-11-30')
+    expect(emitted).toEqual([])
+  })
+
+  it('emits nothing when focus leaves a field that is only partly filled', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, day, month, value } = setup({
+      dateFieldProps: { locale: 'en-GB', placeholder },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(day)
+    await user.keyboard('3111')
+    await user.tab()
+    await user.tab()
+    await nextTick()
+
+    expect(day).toHaveTextContent('31')
+    expect(month).toHaveTextContent('11')
+    expect(value).toBeEmptyDOMElement()
+    expect(emitted).toEqual([])
+  })
+
+  it('is snapped before a Field validates on blur', async () => {
+    const user = userEvent.setup()
+    const { getByTestId, queryByTestId, container } = render({
+      components: { FieldRoot, FieldError, DateFieldRoot, DateFieldInput },
+      setup: () => ({ placeholder }),
+      template: `
+        <FieldRoot name="date" required validation-mode="onBlur" data-testid="field">
+          <DateFieldRoot v-slot="{ segments }" locale="en-GB" :placeholder="placeholder">
+            <DateFieldInput v-for="item in segments" :key="item.part" :part="item.part" :data-testid="item.part">
+              {{ item.value }}
+            </DateFieldInput>
+          </DateFieldRoot>
+          <FieldError data-testid="error" />
+        </FieldRoot>
+        <button data-testid="next">next</button>
+      `,
+    })
+    const input = container.querySelector('input')!
+
+    // A date first, so the field is dirty and an empty value on blur would be reported.
+    await user.click(getByTestId('day'))
+    await user.keyboard('30112026')
+    expect(input.value).toBe('2026-11-30')
+    await user.click(getByTestId('day'))
+    await user.keyboard('31')
+    await nextTick()
+    expect(getByTestId('day')).toHaveTextContent('31')
+    expect(input.value).toBe('')
+    expect(input.validity.valueMissing).toBe(true)
+
+    await user.click(getByTestId('next'))
+    await nextTick()
+    await nextTick()
+
+    expect(getByTestId('next')).toHaveFocus()
+    expect(input.value).toBe('2026-11-30')
+    expect(getByTestId('day')).toHaveTextContent('30')
+    expect(queryByTestId('error')).toBeNull()
+    expect(getByTestId('field')).not.toHaveAttribute('data-invalid')
+    expect(getByTestId('field')).toHaveAttribute('data-valid')
+    expect(getByTestId('field')).toHaveAttribute('data-touched')
+    expect(getByTestId('field')).not.toHaveAttribute('data-focused')
+  })
+
+  it('still reports a missing value on blur when the date was emptied', async () => {
+    const user = userEvent.setup()
+    const { getByTestId } = render({
+      components: { FieldRoot, FieldError, DateFieldRoot, DateFieldInput },
+      template: `
+        <FieldRoot name="date" required validation-mode="onBlur" data-testid="field">
+          <DateFieldRoot v-slot="{ segments }" locale="en-GB">
+            <DateFieldInput v-for="item in segments" :key="item.part" :part="item.part" :data-testid="item.part">
+              {{ item.value }}
+            </DateFieldInput>
+          </DateFieldRoot>
+          <FieldError data-testid="error" />
+        </FieldRoot>
+        <button data-testid="next">next</button>
+      `,
+    })
+
+    await user.click(getByTestId('day'))
+    await user.keyboard('30112026')
+    await user.click(getByTestId('day'))
+    await user.keyboard('{Backspace}{Backspace}')
+    await user.click(getByTestId('next'))
+    await nextTick()
+
+    expect(getByTestId('day')).toHaveTextContent('dd')
+    expect(getByTestId('field')).toHaveAttribute('data-invalid')
+    expect(getByTestId('error')).toBeInTheDocument()
   })
 })
 

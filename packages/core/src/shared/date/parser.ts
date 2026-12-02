@@ -46,6 +46,17 @@ export function isSegmentDayValid(dateRef: DateValue, segmentValues: SegmentValu
   return !('day' in segmentValues) || dateRef.set({ ...segmentValues } as DateFields).day === segmentValues.day
 }
 
+/**
+ * The date to commit for filled segments whose day the month doesn't have (31 November):
+ * the same date on the month's last day. `undefined` when there is nothing to snap,
+ * that is while a segment is empty or when the segments already form a date.
+ */
+export function getSnappedSegmentDate(dateRef: DateValue, segmentValues: SegmentValueObj) {
+  if (Object.values(segmentValues).includes(null) || isSegmentDayValid(dateRef, segmentValues))
+    return undefined
+  return dateRef.set({ ...segmentValues } as DateFields)
+}
+
 export function initializeTimeSegmentValues(granularity: 'hour' | 'minute' | 'second'): SegmentValueObj {
   return Object.fromEntries(
     TIME_SEGMENT_PARTS.map((part) => {

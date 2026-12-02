@@ -7,12 +7,13 @@ import type { DateStep, Formatter } from '@/shared'
 import type { Granularity, HourCycle, SegmentPart, SegmentValueObj } from '@/shared/date'
 import type { Direction, FormFieldProps } from '@/shared/types'
 import { hasTime, isBefore, isSameDateSelection, isSameDateValue } from '@/date'
-import { createRekaContext, isNullish, useDateFormatter, useDirection, useKbd, useLocale } from '@/shared'
+import { createRekaContext, getActiveElement, isNullish, useDateFormatter, useDirection, useKbd, useLocale } from '@/shared'
 import {
   createContent,
   getDefaultDate,
   getInputType,
   getSegmentElements,
+  getSnappedSegmentDate,
   initializeSegmentValues,
   isSegmentDayValid,
   isSegmentNavigationKey,
@@ -327,9 +328,39 @@ function handleFocusin() {
   isFocusWithin.value = true
 }
 
+// A typed day the month doesn't have (31 November) is kept, and the value held back,
+// while focus is in the field: the month or year may be typed next. Once focus leaves,
+// the day snaps to the month's last day and that date is committed.
+function snapImpossibleDay() {
+  if (disabled.value || readonly.value)
+    return false
+  const snapped = getSnappedSegmentDate(placeholder.value, segmentValues.value)
+  if (!snapped)
+    return false
+  modelValue.value = snapped.copy()
+  return true
+}
+
 function handleFocusout(event: FocusEvent) {
-  if (parentElement.value?.contains(event.relatedTarget as Node | null))
+  const next = event.relatedTarget as HTMLElement | null
+  const isWithin = !!next && !!parentElement.value?.contains(next)
+  // Focus on something else in the field has left the segments too. A picker's trigger
+  // is one, although it carries the segment attribute to take part in arrow navigation.
+  const part = isWithin ? next.getAttribute('data-reka-date-field-segment') : null
+  const isSnapped = (!part || part === 'trigger') && snapImpossibleDay()
+  if (isWithin)
     return
+  if (isSnapped && fieldContext) {
+    // The snapped date is the user's edit, and the Field validates on blur from the
+    // hidden input, which has it after the next render: report the blur then.
+    nextTick(() => {
+      if (parentElement.value?.contains(getActiveElement()))
+        return
+      isFocusWithin.value = false
+      fieldContext.handleControlBlur()
+    })
+    return
+  }
   isFocusWithin.value = false
   fieldContext?.handleControlBlur()
 }

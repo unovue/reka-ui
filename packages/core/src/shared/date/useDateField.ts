@@ -645,6 +645,11 @@ export function useDateField(props: UseDateFieldProps) {
     t,
   }) ?? {})
 
+  // Set by a segment's key handler when the typed value is complete. Focus moves once the
+  // value is committed: moving it first can take focus out of the field, which commits a
+  // snapped date that the commit of the same keystroke would then overwrite.
+  let shouldFocusNext = false
+
   // TODO: look into abstracting segment keydown functions since they have the same structure (checks -> arrow_up, arrow_down update -> number string update -> move to next -> backspace update)
   function handleDaySegmentKeydown(e: KeyboardEvent) {
     if (!isAcceptableSegmentKey(e.key) || isSegmentNavigationKey(e.key))
@@ -665,7 +670,7 @@ export function useDateField(props: UseDateFieldProps) {
       props.segmentValues.value.day = value
 
       if (moveToNext)
-        props.focusNext()
+        shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -692,7 +697,7 @@ export function useDateField(props: UseDateFieldProps) {
       props.segmentValues.value.month = value
 
       if (moveToNext)
-        props.focusNext()
+        shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -719,7 +724,7 @@ export function useDateField(props: UseDateFieldProps) {
       props.segmentValues.value.year = value
 
       if (moveToNext)
-        props.focusNext()
+        shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -784,7 +789,7 @@ export function useDateField(props: UseDateFieldProps) {
       props.segmentValues.value.hour = internalValue
 
       if (moveToNext)
-        props.focusNext()
+        shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -813,7 +818,7 @@ export function useDateField(props: UseDateFieldProps) {
       props.segmentValues.value.minute = value
 
       if (moveToNext)
-        props.focusNext()
+        shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -841,7 +846,7 @@ export function useDateField(props: UseDateFieldProps) {
       props.segmentValues.value.second = value
 
       if (moveToNext)
-        props.focusNext()
+        shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -908,6 +913,7 @@ export function useDateField(props: UseDateFieldProps) {
       timeZoneName: () => { },
     } as const
 
+    shouldFocusNext = false
     segmentKeydownHandlers[props.part as keyof typeof segmentKeydownHandlers](e)
 
     if (![kbd.ARROW_LEFT, kbd.ARROW_RIGHT].includes(e.key) && e.key !== kbd.TAB && e.key !== kbd.SHIFT && isAcceptableSegmentKey(e.key)) {
@@ -925,6 +931,9 @@ export function useDateField(props: UseDateFieldProps) {
         props.modelValue.value = isStep || isSegmentDayValid(props.placeholder.value, props.segmentValues.value) ? dateRef.copy() : undefined
       }
     }
+
+    if (shouldFocusNext)
+      props.focusNext()
   }
 
   function handleSegmentFocusOut() {

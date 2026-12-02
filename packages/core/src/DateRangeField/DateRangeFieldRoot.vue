@@ -18,6 +18,7 @@ import {
   createContent,
   getDefaultDate,
   getSegmentElements,
+  getSnappedSegmentDate,
   initializeSegmentValues,
   isSegmentDayValid,
   isSegmentNavigationKey,
@@ -341,6 +342,30 @@ function handleKeydown(e: KeyboardEvent) {
     nextFocusableSegment.value?.focus()
 }
 
+const SEGMENT_TYPE_ATTRIBUTE = 'data-reka-date-range-field-segment-type'
+
+// A typed day the month doesn't have (31 November) is kept, and that date held back,
+// while focus is in its half of the range: the month or year may be typed next. Once
+// focus leaves that half, for the other half or for outside the field, the day snaps to
+// the month's last day and the date is committed.
+function handleFocusout(event: FocusEvent) {
+  if (props.disabled || props.readonly)
+    return
+  const type = (event.target as HTMLElement | null)?.getAttribute?.(SEGMENT_TYPE_ATTRIBUTE)
+  if (type !== 'start' && type !== 'end')
+    return
+  const next = event.relatedTarget as HTMLElement | null
+  if (next && parentElement.value?.contains(next) && next.getAttribute?.(SEGMENT_TYPE_ATTRIBUTE) === type)
+    return
+  const snapped = getSnappedSegmentDate(placeholder.value, type === 'start' ? startSegmentValues.value : endSegmentValues.value)
+  if (!snapped)
+    return
+  if (type === 'start')
+    startValue.value = snapped.copy()
+  else
+    endValue.value = snapped.copy()
+}
+
 function setFocusedElement(el: HTMLElement) {
   currentFocusedElement.value = el
 }
@@ -380,6 +405,7 @@ defineExpose({
     :data-invalid="isInvalid ? '' : undefined"
     :dir="dir"
     @keydown.left.right="handleKeydown"
+    @focusout="handleFocusout"
   >
     <slot
       :model-value="modelValue"
