@@ -16,7 +16,7 @@ export interface SliderImplProps extends PrimitiveProps {}
 <script setup lang="ts">
 import { Primitive } from '@/Primitive'
 import { injectSliderRootContext } from './SliderRoot.vue'
-import { ARROW_KEYS, PAGE_KEYS } from './utils'
+import { ARROW_KEYS, isSecondaryMouseButton, PAGE_KEYS } from './utils'
 
 const props = withDefaults(defineProps<SliderImplProps>(), {
   as: 'span',
@@ -54,6 +54,7 @@ function endSlide(event: PointerEvent) {
       }
     }"
     @pointerdown="(event: PointerEvent) => {
+      if (isSecondaryMouseButton(event)) return;
       const target = event.target as HTMLElement;
       target.setPointerCapture(event.pointerId);
       slidingPointerIds.add(event.pointerId);
