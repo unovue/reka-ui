@@ -897,7 +897,8 @@ export function useDateField(props: UseDateFieldProps) {
     const readonly = props.readonly.value
     if (disabled || readonly)
       return
-    if (e.key !== kbd.TAB)
+    // Segments don't use Escape; leave it to an enclosing layer such as a Dialog.
+    if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE)
       e.preventDefault()
     const segmentKeydownHandlers = {
       day: handleDaySegmentKeydown,

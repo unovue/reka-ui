@@ -236,9 +236,10 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
    * leaving other errors for the next blur/submit.
    */
   function revalidate(currentValue: unknown, source: FieldValiditySource) {
+    // Any pending validation belongs to the value before this edit.
+    commitId++
     if (validity.value.valid !== false)
       return
-    commitId++
     clearCustomValidity()
 
     const live = source.element
