@@ -1286,6 +1286,51 @@ describe('a typed day the month doesn\'t have', () => {
     expect(emitted).toEqual([])
   })
 
+  it.each([
+    { segment: 'hour', key: '{ArrowUp}' },
+    { segment: 'hour', key: '{ArrowDown}' },
+    { segment: 'minute', key: '{ArrowUp}' },
+    { segment: 'second', key: '{ArrowDown}' },
+    { segment: 'dayPeriod', key: '{ArrowUp}' },
+  ])('is kept, and the value held back, when the $segment is stepped with $key', async ({ segment, key }) => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, getByTestId, day, value, rerender } = setup({
+      dateFieldProps: { modelValue: new CalendarDateTime(2026, 11, 30, 10, 30, 15), granularity: 'second', locale: 'en-GB', hourCycle: 12 },
+      emits: {
+        'onUpdate:modelValue': (data: DateValue) => {
+          emitted.push(data)
+          return rerender({ dateFieldProps: { modelValue: data, granularity: 'second', locale: 'en-GB', hourCycle: 12 } })
+        },
+      },
+    })
+
+    await user.click(day)
+    await user.keyboard('31')
+    await nextTick()
+    expect(day).toHaveTextContent('31')
+    expect(value).toBeEmptyDOMElement()
+    emitted.length = 0
+
+    const before = getByTestId(segment).textContent
+    await user.click(getByTestId(segment))
+    await user.keyboard(key)
+    await nextTick()
+
+    expect(getByTestId(segment).textContent).not.toBe(before)
+    expect(day).toHaveTextContent('31')
+    expect(value).toBeEmptyDOMElement()
+    expect(emitted.filter(Boolean)).toEqual([])
+
+    // The stepped time is kept, and committed with the snapped day once focus leaves.
+    const stepped = getByTestId(segment).textContent
+    await fireEvent.focusOut(getByTestId(segment))
+    await nextTick()
+
+    expect(day).toHaveTextContent('30')
+    expect(getByTestId(segment).textContent).toBe(stepped)
+    expect(value.textContent).toMatch(/^2026-11-30T/)
+  })
+
   it('emits nothing when focus leaves a field whose date exists', async () => {
     const emitted: (DateValue | undefined)[] = []
     const { user, day, year, value } = setup({

@@ -305,6 +305,36 @@ describe('a typed day the month doesn\'t have', () => {
     expect(emitted).toEqual([])
   })
 
+  it.each(['hour', 'minute'])('is kept, and that date held back, when the %s is stepped with the arrow keys', async (part) => {
+    const emitted: any[] = []
+    const timed = { start: new CalendarDateTime(2026, 11, 30, 10, 30), end: new CalendarDateTime(2026, 12, 5, 10, 30) }
+    const returned = setup({
+      dateFieldProps: { modelValue: timed, locale: 'en-GB', hourCycle: 24 },
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return returned.rerender({ dateFieldProps: { modelValue: data as any, locale: 'en-GB', hourCycle: 24 } })
+        },
+      },
+    })
+    const { user, start, getByTestId } = returned
+
+    await user.click(start.day)
+    await user.keyboard('31')
+    expect(start.day).toHaveTextContent('31')
+    expect(emitted.at(-1).start).toBeUndefined()
+    emitted.length = 0
+
+    const segment = getByTestId(`start-${part}`)
+    const before = segment.textContent
+    await user.click(segment)
+    await user.keyboard('{ArrowUp}')
+
+    expect(segment.textContent).not.toBe(before)
+    expect(start.day).toHaveTextContent('31')
+    expect(emitted.filter(data => data.start)).toEqual([])
+  })
+
   it('is left alone when the field has become readonly', async () => {
     const { user, start, emitted, rerender } = setupRange()
 

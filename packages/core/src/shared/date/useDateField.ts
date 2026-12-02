@@ -930,9 +930,10 @@ export function useDateField(props: UseDateFieldProps) {
         const dateRef = props.placeholder.value.set(updateObject)
 
         // A typed day is held back while the month doesn't have it, as the month or year
-        // may be typed next. Stepping with the arrow keys commits right away, so the day
-        // snaps to the month's length as it always did.
-        const isStep = e.key === kbd.ARROW_UP || e.key === kbd.ARROW_DOWN
+        // may be typed next. Stepping the day, month or year with the arrow keys commits
+        // right away, so the day snaps to the month's length as it always did. Stepping a
+        // time segment says nothing about the date, and leaves the typed day alone.
+        const isStep = (e.key === kbd.ARROW_UP || e.key === kbd.ARROW_DOWN) && (props.part === 'day' || props.part === 'month' || props.part === 'year')
         props.modelValue.value = isStep || isSegmentDayValid(props.placeholder.value, props.segmentValues.value) ? dateRef.copy() : undefined
       }
     }
