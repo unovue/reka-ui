@@ -1,7 +1,7 @@
 import type { VueWrapper } from '@vue/test-utils'
 import { findAllByRole, findByRole, fireEvent, render } from '@testing-library/vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { injectMenuContext } from '@/Menu/MenuRoot.vue'
@@ -414,5 +414,35 @@ describe('given DropdownMenuTrigger with consumer event listeners', () => {
     const { open, trigger } = mountDropdownMenu({ onClick: event => event.preventDefault() })
     await trigger.trigger('click', { button: 0, ctrlKey: false })
     expect(open.value).toBe(false)
+  })
+})
+
+describe('given a non-modal DropdownMenu opened with ArrowDown', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('should focus the first item when the clock does not move during the open', async () => {
+    document.body.innerHTML = ''
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const open = ref(false)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(DropdownMenuRoot, {
+        'open': open.value,
+        'modal': false,
+        'onUpdate:open': (value: boolean) => { open.value = value },
+      }, () => [
+        h(DropdownMenuTrigger, () => 'Open'),
+        h(DropdownMenuPortal, () => h(DropdownMenuContent, () => h(DropdownMenuItem, () => 'Item'))),
+      ]),
+    }), { attachTo: document.body })
+    const trigger = wrapper.find('button')
+    trigger.element.focus()
+
+    await trigger.trigger('keydown', { key: 'ArrowDown' })
+    await flushPromises()
+
+    expect(document.activeElement?.getAttribute('role')).toBe('menuitem')
+    wrapper.unmount()
   })
 })

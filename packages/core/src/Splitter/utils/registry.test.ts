@@ -1,5 +1,5 @@
 import type { SetResizeHandlerState } from './registry'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { ref } from 'vue'
 import { registerResizeHandle } from './registry'
 
@@ -28,6 +28,22 @@ function register(element: HTMLElement, setResizeHandlerState: SetResizeHandlerS
   registered.add(cleanup)
   return cleanup
 }
+
+it('should not start resizing with the right or middle mouse button', () => {
+  const handle = createHandle(0)
+  onTestFinished(() => handle.remove())
+
+  const setResizeHandlerState = vi.fn()
+  onTestFinished(register(handle, setResizeHandlerState))
+
+  for (const button of [2, 1]) {
+    const options = { button, clientX: 5, clientY: 5, bubbles: true }
+    handle.dispatchEvent(new MouseEvent('mousedown', options))
+    window.dispatchEvent(new MouseEvent('mouseup', options))
+  }
+
+  expect(setResizeHandlerState).not.toHaveBeenCalledWith('down', true, expect.anything())
+})
 
 describe('given a resize handle that unmounts while it is being dragged', () => {
   // Runs even when an assertion fails, so a leftover handle or pointer session can't leak into later tests

@@ -3,7 +3,7 @@ import type { Ref } from 'vue'
 import type { DismissableLayerEmits, DismissableLayerProps } from '@/DismissableLayer'
 import type { PopperContentProps } from '@/Popper'
 
-import { createRekaContext, getActiveElement, useContentId, useContentMounted, useFocusGuards, useForwardExpose, useForwardProps, useHideOthers } from '@/shared'
+import { createRekaContext, getActiveElement, useContentId, useContentMounted, useFocusGuards, useForwardExpose, useForwardProps } from '@/shared'
 import { useBodyScrollLock } from '@/shared/useBodyScrollLock'
 
 export type ComboboxContentImplEmits = DismissableLayerEmits
@@ -42,8 +42,8 @@ import { injectComboboxRootContext } from './ComboboxRoot.vue'
 const props = withDefaults(defineProps<ComboboxContentImplProps & {
   present?: boolean
   /**
-   * Internal: whether the dismissal layer and the modal hiding of the page apply. A content
-   * that is only still mounted for its exit animation hands them back at once.
+   * Internal: whether the dismissal layer applies. A content that is only still mounted for
+   * its exit animation hands it back at once.
    */
   layerPresent?: boolean
 }>(), {
@@ -70,8 +70,7 @@ useContentMounted(rootContext, currentElement)
 const scrollLocked = useBodyScrollLock(props.present && props.bodyLock)
 watch([() => props.present, () => props.bodyLock], ([present, bodyLock]) => scrollLocked.value = present && bodyLock)
 useFocusGuards()
-const ariaHiddenTarget = computed(() => (props.layerPresent ?? props.present) ? rootContext.parentElement.value : undefined)
-useHideOthers(ariaHiddenTarget)
+// The list is not modal, so the rest of the page stays in the accessibility tree while it is open.
 
 const pickedProps = computed(() => {
   if (props.position === 'popper') {

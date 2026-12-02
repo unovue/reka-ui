@@ -8,6 +8,7 @@ export interface ColorAreaAreaProps extends PrimitiveProps {}
 import { ref } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { useTranslations } from '@/shared'
+import { isSecondaryMouseButton } from '@/Slider/utils'
 import { injectColorAreaRootContext } from './ColorAreaRoot.vue'
 import { linearScale } from './utils'
 
@@ -41,7 +42,7 @@ function getValuesFromPointer(event: PointerEvent) {
 }
 
 function handlePointerDown(event: PointerEvent) {
-  if (rootContext.disabled.value)
+  if (rootContext.disabled.value || isSecondaryMouseButton(event))
     return
 
   const target = event.target as HTMLElement

@@ -47,6 +47,15 @@ describe('given a range Slider, in a real browser', () => {
 
   afterEach(() => restore())
 
+  it.each(['right', 'middle'] as const)('ignores a %s click on the track', async (button) => {
+    const { root, thumbs, commits } = mountSlider()
+
+    await userEvent.click(root, { button, position: { x: 100, y: 10 } })
+
+    expect(thumbs.map(thumb => thumb.getAttribute('aria-valuenow'))).toEqual(['20', '80'])
+    expect(commits).toEqual([])
+  })
+
   it('commits a plain drag once', async () => {
     const { root, thumbs, commits } = mountSlider()
 

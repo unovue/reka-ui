@@ -73,7 +73,7 @@ import { useAgentRegistration } from '@/shared/useAgentRegistration'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 import SliderHorizontal from './SliderHorizontal.vue'
 import SliderVertical from './SliderVertical.vue'
-import { ARROW_KEYS, getClosestValueIndex, getNextSortedValues, hasMinStepsBetweenValues, PAGE_KEYS, roundValue } from './utils'
+import { ARROW_KEYS, getClosestValueIndex, getNextSortedValues, hasMinStepsBetweenValues, isSecondaryMouseButton, PAGE_KEYS, roundValue } from './utils'
 
 defineOptions({
   inheritAttrs: false,
@@ -183,8 +183,8 @@ useAgentRegistration('slider', agentContext, props, currentElement, updateValues
       :inverted="inverted"
       :aria-disabled="disabled"
       :data-disabled="disabled ? '' : undefined"
-      @pointerdown="() => {
-        if (!disabled) valuesBeforeSlideStartRef = currentModelValue
+      @pointerdown="(event: PointerEvent) => {
+        if (!disabled && !isSecondaryMouseButton(event)) valuesBeforeSlideStartRef = currentModelValue
       }"
       @slide-start="!disabled && handleSlideStart($event)"
       @slide-move="!disabled && handleSlideMove($event)"
