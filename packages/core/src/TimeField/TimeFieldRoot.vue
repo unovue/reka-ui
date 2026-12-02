@@ -142,9 +142,11 @@ onMounted(() => {
   getTimeFieldSegmentElements(parentElement.value).forEach(item => segmentElements.value.add(item as HTMLElement))
 })
 
+const isPassive = props.modelValue === undefined
+
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: defaultValue.value,
-  passive: (props.modelValue === undefined) as false,
+  passive: isPassive as false,
 }) as Ref<TimeValue>
 
 const convertedModelValue = computed({
@@ -158,7 +160,13 @@ const convertedModelValue = computed({
       modelValue.value = modelValue.value && 'day' in modelValue.value ? newValue : new Time(newValue.hour, newValue.minute, newValue.second, modelValue.value?.millisecond)
     }
     else {
+      // A passive `useVModel` emits only when the new value differs from the prop, so
+      // clearing a field that has no `modelValue` bound (the prop is `undefined`
+      // already) would go unreported: that one case is emitted here.
+      const isUnreportedClear = isPassive && newValue === undefined && props.modelValue === undefined && modelValue.value !== undefined
       modelValue.value = newValue
+      if (isUnreportedClear)
+        emits('update:modelValue', undefined)
     }
     return newValue
   },

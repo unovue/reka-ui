@@ -421,6 +421,88 @@ describe('dateField', async () => {
     expect(emitted).toEqual([undefined])
   })
 
+  it.each([
+    { name: '0 typed over the month', keys: '{0}' },
+    { name: 'Backspace over a one-digit month', keys: '{Backspace}' },
+  ])('emits `undefined` once for $name when `v-model` started empty', async ({ keys }) => {
+    const emitted: (DateValue | undefined)[] = []
+    let rerender: ReturnType<typeof setup>['rerender']
+    const returned = setup({
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return rerender({ dateFieldProps: { modelValue: data } })
+        },
+      },
+    })
+    rerender = returned.rerender
+    await rerender({ dateFieldProps: { modelValue: calendarDate } })
+    expect(returned.month).toHaveTextContent(String(calendarDate.month))
+
+    await returned.user.click(returned.month)
+    await returned.user.keyboard(keys)
+    await nextTick()
+
+    expect(returned.month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
+  })
+
+  it('doesn\'t emit when the parent clears a `v-model` that started empty', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { rerender, month } = setup({
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await rerender({ dateFieldProps: { modelValue: calendarDate } })
+    expect(month).toHaveTextContent(String(calendarDate.month))
+    await rerender({ dateFieldProps: { modelValue: undefined } })
+    await nextTick()
+
+    expect(month).toHaveTextContent('mm')
+    expect(emitted).toEqual([])
+  })
+
+  it('doesn\'t emit again when 0 is typed into a field that holds no value', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    let rerender: ReturnType<typeof setup>['rerender']
+    const returned = setup({
+      dateFieldProps: { modelValue: calendarDate },
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return rerender({ dateFieldProps: { modelValue: data } })
+        },
+      },
+    })
+    rerender = returned.rerender
+
+    await returned.user.click(returned.month)
+    await returned.user.keyboard('{0}')
+    await returned.user.click(returned.day)
+    await returned.user.keyboard('{0}')
+    await returned.user.click(returned.month)
+    await returned.user.keyboard('{0}')
+    await nextTick()
+
+    expect(returned.month).toHaveTextContent('mm')
+    expect(returned.day).toHaveTextContent('dd')
+    expect(emitted).toEqual([undefined])
+  })
+
+  it('commits the new date when a month is typed with a leading 0', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, month, day } = setup({
+      dateFieldProps: { modelValue: calendarDate },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(month)
+    await user.keyboard('{0}{5}')
+
+    expect(day).toHaveFocus()
+    expect(emitted).toEqual([undefined, calendarDate.set({ month: 5 })])
+  })
+
   it('should clear all segment when `modelValue` is set to nullish', async () => {
     const { day, month, year, rerender } = setup({
       dateFieldProps: {

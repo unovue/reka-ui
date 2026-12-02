@@ -144,12 +144,25 @@ onMounted(() => {
   getSegmentElements(parentElement.value).forEach(item => segmentElements.value.add(item as HTMLElement))
 })
 
-const isUncontrolled = props.modelValue === undefined
+const isPassive = props.modelValue === undefined
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: defaultValue.value,
-  passive: isUncontrolled as false,
+  passive: isPassive as false,
 }) as Ref<DateValue>
+
+// What the segments write to. A passive `useVModel` emits only when the new value
+// differs from the prop, so clearing a field that has no `modelValue` bound (the prop
+// is `undefined` already) would go unreported: that one case is emitted here.
+const segmentModelValue = computed({
+  get: () => modelValue.value as DateValue | undefined,
+  set(value) {
+    const isUnreportedClear = isPassive && value === undefined && props.modelValue === undefined && modelValue.value !== undefined
+    modelValue.value = value as DateValue
+    if (isUnreportedClear)
+      emits('update:modelValue', undefined)
+  },
+})
 
 const defaultDate = getDefaultDate({
   defaultPlaceholder: props.placeholder,
@@ -216,11 +229,6 @@ watch(locale, (value) => {
       getSegmentElements(parentElement.value).forEach(item => segmentElements.value.add(item as HTMLElement))
     })
   }
-})
-
-watch(modelValue, (value) => {
-  if (isUncontrolled && value === undefined)
-    emits('update:modelValue', undefined)
 })
 
 watch(modelValue, (value, previous) => {
@@ -343,7 +351,7 @@ function handleFocusout(event: FocusEvent) {
 provideDateFieldRootContext({
   isDateUnavailable: propsIsDateUnavailable.value,
   locale,
-  modelValue,
+  modelValue: segmentModelValue,
   placeholder,
   disabled,
   formatter,

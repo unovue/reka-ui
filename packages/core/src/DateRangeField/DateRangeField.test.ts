@@ -210,6 +210,22 @@ describe('dateField', async () => {
   })
 })
 
+describe('typing 0 over a month or day', () => {
+  it.each(['start', 'end'] as const)('clears the %s of the range', async (type) => {
+    const emitted: any[] = []
+    const returned = setup({
+      dateFieldProps: { modelValue: calendarDate },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await returned.user.click(returned[type].month)
+    await returned.user.keyboard('{0}')
+
+    expect(returned[type].month).toHaveTextContent('mm')
+    expect(emitted).toEqual([{ ...calendarDate, [type]: undefined }])
+  })
+})
+
 describe('hidden input value', () => {
   it.each([
     { label: 'no value', modelValue: undefined, expected: '' },

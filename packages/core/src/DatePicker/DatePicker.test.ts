@@ -537,6 +537,22 @@ describe('datePicker', async () => {
   })
 })
 
+describe('typing 0 over a month or day', () => {
+  it('clears the value', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, month } = setup({
+      datePickerProps: { modelValue: calendarDate, granularity: 'day' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(month)
+    await user.keyboard('{0}')
+
+    expect(month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
+  })
+})
+
 describe('given a DatePickerContent with an openAutoFocus listener', () => {
   it('should emit openAutoFocus once per open', async () => {
     const user = userEvent.setup()

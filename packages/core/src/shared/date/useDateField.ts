@@ -384,7 +384,10 @@ export function useDateField(props: UseDateFieldProps) {
 
       if (num === 0) {
         props.lastKeyZero.value = true
-        props.modelValue.value = undefined
+        // The segment is emptied, so the field no longer holds a date (same as Backspace).
+        // Nothing to report when it holds none already.
+        if (props.modelValue.value !== undefined)
+          props.modelValue.value = undefined
         return { value: null, moveToNext }
       }
       /**

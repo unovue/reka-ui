@@ -321,6 +321,22 @@ describe('dateRangePicker', async () => {
   })
 })
 
+describe('typing 0 over a month or day', () => {
+  it('clears that end of the range', async () => {
+    const emitted: any[] = []
+    const { user, start } = setup({
+      dateFieldProps: { modelValue: calendarDate },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(start.month)
+    await user.keyboard('{0}')
+
+    expect(start.month).toHaveTextContent('mm')
+    expect(emitted).toEqual([{ ...calendarDate, start: undefined }])
+  })
+})
+
 describe('given a DateRangePickerContent with an openAutoFocus listener', () => {
   it('should emit openAutoFocus once per open', async () => {
     const user = userEvent.setup()
