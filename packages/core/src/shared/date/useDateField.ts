@@ -8,9 +8,18 @@ import {
 import { computed } from 'vue'
 import { getDaysInMonth, toDate } from '@/date'
 import { getActiveElement, snapValueToStep, useKbd, useTranslations } from '@/shared'
+import { isSegmentDayValid } from './parser'
 import { isAcceptableSegmentKey, isNumberString, isSegmentNavigationKey } from './segment'
 
 const DIGIT_REG = /^\d$/
+
+/** The length of the longest month in the date's calendar year: 31 in the Gregorian calendar, 30 in the Islamic ones. */
+function getDaysInLongestMonth(date: DateValue) {
+  let days = 0
+  for (let month = 1; month <= date.calendar.getMonthsInYear(date); month++)
+    days = Math.max(days, getDaysInMonth(date.set({ day: 1, month })))
+  return days
+}
 
 type MinuteSecondIncrementProps = {
   e: KeyboardEvent
@@ -61,9 +70,9 @@ function daySegmentAttrs(props: SegmentAttrProps) {
 
   const date = Object.keys(dateFields).length > 0 ? placeholder.set(dateFields) : placeholder
 
-  const valueNow = date.day
+  const valueNow = segmentValues.day ?? date.day
   const valueMin = 1
-  const valueMax = getDaysInMonth(date)
+  const valueMax = Math.max(getDaysInMonth(date), valueNow)
   const valueText = isEmpty ? props.t('dateFieldEmpty') : `${valueNow}`
 
   return {
@@ -640,6 +649,11 @@ export function useDateField(props: UseDateFieldProps) {
     t,
   }) ?? {})
 
+  // Set by a segment's key handler when the typed value is complete. Focus moves once the
+  // value is committed: moving it first can take focus out of the field, which commits a
+  // snapped date that the commit of the same keystroke would then overwrite.
+  let shouldFocusNext = false
+
   // TODO: look into abstracting segment keydown functions since they have the same structure (checks -> arrow_up, arrow_down update -> number string update -> move to next -> backspace update)
   function handleDaySegmentKeydown(e: KeyboardEvent) {
     if (!isAcceptableSegmentKey(e.key) || isSegmentNavigationKey(e.key))
@@ -654,20 +668,13 @@ export function useDateField(props: UseDateFieldProps) {
 
     if (isNumberString(e.key)) {
       const num = Number.parseInt(e.key)
-      const segmentMonthValue = props.segmentValues.value.month
-
-      const daysInMonth = segmentMonthValue
-        ? getDaysInMonth(props.placeholder.value.set({ month: segmentMonthValue }))
-        // if the month is not set, we default to the maximum number of days in a month
-        // so that user can input any possible day
-        : 31
-
-      const { value, moveToNext } = updateDayOrMonth(daysInMonth, num, prevValue)
+      // allow any day a month of this calendar can have, whether it exists in the month is checked once every segment is filled
+      const { value, moveToNext } = updateDayOrMonth(getDaysInLongestMonth(props.placeholder.value), num, prevValue)
 
       props.segmentValues.value.day = value
 
       if (moveToNext)
-        props.focusNext()
+        shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -694,7 +701,7 @@ export function useDateField(props: UseDateFieldProps) {
       props.segmentValues.value.month = value
 
       if (moveToNext)
-        props.focusNext()
+        shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -721,7 +728,7 @@ export function useDateField(props: UseDateFieldProps) {
       props.segmentValues.value.year = value
 
       if (moveToNext)
-        props.focusNext()
+        shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -786,7 +793,7 @@ export function useDateField(props: UseDateFieldProps) {
       props.segmentValues.value.hour = internalValue
 
       if (moveToNext)
-        props.focusNext()
+        shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -815,7 +822,7 @@ export function useDateField(props: UseDateFieldProps) {
       props.segmentValues.value.minute = value
 
       if (moveToNext)
-        props.focusNext()
+        shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -843,7 +850,7 @@ export function useDateField(props: UseDateFieldProps) {
       props.segmentValues.value.second = value
 
       if (moveToNext)
-        props.focusNext()
+        shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -911,6 +918,7 @@ export function useDateField(props: UseDateFieldProps) {
       timeZoneName: () => { },
     } as const
 
+    shouldFocusNext = false
     segmentKeydownHandlers[props.part as keyof typeof segmentKeydownHandlers](e)
 
     if (![kbd.ARROW_LEFT, kbd.ARROW_RIGHT].includes(e.key) && e.key !== kbd.TAB && e.key !== kbd.SHIFT && isAcceptableSegmentKey(e.key)) {
@@ -921,9 +929,17 @@ export function useDateField(props: UseDateFieldProps) {
         // (e.g., setting day: 31 before month: 3 would incorrectly constrain the day)
         const dateRef = props.placeholder.value.set(updateObject)
 
-        props.modelValue.value = dateRef.copy()
+        // A typed day is held back while the month doesn't have it, as the month or year
+        // may be typed next. Stepping the day, month or year with the arrow keys commits
+        // right away, so the day snaps to the month's length as it always did. Stepping a
+        // time segment says nothing about the date, and leaves the typed day alone.
+        const isStep = (e.key === kbd.ARROW_UP || e.key === kbd.ARROW_DOWN) && (props.part === 'day' || props.part === 'month' || props.part === 'year')
+        props.modelValue.value = isStep || isSegmentDayValid(props.placeholder.value, props.segmentValues.value) ? dateRef.copy() : undefined
       }
     }
+
+    if (shouldFocusNext)
+      props.focusNext()
   }
 
   function handleSegmentFocusOut() {
@@ -948,7 +964,7 @@ export function useDateField(props: UseDateFieldProps) {
 
     if (Object.values(props.segmentValues.value).every(item => item !== null)) {
       const dateRef = props.placeholder.value.set({ ...props.segmentValues.value as Record<AnyExceptLiteral, number> })
-      props.modelValue.value = dateRef.copy()
+      props.modelValue.value = isSegmentDayValid(props.placeholder.value, props.segmentValues.value) ? dateRef.copy() : undefined
     }
   }
 

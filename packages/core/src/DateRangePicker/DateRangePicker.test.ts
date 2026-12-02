@@ -321,6 +321,33 @@ describe('dateRangePicker', async () => {
   })
 })
 
+describe('a typed day the month doesn\'t have', () => {
+  it('snaps to the month\'s last day when focus moves from that half to the trigger', async () => {
+    const emitted: any[] = []
+    const { user, start, getByTestId, rerender } = setup({
+      dateFieldProps: { modelValue: { start: new CalendarDate(2026, 11, 30), end: new CalendarDate(2026, 12, 5) }, locale: 'en-GB' },
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return rerender({ dateFieldProps: { modelValue: data as any, locale: 'en-GB' } })
+        },
+      },
+    })
+
+    await user.click(start.day)
+    await user.keyboard('31')
+    expect(start.month).toHaveFocus()
+    expect(start.day).toHaveTextContent('31')
+    emitted.length = 0
+
+    getByTestId('trigger').focus()
+    await vi.waitFor(() => expect(start.day).toHaveTextContent('30'))
+    expect(emitted).toHaveLength(1)
+    expect(String(emitted[0].start)).toBe('2026-11-30')
+    expect(String(emitted[0].end)).toBe('2026-12-05')
+  })
+})
+
 describe('typing 0 over a month or day', () => {
   it('clears that end of the range', async () => {
     const emitted: any[] = []

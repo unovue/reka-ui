@@ -7,14 +7,16 @@ import type { DateStep, Formatter } from '@/shared'
 import type { Granularity, HourCycle, SegmentPart, SegmentValueObj } from '@/shared/date'
 import type { Direction, FormFieldProps } from '@/shared/types'
 import { hasTime, isBefore, isSameDateSelection, isSameDateValue } from '@/date'
-import { createRekaContext, isNullish, useDateFormatter, useDirection, useKbd, useLocale } from '@/shared'
+import { createRekaContext, getActiveElement, isNullish, useDateFormatter, useDirection, useKbd, useLocale } from '@/shared'
 import {
   createContent,
   createModelValueSetter,
   getDefaultDate,
   getInputType,
   getSegmentElements,
+  getSnappedSegmentDate,
   initializeSegmentValues,
+  isSegmentDayValid,
   isSegmentNavigationKey,
   normalizeDateStep,
   normalizeHourCycle,
@@ -93,7 +95,7 @@ export const [injectDateFieldRootContext, provideDateFieldRootContext]
 
 <script setup lang="ts">
 import { useVModel } from '@vueuse/core'
-import { computed, onBeforeUnmount, onMounted, ref, toRefs, useAttrs, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRefs, useAttrs, watch } from 'vue'
 import { injectFieldRootContext } from '@/Field'
 import { Primitive } from '@/Primitive'
 import { VisuallyHidden } from '@/VisuallyHidden'
@@ -231,7 +233,7 @@ watch([modelValue, locale], ([_modelValue]) => {
     segmentValues.value = { ...syncSegmentValues({ value: _modelValue, formatter }) }
   }
   // If segment has null value, means that user modified it, thus do not reset the segmentValues
-  else if (Object.values(segmentValues.value).every(value => value !== null) && isNullish(_modelValue)) {
+  else if (Object.values(segmentValues.value).every(value => value !== null) && isNullish(_modelValue) && isSegmentDayValid(placeholder.value, segmentValues.value)) {
     segmentValues.value = { ...initialSegments }
   }
 })
@@ -335,11 +337,49 @@ function handleFocusin() {
   isFocusWithin.value = true
 }
 
+// A typed day the month doesn't have (31 November) is kept, and the value held back,
+// while focus is in the field: the month or year may be typed next. Once focus leaves,
+// the day snaps to the month's last day and that date is committed.
+function snapImpossibleDay() {
+  if (disabled.value || readonly.value)
+    return false
+  const snapped = getSnappedSegmentDate(placeholder.value, segmentValues.value)
+  if (!snapped)
+    return false
+  // Through the segments' setter, so the field has a single path for committing a value.
+  segmentModelValue.value = snapped.copy()
+  return true
+}
+
+function isNativeInput(element: Element | null) {
+  return !!element && element === nativeInput.value?.$el
+}
+
 function handleFocusout(event: FocusEvent) {
-  const next = event.relatedTarget as Node | null
-  // With `asChild` the native input is a sibling of the root, and it hands focus straight back to a segment.
-  if (parentElement.value?.contains(next) || (next && next === nativeInput.value?.$el))
+  const next = event.relatedTarget as HTMLElement | null
+  // The native input hands focus straight back to a segment, so focus hasn't left. With
+  // `asChild` it is a sibling of the root, and inside it otherwise.
+  if (isNativeInput(next))
     return
+  const isWithin = !!next && !!parentElement.value?.contains(next)
+  // Focus on something else in the field has left the segments too. A picker's trigger
+  // is one, although it carries the segment attribute to take part in arrow navigation.
+  const part = isWithin ? next.getAttribute('data-reka-date-field-segment') : null
+  const isSnapped = (!part || part === 'trigger') && snapImpossibleDay()
+  if (isWithin)
+    return
+  if (isSnapped && fieldContext) {
+    // The snapped date is the user's edit, and the Field validates on blur from the
+    // hidden input, which has it after the next render: report the blur then.
+    nextTick(() => {
+      const active = getActiveElement()
+      if (parentElement.value?.contains(active) || isNativeInput(active))
+        return
+      isFocusWithin.value = false
+      fieldContext.handleControlBlur()
+    })
+    return
+  }
   isFocusWithin.value = false
   fieldContext?.handleControlBlur()
 }
