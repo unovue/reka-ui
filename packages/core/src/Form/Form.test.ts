@@ -5,7 +5,7 @@ import { nextTick } from 'vue'
 import { CheckboxRoot } from '@/Checkbox'
 import { DateFieldRoot } from '@/DateField'
 import { FieldControl, FieldError, FieldLabel, FieldRoot } from '@/Field'
-import { SelectRoot, SelectTrigger } from '@/Select'
+import { SelectContent, SelectItem, SelectItemText, SelectPortal, SelectRoot, SelectTrigger, SelectViewport } from '@/Select'
 import { TagGroupItem, TagGroupRoot } from '@/TagGroup'
 import { FormRoot } from '.'
 
@@ -574,6 +574,65 @@ describe('given required non-native controls in a Form', () => {
     expect(field.attributes('data-filled')).toBeUndefined()
     expect(field.attributes('data-dirty')).toBeUndefined()
     expect(field.attributes('data-invalid')).toBeUndefined()
+  })
+
+  it('marks the field dirty when the parent accepts a TagGroup selection by editing its array in place', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: [] as string[] }),
+      template: `
+        <FormRoot>
+          <FieldRoot name="frameworks">
+            <TagGroupRoot selection-mode="multiple" :model-value="selected" @update:model-value="selected.splice(0, selected.length, ...$event)">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
+    tag.element.focus()
+    await tag.trigger('click')
+    await nextTick()
+    expect(tag.attributes('aria-selected')).toBe('true')
+    expect(field.attributes('data-dirty')).toBe('')
+
+    await tag.trigger('click')
+    await nextTick()
+    expect(field.attributes('data-dirty')).toBeUndefined()
+  })
+
+  it('marks the field dirty when the parent accepts a multiple Select value by editing its array in place', async () => {
+    const wrapper = mount({
+      components: { ...components, SelectRoot, SelectTrigger, SelectPortal, SelectContent, SelectViewport, SelectItem, SelectItemText },
+      data: () => ({ selected: [] as string[] }),
+      template: `
+        <FormRoot>
+          <FieldRoot name="fruits">
+            <SelectRoot multiple default-open :model-value="selected" @update:model-value="selected.splice(0, selected.length, ...$event)">
+              <SelectTrigger aria-label="Fruits" />
+              <SelectPortal>
+                <SelectContent>
+                  <SelectViewport>
+                    <SelectItem value="apple"><SelectItemText>Apple</SelectItemText></SelectItem>
+                  </SelectViewport>
+                </SelectContent>
+              </SelectPortal>
+            </SelectRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    await nextTick()
+    const field = wrapper.getComponent(FieldRoot)
+    const option = document.querySelector<HTMLElement>('[role="option"]')!
+    option.focus()
+    option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await nextTick()
+    expect(wrapper.vm.selected).toEqual(['apple'])
+    expect(field.attributes('data-dirty')).toBe('')
   })
 
   it('reports TagGroup focus to the field and validates it on blur', async () => {
