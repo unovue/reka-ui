@@ -161,6 +161,6 @@
     "vitest-canvas-mock": "^1.2.0",
     "vue": "3.5.46",
     "vue-tsc": "3.3.14",
-    "vue-vapor": "npm:vue@3.6.0-rc.16"
+    "vue-vapor": "npm:vue@3.6.0-rc.17"
   }
 }

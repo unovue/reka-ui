@@ -26,6 +26,7 @@ import {
   normalizeHourCycle,
 
   syncSegmentValues,
+  useFieldSegmentElements,
   useSegmentNavigation,
 } from '@/shared/date'
 
@@ -98,8 +99,8 @@ export const [injectDateRangeFieldRootContext, provideDateRangeFieldRootContext]
 
 <script setup lang="ts">
 import { useVModel } from '@vueuse/core'
-import { computed, nextTick, onMounted, ref, toRefs, watch } from 'vue'
-import { Primitive, usePrimitiveElement } from '@/Primitive'
+import { computed, ref, toRefs, watch } from 'vue'
+import { Primitive } from '@/Primitive'
 import { VisuallyHidden } from '@/VisuallyHidden'
 
 defineOptions({
@@ -131,13 +132,7 @@ const dir = useDirection(propDir)
 const formatter = useDateFormatter(locale.value, {
   hourCycle: normalizeHourCycle(props.hourCycle),
 })
-const { primitiveElement, currentElement: parentElement }
-  = usePrimitiveElement()
-const segmentElements = ref<Set<HTMLElement>>(new Set())
-
-onMounted(() => {
-  getSegmentElements(parentElement.value).forEach(item => segmentElements.value.add(item as HTMLElement))
-})
+const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, getSegmentElements)
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: props.defaultValue ?? { start: undefined, end: undefined },
@@ -293,15 +288,8 @@ watch([startValue, locale], ([_startValue]) => {
 })
 
 watch(locale, (value) => {
-  if (formatter.getLocale() !== value) {
+  if (formatter.getLocale() !== value)
     formatter.setLocale(value)
-    // Locale changed, so we need to clear the segment elements and re-get them (different order)
-    // Get the focusable elements again on the next tick
-    nextTick(() => {
-      segmentElements.value.clear()
-      getSegmentElements(parentElement.value).forEach(item => segmentElements.value.add(item as HTMLElement))
-    })
-  }
 })
 
 watch(modelValue, (_modelValue) => {
@@ -397,13 +385,16 @@ defineExpose({
 <template>
   <Primitive
     v-bind="$attrs"
-    ref="primitiveElement"
+    :as="as"
+    :as-child="asChild"
     role="group"
     :aria-disabled="disabled ? true : undefined"
     :data-disabled="disabled ? '' : undefined"
     :data-readonly="readonly ? '' : undefined"
     :data-invalid="isInvalid ? '' : undefined"
     :dir="dir"
+    @vue:mounted="syncRoot"
+    @vue:updated="syncRoot"
     @keydown.left.right="handleKeydown"
     @focusout="handleFocusout"
   >

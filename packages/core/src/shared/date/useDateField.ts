@@ -393,6 +393,10 @@ export function useDateField(props: UseDateFieldProps) {
 
       if (num === 0) {
         props.lastKeyZero.value = true
+        // The segment is emptied, so the field no longer holds a date (same as Backspace).
+        // Nothing to report when it holds none already.
+        if (props.modelValue.value !== undefined)
+          props.modelValue.value = undefined
         return { value: null, moveToNext }
       }
       /**
@@ -900,7 +904,8 @@ export function useDateField(props: UseDateFieldProps) {
     const readonly = props.readonly.value
     if (disabled || readonly)
       return
-    if (e.key !== kbd.TAB)
+    // Segments don't use Escape; leave it to an enclosing layer such as a Dialog.
+    if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE)
       e.preventDefault()
     const segmentKeydownHandlers = {
       day: handleDaySegmentKeydown,

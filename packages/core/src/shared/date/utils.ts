@@ -1,3 +1,4 @@
+import type { Ref } from 'vue'
 import type { Granularity } from './comparators'
 import type { DateInputType, DateStep, DateValue, HourCycle } from './types'
 import { defu } from 'defu'
@@ -112,4 +113,28 @@ export function normalizeInputValue(date: DateValue | undefined, granularity: Gr
   }
 
   return `${year}-${month}-${day}T${hour}:${minute}`
+}
+
+/**
+ * A setter for a root's `useVModel` value that also reports the one write a passive
+ * `useVModel` skips. Passive mode emits only when the new value differs from the prop,
+ * so clearing a root that has no `modelValue` bound (the prop is `undefined` already)
+ * would go unreported. Nothing extra is emitted for a bound or controlled value, or
+ * when there is no value to clear.
+ */
+export function createModelValueSetter<T>(options: {
+  modelValue: Ref<T | undefined>
+  /** Whether `useVModel` was created in passive mode. */
+  isPassive: boolean
+  /** The current `modelValue` prop. */
+  getProp: () => unknown
+  emitClear: () => void
+}) {
+  const { modelValue, isPassive, getProp, emitClear } = options
+  return (value: T | undefined) => {
+    const isUnreportedClear = isPassive && value === undefined && getProp() === undefined && modelValue.value !== undefined
+    modelValue.value = value
+    if (isUnreportedClear)
+      emitClear()
+  }
 }

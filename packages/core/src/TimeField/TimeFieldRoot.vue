@@ -10,6 +10,7 @@ import { isBefore } from '@/date'
 import { createRekaContext, isNullish, useDateFormatter, useDirection, useKbd, useLocale } from '@/shared'
 import {
   createContent,
+  createModelValueSetter,
   getDefaultTime,
   getTimeFieldSegmentElements,
   initializeTimeSegmentValues,
@@ -17,6 +18,7 @@ import {
   normalizeDateStep,
   normalizeHourCycle,
   syncTimeSegmentValues,
+  useFieldSegmentElements,
   useSegmentNavigation,
 } from '@/shared/date'
 
@@ -94,8 +96,8 @@ function convertValue(value: TimeValue, date: DateValue = today(getLocalTimeZone
 
 <script setup lang="ts">
 import { useVModel } from '@vueuse/core'
-import { computed, nextTick, onMounted, ref, toRefs, watch } from 'vue'
-import { Primitive, usePrimitiveElement } from '@/Primitive'
+import { computed, ref, toRefs, watch } from 'vue'
+import { Primitive } from '@/Primitive'
 import { VisuallyHidden } from '@/VisuallyHidden'
 
 defineOptions({
@@ -129,23 +131,27 @@ const dir = useDirection(propDir)
 const formatter = useDateFormatter(locale.value, {
   hourCycle: normalizeHourCycle(props.hourCycle),
 })
-const { primitiveElement, currentElement: parentElement }
-  = usePrimitiveElement()
-const segmentElements = ref<Set<HTMLElement>>(new Set())
+const { syncRoot, segmentElements } = useFieldSegmentElements(locale, getTimeFieldSegmentElements)
 
 const step = computed(() => normalizeDateStep(props))
 
 const convertedMinValue = computed(() => minValue.value ? convertValue(minValue.value) : undefined)
 const convertedMaxValue = computed(() => maxValue.value ? convertValue(maxValue.value) : undefined)
 
-onMounted(() => {
-  getTimeFieldSegmentElements(parentElement.value).forEach(item => segmentElements.value.add(item as HTMLElement))
-})
+const isPassive = props.modelValue === undefined
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: defaultValue.value,
-  passive: (props.modelValue === undefined) as false,
+  passive: isPassive as false,
 }) as Ref<TimeValue>
+
+// So a field with no `modelValue` bound reports being cleared.
+const setModelValue = createModelValueSetter<TimeValue>({
+  modelValue,
+  isPassive,
+  getProp: () => props.modelValue,
+  emitClear: () => emits('update:modelValue', undefined),
+})
 
 const convertedModelValue = computed({
   get() {
@@ -158,7 +164,7 @@ const convertedModelValue = computed({
       modelValue.value = modelValue.value && 'day' in modelValue.value ? newValue : new Time(newValue.hour, newValue.minute, newValue.second, modelValue.value?.millisecond)
     }
     else {
-      modelValue.value = newValue
+      setModelValue(newValue)
     }
     return newValue
   },
@@ -243,15 +249,8 @@ const segmentContents = computed(() => {
 const editableSegmentContents = computed(() => segmentContents.value.filter(({ part }) => part !== 'literal'))
 
 watch(locale, (value) => {
-  if (formatter.getLocale() !== value) {
+  if (formatter.getLocale() !== value)
     formatter.setLocale(value)
-    // Locale changed, so we need to clear the segment elements and re-get them (different order)
-    // Get the focusable elements again on the next tick
-    nextTick(() => {
-      segmentElements.value.clear()
-      getTimeFieldSegmentElements(parentElement.value).forEach(item => segmentElements.value.add(item as HTMLElement))
-    })
-  }
 })
 
 watch(convertedModelValue, (_modelValue) => {
@@ -323,13 +322,16 @@ defineExpose({
 <template>
   <Primitive
     v-bind="$attrs"
-    ref="primitiveElement"
+    :as="as"
+    :as-child="asChild"
     role="group"
     :aria-disabled="disabled ? true : undefined"
     :data-disabled="disabled ? '' : undefined"
     :data-readonly="readonly ? '' : undefined"
     :data-invalid="isInvalid ? '' : undefined"
     :dir="dir"
+    @vue:mounted="syncRoot"
+    @vue:updated="syncRoot"
     @keydown.left.right="handleKeydown"
   >
     <slot
