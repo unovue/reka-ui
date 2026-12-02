@@ -13,6 +13,14 @@ import { isAcceptableSegmentKey, isNumberString, isSegmentNavigationKey } from '
 
 const DIGIT_REG = /^\d$/
 
+/** The length of the longest month in the date's calendar year: 31 in the Gregorian calendar, 30 in the Islamic ones. */
+function getDaysInLongestMonth(date: DateValue) {
+  let days = 0
+  for (let month = 1; month <= date.calendar.getMonthsInYear(date); month++)
+    days = Math.max(days, getDaysInMonth(date.set({ day: 1, month })))
+  return days
+}
+
 type MinuteSecondIncrementProps = {
   e: KeyboardEvent
   part: keyof TimeFields
@@ -651,8 +659,8 @@ export function useDateField(props: UseDateFieldProps) {
 
     if (isNumberString(e.key)) {
       const num = Number.parseInt(e.key)
-      // allow any possible day, whether it exists in the month is checked once every segment is filled
-      const { value, moveToNext } = updateDayOrMonth(31, num, prevValue)
+      // allow any day a month of this calendar can have, whether it exists in the month is checked once every segment is filled
+      const { value, moveToNext } = updateDayOrMonth(getDaysInLongestMonth(props.placeholder.value), num, prevValue)
 
       props.segmentValues.value.day = value
 

@@ -1,7 +1,7 @@
 import type { DateFields, DateValue, TimeFields } from '@internationalized/date'
 
 import type { DateFieldRootProps } from './DateFieldRoot.vue'
-import { CalendarDate, CalendarDateTime, getLocalTimeZone, now, parseAbsoluteToLocal, toTimeZone, toZoned } from '@internationalized/date'
+import { CalendarDate, CalendarDateTime, getLocalTimeZone, IslamicCivilCalendar, now, parseAbsoluteToLocal, toTimeZone, toZoned } from '@internationalized/date'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
@@ -334,6 +334,27 @@ describe('dateField', async () => {
     expect(value).toHaveTextContent(expected)
     expect(day).toHaveTextContent(expected.slice(-2))
     expect(emitted.map(String)).toEqual([expected])
+  })
+
+  it('limits a typed day to the longest month of the calendar', async () => {
+    const { user, day, month } = setup({
+      dateFieldProps: {
+        defaultValue: new CalendarDate(new IslamicCivilCalendar(), 1448, 2, 10),
+        locale: 'en-GB-u-ca-islamic-civil',
+      },
+    })
+
+    await user.click(day)
+    await user.keyboard('30')
+    expect(day).toHaveTextContent('30')
+    expect(day).toHaveAttribute('aria-valuenow', '30')
+
+    // No month of this calendar has 31 days, so the 1 starts the day over.
+    await user.click(day)
+    await user.keyboard('31')
+    expect(day).toHaveTextContent('01')
+    expect(day).toHaveAttribute('aria-valuenow', '1')
+    expect(month).toHaveFocus()
   })
 
   it('navigates segments using the arrow keys', async () => {
