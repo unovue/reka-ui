@@ -910,7 +910,11 @@ export function useDateField(props: UseDateFieldProps) {
         // (e.g., setting day: 31 before month: 3 would incorrectly constrain the day)
         const dateRef = props.placeholder.value.set(updateObject)
 
-        props.modelValue.value = isSegmentDayValid(props.placeholder.value, props.segmentValues.value) ? dateRef.copy() : undefined
+        // A typed day is held back while the month doesn't have it, as the month or year
+        // may be typed next. Stepping with the arrow keys commits right away, so the day
+        // snaps to the month's length as it always did.
+        const isStep = e.key === kbd.ARROW_UP || e.key === kbd.ARROW_DOWN
+        props.modelValue.value = isStep || isSegmentDayValid(props.placeholder.value, props.segmentValues.value) ? dateRef.copy() : undefined
       }
     }
   }

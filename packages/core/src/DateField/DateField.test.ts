@@ -312,6 +312,30 @@ describe('dateField', async () => {
     expect(value).toBeEmptyDOMElement()
   })
 
+  it.each([
+    { name: 'the month', date: new CalendarDate(2026, 10, 31), segment: 'month', key: '{ArrowUp}', expected: '2026-11-30' },
+    { name: 'the month', date: new CalendarDate(2026, 3, 31), segment: 'month', key: '{ArrowDown}', expected: '2026-02-28' },
+    { name: 'the year', date: new CalendarDate(2028, 2, 29), segment: 'year', key: '{ArrowUp}', expected: '2029-02-28' },
+  ])('snaps the day to the month\'s length when $name is stepped with $key', async ({ date, segment, key, expected }) => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, getByTestId, day, value, rerender } = setup({
+      dateFieldProps: { modelValue: date, locale: 'en-GB' },
+      emits: {
+        'onUpdate:modelValue': (data: DateValue) => {
+          emitted.push(data)
+          return rerender({ dateFieldProps: { modelValue: data, locale: 'en-GB' } })
+        },
+      },
+    })
+
+    await user.click(getByTestId(segment))
+    await user.keyboard(key)
+
+    expect(value).toHaveTextContent(expected)
+    expect(day).toHaveTextContent(expected.slice(-2))
+    expect(emitted.map(String)).toEqual([expected])
+  })
+
   it('navigates segments using the arrow keys', async () => {
     const { getByTestId, user, day, month, year } = setup({
       dateFieldProps: {
