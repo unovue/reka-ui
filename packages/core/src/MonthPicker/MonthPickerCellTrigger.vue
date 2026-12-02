@@ -47,10 +47,10 @@ const shortMonthValue = computed(() => {
 
 const labelText = computed(() => {
   rootContext.locale.value
-  return rootContext.formatter.custom(toDate(props.month), {
-    month: 'short',
-    year: 'numeric',
-  })
+  // Reuse the visible short month so the accessible name always contains it:
+  // formatting month and year together can pick a different month form (de "März 1980").
+  const year = rootContext.formatter.custom(toDate(props.month), { year: 'numeric' })
+  return `${shortMonthValue.value} ${year}`
 })
 
 const isUnavailable = computed(() => rootContext.isMonthUnavailable?.(props.month) ?? false)
