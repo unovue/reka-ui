@@ -43,12 +43,21 @@ export function useSingleOrMultipleValue<P extends SingleOrMultipleProps, Name e
   emits: (name: Name, ...args: any[]) => void,
 ) {
   const type = computed(() => getDefaultType(props))
-  // Uncontrolled until the parent passes a value; from then on the parent's
-  // `modelValue` wins, so an update the parent refuses doesn't change the UI.
-  const internal = ref(props.modelValue === undefined ? getDefaultValue(props) : props.modelValue)
+  // A root that mounts without a value keeps its own state, and follows the parent's `modelValue`
+  // whenever there is one, so an update the parent refuses doesn't change the UI. A root that
+  // mounts with a value stays controlled, also when the parent resets that value to `undefined`.
+  const startsControlled = props.modelValue !== undefined
+  const internal = ref(startsControlled ? props.modelValue : getDefaultValue(props))
   watch(() => props.modelValue, v => internal.value = v)
+  // A value mutated in place still emits. A replaced value has been emitted by the setter.
+  if (!startsControlled) {
+    watch(internal, (v, previous) => {
+      if (v === previous)
+        emits('update:modelValue' as Name, v)
+    }, { deep: true })
+  }
   const modelValue = computed({
-    get: () => props.modelValue === undefined ? internal.value : props.modelValue,
+    get: () => (startsControlled || props.modelValue !== undefined) ? props.modelValue : internal.value,
     set: (v) => {
       internal.value = v
       emits('update:modelValue' as Name, v)
