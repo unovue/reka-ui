@@ -36,6 +36,7 @@ const PENDING_META: Record<string, string> = {}
  * Key = part name, value = the reason.
  */
 const UNDOCUMENTED_PARTS: Record<string, string> = {
+  DismissableLayer: 'internal, not exported from the package entry',
   DrawerPopup: 'alias of DrawerContent, mentioned in its section',
   DrawerBackdrop: 'alias of DrawerOverlay, mentioned in its section',
   ScrollAreaScrollbarGlimpse: 'rendered by ScrollAreaScrollbar when the root `type` is `glimpse`, not used directly',
@@ -47,7 +48,6 @@ const UNDOCUMENTED_PARTS: Record<string, string> = {
  * (internal building blocks, or documented in prose only).
  */
 const UNDOCUMENTED_FAMILIES: Record<string, string> = {
-  DismissableLayer: 'internal, only its event types are exported from the package entry',
   FocusGuards: 'internal',
   Menu: 'internal, shared by DropdownMenu, ContextMenu and Menubar',
   Popper: 'internal, shared by the floating components',
