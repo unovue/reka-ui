@@ -53,7 +53,7 @@ import { ownElementProps } from '@/shared/partSurface'
 import { agentMarksOf, useAgentItem } from '@/shared/useAgentRegistration'
 import { injectSelectContentContext } from './SelectContentImpl.vue'
 import { injectSelectRootContext } from './SelectRoot.vue'
-import { useSelectItem, useSelectItemLabel } from './useSelect'
+import { onSelectItemUpdated, useSelectItem, useSelectItemLabel } from './useSelect'
 
 defineOptions({
   // `$attrs` are merged under the item's own bindings: the precedence the
@@ -117,6 +117,7 @@ function getLeanAttrs() {
 if (!lean) {
   // Registered with the content's collection from setup; no wrapper component.
   useCollectionItem(currentElement, () => ({ textValue: textValue.value, value: props.value, select: full!.typeaheadSelect }))
+  onSelectItemUpdated(itemContext)
   onMounted(() => {
     if (!currentElement.value)
       return
