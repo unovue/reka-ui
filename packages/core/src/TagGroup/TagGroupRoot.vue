@@ -140,15 +140,22 @@ function toggleSelection(value: AcceptableValue) {
   }
 }
 
+let usedRemoveOnce = false
+
 // Tags are removable only when the consumer listens to `remove`, as there is
 // nothing to remove them from otherwise.
 function allowsRemoving() {
-  return Boolean(instance?.vnode.props?.onRemove)
+  const listeners = instance?.vnode.props
+  return Boolean(listeners?.onRemove || (listeners?.onRemoveOnce && !usedRemoveOnce))
 }
 
 function removeTags(value: AcceptableValue, withSelection: boolean) {
   if (!allowsRemoving() || disabled.value)
     return
+
+  // A controlled selection update can synchronously trigger another removal.
+  if (instance?.vnode.props?.onRemoveOnce)
+    usedRemoveOnce = true
 
   // Removing a selected tag with the keyboard removes the whole selection,
   // except for disabled tags, which the user cannot interact with.

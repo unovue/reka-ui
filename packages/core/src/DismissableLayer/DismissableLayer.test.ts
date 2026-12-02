@@ -1,4 +1,6 @@
 import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { fireEvent } from '@testing-library/vue'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -77,6 +79,28 @@ describe('given a DismissableLayerBranch', () => {
     await nextTick()
     expect(context.branches.has(branch)).toBe(false)
     expect(context.branches.size).toBe(0)
+  })
+})
+
+describe('given an unmounted DismissableLayer with disableOutsidePointerEvents (#3465)', () => {
+  setFlagsFromString('--expose-gc')
+  const gc = runInNewContext('gc') as () => void
+
+  async function mountAndUnmount() {
+    const wrapper = mount(DismissableLayerPrimitive, { props: { disableOutsidePointerEvents: true }, attachTo: document.body })
+    await nextTick()
+    const layer = new WeakRef(wrapper.element)
+    wrapper.unmount()
+    await nextTick()
+    return layer
+  }
+
+  it('should let the layer element be garbage collected', async () => {
+    const layer = await mountAndUnmount()
+    await sleep(1)
+    gc()
+
+    expect(layer.deref()).toBeUndefined()
   })
 })
 

@@ -50,6 +50,7 @@ describe('given default ColorSwatchPicker', () => {
     it('should select an item on click', async () => {
       await items[0].trigger('click')
       expect(items[0].attributes('data-state')).toBe('checked')
+      expect(wrapper.emitted('update:modelValue')).toEqual([['#E5484D']])
     })
 
     it('should update selection when clicking a different item', async () => {
@@ -73,4 +74,19 @@ describe('given default ColorSwatchPicker', () => {
       }
     })
   })
+})
+
+it('emits one selection request when the parent controls the value', async () => {
+  const wrapper = mount(ColorSwatchPicker, { props: { modelValue: '#E5484D' } })
+  const [selected, other] = wrapper.findAll('[role=option]')
+  await other.trigger('click')
+
+  expect(wrapper.emitted('update:modelValue')).toEqual([['#D6409F']])
+  expect(selected.attributes('aria-selected')).toBe('true')
+  expect(other.attributes('aria-selected')).toBe('false')
+
+  await wrapper.setProps({ modelValue: '#D6409F' })
+  expect(other.attributes('aria-selected')).toBe('true')
+  expect(wrapper.emitted('update:modelValue')).toHaveLength(1)
+  wrapper.unmount()
 })
