@@ -3,7 +3,7 @@ import type { RovingFocusItemMeta } from './useRovingFocusItem'
 import type { Direction, Orientation } from './utils'
 import type { ElementSourceLike } from '@/Collection/Collection'
 import type { KeyedSelector } from '@/shared/createKeyedSelector'
-import { computed, getCurrentInstance, inject, nextTick, provide, ref } from 'vue'
+import { computed, getCurrentInstance, inject, nextTick, onMounted, provide, ref, shallowRef, ssrContextKey } from 'vue'
 import { getCollectionMeta, useCollection, useCollectionSlot } from '@/Collection'
 import { callListeners } from '@/shared/callListeners'
 import { createRekaContext } from '@/shared/createContext'
@@ -172,6 +172,15 @@ export function useRovingFocusGroup(options: UseRovingFocusGroupOptions) {
   const isTabbingBackOut = ref(false)
   let isClickFocus = false
   const focusableItemsCount = ref(0)
+  // The group is tabbable once it has a focusable item. Its items set up while
+  // its first render is patched, so a client-side mount (not hydrating, not on
+  // the server) assumes one until it has mounted: the items counting themselves
+  // then changes nothing the render read, instead of rendering the group again.
+  const instance = getCurrentInstance()
+  const mounting = shallowRef(!!instance && !instance.vnode.el && !inject(ssrContextKey, null))
+  if (mounting.value)
+    onMounted(() => mounting.value = false)
+  const noFocusableItem = computed(() => !mounting.value && focusableItemsCount.value === 0)
 
   const { getItems, getItem } = useCollection({ isProvider: true })
   useCollectionSlot(options.element)
@@ -390,7 +399,7 @@ export function useRovingFocusGroup(options: UseRovingFocusGroupOptions) {
     },
     /** The group's element bindings, read in render. */
     attrs: (): Record<string, unknown> => ({
-      'tabindex': isTabbingBackOut.value || focusableItemsCount.value === 0 ? -1 : 0,
+      'tabindex': isTabbingBackOut.value || noFocusableItem.value ? -1 : 0,
       'data-orientation': orientation.value,
       'dir': dir.value,
       'style': OUTLINE_NONE,
