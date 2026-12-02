@@ -241,8 +241,28 @@ function mergeIds(consumerValue: unknown, fieldValue: string | undefined) {
 
 // Notify the field when the selection changes, including in-place edits to a
 // controlled array. A selection request that the parent rejects leaves it alone.
+// A change while focus is inside the group is the user selecting; anything else
+// is programmatic, which updates `filled` but isn't dirtying.
 if (fieldContext) {
-  watch(modelValue, value => fieldContext.handleControlInput({ value }), { deep: 1 })
+  watch(modelValue, (value) => {
+    if (isFocusWithin.value)
+      fieldContext.handleControlInput({ value })
+    else
+      fieldContext.reportControlState({ filled: selectedValues.value.length > 0 })
+  }, { deep: 1 })
+}
+
+function handleFocusin() {
+  if (!isFocusWithin.value)
+    fieldContext?.handleControlFocus()
+  isFocusWithin.value = true
+}
+
+function handleFocusout(event: FocusEvent) {
+  if ((event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null))
+    return
+  isFocusWithin.value = false
+  fieldContext?.handleControlBlur()
 }
 
 let unregisterControl: (() => void) | undefined
@@ -298,8 +318,8 @@ provideRovingFocusNoActiveItem(() => true)
       :data-empty="isEmpty ? '' : undefined"
       :dir="dir"
       @keydown="handleKeydown"
-      @focusin="isFocusWithin = true"
-      @focusout="(event: FocusEvent) => { if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node)) isFocusWithin = false }"
+      @focusin="handleFocusin"
+      @focusout="handleFocusout"
     >
       <slot :model-value="modelValue" />
     </Primitive>

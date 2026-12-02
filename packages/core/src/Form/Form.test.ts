@@ -488,12 +488,13 @@ describe('given required non-native controls in a Form', () => {
           </FieldRoot>
         </FormRoot>
       `,
-    })
+    }, { attachTo: document.body })
     const field = wrapper.getComponent(FieldRoot)
-    const tag = wrapper.get('[role="row"]')
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
     expect((await submit(wrapper)).defaultPrevented).toBe(true)
     expect(field.attributes('data-invalid')).toBe('')
 
+    tag.element.focus()
     await tag.trigger('click')
     expect(field.attributes('data-valid')).toBe('')
     await tag.trigger('click')
@@ -513,15 +514,73 @@ describe('given required non-native controls in a Form', () => {
           </FieldRoot>
         </FormRoot>
       `,
-    })
+    }, { attachTo: document.body })
     const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
     await submit(wrapper)
-    await wrapper.get('[role="row"]').trigger('click')
+    tag.element.focus()
+    await tag.trigger('click')
     expect(field.attributes('data-invalid')).toBe('')
 
     wrapper.vm.selected.push('vue')
     await nextTick()
     expect(field.attributes('data-valid')).toBe('')
+  })
+
+  it('does not treat a parent-driven TagGroup selection change as user input', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: ['vue'] as string[] }),
+      template: `
+        <FormRoot @form-submit="() => {}">
+          <FieldRoot name="frameworks" required>
+            <TagGroupRoot v-model="selected" selection-mode="multiple">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    await submit(wrapper)
+    expect(field.attributes('data-filled')).toBe('')
+
+    // E.g. the parent clearing its state after a successful submit.
+    wrapper.vm.selected = []
+    await nextTick()
+    expect(field.attributes('data-filled')).toBeUndefined()
+    expect(field.attributes('data-dirty')).toBeUndefined()
+    expect(field.attributes('data-invalid')).toBeUndefined()
+  })
+
+  it('reports TagGroup focus to the field and validates it on blur', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      template: `
+        <FormRoot validation-mode="onBlur">
+          <FieldRoot name="frameworks" required>
+            <TagGroupRoot selection-mode="multiple">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+          <button type="button">After</button>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
+
+    tag.element.focus()
+    await nextTick()
+    expect(field.attributes('data-focused')).toBe('')
+
+    await tag.trigger('click')
+    await tag.trigger('click')
+    wrapper.get<HTMLElement>('button').element.focus()
+    await nextTick()
+    expect(field.attributes('data-focused')).toBeUndefined()
+    expect(field.attributes('data-touched')).toBe('')
+    expect(field.attributes('data-invalid')).toBe('')
   })
 
   it('blocks submission until a required Checkbox is checked', async () => {
