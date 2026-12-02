@@ -1,4 +1,4 @@
-# values (540)
+# values (541)
 AccordionContent
 AccordionHeader
 AccordionItem
@@ -158,6 +158,7 @@ DialogPortal
 DialogRoot
 DialogTitle
 DialogTrigger
+DismissableLayerBranch
 DrawerBackdrop
 DrawerClose
 DrawerContent
@@ -540,7 +541,7 @@ useStateMachine
 useToastManager
 withDefault
 
-# types (595)
+# types (596)
 AcceptableInputValue
 AcceptableValue
 AccordionContentProps
@@ -751,6 +752,7 @@ DialogRootProps
 DialogTitleProps
 DialogTriggerProps
 Direction
+DismissableLayerBranchProps
 DrawerBackdropProps
 DrawerCloseProps
 DrawerContentEmits
