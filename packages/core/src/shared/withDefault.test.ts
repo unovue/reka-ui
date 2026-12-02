@@ -122,4 +122,33 @@ describe('withDefault', () => {
     expect((withDefault(Base) as any).name).toBe('BaseWrapper')
     expect((withDefault(defineComponent({ render: () => null })) as any).name).toBe('Wrapper')
   })
+
+  it('sets up the forwarded expose once instead of on every render', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const Counter = defineComponent({
+      props: { count: Number },
+      setup: props => () => h('div', String(props.count)),
+    })
+    const Wrapped = withDefault(Counter, { props: { count: 1 } })
+    const count = ref(1)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(Wrapped, { count: count.value }),
+    }))
+    const exposed = wrapper.findComponent(Wrapped).vm.$.exposed
+
+    try {
+      count.value = 2
+      await nextTick()
+      count.value = 3
+      await nextTick()
+
+      expect(wrapper.text()).toBe('3')
+      expect(wrapper.findComponent(Wrapped).vm.$.exposed).toBe(exposed)
+      expect(warn).not.toHaveBeenCalled()
+    }
+    finally {
+      warn.mockRestore()
+      wrapper.unmount()
+    }
+  })
 })
