@@ -1431,6 +1431,21 @@ describe('useDateField – time segment characterization tests (coverage gaps)',
  *
  * @see https://github.com/unovue/reka-ui/issues/2956
  */
+describe('clearing a field that has no `modelValue` bound', () => {
+  it('emits `undefined` once when Backspace empties a segment', async () => {
+    const emitted: (TimeValue | undefined)[] = []
+    const { user, hour } = setup({
+      timeFieldProps: { defaultValue: time, hourCycle: 24 },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(hour)
+    await user.keyboard(kbd.BACKSPACE)
+
+    expect(emitted).toEqual([undefined])
+  })
+})
+
 describe('timeField dayPeriod across locales', () => {
   const afternoon = new CalendarDateTime(2024, 1, 20, 15, 30)
   const locales = ['en-US', 'es-ES', 'ja-JP', 'zh-CN', 'ko-KR']

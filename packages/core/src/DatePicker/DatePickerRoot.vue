@@ -10,7 +10,7 @@ import { isEqualDay } from '@internationalized/date'
 import { computed, ref, toRefs, watch } from 'vue'
 import { getWeekStartsOn, isSameDateSelection, isSameDateValue } from '@/date'
 import { createRekaContext, useDirection, useLocale } from '@/shared'
-import { getDefaultDate } from '@/shared/date'
+import { createModelValueSetter, getDefaultDate } from '@/shared/date'
 import { PopoverRoot } from '..'
 
 type DatePickerRootContext = {
@@ -117,10 +117,21 @@ const dir = useDirection(propDir)
 const locale = useLocale(propLocale)
 const weekStartsOn = computed(() => props.weekStartsOn ?? getWeekStartsOn(locale.value))
 
+const isPassive = props.modelValue === undefined
+
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: defaultValue.value,
-  passive: (props.modelValue === undefined) as false,
+  passive: isPassive as false,
 }) as Ref<DateValue | undefined>
+
+// So a picker with no `modelValue` bound reports being cleared, from the segments or
+// by selecting the selected day again.
+const setModelValue = createModelValueSetter<DateValue>({
+  modelValue,
+  isPassive,
+  getProp: () => props.modelValue,
+  emitClear: () => emits('update:modelValue', undefined),
+})
 
 const defaultDate = computed(() => getDefaultDate({
   defaultPlaceholder: props.placeholder,
@@ -200,13 +211,13 @@ provideDatePickerRootContext({
   step,
   onDateChange(date: DateValue | undefined) {
     if (!date) {
-      modelValue.value = undefined
+      setModelValue(undefined)
     }
     else if (!modelValue.value) {
       modelValue.value = date.copy()
     }
     else if (!preventDeselect.value && date && modelValue.value.compare(date) === 0) {
-      modelValue.value = undefined
+      setModelValue(undefined)
     }
     else {
       modelValue.value = date.copy()

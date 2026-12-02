@@ -10,6 +10,7 @@ import { hasTime, isBefore, isSameDateSelection, isSameDateValue } from '@/date'
 import { createRekaContext, isNullish, useDateFormatter, useDirection, useKbd, useLocale } from '@/shared'
 import {
   createContent,
+  createModelValueSetter,
   getDefaultDate,
   getInputType,
   getSegmentElements,
@@ -139,10 +140,23 @@ const formatter = useDateFormatter(locale.value, {
 })
 const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, getSegmentElements)
 
+const isPassive = props.modelValue === undefined
+
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: defaultValue.value,
-  passive: (props.modelValue === undefined) as false,
+  passive: isPassive as false,
 }) as Ref<DateValue>
+
+// What the segments write to, so a field with no `modelValue` bound reports being cleared.
+const segmentModelValue = computed({
+  get: () => modelValue.value as DateValue | undefined,
+  set: createModelValueSetter<DateValue>({
+    modelValue,
+    isPassive,
+    getProp: () => props.modelValue,
+    emitClear: () => emits('update:modelValue', undefined),
+  }),
+})
 
 const defaultDate = getDefaultDate({
   defaultPlaceholder: props.placeholder,
@@ -333,7 +347,7 @@ function handleFocusout(event: FocusEvent) {
 provideDateFieldRootContext({
   isDateUnavailable: propsIsDateUnavailable.value,
   locale,
-  modelValue,
+  modelValue: segmentModelValue,
   placeholder,
   disabled,
   formatter,
