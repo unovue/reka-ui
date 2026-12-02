@@ -35,7 +35,7 @@ import { DismissableLayerBranch } from 'reka-ui'
 
 ### With a modal layer
 
-A modal layer, such as a modal `Dialog`, disables pointer events on everything outside of it, branches included. A branch that has to stay pressable while such a layer is open needs `pointer-events: auto` of its own.
+A modal layer, such as a modal `Dialog`, disables pointer events on everything outside of it, branches included. A branch that has to stay pressable while such a layer is open needs `pointer-events: auto` of its own. It also has to sit above anything that covers it, such as a full-screen `DialogOverlay`, which would otherwise receive the press.
 
 ```vue line=6
 <script setup lang="ts">
