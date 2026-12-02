@@ -226,6 +226,26 @@ describe('typing 0 over a month or day', () => {
   })
 })
 
+describe('clearing one end of the range with no `modelValue` bound', () => {
+  it.each([
+    { name: '0 typed over the month', keys: '{0}' },
+    { name: 'Backspace over a one-digit month', keys: '{Backspace}' },
+  ])('emits the range without its start once for $name', async ({ keys }) => {
+    const emitted: any[] = []
+    const { user, start } = setup({
+      dateFieldProps: { defaultValue: calendarDate },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(start.month)
+    await user.keyboard(keys)
+    await new Promise(resolve => setTimeout(resolve))
+
+    expect(start.month).toHaveTextContent('mm')
+    expect(emitted).toEqual([{ ...calendarDate, start: undefined }])
+  })
+})
+
 describe('hidden input value', () => {
   it.each([
     { label: 'no value', modelValue: undefined, expected: '' },

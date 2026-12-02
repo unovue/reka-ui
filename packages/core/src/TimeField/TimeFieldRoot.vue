@@ -10,6 +10,7 @@ import { isBefore } from '@/date'
 import { createRekaContext, isNullish, useDateFormatter, useDirection, useKbd, useLocale } from '@/shared'
 import {
   createContent,
+  createModelValueSetter,
   getDefaultTime,
   getTimeFieldSegmentElements,
   initializeTimeSegmentValues,
@@ -149,6 +150,14 @@ const modelValue = useVModel(props, 'modelValue', emits, {
   passive: isPassive as false,
 }) as Ref<TimeValue>
 
+// So a field with no `modelValue` bound reports being cleared.
+const setModelValue = createModelValueSetter<TimeValue>({
+  modelValue,
+  isPassive,
+  getProp: () => props.modelValue,
+  emitClear: () => emits('update:modelValue', undefined),
+})
+
 const convertedModelValue = computed({
   get() {
     if (isNullish(modelValue.value))
@@ -160,13 +169,7 @@ const convertedModelValue = computed({
       modelValue.value = modelValue.value && 'day' in modelValue.value ? newValue : new Time(newValue.hour, newValue.minute, newValue.second, modelValue.value?.millisecond)
     }
     else {
-      // A passive `useVModel` emits only when the new value differs from the prop, so
-      // clearing a field that has no `modelValue` bound (the prop is `undefined`
-      // already) would go unreported: that one case is emitted here.
-      const isUnreportedClear = isPassive && newValue === undefined && props.modelValue === undefined && modelValue.value !== undefined
-      modelValue.value = newValue
-      if (isUnreportedClear)
-        emits('update:modelValue', undefined)
+      setModelValue(newValue)
     }
     return newValue
   },

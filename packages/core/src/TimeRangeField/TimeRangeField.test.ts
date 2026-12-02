@@ -443,6 +443,24 @@ describe('timeField', () => {
   })
 })
 
+describe('clearing one end of the range with no `modelValue` bound', () => {
+  it('emits the range without its start once when Backspace empties a segment', async () => {
+    const emitted: any[] = []
+    const { user, start } = setup({
+      timeRangeFieldProps: { defaultValue: time, hourCycle: 24 },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(start.hour)
+    await user.keyboard(kbd.BACKSPACE)
+    await new Promise(resolve => setTimeout(resolve))
+
+    expect(emitted).toHaveLength(1)
+    expect(emitted[0].start).toBeUndefined()
+    expect(emitted[0].end.compare(time.end)).toBe(0)
+  })
+})
+
 describe('hidden input value', () => {
   it.each([
     { label: 'no value', modelValue: undefined, expected: '' },

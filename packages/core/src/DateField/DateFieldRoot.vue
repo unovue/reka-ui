@@ -10,6 +10,7 @@ import { hasTime, isBefore, isSameDateSelection, isSameDateValue } from '@/date'
 import { createRekaContext, isNullish, useDateFormatter, useDirection, useKbd, useLocale } from '@/shared'
 import {
   createContent,
+  createModelValueSetter,
   getDefaultDate,
   getInputType,
   getSegmentElements,
@@ -151,17 +152,15 @@ const modelValue = useVModel(props, 'modelValue', emits, {
   passive: isPassive as false,
 }) as Ref<DateValue>
 
-// What the segments write to. A passive `useVModel` emits only when the new value
-// differs from the prop, so clearing a field that has no `modelValue` bound (the prop
-// is `undefined` already) would go unreported: that one case is emitted here.
+// What the segments write to, so a field with no `modelValue` bound reports being cleared.
 const segmentModelValue = computed({
   get: () => modelValue.value as DateValue | undefined,
-  set(value) {
-    const isUnreportedClear = isPassive && value === undefined && props.modelValue === undefined && modelValue.value !== undefined
-    modelValue.value = value as DateValue
-    if (isUnreportedClear)
-      emits('update:modelValue', undefined)
-  },
+  set: createModelValueSetter<DateValue>({
+    modelValue,
+    isPassive,
+    getProp: () => props.modelValue,
+    emitClear: () => emits('update:modelValue', undefined),
+  }),
 })
 
 const defaultDate = getDefaultDate({
