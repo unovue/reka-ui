@@ -86,14 +86,11 @@ function constructFiles(componentName: string, sources: Record<string, string>) 
     'typescript': 'latest',
   }
 
-  const componentFiles = Object.keys(sources).filter(key => key.endsWith('.vue') && key !== 'index.vue')
-  const components: Record<string, any> = {}
-  componentFiles.forEach((i) => {
-    components[`src/${i}`] = {
-      isBinary: false,
-      content: sources[i],
-    }
-  })
+  const sourceFiles: Record<string, { isBinary: boolean, content: string }> = {}
+  for (const [filename, content] of Object.entries(sources)) {
+    if (filename.endsWith('.ts') || (filename.endsWith('.vue') && filename !== 'index.vue'))
+      sourceFiles[`src/${filename}`] = { isBinary: false, content }
+  }
 
   const files = {
     'package.json': {
@@ -134,7 +131,7 @@ createApp(App).mount('#app')`,
       isBinary: false,
       content: sources['styles.css'],
     },
-    ...components,
+    ...sourceFiles,
     'src/global.css': {
       content: `@tailwind base;
 @tailwind components;

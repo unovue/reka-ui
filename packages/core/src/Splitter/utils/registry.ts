@@ -1,7 +1,7 @@
 import type { Ref } from 'vue'
 import type { Direction, ResizeEvent } from './types'
 import { isElement } from '@/shared'
-import { getResizeEventCoordinates } from './events'
+import { getResizeEventCoordinates, isMouseEvent } from './events'
 import { intersects } from './rects'
 import { compare } from './stackingOrder'
 import { resetGlobalCursorStyle, setGlobalCursorStyle } from './style'
@@ -101,6 +101,9 @@ export function registerResizeHandle(
 }
 
 function handlePointerDown(event: ResizeEvent) {
+  if (isMouseEvent(event) && event.button !== 0)
+    return
+
   const { target } = event
   const { x, y } = getResizeEventCoordinates(event)
 
