@@ -485,10 +485,53 @@ describe('given an open Tooltip whose ariaLabel prop is removed and set again', 
 
     ariaLabel.value = undefined
     await flushPromises()
-    expect(label().textContent).not.toBe('a')
+    expect(label().textContent).toBe('Copy')
 
     ariaLabel.value = 'b'
     await flushPromises()
     expect(label().textContent).toBe('b')
+  })
+
+  it('should label with the content text alone after the ariaLabel prop is removed, open or reopened', async () => {
+    const ariaLabel = ref<string | undefined>('a')
+    wrapper = mount(() => h(TooltipProvider, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, () => 'trigger'),
+      h(TooltipPortal, () => h(TooltipContent, { ariaLabel: ariaLabel.value }, () => 'Copy')),
+    ])), { attachTo: document.body })
+    const label = () => document.querySelector('[role="tooltip"]')!
+    await wrapper.find('button').trigger('focus')
+    await flushPromises()
+    expect(label().textContent).toBe('a')
+
+    ariaLabel.value = undefined
+    await flushPromises()
+    expect(label().textContent).toBe('Copy')
+
+    await wrapper.find('button').trigger('blur')
+    await flushPromises()
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+    await wrapper.find('button').trigger('focus')
+    await flushPromises()
+    expect(label().textContent).toBe('Copy')
+  })
+
+  it('should label with the content text alone when reopened after the ariaLabel prop was removed while closed', async () => {
+    const ariaLabel = ref<string | undefined>('a')
+    wrapper = mount(() => h(TooltipProvider, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, () => 'trigger'),
+      h(TooltipPortal, () => h(TooltipContent, { ariaLabel: ariaLabel.value }, () => 'Copy')),
+    ])), { attachTo: document.body })
+    const label = () => document.querySelector('[role="tooltip"]')!
+    await wrapper.find('button').trigger('focus')
+    await flushPromises()
+    expect(label().textContent).toBe('a')
+
+    await wrapper.find('button').trigger('blur')
+    await flushPromises()
+    ariaLabel.value = undefined
+    await flushPromises()
+    await wrapper.find('button').trigger('focus')
+    await flushPromises()
+    expect(label().textContent).toBe('Copy')
   })
 })
