@@ -1,10 +1,11 @@
 import type { Component } from 'vue'
 import type { SegmentPart } from '@/shared/date'
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, onMounted, ref } from 'vue'
 import { DateFieldInput, DateFieldRoot } from '@/DateField'
 import { DateRangeFieldInput, DateRangeFieldRoot } from '@/DateRangeField'
+import { FieldRoot } from '@/Field'
 import { TimeFieldInput, TimeFieldRoot } from '@/TimeField'
 import { TimeRangeFieldInput, TimeRangeFieldRoot } from '@/TimeRangeField'
 
@@ -75,6 +76,37 @@ describe.each([
     segments[0]!.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
 
     expect(document.activeElement).toBe(segments[1]!.element)
+    wrapper.unmount()
+  })
+})
+
+describe('given a DateField in a Field validating on blur', () => {
+  it.each([false, true])('keeps a focus move through the native input inside the field (asChild=%s)', async (asChild) => {
+    const validate = vi.fn(() => null)
+    const wrapper = mount(() => h('div', [
+      h(FieldRoot, { name: 'field', validate, validationMode: 'onBlur' }, () =>
+        h(DateFieldRoot, { asChild }, () => {
+          const inputs = [h(DateFieldInput, { part: 'day' }), h(DateFieldInput, { part: 'month' })]
+          return asChild ? h('section', inputs) : inputs
+        })),
+      h('button', 'outside'),
+    ]), { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const [day, month] = wrapper.findAll<HTMLElement>('[role="spinbutton"]').map(item => item.element)
+
+    month!.focus()
+    wrapper.get<HTMLInputElement>('input[name="field"]').element.focus()
+    await nextTick()
+
+    expect(document.activeElement).toBe(day)
+    expect(field.attributes('data-touched')).toBeUndefined()
+    expect(validate).not.toHaveBeenCalled()
+
+    wrapper.get('button').element.focus()
+    await nextTick()
+
+    expect(field.attributes('data-touched')).toBe('')
+    expect(validate).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 })

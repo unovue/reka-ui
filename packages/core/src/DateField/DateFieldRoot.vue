@@ -322,7 +322,9 @@ function handleFocusin() {
 }
 
 function handleFocusout(event: FocusEvent) {
-  if (parentElement.value?.contains(event.relatedTarget as Node | null))
+  const next = event.relatedTarget as Node | null
+  // With `asChild` the native input is a sibling of the root, and it hands focus straight back to a segment.
+  if (parentElement.value?.contains(next) || (next && next === nativeInput.value?.$el))
     return
   isFocusWithin.value = false
   fieldContext?.handleControlBlur()
