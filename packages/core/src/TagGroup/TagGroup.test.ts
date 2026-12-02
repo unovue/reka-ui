@@ -1,7 +1,7 @@
 import type { TagGroupSelectionMode } from '.'
 import userEvent from '@testing-library/user-event'
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, nextTick, ref } from 'vue'
 import { FieldDescription, FieldLabel, FieldRoot } from '@/Field'
@@ -160,6 +160,50 @@ describe('tagGroup', () => {
       await user.tab()
       await user.keyboard('{Delete}')
       expect(wrapper.vm.removed).toEqual([['Vue']])
+    })
+
+    it('allows one removal with @remove.once and keeps later selections intact', async () => {
+      const onRemove = vi.fn()
+      const wrapper = mount({
+        components: { TagGroupRoot, TagGroupItem, TagGroupItemDelete },
+        methods: { onRemove },
+        template: `
+          <TagGroupRoot selection-mode="multiple" :default-value="['Vue', 'Nuxt']" @remove.once="onRemove">
+            <TagGroupItem value="Vue"><TagGroupItemDelete /></TagGroupItem>
+            <TagGroupItem value="Nuxt">Nuxt</TagGroupItem>
+          </TagGroupRoot>
+        `,
+      })
+
+      await wrapper.get('button').trigger('click')
+      expect(onRemove).toHaveBeenCalledWith(['Vue'])
+      const secondRow = wrapper.findAll('[role="row"]')[1]
+      const event = new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })
+      secondRow.element.dispatchEvent(event)
+      await nextTick()
+      expect(event.defaultPrevented).toBe(false)
+      expect(secondRow.attributes('aria-selected')).toBe('true')
+      expect(onRemove).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the first removal when a controlled selection listener clicks another delete button', async () => {
+      const onRemove = vi.fn()
+      const onUpdate = vi.fn()
+      const wrapper = mount({
+        components: { TagGroupRoot, TagGroupItem, TagGroupItemDelete },
+        methods: { onRemove, onUpdate },
+        template: `
+          <TagGroupRoot model-value="Vue" selection-mode="single" @update:model-value="onUpdate" @remove.once="onRemove">
+            <TagGroupItem value="Vue"><TagGroupItemDelete /></TagGroupItem>
+            <TagGroupItem value="Nuxt"><TagGroupItemDelete /></TagGroupItem>
+          </TagGroupRoot>
+        `,
+      })
+      const [first, second] = wrapper.findAll('button')
+      onUpdate.mockImplementationOnce(() => second.element.click())
+      await first.trigger('click')
+      expect(onUpdate).toHaveBeenCalledTimes(1)
+      expect(onRemove.mock.calls).toEqual([[['Vue']]])
     })
 
     it('removes only its tag from the delete button', async () => {
