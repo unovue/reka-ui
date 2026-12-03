@@ -86,6 +86,20 @@ describe('month picker', async () => {
     expect(marMonth).toHaveAttribute('aria-label', 'Mär 1980')
   })
 
+  it('keeps the locale order of month and year in the cell accessible name', async () => {
+    const { getByTestId } = setup({ pickerProps: { placeholder: calendarDate, locale: 'ja' } })
+    const marMonth = getByTestId('month-3')
+    expect(marMonth).toHaveTextContent('3月')
+    expect(marMonth).toHaveAttribute('aria-label', '1980年3月')
+  })
+
+  it('swaps the visible month into the locale order when the two forms differ', async () => {
+    const { getByTestId } = setup({ pickerProps: { placeholder: calendarDate, locale: 'hu' } })
+    const marMonth = getByTestId('month-3')
+    expect(marMonth).toHaveTextContent('márc.')
+    expect(marMonth).toHaveAttribute('aria-label', '1980. márc.')
+  })
+
   it('does not forward month prop as a DOM attribute', async () => {
     const { getByTestId } = setup({ pickerProps: { placeholder: calendarDate } })
     const janMonth = getByTestId('month-1')
