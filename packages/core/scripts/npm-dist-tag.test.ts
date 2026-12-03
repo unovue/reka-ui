@@ -2,13 +2,25 @@ import { describe, expect, it } from 'vitest'
 import { distTag } from './npm-dist-tag.mjs'
 
 describe('distTag', () => {
-  it('tags a stable release as latest while it is the newest major', () => {
+  it('tags a new stable release as latest', () => {
     expect(distTag('2.12.0')).toBe('latest')
     expect(distTag('2.12.0', '2.11.0')).toBe('latest')
   })
 
   it('keeps v2 releases off latest once a newer major is latest', () => {
     expect(distTag('2.12.1', '3.0.0')).toBe('v2-latest')
+  })
+
+  it('tags a backport within the current major without moving latest backwards', () => {
+    expect(distTag('2.11.9', '2.12.0')).toBe('backport')
+    expect(distTag('2.12.9', '2.12.10')).toBe('backport')
+    expect(distTag('2.12.10', '2.12.9')).toBe('latest')
+    expect(distTag('3.0.0', '2.12.10')).toBe('latest')
+  })
+
+  it('can promote a stable release over the same prerelease core and ignores build metadata', () => {
+    expect(distTag('2.12.0', '2.12.0-rc.2')).toBe('latest')
+    expect(distTag('v2.11.9+build.2', 'v2.12.0-rc.2')).toBe('backport')
   })
 
   it('tags a prerelease with its id, never latest', () => {
