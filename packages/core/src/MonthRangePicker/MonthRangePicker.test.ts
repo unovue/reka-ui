@@ -73,6 +73,34 @@ describe('month range picker', () => {
     expect(getByTestId('heading')).toHaveTextContent('1980')
   })
 
+  it('includes the visible month text in the cell accessible name', async () => {
+    const { getByTestId } = setup({ pickerProps: { modelValue: calendarDateRange, locale: 'en' } })
+    const janMonth = getByTestId('month-1')
+    expect(janMonth).toHaveTextContent('Jan')
+    expect(janMonth).toHaveAttribute('aria-label', 'Jan 1980')
+  })
+
+  it('uses the visible short month in the cell accessible name for locales where it differs', async () => {
+    const { getByTestId } = setup({ pickerProps: { modelValue: calendarDateRange, locale: 'de' } })
+    const marMonth = getByTestId('month-3')
+    expect(marMonth).toHaveTextContent('Mär')
+    expect(marMonth).toHaveAttribute('aria-label', 'Mär 1980')
+  })
+
+  it('keeps the locale order of month and year in the cell accessible name', async () => {
+    const { getByTestId } = setup({ pickerProps: { modelValue: calendarDateRange, locale: 'ja' } })
+    const marMonth = getByTestId('month-3')
+    expect(marMonth).toHaveTextContent('3月')
+    expect(marMonth).toHaveAttribute('aria-label', '1980年3月')
+  })
+
+  it('swaps the visible month into the locale order when the two forms differ', async () => {
+    const { getByTestId } = setup({ pickerProps: { modelValue: calendarDateRange, locale: 'hu' } })
+    const marMonth = getByTestId('month-3')
+    expect(marMonth).toHaveTextContent('márc.')
+    expect(marMonth).toHaveAttribute('aria-label', '1980. márc.')
+  })
+
   it('does not crash when modelValue is null', async () => {
     const { picker, rerender } = setup({ pickerProps: { modelValue: null } })
 
