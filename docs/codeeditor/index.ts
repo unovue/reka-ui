@@ -1,6 +1,15 @@
 import sdk from '@stackblitz/sdk'
 import { getParameters } from 'codesandbox/lib/api/define'
 import { version } from '../../package.json'
+import { dependencies as docsDependencies, devDependencies as docsDevDependencies } from '../package.json'
+
+const examplePackages: Record<string, string> = {
+  ...docsDependencies,
+  '@iconify/vue': docsDevDependencies['@iconify/vue'],
+  '@radix-ui/colors': docsDevDependencies['@radix-ui/colors'],
+}
+// Examples import packages in Vue and TypeScript, CSS @imports, and Tailwind's require() calls.
+const PACKAGE_IMPORT = /\b(?:from\s*|import\s*(?:\(\s*)?|require\s*\(\s*)['"]((?:@[\w.-]+\/)?[\w.-]+)(?:\/[^'"]*)?['"]/g
 
 export function makeCodeSandboxParams(componentName: string, sources: Record<string, string>) {
   let files: Record<string, any> = {}
@@ -70,11 +79,9 @@ export default defineConfig({
 }
 
 function constructFiles(componentName: string, sources: Record<string, string>) {
-  const dependencies = {
+  const dependencies: Record<string, string> = {
     'vue': 'latest',
     'reka-ui': version,
-    '@radix-ui/colors': 'latest',
-    '@iconify/vue': 'latest',
   }
 
   const devDependencies = {
@@ -88,6 +95,10 @@ function constructFiles(componentName: string, sources: Record<string, string>) 
 
   const sourceFiles: Record<string, { isBinary: boolean, content: string }> = {}
   for (const [filename, content] of Object.entries(sources)) {
+    for (const [, name] of content.matchAll(PACKAGE_IMPORT)) {
+      if (!Object.hasOwn(dependencies, name) && Object.hasOwn(examplePackages, name))
+        dependencies[name] = examplePackages[name]
+    }
     if (filename.endsWith('.ts') || (filename.endsWith('.vue') && filename !== 'index.vue'))
       sourceFiles[`src/${filename}`] = { isBinary: false, content }
   }
