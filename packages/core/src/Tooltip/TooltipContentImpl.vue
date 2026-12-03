@@ -117,8 +117,11 @@ onMounted(() => {
     if (target?.contains(rootContext.trigger.value!))
       rootContext.onClose()
   }, { capture: true })
-  // Close this tooltip if another one opens
-  useEventListener(document, TOOLTIP_OPEN, rootContext.onClose)
+  // Force-mounted content already listens when its own root opens.
+  useEventListener(document, TOOLTIP_OPEN, (event: CustomEvent<unknown>) => {
+    if (event.detail !== rootContext.openEventId)
+      rootContext.onClose()
+  })
 })
 </script>
 
