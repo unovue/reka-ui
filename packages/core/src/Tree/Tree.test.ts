@@ -841,6 +841,17 @@ describe('given a Tree whose items carry their subtree', () => {
     document.body.innerHTML = ''
   })
 
+  it('only calls getKey with an item when selecting and clearing a single value', async () => {
+    const { wrapper } = mountTree({ getKey: (node: Node) => node.id.toUpperCase() }, [{ id: 'a' }])
+    const item = wrapper.get('[role=treeitem]')
+
+    expect(item.attributes('aria-selected')).toBe('false')
+    await item.trigger('click')
+    expect(item.attributes('aria-selected')).toBe('true')
+    await item.trigger('click')
+    expect(item.attributes('aria-selected')).toBe('false')
+  })
+
   it.each([false, true])('should not walk the subtree of the selected item (multiple: %s)', async (multiple) => {
     const { items, visits } = build()
     const { wrapper, emitted } = mountTree({ multiple }, items)
