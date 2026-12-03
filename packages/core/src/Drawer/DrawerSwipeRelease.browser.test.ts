@@ -6,6 +6,12 @@ import { DrawerContent, DrawerPortal, DrawerRoot, DrawerTitle } from '.'
 
 const HEIGHT = 400
 
+// A flick: well under half of the height, at 0.6 px/ms or more over the whole gesture.
+const FLICK_DISTANCE = 120
+const FLICK_MS = 200
+// Few moves, so that few round trips from the runner sit between the first move and the release.
+const FLICK_STEPS = 3
+
 const STYLES = `
 .drawer {
   position: fixed; bottom: 0; left: 0; width: 300px; height: ${HEIGHT}px; background: white;
@@ -46,13 +52,52 @@ describe('given a Drawer swiped with a real pointer', () => {
     }
   }
 
-  /** Drags down from the top of the drawer, then holds before the release unless `holdMs` is 0. */
-  async function dragDown(distance: number, holdMs: number) {
+  /**
+   * Drags down from the top of the drawer in `steps` moves, then holds before the release unless
+   * `holdMs` is 0.
+   */
+  async function dragDown(distance: number, holdMs: number, steps = 10) {
     await expect.poll(() => content()).not.toBeNull()
     const box = content()!.getBoundingClientRect()
     const x = box.left + 150
     const y = box.top + 12
-    await commands.mouseDrag(x, y, x, y + distance, 10, holdMs)
+    await commands.mouseDrag(x, y, x, y + distance, steps, holdMs)
+  }
+
+  /**
+   * A flick down from the top of the drawer: `distance` covered in at most `FLICK_MS`, from the
+   * first move to the release as the page saw them, which is what the drawer times. Each move and
+   * the release is a round trip from the runner, and a loaded runner can spread them over more
+   * time than that. Such a drag is a slow one, which the drawer rightly leaves open and which is
+   * another gesture than the one under test, so it is made again on a fresh drawer.
+   */
+  async function flickDown(distance: number) {
+    for (let attempt = 1; ; attempt++) {
+      setup()
+      let firstMove: number | undefined
+      let duration: number | undefined
+      const onMove = (event: PointerEvent) => {
+        if (event.buttons & 1)
+          firstMove ??= event.timeStamp
+      }
+      // Bubbling, so the clock is read after the drawer has handled the release and read its own.
+      const onUp = () => {
+        if (firstMove !== undefined)
+          duration = performance.now() - firstMove
+      }
+      window.addEventListener('pointermove', onMove, { capture: true })
+      window.addEventListener('pointerup', onUp, { once: true })
+      await dragDown(distance, 0, FLICK_STEPS)
+      window.removeEventListener('pointermove', onMove, { capture: true })
+      window.removeEventListener('pointerup', onUp)
+      if (duration === undefined)
+        throw new Error('flickDown: the release never reached the page')
+      if (duration <= FLICK_MS)
+        return
+      if (attempt === 5)
+        throw new Error(`flickDown: the runner delivered no flick within ${FLICK_MS}ms in 5 drags, the last took ${Math.round(duration)}ms`)
+      cleanup?.()
+    }
   }
 
   it('settles back open after a slow drag of a quarter of its height', async () => {
@@ -74,8 +119,7 @@ describe('given a Drawer swiped with a real pointer', () => {
   })
 
   it('closes after a fast flick shorter than half of its height', async () => {
-    setup()
-    await dragDown(120, 0)
+    await flickDown(FLICK_DISTANCE)
 
     await expect.poll(() => content()).toBeNull()
   })
