@@ -86,7 +86,7 @@ projects:
     image: /showcase/zeal.png
 
   - title: Knovum
-    description: Local-first desktop workspace for research, learning and creation: notes, PDFs, recordings and video in one place, with answers that cite the exact page or timestamp. UI built on Reka Vue.
+    description: Local-first desktop workspace where AI answers cite the exact page, paragraph or timestamp they came from.
     url: https://github.com/madebyzan/knovum
     image: https://raw.githubusercontent.com/madebyzan/knovum/main/docs/assets/readme/showcase.png
 
