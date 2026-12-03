@@ -2,7 +2,7 @@ import type { NumberFieldRootProps } from './NumberFieldRoot.vue'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render } from '@testing-library/vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { FieldControl, FieldDescription, FieldLabel, FieldRoot } from '@/Field'
@@ -1211,33 +1211,68 @@ it('discards pending validation when another control replaces the NumberField', 
   wrapper.unmount()
 })
 
-it('cancels a debounced validation when the NumberField unregisters', async ({ onTestFinished }) => {
+it.each(['unregisters', 'becomes disabled'])('cancels a debounced validation when the NumberField %s', async (action) => {
   vi.useFakeTimers()
   onTestFinished(() => vi.useRealTimers())
-  const mounted = ref(true)
+  const active = ref(true)
   const validate = vi.fn()
   const wrapper = mount({
     components: { FieldRoot, NumberFieldRoot, NumberFieldInput },
-    setup: () => ({ mounted, validate }),
+    setup: () => ({ active, action, validate }),
     template: `
       <FieldRoot validation-mode="onChange" :validation-debounce-time="100" :validate="validate">
-        <NumberFieldRoot v-if="mounted" :default-value="3"><NumberFieldInput /></NumberFieldRoot>
+        <NumberFieldRoot v-if="active || action === 'becomes disabled'" :disabled="!active" :min="1" :default-value="3">
+          <NumberFieldInput />
+        </NumberFieldRoot>
       </FieldRoot>
     `,
   })
   await wrapper.get('[role="spinbutton"]').trigger('keydown', { key: 'ArrowUp' })
   await nextTick()
   expect(wrapper.getComponent(FieldRoot).attributes('data-dirty')).toBe('')
-  mounted.value = false
+  active.value = false
   await nextTick()
   await vi.advanceTimersByTimeAsync(100)
   expect(validate).not.toHaveBeenCalled()
 
-  mounted.value = true
+  active.value = true
   await nextTick()
-  await wrapper.get('[role="spinbutton"]').trigger('keydown', { key: 'ArrowDown' })
+  await wrapper.get('[role="spinbutton"]').trigger('keydown', { key: 'Home' })
   await vi.advanceTimersByTimeAsync(100)
-  expect(validate).toHaveBeenCalledExactlyOnceWith(2, {})
+  expect(validate).toHaveBeenCalledExactlyOnceWith(1, {})
+  wrapper.unmount()
+})
+
+it.each(['while disabled', 'after re-enabling'])('discards async validation that finishes %s', async (timing) => {
+  const disabled = ref(false)
+  let finish!: (message: string) => void
+  const pending = new Promise<string>((resolve) => { finish = resolve })
+  const validate = vi.fn((): string | Promise<string> => 'Current error').mockReturnValueOnce(pending)
+  const wrapper = mount(() => h(FieldRoot, { disabled: disabled.value, validationMode: 'onChange', validate }, () =>
+    h(NumberFieldRoot, { defaultValue: 3 }, () => h(NumberFieldInput))))
+  const input = wrapper.get('[role="spinbutton"]')
+  await input.trigger('keydown', { key: 'ArrowUp' })
+  await nextTick()
+  expect(validate).toHaveBeenCalledExactlyOnceWith(4, {})
+
+  disabled.value = true
+  await nextTick()
+  if (timing === 'after re-enabling') {
+    disabled.value = false
+    await nextTick()
+  }
+  finish('Stale error')
+  await flushPromises()
+  disabled.value = false
+  await nextTick()
+  expect(input.attributes('aria-invalid')).toBeUndefined()
+
+  const field = wrapper.getComponent(FieldRoot)
+  expect(field.vm.validate()).toBe(false)
+  expect(validate).toHaveBeenCalledTimes(2)
+  expect(validate).toHaveBeenLastCalledWith(4, {})
+  await nextTick()
+  expect(input.attributes('aria-invalid')).toBe('true')
   wrapper.unmount()
 })
 

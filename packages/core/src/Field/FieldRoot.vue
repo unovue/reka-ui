@@ -237,9 +237,11 @@ const {
   markedDirty,
 })
 
-// A pending validation belongs to the control that started it. Cancel it before
-// the next registration can start validating its own value.
-watch(control, cancelPending, { flush: 'sync' })
+// A pending validation belongs to the enabled control that started it.
+watch([control, controlDisabled], ([current, isDisabled], [previous]) => {
+  if (current !== previous || isDisabled)
+    cancelPending()
+}, { flush: 'sync' })
 
 const clearedServerError = ref(false)
 const serverError = computed(() => {
