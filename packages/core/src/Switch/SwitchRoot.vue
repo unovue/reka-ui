@@ -40,10 +40,10 @@ export const [injectSwitchRootContext, provideSwitchRootContext]
 </script>
 
 <script setup lang="ts" generic="TrueValue = true, FalseValue = false">
-import { useVModel } from '@vueuse/core'
 import { computed, toRefs } from 'vue'
 import { Primitive } from '@/Primitive'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
+import { useControllableModel } from '@/shared/useControllableModel'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 
 defineOptions({
@@ -70,10 +70,7 @@ defineSlots<{
 
 const { disabled } = toRefs(props)
 
-const modelValue = useVModel(props as any, 'modelValue', emit as any, {
-  defaultValue: props.defaultValue ?? props.falseValue,
-  passive: (props.modelValue === undefined) as false,
-}) as Ref<TrueValue | FalseValue>
+const modelValue = useControllableModel<TrueValue | FalseValue>(props, emit, props.defaultValue ?? props.falseValue)
 
 const checked = computed(() => modelValue.value === props.trueValue)
 

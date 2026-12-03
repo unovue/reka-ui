@@ -3,8 +3,8 @@ import type { Ref } from 'vue'
 import type { DataOrientation, Direction, StringOrNumber } from '../shared/types'
 import type { PrimitiveProps } from '@/Primitive'
 import type { KeyedSelector } from '@/shared/createKeyedSelector'
-import { useVModel } from '@vueuse/core'
 import { createRekaContext, useDirection, useForwardExpose, useId } from '@/shared'
+import { useControllableModel } from '@/shared/useControllableModel'
 
 export interface TabsRootContext {
   modelValue: Ref<StringOrNumber | undefined>
@@ -92,10 +92,7 @@ const { orientation, unmountOnHide, dir: propDir } = toRefs(props)
 const dir = useDirection(propDir)
 useForwardExpose()
 
-const modelValue = useVModel<TabsRootProps<T>, 'modelValue', 'update:modelValue'>(props, 'modelValue', emits, {
-  defaultValue: props.defaultValue,
-  passive: (props.modelValue === undefined) as false,
-})
+const modelValue = useControllableModel<T | undefined>(props, emits, props.defaultValue)
 
 const tabsList = ref<HTMLElement>()
 const contentIds = shallowRef<Set<StringOrNumber>>(new Set())
