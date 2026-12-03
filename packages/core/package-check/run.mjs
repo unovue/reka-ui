@@ -71,13 +71,10 @@ if (!run('unpack the tarball', 'tar', ['-xzf', tarball, '-C', temp]).ok)
 renameSync(resolve(temp, 'package'), packed)
 
 // reka-ui's own dependencies and `vue` resolve from packages/core/node_modules, one level up.
-// These three are what a project using `reka-ui/nuxt` or `reka-ui/resolver` has installed itself.
+// A project using `reka-ui/resolver` also has unplugin-vue-components installed.
 const plugins = createRequire(resolve(core, '../plugins/package.json'))
-for (const name of ['@nuxt/kit', '@nuxt/schema', 'unplugin-vue-components']) {
-  const target = dirname(plugins.resolve(`${name}/package.json`))
-  mkdirSync(dirname(resolve(modules, name)), { recursive: true })
-  symlinkSync(target, resolve(modules, name), 'junction')
-}
+const resolverHost = 'unplugin-vue-components'
+symlinkSync(dirname(plugins.resolve(`${resolverHost}/package.json`)), resolve(modules, resolverHost), 'junction')
 
 // --- Nothing test-only is published ---
 function walk(dir) {
