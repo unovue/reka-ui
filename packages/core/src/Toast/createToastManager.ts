@@ -103,9 +103,9 @@ export interface ToastManager<Data extends object = any> {
 type ToastUpdater = ToastUpdateOptions | ((prevToast: ToastObject) => ToastUpdateOptions)
 
 export type ToastManagerEvent
-  = | { action: 'add', options: ToastAddOptions & { id: string } }
+  = | { action: 'add', options: ToastAddOptions & { id: string }, promiseKey?: symbol }
     | { action: 'close', id?: string }
-    | { action: 'update', id: string, updates: ToastUpdater }
+    | { action: 'update', id: string, updates: ToastUpdater, promiseKey?: symbol }
 
 export const TOAST_MANAGER_SUBSCRIBE = Symbol('ToastManagerSubscribe')
 
@@ -135,19 +135,20 @@ function resolvePromiseState<Value, Data extends object>(
 export function runToastPromise<Value, Data extends object>(
   promise: Promise<Value>,
   options: ToastPromiseOptions<Value, Data>,
-  add: ToastManager<Data>['add'],
-  update: ToastManager<Data>['update'],
+  add: (options: ToastAddOptions<Data>, promiseKey: symbol) => string,
+  update: (id: string, updates: ToastUpdateOptions<Data>, promiseKey: symbol) => void,
 ): Promise<Value> {
   const loading = typeof options.loading === 'string' ? { description: options.loading } : options.loading
-  const id = add({ ...loading, status: 'loading' })
+  const promiseKey = Symbol()
+  const id = add({ ...loading, status: 'loading' }, promiseKey)
 
   return promise.then(
     (value) => {
-      update(id, { ...resolvePromiseState(options.success, value), status: 'success' })
+      update(id, { ...resolvePromiseState(options.success, value), status: 'success' }, promiseKey)
       return value
     },
     (error) => {
-      update(id, { ...resolvePromiseState(options.error, error), status: 'error' })
+      update(id, { ...resolvePromiseState(options.error, error), status: 'error' }, promiseKey)
       throw error
     },
   )
@@ -173,16 +174,16 @@ export function createToastManager<Data extends object = any>(): GlobalToastMana
   }
 
   const manager: ToastManager<Data> = {
-    add(options) {
+    add(options, promiseKey?: symbol) {
       const id = options.id ?? generateToastId()
-      emit({ action: 'add', options: { ...options, id } })
+      emit({ action: 'add', options: { ...options, id }, promiseKey })
       return id
     },
     close(id) {
       emit({ action: 'close', id })
     },
-    update(id, updates) {
-      emit({ action: 'update', id, updates: updates as ToastUpdater })
+    update(id, updates, promiseKey?: symbol) {
+      emit({ action: 'update', id, updates: updates as ToastUpdater, promiseKey })
     },
     promise(promise, options) {
       return runToastPromise(promise, options, manager.add, manager.update)
