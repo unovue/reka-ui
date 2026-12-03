@@ -1,11 +1,11 @@
 import type { NumberFieldRootProps } from './NumberFieldRoot.vue'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render } from '@testing-library/vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, h, nextTick, ref } from 'vue'
-import { FieldDescription, FieldLabel, FieldRoot } from '@/Field'
+import { FieldControl, FieldDescription, FieldLabel, FieldRoot } from '@/Field'
 import { FormRoot } from '@/Form'
 import { useKbd } from '@/shared'
 import { handleSubmit } from '@/test'
@@ -1075,6 +1075,101 @@ it('skips validation while the required NumberField itself is disabled', async (
   await form.trigger('submit')
   expect(onFormSubmit).toHaveBeenCalledTimes(2)
   expect(input.attributes('aria-invalid')).toBeUndefined()
+  wrapper.unmount()
+})
+
+it('only skips the required constraint on a readonly NumberField', async () => {
+  const readonly = ref(true)
+  const invalid = ref(false)
+  const validate = vi.fn<() => string | undefined>(() => undefined)
+  const onFormSubmit = vi.fn()
+  const wrapper = mount({
+    components: { FieldRoot, FormRoot, NumberFieldInput, NumberFieldRoot },
+    setup: () => ({ invalid, readonly, validate, onFormSubmit }),
+    template: `
+      <FormRoot @form-submit="onFormSubmit">
+        <FieldRoot name="qty" required :validate="validate" :invalid="invalid">
+          <NumberFieldRoot :readonly="readonly"><NumberFieldInput /></NumberFieldRoot>
+        </FieldRoot>
+      </FormRoot>
+    `,
+  })
+  const form = wrapper.get('form')
+  const input = wrapper.get('[role="spinbutton"]')
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(1)
+  expect(input.attributes('aria-invalid')).toBeUndefined()
+
+  validate.mockReturnValueOnce('Unavailable')
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(1)
+  expect(input.attributes('aria-invalid')).toBe('true')
+
+  invalid.value = true
+  await nextTick()
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(1)
+  expect(input.attributes('aria-invalid')).toBe('true')
+
+  invalid.value = false
+  readonly.value = false
+  await nextTick()
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(1)
+  expect(input.attributes('aria-invalid')).toBe('true')
+  wrapper.unmount()
+})
+
+it('only reports blur after focus actually leaves the NumberField', async () => {
+  const validate = vi.fn()
+  const wrapper = mount(() => h(FieldRoot, { validationMode: 'onBlur', validate }, () =>
+    h(NumberFieldRoot, { defaultValue: 3 }, () => h(NumberFieldInput))), { attachTo: document.body })
+  const field = wrapper.getComponent(FieldRoot)
+  const input = wrapper.get<HTMLInputElement>('[role="spinbutton"]').element
+  input.focus()
+  input.addEventListener('blur', () => input.focus(), { once: true })
+  input.blur()
+  await flushPromises()
+  expect(input).toHaveFocus()
+  expect(field.attributes('data-focused')).toBe('')
+  expect(field.attributes('data-touched')).toBeUndefined()
+  expect(validate).not.toHaveBeenCalled()
+
+  input.blur()
+  await flushPromises()
+  expect(field.attributes('data-focused')).toBeUndefined()
+  expect(field.attributes('data-touched')).toBe('')
+  expect(validate).toHaveBeenCalledTimes(1)
+  wrapper.unmount()
+})
+
+it.each(['remove', 'replace', 'replace input'])('ignores pending input and blur on %s', async (action) => {
+  const visible = ref(true)
+  const validate = vi.fn()
+  const wrapper = mount({
+    components: { FieldControl, FieldRoot, NumberFieldRoot, NumberFieldInput },
+    setup: () => ({ visible, action, validate }),
+    template: `
+      <FieldRoot validation-mode="onChange" :validate="validate">
+        <NumberFieldRoot v-if="visible || action === 'replace input'" @update:model-value="visible = false">
+          <NumberFieldInput v-if="visible" />
+          <FieldControl v-else />
+        </NumberFieldRoot>
+        <FieldControl v-else-if="action === 'replace'" />
+      </FieldRoot>
+    `,
+  })
+  const input = wrapper.get('[role="spinbutton"]')
+  await input.setValue('5')
+  await input.trigger('blur')
+  await flushPromises()
+  expect(wrapper.find('[role="spinbutton"]').exists()).toBe(false)
+  expect(wrapper.findComponent(FieldControl).exists()).toBe(action !== 'remove')
+  const field = wrapper.getComponent(FieldRoot)
+  expect(field.attributes('data-touched')).toBeUndefined()
+  expect(field.attributes('data-filled')).toBeUndefined()
+  expect(field.attributes('data-dirty')).toBeUndefined()
+  expect(validate).not.toHaveBeenCalled()
   wrapper.unmount()
 })
 

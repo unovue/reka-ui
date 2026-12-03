@@ -120,6 +120,7 @@ onMounted(() => {
     element: () => currentElement.value,
     getValue: () => rootContext.modelValue.value,
     disabled: () => rootContext.disabled.value,
+    readonly: () => rootContext.readonly.value,
     required: () => rootContext.required.value,
     isFilled: value => value != null && !Number.isNaN(value),
   })
@@ -129,9 +130,14 @@ onMounted(() => {
 onBeforeUnmount(() => unregisterControl?.())
 
 function handleBlur(event: FocusEvent) {
-  commit((event.target as HTMLInputElement).value)
-  if (fieldContext)
-    nextTick(() => fieldContext.handleControlBlur())
+  const input = event.target as HTMLInputElement
+  commit(input.value)
+  if (fieldContext) {
+    nextTick(() => {
+      if (fieldContext.getControlElement() === input && !input.matches(':focus'))
+        fieldContext.handleControlBlur()
+    })
+  }
 }
 
 const inputValue = ref(rootContext.textValue.value)

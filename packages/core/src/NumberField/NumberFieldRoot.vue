@@ -108,8 +108,12 @@ const modelValue = useVModel(props, 'modelValue', emits, {
   passive: (props.modelValue === undefined) as false,
 }) as Ref<number | undefined>
 
+const inputEl = ref<HTMLInputElement>()
+
 if (fieldContext) {
   watch(modelValue, (value) => {
+    if (!inputEl.value || fieldContext.getControlElement() !== inputEl.value)
+      return
     fieldContext.reportControlState({
       filled: !isNullish(value) && !Number.isNaN(value),
       // Restoring the initial value clears dirty. Only user edits can set it.
@@ -120,11 +124,12 @@ if (fieldContext) {
 
 function setValue(value: number | undefined) {
   const previous = modelValue.value
+  const input = inputEl.value
   modelValue.value = value
-  if (fieldContext && previous !== value) {
+  if (fieldContext && input && previous !== value) {
     // A controlled update can be rejected or transformed by the parent.
     nextTick(() => {
-      if (previous !== modelValue.value)
+      if (previous !== modelValue.value && fieldContext.getControlElement() === input)
         fieldContext.handleControlInput({ value: modelValue.value })
     })
   }
@@ -134,7 +139,6 @@ const { primitiveElement, currentElement } = usePrimitiveElement()
 
 const locale = useLocale(propLocale)
 const isFormControl = useFormControl(currentElement)
-const inputEl = ref<HTMLInputElement>()
 
 const isDecreaseDisabled = computed(() => {
   if (isNullish(modelValue.value) || isNaN(modelValue.value))
