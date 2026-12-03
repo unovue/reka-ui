@@ -86,9 +86,9 @@ projects:
     image: /showcase/zeal.png
 
   - title: Knovum
-    description: Local-first AI knowledge workspace on an infinite 2D canvas with on-device models and JSON Canvas.
+    description: A local-first AI knowledge workspace — connect what you know, create what's next.
     url: https://github.com/madebyzan/knovum
-    image: https://raw.githubusercontent.com/madebyzan/knovum/main/docs/assets/readme/social-preview.jpg
+    image: https://raw.githubusercontent.com/madebyzan/knovum/main/docs/assets/readme/showcase.png
 
   - title: Article Banner
     description: Free blog banner and Open Graph image maker that runs in the browser.
