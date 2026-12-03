@@ -328,6 +328,43 @@ describe('popups', () => {
 })
 
 describe('native fields', () => {
+  it('keeps the ref and uses the current state and actions when an input changes type', async () => {
+    const { agent, wrapper } = await setup(() => h('input', { 'aria-label': 'Setting' }))
+    const field = wrapper.get('input').element
+    const { ref } = byKind(agent.snapshot(), 'input')
+    field.type = 'checkbox'
+    expect(agent.snapshot()).toEqual([{ ref, component: 'checkbox', label: 'Setting', checked: false, actions: ['setChecked', 'toggle'] }])
+    expect((await agent.act({ steps: [{ ref, action: 'toggle' }] })).ok).toBe(true)
+    expect(field.checked).toBe(true)
+
+    field.type = 'button'
+    expect(byKind(agent.snapshot(), 'button')).toMatchObject({ ref, actions: ['press'] })
+    field.type = 'hidden'
+    expect(agent.snapshot()).toEqual([])
+  })
+
+  it('reports a checkbox change even when the input changed type since the last scan', async () => {
+    const { agent, wrapper } = await setup(() => h('input', { value: 'old text' }))
+    const { ref } = byKind(agent.snapshot(), 'input')
+    const changed = vi.fn()
+    agent.subscribe(changed)
+    const field = wrapper.get('input').element
+    field.type = 'checkbox'
+    field.click()
+    expect(changed).toHaveBeenCalledTimes(1)
+    expect(changed.mock.calls[0]![0]).toMatchObject({ ref, component: 'checkbox', key: 'checked', value: true, previous: null })
+  })
+
+  it('keeps the radio group when its first member becomes a separate input', async () => {
+    const { agent, wrapper } = await setup(() => h('div', ['a', 'b'].map(value => h('input', { type: 'radio', name: 'plan', value }))))
+    const { ref } = byKind(agent.snapshot(), 'radio-group')
+    wrapper.get('input').element.type = 'text'
+    const snapshot = agent.snapshot()
+    expect(byKind(snapshot, 'radio-group')).toMatchObject({ ref, items: [{ value: 'b' }] })
+    expect(byKind(snapshot, 'input')).toMatchObject({ value: 'a' })
+    expect(byKind(snapshot, 'input').ref).not.toBe(ref)
+  })
+
   it('reads and sets inputs, checkboxes, selects and radios through their events', async () => {
     const onInput = vi.fn()
     const onChange = vi.fn()
