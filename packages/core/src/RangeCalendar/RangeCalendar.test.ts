@@ -1452,6 +1452,40 @@ describe('numberOfMonths > 1', () => {
 })
 
 describe('handles maximumDays', () => {
+  it.each([[1, 5], [5, 1]])('rejects a selection from day %i to %i across an unavailable day', async (start, end) => {
+    const { getByTestId, user, calendar } = setup({
+      calendarProps: {
+        placeholder: calendarDateRange.start,
+        maximumDays: 5,
+        isDateUnavailable: date => date.day === 3,
+      },
+    })
+
+    await user.click(getByTestId(`date-1-${start}`))
+    // Click-only activation can leave the highlight on the originally focused day.
+    await fireEvent.click(getByTestId(`date-1-${end}`))
+    expect(calendar.querySelector('[data-selection-end]')).toBeNull()
+    expect(getByTestId(`date-1-${start}`)).toHaveAttribute('data-selection-start')
+
+    const adjacentDay = getByTestId(`date-1-${start === 1 ? 2 : 4}`)
+    await user.click(adjacentDay)
+    expect(getSelectedDays(calendar)).toHaveLength(2)
+  })
+
+  it('allows selection across an unavailable day when non-contiguous ranges are enabled', async () => {
+    const { getByTestId, user } = setup({
+      calendarProps: {
+        placeholder: calendarDateRange.start,
+        maximumDays: 5,
+        isDateUnavailable: date => date.day === 3,
+        allowNonContiguousRanges: true,
+      },
+    })
+    await user.click(getByTestId('date-1-1'))
+    await user.click(getByTestId('date-1-5'))
+    expect(getByTestId('date-1-5')).toHaveAttribute('data-selection-end')
+  })
+
   it('limits the maximum number of days that can be selected', async () => {
     const { getByTestId, user } = setup({
       calendarProps: {

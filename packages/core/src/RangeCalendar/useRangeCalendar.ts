@@ -121,6 +121,10 @@ export function useRangeCalendarState(props: UseRangeCalendarProps) {
       }
     }
 
+    // Validate the proposed selection before expanding the hover preview to its maximum length.
+    if (!areAllDaysBetweenValid(start, end, props.allowNonContiguousRanges.value ? undefined : props.isDateUnavailable, rangeIsDateDisabled, props.isDateHighlightable))
+      return null
+
     if (props.maximumDays?.value && !props.end.value) {
       const maximumDays = props.maximumDays.value
       const anchor = props.start.value
@@ -132,14 +136,7 @@ export function useRangeCalendarState(props: UseRangeCalendarProps) {
       return { start: anchor.subtract({ days: maximumDays - 1 }), end: anchor }
     }
 
-    const isValid = areAllDaysBetweenValid(start, end, props.allowNonContiguousRanges.value ? () => false : props.isDateUnavailable, rangeIsDateDisabled, props.isDateHighlightable)
-    if (isValid) {
-      return {
-        start,
-        end,
-      }
-    }
-    return null
+    return { start, end }
   })
 
   const isHighlightedStart = (date: DateValue) => {

@@ -109,6 +109,10 @@ function changeDate(e: MouseEvent | KeyboardEvent, date: DateValue) {
   if (rootContext.isDateDisabled(date) || rootContext.isDateUnavailable?.(date))
     return
 
+  // A click can arrive without hover or focus; validate the day being activated.
+  if (!rootContext.focusedValue.value || !isSameDay(rootContext.focusedValue.value, date))
+    rootContext.focusedValue.value = date.copy()
+
   if (rootContext.startValue.value && rootContext.highlightedRange.value === null) {
     if (isSameDay(date, rootContext.startValue.value) && !rootContext.preventDeselect.value && !rootContext.endValue.value) {
       rootContext.startValue.value = undefined
