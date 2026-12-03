@@ -3,6 +3,7 @@ import type { HTMLAttributes, Ref } from 'vue'
 import type { PrimitiveProps } from '@/Primitive'
 import type { FormFieldProps } from '@/shared/types'
 import { useVModel } from '@vueuse/core'
+import { isEqual } from 'ohash'
 import { computed, nextTick, ref, toRefs, watch } from 'vue'
 import { clamp, createRekaContext, isNullish, snapValueToStep, useFormControl, useLocale } from '@/shared'
 
@@ -100,7 +101,7 @@ const { readonly, disableWheelChange, invertWheelChange, min, max, step, stepSna
 const fieldContext = injectFieldRootContext(null)
 const disabled = computed(() => props.disabled || Boolean(fieldContext?.disabled.value))
 const required = computed(() => props.required || Boolean(fieldContext?.required.value))
-const name = computed(() => props.name ?? fieldContext?.name.value)
+const name = computed(() => fieldContext?.name.value ?? props.name)
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: props.defaultValue,
@@ -108,7 +109,13 @@ const modelValue = useVModel(props, 'modelValue', emits, {
 }) as Ref<number | undefined>
 
 if (fieldContext) {
-  watch(modelValue, value => fieldContext.reportControlState({ filled: !isNullish(value) && !Number.isNaN(value) }))
+  watch(modelValue, (value) => {
+    fieldContext.reportControlState({
+      filled: !isNullish(value) && !Number.isNaN(value),
+      // Restoring the initial value clears dirty. Only user edits can set it.
+      dirty: isEqual(value ?? '', fieldContext.initialValue.value ?? '') ? false : undefined,
+    })
+  })
 }
 
 function setValue(value: number | undefined) {

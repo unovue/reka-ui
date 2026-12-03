@@ -82,6 +82,8 @@ export interface FieldControlRegistration {
    * `isFilled` instead.
    */
   validityElement?: () => HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null | undefined
+  /** Whether the control itself is disabled and barred from constraint validation. */
+  disabled?: () => boolean
   /** Whether the control itself is marked required. Only used without a `validityElement`. */
   required?: () => boolean
   /** Whether a value counts as filled. Defaults to anything but `null`/`undefined`/`''`/`[]`. */
@@ -210,6 +212,7 @@ function shouldValidateOnChange() {
 }
 
 const control = shallowRef<FieldControlRegistration>()
+const controlDisabled = computed(() => disabled.value || Boolean(control.value?.disabled?.()))
 const initialValue = ref<unknown>(null)
 let initialValueCaptured = false
 
@@ -263,7 +266,7 @@ const externalInvalid = computed(() => props.invalid === true || serverErrors.va
 const valid = computed<boolean | null>(() => {
   if (externalInvalid.value)
     return false
-  return disabled.value ? null : validationValidity.value.valid
+  return controlDisabled.value ? null : validationValidity.value.valid
 })
 const invalid = computed(() => valid.value === false)
 const validity = computed<FieldValidityState>(() => ({ ...validationValidity.value, valid: valid.value }))
@@ -367,7 +370,7 @@ function handleControlBlur(detail?: FieldControlDetail) {
   setTouched(true)
   filled.value = isFilled(current)
 
-  if (validationMode.value === 'onBlur' && !disabled.value)
+  if (validationMode.value === 'onBlur' && !controlDisabled.value)
     commit(current, getValiditySource())
 }
 
@@ -383,7 +386,7 @@ function handleControlInput(detail?: FieldControlDetail) {
   // Editing the field dismisses a previously shown server error for it.
   clearedServerError.value = true
 
-  if (!disabled.value)
+  if (!controlDisabled.value)
     change(current, getValiditySource())
 }
 
@@ -418,7 +421,7 @@ function focusControl() {
 
 function validate(): boolean {
   // Disabled controls are barred from constraint validation; skip `validate` too.
-  if (!disabled.value) {
+  if (!controlDisabled.value) {
     // Forced validation reports `valueMissing` even on an untouched field.
     markedDirty.value = true
     commit(resolveValue(), getValiditySource())

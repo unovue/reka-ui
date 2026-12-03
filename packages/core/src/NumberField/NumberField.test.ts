@@ -1012,7 +1012,7 @@ it('submits the NumberField value under its FieldRoot name and focuses the empty
         <FieldRoot name="qty" required>
           <FieldLabel>Quantity</FieldLabel>
           <FieldDescription id="qty-help">Number of items</FieldDescription>
-          <NumberFieldRoot :default-value="3">
+          <NumberFieldRoot name="quantity" :default-value="3">
             <NumberFieldInput aria-describedby="units" />
           </NumberFieldRoot>
         </FieldRoot>
@@ -1041,6 +1041,67 @@ it('submits the NumberField value under its FieldRoot name and focuses the empty
   expect(onFormSubmit).toHaveBeenCalledTimes(2)
   expect(input.element).toHaveFocus()
   expect(input.attributes('aria-invalid')).toBe('true')
+  wrapper.unmount()
+})
+
+it('skips validation while the required NumberField itself is disabled', async () => {
+  const disabled = ref(true)
+  const onFormSubmit = vi.fn()
+  const wrapper = mount({
+    components: { FieldRoot, FormRoot, NumberFieldInput, NumberFieldRoot },
+    setup: () => ({ disabled, onFormSubmit }),
+    template: `
+      <FormRoot @form-submit="onFormSubmit">
+        <FieldRoot name="qty" required>
+          <NumberFieldRoot :disabled="disabled"><NumberFieldInput /></NumberFieldRoot>
+        </FieldRoot>
+      </FormRoot>
+    `,
+  })
+  const form = wrapper.get('form')
+  const input = wrapper.get('[role="spinbutton"]')
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(1)
+  expect(input.attributes('aria-invalid')).toBeUndefined()
+
+  disabled.value = false
+  await nextTick()
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(1)
+  expect(input.attributes('aria-invalid')).toBe('true')
+
+  disabled.value = true
+  await nextTick()
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(2)
+  expect(input.attributes('aria-invalid')).toBeUndefined()
+  wrapper.unmount()
+})
+
+it('clears dirty when the controlled NumberField returns to its initial value', async () => {
+  const value = ref(3)
+  const wrapper = mount({
+    components: { FieldRoot, NumberFieldInput, NumberFieldRoot },
+    setup: () => ({ value }),
+    template: `
+      <FieldRoot>
+        <NumberFieldRoot v-model="value"><NumberFieldInput /></NumberFieldRoot>
+      </FieldRoot>
+    `,
+  })
+  const field = wrapper.getComponent(FieldRoot)
+  await wrapper.get('[role="spinbutton"]').trigger('keydown', { key: 'ArrowUp' })
+  await nextTick()
+  expect(value.value).toBe(4)
+  expect(field.attributes('data-dirty')).toBe('')
+
+  value.value = 3
+  await nextTick()
+  expect(field.attributes('data-dirty')).toBeUndefined()
+
+  value.value = 5
+  await nextTick()
+  expect(field.attributes('data-dirty')).toBeUndefined()
   wrapper.unmount()
 })
 

@@ -121,6 +121,7 @@ onMounted(() => {
     id: getInputId,
     element: () => currentElement.value,
     getValue: () => rootContext.modelValue.value,
+    disabled: () => rootContext.disabled.value,
     required: () => rootContext.required.value,
     isFilled: value => value != null && !Number.isNaN(value),
   })
