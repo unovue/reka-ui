@@ -10,6 +10,7 @@ export interface NumberFieldInputProps extends PrimitiveProps {
 
 <script setup lang="ts">
 import { injectFieldRootContext } from '@/Field'
+import { getFieldAriaAttrs } from '@/Field/getFieldAriaAttrs'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 
 defineOptions({ inheritAttrs: false })
@@ -32,14 +33,11 @@ function getFieldAttrs() {
   if (!fieldContext)
     return attrs
 
-  const mergeIds = (ids: unknown, fieldIds: string | undefined) => [ids, fieldIds].filter(Boolean).join(' ') || undefined
   return {
     ...fieldContext.dataAttributes.value,
     ...attrs,
     'data-disabled': rootContext.disabled.value ? '' : attrs['data-disabled'],
-    'aria-labelledby': mergeIds(attrs['aria-labelledby'], fieldContext.labelId.value),
-    'aria-describedby': mergeIds(attrs['aria-describedby'], fieldContext.describedBy.value),
-    'aria-invalid': attrs['aria-invalid'] ?? (fieldContext.invalid.value || undefined),
+    ...getFieldAriaAttrs(fieldContext, attrs),
     'aria-required': attrs['aria-required'] ?? (rootContext.required.value || undefined),
   }
 }
@@ -137,9 +135,9 @@ function handleBlur(event: FocusEvent) {
 }
 
 const inputValue = ref(rootContext.textValue.value)
-watch(() => rootContext.textValue.value, () => {
-  inputValue.value = rootContext.textValue.value
-}, { immediate: true, deep: true })
+watch(rootContext.textValue, (value) => {
+  inputValue.value = value
+})
 
 function handleChange() {
   requestAnimationFrame(() => {
