@@ -29,11 +29,10 @@ export interface ToggleProps extends PrimitiveProps, FormFieldProps {
 </script>
 
 <script setup lang="ts">
-import type { Ref } from 'vue'
-import { useVModel } from '@vueuse/core'
 import { computed } from 'vue'
 import { Primitive } from '@/Primitive'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
+import { useControllableModel } from '@/shared/useControllableModel'
 
 defineOptions({
   inheritAttrs: false,
@@ -66,10 +65,7 @@ const { forwardRef, currentElement } = useForwardExpose()
 const scopeIdAttrs = useForwardScopeId()
 const toggleGroupContext = injectToggleGroupRootContext(null)
 
-const modelValue = useVModel(props, 'modelValue', emits, {
-  defaultValue: props.defaultValue,
-  passive: (props.modelValue === undefined) as false,
-}) as Ref<boolean>
+const modelValue = useControllableModel<boolean>(props, emits, props.defaultValue)
 
 function togglePressed() {
   modelValue.value = !modelValue.value

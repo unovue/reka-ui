@@ -64,6 +64,47 @@ function pointerGesture(target: HTMLElement, pointerType: 'pen' | 'touch', path:
   document.dispatchEvent(new PointerEvent('pointerup', { ...base, button: 0, buttons: 0, clientX: x, clientY: y }))
 }
 
+/** The carousel's `VELOCITY_WINDOW`: a release reads its speed from the moves of the last 80ms. */
+const VELOCITY_WINDOW = 80
+
+/**
+ * A trusted mouse drag that is released at speed, and the scroll position at the release.
+ *
+ * Both are read in the page, as the events arrive. The command returns a round trip after the
+ * release, when the momentum has already run for a while, or to the end of the track on a loaded
+ * runner. A loaded runner can also deliver the release late: a drag held still before its release
+ * has no speed, which is another gesture than the one under test, so that drag is made again on a
+ * fresh carousel.
+ */
+async function fastDrag<T extends ReturnType<typeof mountCarousel>>(mountIt: () => T, inset: number, steps: number) {
+  for (let attempt = 1; ; attempt++) {
+    const carousel = mountIt()
+    await measured(carousel.viewport)
+    const box = carousel.viewport.getBoundingClientRect()
+    const y = box.top + 40
+    const moves: number[] = []
+    let released: number | undefined
+    let fast = false
+    const onMove = (event: PointerEvent) => moves.push(event.timeStamp)
+    const onUp = (event: PointerEvent) => {
+      released = carousel.scroll()
+      fast = moves.length >= 2 && event.timeStamp - moves.at(-2)! <= VELOCITY_WINDOW
+    }
+    window.addEventListener('pointermove', onMove, { capture: true })
+    window.addEventListener('pointerup', onUp, { capture: true, once: true })
+    await commands.mouseDrag(box.right - inset, y, box.left + inset, y, steps)
+    window.removeEventListener('pointermove', onMove, { capture: true })
+    window.removeEventListener('pointerup', onUp, { capture: true })
+    if (released === undefined)
+      throw new Error('fastDrag: the release never reached the page')
+    if (fast)
+      return { ...carousel, released }
+    if (attempt === 5)
+      throw new Error('fastDrag: the runner delivered no release at speed in 5 drags')
+    await settled(carousel.viewport)
+  }
+}
+
 afterEach(async () => {
   document.body.innerHTML = ''
   await commands.setReducedMotion('no-preference')
@@ -94,12 +135,7 @@ describe('given a Carousel dragged in a real browser', () => {
   })
 
   it('keeps moving after a fast release with dragFree, and rests between snaps', async () => {
-    const { viewport, model, scroll } = mountCarousel({ dragFree: true })
-    await measured(viewport)
-    const box = viewport.getBoundingClientRect()
-    const y = box.top + 40
-    await commands.mouseDrag(box.right - 10, y, box.left + 10, y, 3)
-    const released = scroll()
+    const { viewport, model, scroll, released } = await fastDrag(() => mountCarousel({ dragFree: true }), 10, 3)
     await settled(viewport)
     expect(scroll()).toBeGreaterThan(released + 10)
     expect(viewport.style.scrollSnapType).toBe('none')
@@ -107,11 +143,7 @@ describe('given a Carousel dragged in a real browser', () => {
   })
 
   it('skips past several snaps on a fast drag with skipSnaps', async () => {
-    const { viewport, model, scroll } = mountCarousel({ skipSnaps: true })
-    await measured(viewport)
-    const box = viewport.getBoundingClientRect()
-    const y = box.top + 40
-    await commands.mouseDrag(box.right - 5, y, box.left + 5, y, 2)
+    const { viewport, model, scroll } = await fastDrag(() => mountCarousel({ skipSnaps: true }), 5, 2)
     await settled(viewport)
     expect(model.value).toBeGreaterThanOrEqual(2)
     expect(scroll()).toBeCloseTo(model.value * SIZE, 0)
@@ -145,11 +177,18 @@ describe('given a Carousel driven by the keyboard in a real browser', () => {
     viewport.focus()
     await userEvent.keyboard('{ArrowLeft}')
     await expect.poll(() => model.value).toBe(1)
+    // Each key is pressed on a carousel at rest: this is about which way a key goes, not about a
+    // key that reverses a scroll still on its way.
+    await settled(viewport)
+    expect(viewport.scrollLeft).toBeCloseTo(-SIZE, 0)
     await userEvent.keyboard('{ArrowRight}')
     await expect.poll(() => model.value).toBe(0)
+    await settled(viewport)
+    expect(viewport.scrollLeft).toBeCloseTo(0, 0)
     await userEvent.keyboard('{End}')
     await expect.poll(() => model.value).toBe(COUNT - 1)
-    await expect.poll(() => viewport.scrollLeft).toBeCloseTo(-SIZE * (COUNT - 1), 0)
+    await settled(viewport)
+    expect(viewport.scrollLeft).toBeCloseTo(-SIZE * (COUNT - 1), 0)
     await userEvent.keyboard('{Home}')
     await expect.poll(() => model.value).toBe(0)
   })
@@ -160,12 +199,18 @@ describe('given a Carousel driven by the keyboard in a real browser', () => {
     viewport.focus()
     await userEvent.keyboard('{ArrowDown}')
     await expect.poll(() => model.value).toBe(1)
+    // At rest before the way back, as in the RTL case above.
+    await settled(viewport)
+    expect(viewport.scrollTop).toBeCloseTo(SIZE, 0)
     await userEvent.keyboard('{ArrowRight}')
     await userEvent.keyboard('{ArrowUp}')
     await expect.poll(() => model.value).toBe(0)
+    await settled(viewport)
+    expect(viewport.scrollTop).toBeCloseTo(0, 0)
     await userEvent.keyboard('{End}')
-    await expect.poll(() => viewport.scrollTop).toBeCloseTo(SIZE * (COUNT - 1), 0)
-    expect(model.value).toBe(COUNT - 1)
+    await expect.poll(() => model.value).toBe(COUNT - 1)
+    await settled(viewport)
+    expect(viewport.scrollTop).toBeCloseTo(SIZE * (COUNT - 1), 0)
   })
 })
 

@@ -3,8 +3,8 @@ import type { Ref } from 'vue'
 import type { CheckedState } from './utils'
 import type { PrimitiveProps } from '@/Primitive'
 import type { AcceptableValue, FormFieldProps } from '@/shared/types'
-import { useVModel } from '@vueuse/core'
 import { createRekaContext, disabledAttr, isNullish, isValueEqualOrExist, useFormControl, useForwardExpose, useForwardScopeId, useId } from '@/shared'
+import { useControllableModel } from '@/shared/useControllableModel'
 import { injectCheckboxGroupRootContext } from './CheckboxGroupRoot.vue'
 
 export interface CheckboxRootProps<TrueValue = boolean, FalseValue = TrueValue> extends PrimitiveProps, FormFieldProps {
@@ -100,10 +100,7 @@ const generatedId = shallowRef(isControlledChild() ? useId(undefined, 'reka-chec
 // is inert — and byte-for-byte identical to before — when there is no Field.
 const fieldContext = injectFieldRootContext(null)
 
-const modelValue = useVModel(props as any, 'modelValue', emits as any, {
-  defaultValue: props.defaultValue ?? props.falseValue,
-  passive: (props.modelValue === undefined) as false,
-}) as Ref<TrueValue | FalseValue | 'indeterminate'>
+const modelValue = useControllableModel<TrueValue | FalseValue | 'indeterminate'>(props, emits, props.defaultValue ?? props.falseValue)
 
 // An unchecked checkbox can't be added once its group has reached `max`.
 const isGroupMaxReached = computed(() => {

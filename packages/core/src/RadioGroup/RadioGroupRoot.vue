@@ -42,12 +42,12 @@ export const [injectRadioGroupRootContext, provideRadioGroupRootContext]
 </script>
 
 <script setup lang="ts">
-import { useVModel } from '@vueuse/core'
 import { toRefs } from 'vue'
 import { Primitive } from '@/Primitive'
 import { RovingFocusGroup } from '@/RovingFocus'
 import { provideRovingFocusNoActiveItem } from '@/RovingFocus/RovingFocusGroup.vue'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
+import { useControllableModel } from '@/shared/useControllableModel'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 
 const props = withDefaults(defineProps<RadioGroupRootProps>(), {
@@ -67,10 +67,7 @@ defineSlots<{
 }>()
 
 const { forwardRef, currentElement } = useForwardExpose()
-const modelValue = useVModel(props, 'modelValue', emits, {
-  defaultValue: props.defaultValue,
-  passive: (props.modelValue === undefined) as false,
-})
+const modelValue = useControllableModel<AcceptableValue | undefined>(props, emits, props.defaultValue)
 
 const { disabled, loop, orientation, name, required, dir: propDir } = toRefs(props)
 const dir = useDirection(propDir)
