@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { PrimitiveProps } from '@/Primitive'
-import { onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, useAttrs, watch } from 'vue'
 import { getActiveElement, useComposing, useKbd, useTranslations } from '@/shared'
 import { injectNumberFieldRootContext } from './NumberFieldRoot.vue'
 
@@ -9,7 +9,10 @@ export interface NumberFieldInputProps extends PrimitiveProps {
 </script>
 
 <script setup lang="ts">
+import { injectFieldRootContext } from '@/Field'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
+
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<NumberFieldInputProps>(), {
   as: 'input',
@@ -19,6 +22,28 @@ const t = useTranslations()
 
 const { primitiveElement, currentElement } = usePrimitiveElement()
 const rootContext = injectNumberFieldRootContext()
+const fieldContext = injectFieldRootContext(null)
+const attrs = useAttrs()
+function getInputId() {
+  return (attrs.id as string | undefined) ?? rootContext.id.value ?? fieldContext?.fieldId.value
+}
+
+function getFieldAttrs() {
+  if (!fieldContext)
+    return attrs
+
+  const mergeIds = (ids: unknown, fieldIds: string | undefined) => [ids, fieldIds].filter(Boolean).join(' ') || undefined
+  return {
+    ...fieldContext.dataAttributes.value,
+    ...attrs,
+    'data-disabled': rootContext.disabled.value ? '' : attrs['data-disabled'],
+    'aria-labelledby': mergeIds(attrs['aria-labelledby'], fieldContext.labelId.value),
+    'aria-describedby': mergeIds(attrs['aria-describedby'], fieldContext.describedBy.value),
+    'aria-invalid': attrs['aria-invalid'] ?? (fieldContext.invalid.value || undefined),
+    'aria-required': attrs['aria-required'] ?? (rootContext.required.value || undefined),
+  }
+}
+
 const kbd = useKbd()
 const { isComposing, handleCompositionStart, handleCompositionEnd } = useComposing()
 
@@ -90,9 +115,25 @@ function handleWheelEvent(event: WheelEvent) {
     rootContext.invertWheelChange.value ? rootContext.handleIncrease() : rootContext.handleDecrease()
 }
 
+let unregisterControl: (() => void) | undefined
 onMounted(() => {
+  unregisterControl = fieldContext?.registerControl({
+    id: getInputId,
+    element: () => currentElement.value,
+    getValue: () => rootContext.modelValue.value,
+    required: () => rootContext.required.value,
+    isFilled: value => value != null && !Number.isNaN(value),
+  })
   rootContext.onInputElement(currentElement.value as HTMLInputElement)
 })
+
+onBeforeUnmount(() => unregisterControl?.())
+
+function handleBlur(event: FocusEvent) {
+  commit((event.target as HTMLInputElement).value)
+  if (fieldContext)
+    nextTick(() => fieldContext.handleControlBlur())
+}
 
 const inputValue = ref(rootContext.textValue.value)
 watch(() => rootContext.textValue.value, () => {
@@ -108,9 +149,10 @@ function handleChange() {
 
 <template>
   <Primitive
-    v-bind="props"
-    :id="rootContext.id.value"
+    :id="getInputId()"
     ref="primitiveElement"
+    :as="props.as"
+    :as-child="props.asChild"
     :value="inputValue"
     role="spinbutton"
     type="text"
@@ -127,6 +169,8 @@ function handleChange() {
     :aria-valuenow="rootContext.modelValue.value"
     :aria-valuemin="rootContext.min.value"
     :aria-valuemax="rootContext.max.value"
+    v-bind="getFieldAttrs()"
+    @focus="fieldContext?.handleControlFocus()"
     @keydown="handleKeydown"
     @wheel="handleWheelEvent"
     @beforeinput="(event: InputEvent) => {
@@ -149,7 +193,7 @@ function handleChange() {
       inputValue = target.value
     }"
     @change="handleChange"
-    @blur="commit($event.target?.value)"
+    @blur="handleBlur"
     @compositionstart="handleCompositionStart"
     @compositionend="handleCompositionEnd"
   >

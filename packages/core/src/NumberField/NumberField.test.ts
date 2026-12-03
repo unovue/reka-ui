@@ -5,6 +5,8 @@ import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, h, nextTick, ref } from 'vue'
+import { FieldDescription, FieldLabel, FieldRoot } from '@/Field'
+import { FormRoot } from '@/Form'
 import { useKbd } from '@/shared'
 import { handleSubmit } from '@/test'
 import { NumberFieldIncrement, NumberFieldInput, NumberFieldRoot } from '.'
@@ -998,6 +1000,71 @@ describe('numberField', () => {
       expect(input).not.toHaveFocus()
     })
   })
+})
+
+it('submits the NumberField value under its FieldRoot name and focuses the empty required control', async () => {
+  const onFormSubmit = vi.fn()
+  const wrapper = mount({
+    components: { FieldRoot, FieldDescription, FieldLabel, FormRoot, NumberFieldInput, NumberFieldRoot },
+    setup: () => ({ onFormSubmit }),
+    template: `
+      <FormRoot @form-submit="onFormSubmit">
+        <FieldRoot name="qty" required>
+          <FieldLabel>Quantity</FieldLabel>
+          <FieldDescription id="qty-help">Number of items</FieldDescription>
+          <NumberFieldRoot :default-value="3">
+            <NumberFieldInput aria-describedby="units" />
+          </NumberFieldRoot>
+        </FieldRoot>
+      </FormRoot>
+    `,
+  }, { attachTo: document.body })
+
+  const form = wrapper.get('form')
+  const input = wrapper.get<HTMLInputElement>('[role="spinbutton"]')
+  expect(input.element.value).toBe('3')
+  await form.trigger('submit')
+  expect(onFormSubmit.mock.calls[0]?.[0]).toEqual({ qty: 3 })
+  expect(new FormData(form.element).get('qty')).toBe('3')
+  expect(wrapper.get('label').element.control).toBe(input.element)
+  expect(input.attributes('aria-describedby')).toBe('units qty-help')
+
+  await input.setValue('0')
+  await input.trigger('blur')
+  await form.trigger('submit')
+  expect(onFormSubmit.mock.calls[1]?.[0]).toEqual({ qty: 0 })
+  expect(wrapper.getComponent(FieldRoot).attributes('data-dirty')).toBeDefined()
+
+  await input.setValue('')
+  await input.trigger('blur')
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(2)
+  expect(input.element).toHaveFocus()
+  expect(input.attributes('aria-invalid')).toBe('true')
+  wrapper.unmount()
+})
+
+it('reports accepted numbers and inherits a disabled FieldRoot', async () => {
+  const value = ref(3)
+  const disabled = ref(false)
+  const wrapper = mount(() => h(FieldRoot, { disabled: disabled.value }, () =>
+    h(NumberFieldRoot, { modelValue: value.value }, () => [
+      h(NumberFieldInput),
+      h(NumberFieldIncrement),
+    ])))
+  const field = wrapper.getComponent(FieldRoot)
+  const input = wrapper.get<HTMLInputElement>('[role="spinbutton"]')
+  await input.trigger('keydown', { key: 'ArrowUp' })
+  expect(input.element.value).toBe('3')
+  expect(field.attributes('data-dirty')).toBeUndefined()
+
+  value.value = 0
+  disabled.value = true
+  await nextTick()
+  expect(field.attributes('data-filled')).toBe('')
+  expect(input.element.disabled).toBe(true)
+  expect(wrapper.get('button').element.disabled).toBe(true)
+  wrapper.unmount()
 })
 
 describe('given checkbox in a form', async () => {
