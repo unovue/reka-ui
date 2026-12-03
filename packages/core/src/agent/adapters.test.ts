@@ -355,6 +355,21 @@ describe('native fields', () => {
     expect(changed.mock.calls[0]![0]).toMatchObject({ ref, component: 'checkbox', key: 'checked', value: true, previous: null })
   })
 
+  it('reports clearing a new number input once even when its previous value is unknown', async () => {
+    const { agent, wrapper } = await setup(() => h('input', { type: 'checkbox' }))
+    const { ref } = byKind(agent.snapshot(), 'checkbox')
+    const changed = vi.fn()
+    agent.subscribe(changed)
+    const field = wrapper.get('input').element
+    field.type = 'number'
+    field.value = '7'
+    field.value = ''
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(changed).toHaveBeenCalledWith(expect.objectContaining({ ref, component: 'input', key: 'value', value: null, previous: null }))
+    field.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(changed).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps the radio group when its first member becomes a separate input', async () => {
     const { agent, wrapper } = await setup(() => h('div', ['a', 'b'].map(value => h('input', { type: 'radio', name: 'plan', value }))))
     const { ref } = byKind(agent.snapshot(), 'radio-group')

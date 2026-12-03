@@ -585,14 +585,15 @@ function observeNative() {
       return
     const radios = entry.source.radios
     const kind = entry.source.kind
-    const previousValue = (el: Element) => {
+    const previousBaseline = (el: Element) => {
       const prior = baselines.get(el)
-      return prior?.kind === kind ? prior.value : null
+      return prior?.kind === kind ? prior : undefined
     }
+    const prior = previousBaseline(target)
     const before = radios
-      ? radios.find(radio => previousValue(radio) === true)?.value ?? null
-      : previousValue(target)
-    if (JSON.stringify(now.value) !== JSON.stringify(before)) {
+      ? radios.find(radio => previousBaseline(radio)?.value === true)?.value ?? null
+      : prior?.value
+    if (!prior || JSON.stringify(now.value) !== JSON.stringify(before)) {
       if (radios)
         radios.forEach(radio => baselines.set(radio, { kind, value: radio.checked }))
       else
