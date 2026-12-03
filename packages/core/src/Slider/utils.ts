@@ -1,6 +1,6 @@
 import type { ComputedRef } from 'vue'
 import type { Translate } from '@/shared/translations'
-import { clamp, createRekaContext } from '@/shared'
+import { clamp, createRekaContext, getDecimalCount } from '@/shared'
 import { defaultTranslate } from '@/shared/translations'
 
 export interface SliderOrientationPrivateProps {
@@ -84,7 +84,11 @@ export function getThumbInBoundsOffset(width: number, left: number, direction: n
  * getStepsBetweenValues([10, 11, 20]);
  */
 export function getStepsBetweenValues(values: number[]) {
-  return values.slice(0, -1).map((value, index) => values[index + 1] - value)
+  return values.slice(0, -1).map((value, index) => {
+    const next = values[index + 1]
+    // The gap has at most as many decimal places as either endpoint, including off-grid values.
+    return roundValue(next - value, Math.max(getDecimalCount(value), getDecimalCount(next)))
+  })
 }
 
 /**
@@ -99,11 +103,12 @@ export function getStepsBetweenValues(values: number[]) {
  * // returns true
  * hasMinStepsBetweenValues([1,2,3], 1);
  */
-export function hasMinStepsBetweenValues(values: number[], minStepsBetweenValues: number) {
-  if (minStepsBetweenValues > 0) {
+export function hasMinStepsBetweenValues(values: number[], minStepsBetweenValues: number, step = 1) {
+  if (minStepsBetweenValues * step > 0) {
+    const minGap = roundValue(minStepsBetweenValues * step, getDecimalCount(minStepsBetweenValues) + getDecimalCount(step))
     const stepsBetweenValues = getStepsBetweenValues(values)
     const actualMinStepsBetweenValues = Math.min(...stepsBetweenValues)
-    return actualMinStepsBetweenValues >= minStepsBetweenValues
+    return actualMinStepsBetweenValues >= minGap
   }
   return true
 }

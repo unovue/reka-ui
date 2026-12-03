@@ -141,7 +141,7 @@ function updateValues(value: number, atIndex: number, { commit } = { commit: fal
 
   const nextValues = getNextSortedValues(currentModelValue.value, nextValue, atIndex)
 
-  if (hasMinStepsBetweenValues(nextValues, minStepsBetweenThumbs.value * step.value)) {
+  if (hasMinStepsBetweenValues(nextValues, minStepsBetweenThumbs.value, step.value)) {
     valueIndexToChangeRef.value = nextValues.indexOf(nextValue)
     const hasChanged = String(nextValues) !== String(modelValue.value)
     if (hasChanged && commit)
