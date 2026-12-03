@@ -82,6 +82,7 @@ function normalizeClass(value: any): string[] {
 const STYLE_DECLARATION_RE = /;(?![^(]*\))/g
 const STYLE_PROPERTY_RE = /:([\s\S]+)/
 const STYLE_COMMENT_RE = /\/\*[\s\S]*?\*\//g
+const STYLE_PRIORITY_RE = /!\s*important\s*$/i
 
 /** A `style` value (object, string or array of them) as a `{ property: value }` map, as Vue normalizes it. */
 function normalizeStyle(value: any): Record<string, any> {
@@ -178,7 +179,12 @@ export function adopt(el: Element, getProps: () => Record<string, any>, { overri
       const name = cssName(k)
       if (!override && childStyles.has(name))
         continue
-      style.setProperty(name, next[k] == null ? '' : String(next[k]))
+      const value = next[k] == null ? '' : String(next[k])
+      const priority = STYLE_PRIORITY_RE.exec(value)
+      if (priority)
+        style.setProperty(name, value.slice(0, priority.index).trimEnd(), 'important')
+      else
+        style.setProperty(name, value)
       ownedStyles.add(name)
     }
   }
