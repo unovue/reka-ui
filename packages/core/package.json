@@ -87,6 +87,8 @@
   },
   "files": [
     "src",
+    "vapor/src",
+    "constant",
     "dist",
     "NOTICE",
     "!src/**/*.story.vue",
