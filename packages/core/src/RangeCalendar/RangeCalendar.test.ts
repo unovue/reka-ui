@@ -1472,6 +1472,44 @@ describe('handles maximumDays', () => {
     expect(getSelectedDays(calendar)).toHaveLength(2)
   })
 
+  it.each([
+    { fixedDate: 'start' as const, start: 1, end: 2, blocked: 4, allowed: 1 },
+    { fixedDate: 'end' as const, start: 5, end: 6, blocked: 2, allowed: 4 },
+  ])('validates edits to a completed range with a fixed $fixedDate', async ({ fixedDate, start, end, blocked, allowed }) => {
+    const { getByTestId } = setup({
+      calendarProps: {
+        defaultValue: { start: new CalendarDate(1980, 1, start), end: new CalendarDate(1980, 1, end) },
+        fixedDate,
+        maximumDays: 6,
+        isDateUnavailable: date => date.day === 3,
+      },
+    })
+
+    await fireEvent.click(getByTestId(`date-1-${blocked}`))
+    expect(getByTestId(`date-1-${start}`)).toHaveAttribute('data-selection-start')
+    expect(getByTestId(`date-1-${end}`)).toHaveAttribute('data-selection-end')
+
+    await fireEvent.click(getByTestId(`date-1-${allowed}`))
+    expect(getByTestId(`date-1-${allowed}`)).toHaveAttribute(fixedDate === 'start' ? 'data-selection-end' : 'data-selection-start')
+  })
+
+  it('can trim an unavailable day out of a fixed-end range', async () => {
+    const { getByTestId, user } = setup({
+      calendarProps: {
+        defaultValue: { start: new CalendarDate(1980, 1, 1), end: new CalendarDate(1980, 1, 5) },
+        fixedDate: 'end',
+        isDateUnavailable: date => date.day === 3,
+      },
+    })
+
+    const newStart = getByTestId('date-1-4')
+    await user.hover(newStart)
+    expect(newStart).toHaveAttribute('data-highlighted-start')
+    await user.click(newStart)
+    expect(newStart).toHaveAttribute('data-selection-start')
+    expect(getByTestId('date-1-5')).toHaveAttribute('data-selection-end')
+  })
+
   it('allows selection across an unavailable day when non-contiguous ranges are enabled', async () => {
     const { getByTestId, user } = setup({
       calendarProps: {
