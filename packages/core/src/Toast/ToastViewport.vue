@@ -257,7 +257,8 @@ watchEffect((cleanupFn) => {
       const isWindowBlur = providerContext.disableWindowBlurPause.value && viewport.contains(getActiveElement())
       if (isFocusMovingOutside && !isWindowBlur) {
         providerContext.focused.value = false
-        handleResume()
+        if (!shouldPause())
+          handleResume()
       }
     }
 
