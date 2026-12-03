@@ -2,6 +2,7 @@
 import type { PopoverContentImplEmits, PopoverContentImplProps } from './PopoverContentImpl.vue'
 import { ref, watch } from 'vue'
 import { hasFocusLeftScope } from '@/FocusScope/utils'
+import { injectPopperRootContext } from '@/Popper/PopperRootContext'
 import { useForwardExpose, useForwardPropsEmits } from '@/shared'
 import PopoverContentImpl from './PopoverContentImpl.vue'
 import { injectPopoverRootContext } from './PopoverRoot.vue'
@@ -9,6 +10,13 @@ import { injectPopoverRootContext } from './PopoverRoot.vue'
 const props = withDefaults(defineProps<PopoverContentImplProps & { present?: boolean }>(), { present: true })
 const emits = defineEmits<PopoverContentImplEmits>()
 const rootContext = injectPopoverRootContext()
+const popperContext = injectPopperRootContext('popover')
+
+/** Whether `target` is in the element of a `PopoverAnchor`. A virtual anchor holds no element. */
+function isWithinCustomAnchor(target: Node) {
+  const anchor = rootContext.hasCustomAnchor.value ? popperContext.anchor.value : undefined
+  return anchor instanceof Element && anchor.contains(target)
+}
 const hasInteractedOutsideRef = ref(false)
 const hasPointerDownOutsideRef = ref(false)
 
@@ -64,6 +72,13 @@ watch(() => props.present, (isPresent, wasPresent) => {
         const target = event.target as HTMLElement;
         const targetIsTrigger = rootContext.triggerElement.value?.contains(target);
         if (targetIsTrigger) event.preventDefault();
+
+        // Focus on a custom anchor is no more outside than focus on the trigger: an input used
+        // as the anchor that opens the popover on focus gets its `focusin` once the content
+        // has mounted, and would close what it has just opened. A press on it still dismisses.
+        if (event.detail.originalEvent.type === 'focusin' && isWithinCustomAnchor(target)) {
+          event.preventDefault();
+        }
 
         // On Safari if the trigger is inside a container with tabIndex={0}, when clicked
         // we will get the pointer down outside event on the trigger, but then a subsequent
