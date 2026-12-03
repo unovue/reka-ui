@@ -1,5 +1,5 @@
 import type { DateFieldRootProps } from './DateFieldRoot.vue'
-import { CalendarDate, CalendarDateTime } from '@internationalized/date'
+import { CalendarDate, CalendarDateTime, JapaneseCalendar, toCalendar, toZoned } from '@internationalized/date'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { h, nextTick } from 'vue'
@@ -27,6 +27,23 @@ async function mountForm(props: DateFieldRootProps) {
 }
 
 describe('dateField native validation', () => {
+  it.each([
+    { granularity: 'day', date: new CalendarDate(2024, 11, 15), time: '' },
+    { granularity: 'second', date: toZoned(new CalendarDateTime(2024, 11, 15, 23, 30, 45), 'America/New_York'), time: 'T23:30:45' },
+  ] as const)('submits Gregorian dates and bounds at $granularity precision for a Japanese-calendar model', async ({ granularity, date, time }) => {
+    const modelValue = toCalendar(date, new JapaneseCalendar())
+    const { input, form } = await mountForm({
+      name: 'appointment',
+      granularity,
+      modelValue,
+      minValue: modelValue.subtract({ days: 1 }),
+      maxValue: modelValue.add({ days: 1 }),
+    })
+    expect(new FormData(form).get('appointment')).toBe(`2024-11-15${time}`)
+    expect(input.min).toBe(`2024-11-14${time}`)
+    expect(input.max).toBe(`2024-11-16${time}`)
+  })
+
   it('submits second-precision values whose seconds differ from minValue', async () => {
     const { input, form, getSubmits } = await mountForm({
       modelValue: value,
