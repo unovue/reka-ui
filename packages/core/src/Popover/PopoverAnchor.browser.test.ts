@@ -197,3 +197,38 @@ describe('given a Popover opened by an input used as its anchor, with nothing ca
     await expect.poll(() => open.value).toBe(false)
   })
 })
+
+describe('given a Popover closed with Escape after the focus has been on its anchor, in a real browser', () => {
+  afterEach(() => {
+    unmount?.()
+    unmount = undefined
+  })
+
+  it('returns the focus to the trigger when the focus is back in the content', async () => {
+    const { get } = mountAnchoredPopover({ tabbableContent: true, triggerInAnchor: true })
+    await userEvent.click(get('trigger')!)
+    await expect.poll(() => document.activeElement).toBe(get('item'))
+
+    // To the input in the anchor, which keeps the popover open, and back into the content.
+    get('input')!.focus()
+    await settle()
+    expect(get('content')).not.toBeNull()
+    get('item')!.focus()
+
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(() => get('content')).toBeNull()
+    expect(document.activeElement).toBe(get('trigger'))
+  })
+
+  it('leaves the focus on the anchor input when it is there', async () => {
+    const { get } = mountAnchoredPopover({ tabbableContent: true, triggerInAnchor: true })
+    await userEvent.click(get('trigger')!)
+    await expect.poll(() => document.activeElement).toBe(get('item'))
+    get('input')!.focus()
+    await settle()
+
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(() => get('content')).toBeNull()
+    expect(document.activeElement).toBe(get('input'))
+  })
+})

@@ -59,6 +59,15 @@ watch(() => props.present, (isPresent, wasPresent) => {
     "
     @interact-outside="
       async (event) => {
+        // Focus on a custom anchor is not outside: an input used as the anchor that opens the
+        // popover on focus gets its `focusin` once the content has mounted, and would close
+        // what it has just opened. It is no interaction outside either, so closing later still
+        // returns the focus to the trigger. A press on the anchor still dismisses.
+        if (event.detail.originalEvent.type === 'focusin' && isWithinCustomAnchor(event.target as HTMLElement)) {
+          event.preventDefault();
+          return;
+        }
+
         if (!event.defaultPrevented) {
           hasInteractedOutsideRef = true;
           if (event.detail.originalEvent.type === 'pointerdown') {
@@ -72,13 +81,6 @@ watch(() => props.present, (isPresent, wasPresent) => {
         const target = event.target as HTMLElement;
         const targetIsTrigger = rootContext.triggerElement.value?.contains(target);
         if (targetIsTrigger) event.preventDefault();
-
-        // Focus on a custom anchor is no more outside than focus on the trigger: an input used
-        // as the anchor that opens the popover on focus gets its `focusin` once the content
-        // has mounted, and would close what it has just opened. A press on it still dismisses.
-        if (event.detail.originalEvent.type === 'focusin' && isWithinCustomAnchor(target)) {
-          event.preventDefault();
-        }
 
         // On Safari if the trigger is inside a container with tabIndex={0}, when clicked
         // we will get the pointer down outside event on the trigger, but then a subsequent
