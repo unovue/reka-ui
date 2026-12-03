@@ -36,8 +36,10 @@ Inside `packages/core/src/`:
 ## Getting started
 
 **Prerequisites:** Node ≥ 22 and pnpm 12 (the repo pins `pnpm@12.26.0` via the
-`packageManager` field; [Corepack](https://nodejs.org/api/corepack.html) will
-pick this up automatically).
+`packageManager` field). Install it with `npm i -g pnpm@12`.
+[Corepack](https://nodejs.org/api/corepack.html) picks the pinned version up
+automatically from 0.35 on; the Corepack bundled with Node 22 is older and
+cannot start pnpm 12, so update it first with `npm i -g corepack@latest`.
 
 ```bash
 git clone https://github.com/unovue/reka-ui.git
