@@ -59,7 +59,7 @@ export { context }
 </script>
 
 <script setup lang="ts">
-import { onKeyStroke } from '@vueuse/core'
+import { onKeyStroke, useEventListener } from '@vueuse/core'
 import {
   Primitive,
 } from '@/Primitive'
@@ -116,10 +116,12 @@ const isBodyPointerEventsDisabled = computed(() => {
 
 const isPointerEventsEnabled = computed(() => {
   const localLayers = Array.from(layers.value)
+  // Not `.has(layer)`: a reactive `has` tracks each layer as a key and keeps it alive (#3465).
+  const layersWithOutsidePointerEventsDisabled = Array.from(context.layersWithOutsidePointerEventsDisabled)
   // Take the highest blocking layer in stack order. A leaving layer still blocks
   // the page but is out of the stack, so the layers left in it keep taking
   // pointer events; a layer reopened while leaving goes back on top of the stack.
-  const [highestLayerWithOutsidePointerEventsDisabled] = localLayers.filter(layer => context.layersWithOutsidePointerEventsDisabled.has(layer)).slice(-1)
+  const [highestLayerWithOutsidePointerEventsDisabled] = localLayers.filter(layer => layersWithOutsidePointerEventsDisabled.includes(layer)).slice(-1)
   const highestLayerWithOutsidePointerEventsDisabledIndex = localLayers.indexOf(highestLayerWithOutsidePointerEventsDisabled)
 
   return index.value >= highestLayerWithOutsidePointerEventsDisabledIndex
@@ -158,6 +160,8 @@ const focusOutside = useFocusOutside(event => pointerDownOutside.runAfterTouchPr
   if (!event.defaultPrevented)
     emits('dismiss')
 }), layerElement)
+useEventListener(layerElement, 'focus', focusOutside.onFocusCapture, { capture: true })
+useEventListener(layerElement, 'blur', focusOutside.onBlurCapture, { capture: true })
 
 onKeyStroke('Escape', (event) => {
   // A layer that stays mounted while hidden (e.g. a Dialog with
@@ -251,8 +255,6 @@ watchEffect((cleanupFn) => {
           : 'none'
         : undefined,
     }"
-    @focus.capture="focusOutside.onFocusCapture"
-    @blur.capture="focusOutside.onBlurCapture"
     @pointerdown.capture="pointerDownOutside.onPointerDownCapture"
   >
     <slot />

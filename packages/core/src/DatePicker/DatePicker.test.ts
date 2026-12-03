@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { ConfigProvider } from '@/ConfigProvider'
 import { useTestKbd } from '@/shared'
 import { DatePickerContent, DatePickerRoot, DatePickerTrigger } from '.'
@@ -534,6 +534,163 @@ describe('datePicker', async () => {
 
       expect(getByTestId('heading')).toHaveTextContent('September 1980')
     })
+  })
+})
+
+describe('a typed day the month doesn\'t have', () => {
+  it('snaps to the month\'s last day when focus moves from the segments to the trigger', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, day, month, trigger, rerender } = setup({
+      datePickerProps: { modelValue: new CalendarDate(2026, 11, 30), granularity: 'day', locale: 'en-GB' },
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return rerender({ datePickerProps: { modelValue: data, granularity: 'day', locale: 'en-GB' } })
+        },
+      },
+    })
+
+    await user.click(day)
+    await user.keyboard('31')
+    expect(month).toHaveFocus()
+    expect(day).toHaveTextContent('31')
+    emitted.length = 0
+
+    trigger.focus()
+    await vi.waitFor(() => expect(day).toHaveTextContent('30'))
+    expect(emitted.map(String)).toEqual(['2026-11-30'])
+  })
+})
+
+describe('a typed date the month doesn\'t have, completed on the last segment', () => {
+  it('snaps as typing the last digit moves focus on to the trigger', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, day, trigger } = setup({
+      datePickerProps: { granularity: 'day', locale: 'en-GB', placeholder: new CalendarDate(2026, 1, 1) },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(day)
+    await user.keyboard('31112026')
+
+    expect(trigger).toHaveFocus()
+    await vi.waitFor(() => expect(day).toHaveTextContent('30'))
+    expect(emitted.map(String)).toEqual(['2026-11-30'])
+  })
+})
+
+describe('typing 0 over a month or day', () => {
+  it('clears the value', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, month } = setup({
+      datePickerProps: { modelValue: calendarDate, granularity: 'day' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(month)
+    await user.keyboard('{0}')
+
+    expect(month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
+  })
+})
+
+describe('clearing the value from the segments', () => {
+  const keys = [
+    { name: '0 typed over the month', keys: '{0}' },
+    { name: 'Backspace over a one-digit month', keys: '{Backspace}' },
+  ]
+
+  it.each(keys)('emits `undefined` once for $name when no `modelValue` is bound', async ({ keys }) => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, month } = setup({
+      datePickerProps: { defaultValue: calendarDate, granularity: 'day' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(month)
+    await user.keyboard(keys)
+    await nextTick()
+
+    expect(month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
+  })
+
+  it.each(keys)('emits `undefined` once for $name when `v-model` started empty', async ({ keys }) => {
+    const emitted: (DateValue | undefined)[] = []
+    let rerender: ReturnType<typeof setup>['rerender']
+    const returned = setup({
+      datePickerProps: { granularity: 'day' },
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return rerender({ datePickerProps: { modelValue: data, granularity: 'day' } })
+        },
+      },
+    })
+    rerender = returned.rerender
+    await rerender({ datePickerProps: { modelValue: calendarDate, granularity: 'day' } })
+    expect(returned.month).toHaveTextContent(String(calendarDate.month))
+
+    await returned.user.click(returned.month)
+    await returned.user.keyboard(keys)
+    await nextTick()
+
+    expect(returned.month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
+  })
+
+  it.each(keys)('emits `undefined` once for $name when the value is controlled', async ({ keys }) => {
+    const emitted: (DateValue | undefined)[] = []
+    let rerender: ReturnType<typeof setup>['rerender']
+    const returned = setup({
+      datePickerProps: { modelValue: calendarDate, granularity: 'day' },
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return rerender({ datePickerProps: { modelValue: data, granularity: 'day' } })
+        },
+      },
+    })
+    rerender = returned.rerender
+
+    await returned.user.click(returned.month)
+    await returned.user.keyboard(keys)
+    await nextTick()
+
+    expect(returned.month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
+  })
+
+  it('doesn\'t emit when the parent clears a `v-model` that started empty', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { rerender, month } = setup({
+      datePickerProps: { granularity: 'day' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await rerender({ datePickerProps: { modelValue: calendarDate, granularity: 'day' } })
+    expect(month).toHaveTextContent(String(calendarDate.month))
+    await rerender({ datePickerProps: { modelValue: undefined, granularity: 'day' } })
+    await nextTick()
+
+    expect(month).toHaveTextContent('mm')
+    expect(emitted).toEqual([])
+  })
+
+  it('emits `undefined` once when the selected day is clicked again in the calendar with no `modelValue` bound', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, trigger, month } = setup({
+      datePickerProps: { defaultValue: calendarDate, granularity: 'day' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(trigger)
+    await user.click(await screen.findByRole('button', { name: /January 20, 1980/ }))
+    await nextTick()
+
+    expect(month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
   })
 })
 

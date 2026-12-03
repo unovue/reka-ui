@@ -25,9 +25,9 @@ export function clamp(value: number, min: number = Number.NEGATIVE_INFINITY, max
  */
 export function roundToStepPrecision(value: number, step: number, min?: number) {
   let roundedValue = value
-  const stepString = step.toString()
-  const pointIndex = stepString.indexOf('.')
-  let precision = pointIndex >= 0 ? stepString.length - pointIndex : 0
+  const stepDecimals = getDecimalCount(step)
+  // Keep one extra digit for fractional steps when rounding intermediate calculations.
+  let precision = stepDecimals > 0 ? stepDecimals + 1 : 0
   // Steps are counted from `min`, so a grid value carries the decimals of `min` as well as of `step`
   // (min 0.025 with step 0.1 gives 0.125).
   if (min !== undefined && !Number.isNaN(min))

@@ -2,6 +2,7 @@
 import type { PopoverContentImplEmits, PopoverContentImplProps } from './PopoverContentImpl.vue'
 import { ref, watch } from 'vue'
 import { hasFocusLeftScope } from '@/FocusScope/utils'
+import { injectPopperRootContext } from '@/Popper/PopperRootContext'
 import { useForwardExpose, useForwardPropsEmits } from '@/shared'
 import PopoverContentImpl from './PopoverContentImpl.vue'
 import { injectPopoverRootContext } from './PopoverRoot.vue'
@@ -9,6 +10,13 @@ import { injectPopoverRootContext } from './PopoverRoot.vue'
 const props = withDefaults(defineProps<PopoverContentImplProps & { present?: boolean }>(), { present: true })
 const emits = defineEmits<PopoverContentImplEmits>()
 const rootContext = injectPopoverRootContext()
+const popperContext = injectPopperRootContext('popover')
+
+/** Whether `target` is in the element of a `PopoverAnchor`. A virtual anchor holds no element. */
+function isWithinCustomAnchor(target: Node) {
+  const anchor = rootContext.hasCustomAnchor.value ? popperContext.anchor.value : undefined
+  return anchor instanceof Element && anchor.contains(target)
+}
 const hasInteractedOutsideRef = ref(false)
 const hasPointerDownOutsideRef = ref(false)
 
@@ -51,6 +59,15 @@ watch(() => props.present, (isPresent, wasPresent) => {
     "
     @interact-outside="
       async (event) => {
+        // Focus on a custom anchor is not outside: an input used as the anchor that opens the
+        // popover on focus gets its `focusin` once the content has mounted, and would close
+        // what it has just opened. It is no interaction outside either, so closing later still
+        // returns the focus to the trigger. A press on the anchor still dismisses.
+        if (event.detail.originalEvent.type === 'focusin' && isWithinCustomAnchor(event.target as HTMLElement)) {
+          event.preventDefault();
+          return;
+        }
+
         if (!event.defaultPrevented) {
           hasInteractedOutsideRef = true;
           if (event.detail.originalEvent.type === 'pointerdown') {

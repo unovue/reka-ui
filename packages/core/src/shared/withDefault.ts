@@ -2,8 +2,6 @@ import type { ComponentOptionsBase, DefineComponent, VNodeProps } from 'vue'
 import { h, mergeProps } from 'vue'
 import { useForwardExpose } from './useForwardExpose'
 
-// TODO: TEST
-
 // From vue next
 // https://github.com/vuejs/core/blob/1f2a652a9d2e3bec472fb1786a4c16d6ccfa1fb1/packages/runtime-core/src/h.ts#L53-L58
 type RawProps = VNodeProps & {
@@ -54,9 +52,10 @@ export function withDefault<T extends ComponentOptionsBase<{}, {}, {}, any, any,
     inheritAttrs: false,
     name: `${WrappedComponent.__name ?? ''}Wrapper`,
     setup(_, ctx) {
+      const { forwardRef } = useForwardExpose()
+
       return () => {
         const optionProps = typeof options?.props === 'function' ? options?.props(ctx.attrs) : options?.props
-        const { forwardRef } = useForwardExpose()
 
         const mergedProps = mergeProps(optionProps, ctx.attrs)
         return h(WrappedComponent, { ...mergedProps, ref: forwardRef }, ctx.slots)

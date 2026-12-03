@@ -172,6 +172,75 @@ describe('stepper', async () => {
     expect(getByTestId('stepper-item-4')).not.toHaveAttribute('data-disabled', '')
   })
 
+  it('keeps navigation helpers from selecting a disabled step', async () => {
+    const user = userEvent.setup()
+    const { getByRole, rerender } = render(defineComponent({
+      components: { StepperRoot, StepperItem, StepperTrigger },
+      props: { disableSecond: { type: Boolean, default: true } },
+      template: `
+        <StepperRoot v-slot="{ nextStep, prevStep, goToStep }" :linear="false">
+          <StepperItem v-for="step in [2, 3, 1]" :key="step" :step="step" :disabled="disableSecond && step === 2">
+            <StepperTrigger>Step {{ step }}</StepperTrigger>
+          </StepperItem>
+          <button @click="nextStep()">Next</button>
+          <button @click="prevStep()">Previous</button>
+          <button @click="goToStep(2)">Go to two</button>
+          <button @click="goToStep(3)">Go to three</button>
+        </StepperRoot>`,
+    }))
+    const current = () => getByRole('button', { current: 'step' })
+
+    await user.click(getByRole('button', { name: 'Next' }))
+    expect(current()).toHaveTextContent('Step 1')
+    await user.click(getByRole('button', { name: 'Go to two' }))
+    expect(current()).toHaveTextContent('Step 1')
+    await user.click(getByRole('button', { name: 'Go to three' }))
+    expect(current()).toHaveTextContent('Step 3')
+    await user.click(getByRole('button', { name: 'Previous' }))
+    expect(current()).toHaveTextContent('Step 3')
+
+    await rerender({ disableSecond: false })
+    await user.click(getByRole('button', { name: 'Previous' }))
+    expect(current()).toHaveTextContent('Step 2')
+  })
+
+  it('keeps isNextDisabled and isPrevDisabled in sync with the neighbouring steps', async () => {
+    const user = userEvent.setup()
+    const { getByRole, rerender } = render(defineComponent({
+      components: { StepperRoot, StepperItem, StepperTrigger },
+      props: { disableSecond: { type: Boolean, default: true } },
+      template: `
+        <StepperRoot v-slot="{ nextStep, prevStep, goToStep, isNextDisabled, isPrevDisabled }" :linear="false">
+          <StepperItem v-for="step in [2, 3, 1]" :key="step" :step="step" :disabled="disableSecond && step === 2">
+            <StepperTrigger>Step {{ step }}</StepperTrigger>
+          </StepperItem>
+          <button :disabled="isNextDisabled" @click="nextStep()">Next</button>
+          <button :disabled="isPrevDisabled" @click="prevStep()">Previous</button>
+          <button @click="goToStep(3)">Go to three</button>
+        </StepperRoot>`,
+    }))
+    const next = getByRole('button', { name: 'Next' })
+    const previous = getByRole('button', { name: 'Previous' })
+
+    // Step 1 is current and mounts last; step 2 is disabled.
+    await nextTick()
+    expect(next).toBeDisabled()
+    expect(previous).toBeDisabled()
+
+    await rerender({ disableSecond: false })
+    expect(next).toBeEnabled()
+
+    await rerender({ disableSecond: true })
+    expect(next).toBeDisabled()
+
+    await user.click(getByRole('button', { name: 'Go to three' }))
+    expect(previous).toBeDisabled()
+    expect(next).toBeDisabled()
+
+    await rerender({ disableSecond: false })
+    expect(previous).toBeEnabled()
+  })
+
   it('keeps the total step count in sync when triggers unmount and remount', async () => {
     const { getByTestId, rerender } = render(StepperDynamic, { props: { visibleSteps: 5 } })
     const totalSteps = getByTestId('total-steps')

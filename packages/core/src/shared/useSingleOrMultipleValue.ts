@@ -1,8 +1,7 @@
 import type { Ref } from 'vue'
 import type { AcceptableValue, SingleOrMultipleProps } from './types'
-import { useVModel } from '@vueuse/core'
 import { isEqual } from 'ohash'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { isValueEqualOrExist } from './isValueEqualOrExist'
 
 /**
@@ -44,10 +43,25 @@ export function useSingleOrMultipleValue<P extends SingleOrMultipleProps, Name e
   emits: (name: Name, ...args: any[]) => void,
 ) {
   const type = computed(() => getDefaultType(props))
-  const modelValue = useVModel(props, 'modelValue', emits, {
-    defaultValue: getDefaultValue(props),
-    passive: (props.modelValue === undefined) as false,
-    deep: true,
+  // A root that mounts without a value keeps its own state, and follows the parent's `modelValue`
+  // whenever there is one, so an update the parent refuses doesn't change the UI. A root that
+  // mounts with a value stays controlled, also when the parent resets that value to `undefined`.
+  const startsControlled = props.modelValue !== undefined
+  const internal = ref(startsControlled ? props.modelValue : getDefaultValue(props))
+  watch(() => props.modelValue, v => internal.value = v)
+  // A value mutated in place still emits. A replaced value has been emitted by the setter.
+  if (!startsControlled) {
+    watch(internal, (v, previous) => {
+      if (v === previous)
+        emits('update:modelValue' as Name, v)
+    }, { deep: true })
+  }
+  const modelValue = computed({
+    get: () => (startsControlled || props.modelValue !== undefined) ? props.modelValue : internal.value,
+    set: (v) => {
+      internal.value = v
+      emits('update:modelValue' as Name, v)
+    },
   }) as Ref<AcceptableValue | AcceptableValue[] | undefined>
 
   function changeModelValue(value: AcceptableValue) {

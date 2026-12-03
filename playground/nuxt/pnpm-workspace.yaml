@@ -1,0 +1,5 @@
+# Settings for this standalone playground (it is not part of the root workspace).
+shamefullyHoist: true
+strictPeerDependencies: false
+allowBuilds:
+  esbuild: true

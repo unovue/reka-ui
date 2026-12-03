@@ -111,9 +111,16 @@ function handleAnimationEnd(ev: AnimationEvent) {
   }
 }
 
-function handleBeforeMatch() {
+function handleBeforeMatch(ev: Event) {
+  // `beforematch` bubbles, and the browser fires one at every hidden ancestor of the match. Each
+  // content answers only its own: a nested content's event would otherwise toggle this one again
+  // and leave the match hidden.
+  if (ev.target !== ev.currentTarget)
+    return
   requestAnimationFrame(() => {
-    rootContext.onOpenToggle()
+    // The frame may come after something else has already opened it.
+    if (!rootContext.open.value)
+      rootContext.onOpenToggle()
     emits('contentFound')
   })
 }

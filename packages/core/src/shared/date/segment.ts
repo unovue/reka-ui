@@ -1,4 +1,7 @@
+import type { Ref, VNode } from 'vue'
+import { shallowRef, watch } from 'vue'
 import { useKbd } from '@/shared'
+import { resolveElement } from '@/shared/resolveElement'
 
 export function isSegmentNavigationKey(key: string) {
   const kbd = useKbd()
@@ -35,10 +38,36 @@ export function isAcceptableSegmentKey(key: string) {
   return false
 }
 
-export function getSegmentElements(parentElement: HTMLElement | undefined): Element[] {
-  return Array.from(parentElement?.querySelectorAll('[data-reka-date-field-segment]') ?? []).filter(item => item.getAttribute('data-reka-date-field-segment') !== 'literal')
+export function getSegmentElements(parentElement: HTMLElement | undefined): HTMLElement[] {
+  return Array.from(parentElement?.querySelectorAll<HTMLElement>('[data-reka-date-field-segment]') ?? []).filter(item => item.getAttribute('data-reka-date-field-segment') !== 'literal')
 }
 
-export function getTimeFieldSegmentElements(parentElement: HTMLElement | undefined): Element[] {
-  return Array.from(parentElement?.querySelectorAll('[data-reka-time-field-segment]') ?? []).filter(item => item.getAttribute('data-reka-time-field-segment') !== 'literal')
+export function getTimeFieldSegmentElements(parentElement: HTMLElement | undefined): HTMLElement[] {
+  return Array.from(parentElement?.querySelectorAll<HTMLElement>('[data-reka-time-field-segment]') ?? []).filter(item => item.getAttribute('data-reka-time-field-segment') !== 'literal')
+}
+
+/** Keep the focusable segments in DOM order after the root or locale changes. */
+export function useFieldSegmentElements(locale: Ref<string>, getSegments: (element: HTMLElement | undefined) => HTMLElement[]) {
+  const parentElement = shallowRef<HTMLElement>()
+  const segmentElements = shallowRef(new Set<HTMLElement>())
+
+  function collect() {
+    segmentElements.value = new Set(getSegments(parentElement.value))
+  }
+
+  // A Primitive can keep its component instance while rendering a new element.
+  function syncRoot(vnode: VNode) {
+    const element = resolveElement(vnode.component?.proxy)
+    if (element === parentElement.value)
+      return
+    parentElement.value = element
+    // The segments are in the document by now. Collecting them here, not a flush later, lets a
+    // parent's `onMounted` already move focus into the field.
+    collect()
+  }
+
+  // A new locale reorders the segments, which are only in place once the field has rendered again.
+  watch(locale, collect, { flush: 'post' })
+
+  return { syncRoot, parentElement, segmentElements }
 }
