@@ -46,7 +46,7 @@ export interface TooltipContentImplProps
 
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watchPostEffect } from 'vue'
 import { DismissableLayer } from '@/DismissableLayer'
 import { PopperContent } from '@/Popper'
 import { VisuallyHidden } from '@/VisuallyHidden'
@@ -72,7 +72,7 @@ const descriptionElement = computed(() => resolveElement(description.value))
 // The hidden label sits inside the content element, so its own text is left
 // out of the fallback, or the label would repeat what it showed before (an
 // `ariaLabel` that was just removed, for example).
-function textWithout(node: Node, exclude: Node | undefined): string {
+function textWithout(node: Node, exclude: Node): string {
   if (node === exclude)
     return ''
   if (node.nodeType === Node.TEXT_NODE)
@@ -85,11 +85,24 @@ function textWithout(node: Node, exclude: Node | undefined): string {
   return text
 }
 
-const ariaLabel = computed(() => {
-  if (props.ariaLabel)
-    return props.ariaLabel
-  const contentElement = currentElement.value
-  return contentElement ? textWithout(contentElement, descriptionElement.value) : undefined
+const contentText = ref('')
+watchPostEffect((onCleanup) => {
+  const content = currentElement.value
+  const label = descriptionElement.value
+  if (props.ariaLabel || !content || !label)
+    return
+
+  const updateText = () => {
+    contentText.value = textWithout(content, label)
+  }
+  updateText()
+  // A slotted child can update its own text without rerendering TooltipContent.
+  const observer = new MutationObserver((records) => {
+    if (records.some(record => !label.contains(record.target)))
+      updateText()
+  })
+  observer.observe(content, { subtree: true, childList: true, characterData: true })
+  onCleanup(() => observer.disconnect())
 })
 useContentElement(rootContext, descriptionElement)
 useContentMounted(rootContext, descriptionElement)
@@ -155,7 +168,7 @@ onMounted(() => {
         ref="description"
         role="tooltip"
       >
-        {{ ariaLabel }}
+        {{ props.ariaLabel || contentText }}
       </VisuallyHidden>
     </PopperContent>
   </DismissableLayer>

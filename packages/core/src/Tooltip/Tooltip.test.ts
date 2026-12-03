@@ -463,13 +463,31 @@ describe('given a tooltip waiting to open in a KeepAlive page', () => {
   })
 })
 
-describe('given an open Tooltip whose ariaLabel prop is removed and set again', () => {
+describe('given a Tooltip with an accessible description', () => {
   let wrapper: VueWrapper | undefined
   afterEach(async () => {
     wrapper?.unmount()
     wrapper = undefined
     await flushPromises()
     document.body.innerHTML = ''
+  })
+
+  it('should keep the trigger description in sync when a slotted child changes its text', async () => {
+    const text = ref('Copy')
+    const Child = defineComponent({ setup: () => () => h('span', text.value) })
+    wrapper = mount(() => h(TooltipProvider, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, () => 'trigger'),
+      h(TooltipPortal, () => h(TooltipContent, null, () => h(Child))),
+    ])), { attachTo: document.body })
+
+    const trigger = wrapper.get('button')
+    await trigger.trigger('focus')
+    const label = () => document.getElementById(trigger.attributes('aria-describedby'))
+    await vi.waitFor(() => expect(label()?.textContent).toBe('Copy'))
+
+    text.value = 'Copied'
+    await flushPromises()
+    expect(label()?.textContent).toBe('Copied')
   })
 
   it('should take the ariaLabel prop again after it was removed', async () => {
