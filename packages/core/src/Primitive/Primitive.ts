@@ -125,24 +125,21 @@ export const Primitive = defineComponent({
     // which re-renders this component anyway, so tracking them would cost a dep and a link per
     // Primitive for nothing.
     const rawProps = toRaw(props)
-    const asTag = rawProps.asChild ? 'template' : rawProps.as
+    return () => {
+      const as = rawProps.as
+      if (rawProps.asChild || as === 'template')
+        return renderSlotChild(attrs, slots)
 
-    if (typeof asTag === 'string' && SELF_CLOSING_TAGS.includes(asTag))
-      return () => h(asTag, attrs)
+      if (typeof as === 'string' && SELF_CLOSING_TAGS.includes(as))
+        return h(as, attrs)
 
-    if (asTag !== 'template') {
-      return () => {
-        const unsafe = isUnsafeAs(rawProps.as)
-        if (process.env.NODE_ENV !== 'production' && unsafe)
-          warnUnsafeAs(rawProps.as)
-        const tag = unsafe ? 'div' : rawProps.as
-        // Native `disabled` only works on form controls, so expose it with `aria-disabled` elsewhere
-        const ariaDisabled = ariaDisabledAttr(tag, attrs)
-        return h(tag, ariaDisabled ? { ...attrs, 'aria-disabled': ariaDisabled } : attrs, { default: slots.default })
-      }
+      const unsafe = isUnsafeAs(as)
+      if (process.env.NODE_ENV !== 'production' && unsafe)
+        warnUnsafeAs(as)
+      const tag = unsafe ? 'div' : as
+      // Native `disabled` only works on form controls, so expose it with `aria-disabled` elsewhere
+      const ariaDisabled = ariaDisabledAttr(tag, attrs)
+      return h(tag, ariaDisabled ? { ...attrs, 'aria-disabled': ariaDisabled } : attrs, { default: slots.default })
     }
-
-    // Rendered here, not through a nested `Slot` component: the same nodes for one instance less
-    return () => renderSlotChild(attrs, slots)
   },
 })
