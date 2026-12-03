@@ -7,7 +7,7 @@ import { TabsContent, TabsList, TabsRoot, TabsTrigger } from '.'
 type ActivationMode = 'automatic' | 'manual'
 
 /** Controlled Tabs: every request to change the tab is an `update:modelValue`, so `updates` counts them. */
-function mountTabs(activationMode: ActivationMode, trigger: Record<string, unknown> = {}) {
+function mountTabs(activationMode: ActivationMode, trigger: Record<string, unknown> = {}, accept = true) {
   document.body.innerHTML = ''
   const value = ref('one')
   const updates: string[] = []
@@ -19,7 +19,8 @@ function mountTabs(activationMode: ActivationMode, trigger: Record<string, unkno
         'modelValue': value.value,
         'onUpdate:modelValue': (v: string) => {
           updates.push(v)
-          value.value = v
+          if (accept)
+            value.value = v
         },
       }, () => [
         h(TabsList, () => [
@@ -203,5 +204,68 @@ describe.each(['automatic', 'manual'] as const)('given a TabsTrigger in a real b
       get('one').click()
       expect(updates).toEqual(['two', 'two', 'one'])
     })
+  })
+})
+
+describe.each(['automatic', 'manual'] as const)('given a parent that refuses every tab change, in a real browser (activationMode: %s)', (activationMode) => {
+  it('is not asked again by the click of a mouse click', async () => {
+    const { get, updates } = mountTabs(activationMode, {}, false)
+    await userEvent.click(get('two'))
+    // The press asks. In automatic mode the focus it gives the tab asks too, as it always did; the click never does.
+    expect(updates).toEqual(activationMode === 'automatic' ? ['two', 'two'] : ['two'])
+    expect(get('one').getAttribute('data-state')).toBe('active')
+  })
+
+  it('is asked once per key', async () => {
+    const { get, updates } = mountTabs(activationMode, {}, false)
+    get('two').focus()
+    updates.length = 0
+    await userEvent.keyboard('{Enter}')
+    expect(updates).toEqual(['two'])
+    await userEvent.keyboard(' ')
+    expect(updates).toEqual(['two', 'two'])
+  })
+
+  it('is asked once by a click on the label', async () => {
+    const { get, updates } = mountTabs(activationMode, {}, false)
+    await userEvent.click(get('label'))
+    expect(updates).toEqual(['two'])
+  })
+})
+
+describe('given keys and presses that never end on the trigger, in a real browser', () => {
+  const pause = () => new Promise(resolve => setTimeout(resolve, 30))
+
+  it('activates once when another key is released while Space is held', async () => {
+    const { get, updates } = mountTabs('manual')
+    get('two').focus()
+    await userEvent.keyboard('[Space>]')
+    expect(updates).toEqual(['two'])
+    await userEvent.keyboard('a')
+    await pause()
+    await userEvent.keyboard('[/Space]')
+    await pause()
+    expect(updates).toEqual(['two'])
+  })
+
+  it('activates on a later click when the focus left while Space was held', async () => {
+    const { get, updates } = mountTabs('manual')
+    get('two').focus()
+    // The key goes down and never comes up here: the window lost the focus meanwhile.
+    get('two').dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }))
+    get('two').blur()
+    expect(updates).toEqual(['two'])
+    get('one').click()
+    get('two').click()
+    expect(updates).toEqual(['two', 'one', 'two'])
+  })
+
+  it('activates on a later click after a press that was never released', async () => {
+    const { get, updates } = mountTabs('manual')
+    get('two').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 }))
+    expect(updates).toEqual(['two'])
+    get('one').click()
+    get('two').click()
+    expect(updates).toEqual(['two', 'one', 'two'])
   })
 })

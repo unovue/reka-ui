@@ -47,29 +47,27 @@ const roving = useRovingFocusItem({
   active: isSelected,
 })
 
-// What a `click` on the trigger follows: a mouse press or a key the trigger has already answered,
-// or the focus that activated the tab (a label focuses its control, then clicks it). Such a click
-// changes nothing. A click that follows none of them is the whole interaction, and activates the
-// tab: a scripted `click()`, a label, assistive technology that sends no press.
-const PRESS = 1
-const KEY = 2
-const FOCUS = 4
-let answered = 0
-function release(source: number) {
-  // After this task: the click of a release comes in the task of that release.
-  setTimeout(() => answered &= ~source)
-}
-/** Holds `source` until the `mouseup` or `keyup` that ends it, wherever that one lands. */
-function hold(source: number, event: Event, end: 'mouseup' | 'keyup') {
-  if (answered & source)
-    return
-  answered |= source
-  const target = (event.currentTarget as HTMLElement).ownerDocument
-  target.addEventListener(end, () => release(source), { capture: true, once: true })
+// A click that ends a mouse press, a touch or a key has already been answered by `mousedown`,
+// `keydown` or `focus`, and changes nothing. A click that follows none of them is the whole
+// interaction and activates the tab: a scripted `click()`, a label in `manual` mode, assistive
+// technology that sends no press.
+//
+// Whether a mouse button went down on the trigger since its last click. A click made with a
+// pointer ends such a press, unless it was made on a label and passed on to the trigger.
+let pressed = false
+// The Enter or Space that is down on the trigger, whose click comes with or after it.
+let heldKey: string | undefined
+// Whether focus or a click has activated the tab in this task: a label focuses its control and
+// clicks it, in an order that depends on the browser.
+let answered = false
+function answer() {
+  answered = true
+  setTimeout(() => answered = false)
+  rootContext.changeModelValue(props.value)
 }
 
 function handleMousedown(event: MouseEvent) {
-  hold(PRESS, event, 'mouseup')
+  pressed = true
   if (event.defaultPrevented)
     return
   // only call handler if it's the left button (mousedown gets triggered by all mouse buttons)
@@ -84,26 +82,37 @@ function handleMousedown(event: MouseEvent) {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  hold(KEY, event, 'keyup')
+  heldKey = event.key
   if (!event.defaultPrevented)
     rootContext.changeModelValue(props.value)
+}
+
+function handleKeyup(event: KeyboardEvent) {
+  // After this task: the click of a Space comes in the task of its release.
+  if (event.key === heldKey)
+    setTimeout(() => heldKey = undefined)
 }
 
 function handleFocus() {
   // handle 'automatic' activation if necessary
   // ie. activate tab following focus
   const isAutomaticActivation = rootContext.activationMode !== 'manual'
-  if (!isSelected() && !props.disabled && isAutomaticActivation) {
-    answered |= FOCUS
-    release(FOCUS)
-    rootContext.changeModelValue(props.value)
-  }
+  if (!isSelected() && !props.disabled && isAutomaticActivation && !answered)
+    answer()
+}
+
+function handleBlur() {
+  // The release of a key goes to whatever has the focus by then, or nowhere once the window lost it.
+  heldKey = undefined
 }
 
 function handleClick(event: MouseEvent) {
-  if (answered || event.defaultPrevented || props.disabled)
+  // `detail` counts the presses of a click made with a pointer: it is 0 for every other click.
+  const endsPress = pressed && event.detail > 0
+  pressed = false
+  if (endsPress || heldKey !== undefined || answered || event.defaultPrevented || props.disabled)
     return
-  rootContext.changeModelValue(props.value)
+  answer()
 }
 </script>
 
@@ -124,7 +133,9 @@ function handleClick(event: MouseEvent) {
     :data-orientation="rootContext.orientation.value"
     @mousedown="handleMousedown"
     @keydown.enter.space="handleKeydown"
+    @keyup="handleKeyup"
     @focus="handleFocus"
+    @blur="handleBlur"
     @click="handleClick"
   >
     <slot />
