@@ -139,20 +139,20 @@ export function createModelValueSetter<T>(options: {
   }
 }
 
-const NON_WORD_CHARACTERS = /[^\p{L}\p{N}]+/gu
+// Combining marks stay with their letter ("जुलाई" is one word, not three).
+const NON_WORD_CHARACTERS = /[^\p{L}\p{M}\p{N}]+/gu
+const DIGIT_LETTER_BOUNDARY = /(?<=\p{N})(?=\p{L})|(?<=\p{L})(?=\p{N})/gu
 
 function toWords(text: string): string[] {
   const cleaned = text.toLowerCase().replace(NON_WORD_CHARACTERS, ' ').trim()
-  if (typeof Intl.Segmenter !== 'function')
-    return cleaned.split(' ').filter(Boolean)
-  return Array.from(new Intl.Segmenter(undefined, { granularity: 'word' }).segment(cleaned), part => part.segment.trim()).filter(Boolean)
+  if (typeof Intl.Segmenter === 'function')
+    return Array.from(new Intl.Segmenter(undefined, { granularity: 'word' }).segment(cleaned), part => part.segment.trim()).filter(Boolean)
+  // Without a word segmenter, split where digits meet letters as well, so
+  // "1980年3月" still contains "3月" as whole words.
+  return cleaned.replace(DIGIT_LETTER_BOUNDARY, ' ').split(' ').filter(Boolean)
 }
 
 function containsWords(text: string, visible: string): boolean {
-  // Without a word segmenter, scripts written without spaces come back as one
-  // word, so fall back to a plain substring check there.
-  if (typeof Intl.Segmenter !== 'function')
-    return text.toLowerCase().includes(visible.toLowerCase())
   const haystack = toWords(text)
   const needle = toWords(visible)
   for (let start = 0; start + needle.length <= haystack.length; start++) {
