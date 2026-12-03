@@ -105,9 +105,6 @@ const {
   fixedWeeks,
   numberOfMonths,
   preventDeselect,
-  isDateDisabled: propsIsDateDisabled,
-  isDateUnavailable: propsIsDateUnavailable,
-  isDateHighlightable: propsIsDateHighlightable,
   defaultOpen,
   modal,
   id,
@@ -168,9 +165,9 @@ watch(modelValue, (value) => {
 
 provideDateRangePickerRootContext({
   allowNonContiguousRanges,
-  isDateUnavailable: propsIsDateUnavailable.value,
-  isDateDisabled: propsIsDateDisabled.value,
-  isDateHighlightable: propsIsDateHighlightable.value,
+  get isDateUnavailable() { return props.isDateUnavailable },
+  get isDateDisabled() { return props.isDateDisabled },
+  get isDateHighlightable() { return props.isDateHighlightable },
   locale,
   disabled,
   pagedNavigation,
