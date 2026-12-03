@@ -102,29 +102,17 @@ const ownerDocument = computed<Document | undefined>(
   () => layerElement.value?.ownerDocument ?? globalThis.document,
 )
 
-const layers = computed(() => context.layersRoot)
-
-const index = computed(() => {
-  return layerElement.value
-    ? Array.from(layers.value).indexOf(layerElement.value)
-    : -1
-})
-
-const isBodyPointerEventsDisabled = computed(() => {
-  return context.layersWithOutsidePointerEventsDisabled.size > 0
-})
+// Escape and pointer events only reach their own document. Layers in another
+// window therefore have no bearing on this layer's position or pointer lock.
+const layers = computed(() => [...context.layersRoot].filter(layer => layer.ownerDocument === ownerDocument.value))
+// Iterate rather than tracking each element with a reactive Set.has() (#3465).
+const blockingLayers = computed(() => [...context.layersWithOutsidePointerEventsDisabled].filter(layer => layer.ownerDocument === ownerDocument.value))
 
 const isPointerEventsEnabled = computed(() => {
-  const localLayers = Array.from(layers.value)
-  // Not `.has(layer)`: a reactive `has` tracks each layer as a key and keeps it alive (#3465).
-  const layersWithOutsidePointerEventsDisabled = Array.from(context.layersWithOutsidePointerEventsDisabled)
-  // Take the highest blocking layer in stack order. A leaving layer still blocks
-  // the page but is out of the stack, so the layers left in it keep taking
-  // pointer events; a layer reopened while leaving goes back on top of the stack.
-  const [highestLayerWithOutsidePointerEventsDisabled] = localLayers.filter(layer => layersWithOutsidePointerEventsDisabled.includes(layer)).slice(-1)
-  const highestLayerWithOutsidePointerEventsDisabledIndex = localLayers.indexOf(highestLayerWithOutsidePointerEventsDisabled)
-
-  return index.value >= highestLayerWithOutsidePointerEventsDisabledIndex
+  // A leaving layer still blocks the page but is out of the stack. A layer
+  // reopened during its exit goes back on top of the stack.
+  const highestBlockingIndex = layers.value.findLastIndex(layer => blockingLayers.value.includes(layer))
+  return !!layerElement.value && layers.value.indexOf(layerElement.value) >= highestBlockingIndex
 })
 
 // A layer that stays mounted while hidden (e.g. a Dialog with `unmountOnHide: false`)
@@ -164,14 +152,7 @@ useEventListener(layerElement, 'focus', focusOutside.onFocusCapture, { capture: 
 useEventListener(layerElement, 'blur', focusOutside.onBlurCapture, { capture: true })
 
 onKeyStroke('Escape', (event) => {
-  // A layer that stays mounted while hidden (e.g. a Dialog with
-  // `unmountOnHide: false`) is out of the layer stack, so its `index` is `-1`.
-  // When no layer is visible (`size === 0`), `-1 === size - 1` would otherwise
-  // make it look like the highest layer and emit `escapeKeyDown` / `dismiss`.
-  if (!isActive.value)
-    return
-  const isHighestLayer = index.value === layers.value.size - 1
-  if (!isHighestLayer)
+  if (!isActive.value || !layerElement.value || layers.value.at(-1) !== layerElement.value)
     return
   emits('escapeKeyDown', event)
   if (!event.defaultPrevented)
@@ -224,9 +205,9 @@ watch(
   ([element, active], _, onCleanup) => {
     if (!element || !active)
       return
-    layers.value.add(element)
+    context.layersRoot.add(element)
     onCleanup(() => {
-      layers.value.delete(element)
+      context.layersRoot.delete(element)
     })
   },
   { immediate: true },
@@ -236,7 +217,7 @@ watchEffect((cleanupFn) => {
   cleanupFn(() => {
     if (!layerElement.value)
       return
-    layers.value.delete(layerElement.value)
+    context.layersRoot.delete(layerElement.value)
     context.layersWithOutsidePointerEventsDisabled.delete(layerElement.value)
   })
 })
@@ -249,7 +230,7 @@ watchEffect((cleanupFn) => {
     :as="as"
     data-dismissable-layer
     :style="{
-      pointerEvents: isBodyPointerEventsDisabled
+      pointerEvents: blockingLayers.length
         ? isPointerEventsEnabled
           ? 'auto'
           : 'none'
