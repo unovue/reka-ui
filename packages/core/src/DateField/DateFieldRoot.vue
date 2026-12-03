@@ -95,8 +95,9 @@ export const [injectDateFieldRootContext, provideDateFieldRootContext]
 
 <script setup lang="ts">
 import { useVModel } from '@vueuse/core'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRefs, useAttrs, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue'
 import { injectFieldRootContext } from '@/Field'
+import { getFieldAriaAttrs } from '@/Field/getFieldAriaAttrs'
 import { Primitive } from '@/Primitive'
 import { VisuallyHidden } from '@/VisuallyHidden'
 
@@ -270,29 +271,8 @@ function setFocusedElement(el: HTMLElement) {
   currentFocusedElement.value = el
 }
 
-// The root is a segmented `role="group"` of several focusable spans/inputs,
-// not a single form control: a native `<label for>` association (the
-// mechanism the other pilots use) doesn't apply to a group the same way, so
-// this wires `aria-labelledby`/`aria-describedby` on the group instead —
-// both merged with (never overwriting) whatever the consumer already passed,
-// same as the other pilots' `aria-describedby` merge.
-const attrs = useAttrs()
-
-// `attrs` isn't reactive, so this runs during render rather than in a
-// `computed`. A consumer-provided `aria-invalid` always wins — read it
-// explicitly rather than relying on the `$attrs` spread order.
-function getFieldAriaAttrs() {
-  const mergeIds = (consumerValue: unknown, fieldValue: string | undefined) =>
-    [consumerValue as string | undefined, fieldValue].filter(Boolean).join(' ') || undefined
-  return {
-    'aria-labelledby': mergeIds(attrs['aria-labelledby'], fieldContext?.labelId.value),
-    'aria-describedby': mergeIds(attrs['aria-describedby'], fieldContext?.describedBy.value),
-    'aria-invalid': attrs['aria-invalid'] ?? (fieldContext?.invalid.value || undefined),
-  }
-}
-
-// The hidden input takes the field's id, so `FieldLabel`'s `for` lands on it
-// and its focus handler moves focus into the first segment.
+// The segmented group uses aria-labelledby. The hidden input receives the label's
+// native focus event and moves focus into the first segment.
 const nativeInputId = computed(() => props.id ?? fieldContext?.fieldId.value)
 
 // The hidden native input mirrors the value along with `required`/`min`/`max`,
@@ -411,7 +391,7 @@ defineExpose({
 
 <template>
   <Primitive
-    v-bind="{ ...fieldContext?.dataAttributes.value, ...$attrs, ...getFieldAriaAttrs() }"
+    v-bind="{ ...fieldContext?.dataAttributes.value, ...$attrs, ...getFieldAriaAttrs(fieldContext, $attrs) }"
     :as="as"
     :as-child="asChild"
     role="group"

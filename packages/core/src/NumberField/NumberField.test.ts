@@ -1,10 +1,12 @@
 import type { NumberFieldRootProps } from './NumberFieldRoot.vue'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render } from '@testing-library/vue'
-import { mount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, h, nextTick, ref } from 'vue'
+import { FieldControl, FieldDescription, FieldLabel, FieldRoot } from '@/Field'
+import { FormRoot } from '@/Form'
 import { useKbd } from '@/shared'
 import { handleSubmit } from '@/test'
 import { NumberFieldIncrement, NumberFieldInput, NumberFieldRoot } from '.'
@@ -998,6 +1000,330 @@ describe('numberField', () => {
       expect(input).not.toHaveFocus()
     })
   })
+})
+
+it('submits the NumberField value under its FieldRoot name and focuses the empty required control', async () => {
+  const onFormSubmit = vi.fn()
+  const wrapper = mount({
+    components: { FieldRoot, FieldDescription, FieldLabel, FormRoot, NumberFieldInput, NumberFieldRoot },
+    setup: () => ({ onFormSubmit }),
+    template: `
+      <FormRoot @form-submit="onFormSubmit">
+        <FieldRoot name="qty" required>
+          <FieldLabel>Quantity</FieldLabel>
+          <FieldDescription id="qty-help">Number of items</FieldDescription>
+          <NumberFieldRoot name="quantity" :default-value="3">
+            <NumberFieldInput aria-describedby="units" />
+          </NumberFieldRoot>
+        </FieldRoot>
+      </FormRoot>
+    `,
+  }, { attachTo: document.body })
+
+  const form = wrapper.get('form')
+  const input = wrapper.get<HTMLInputElement>('[role="spinbutton"]')
+  expect(input.element.value).toBe('3')
+  await form.trigger('submit')
+  expect(onFormSubmit.mock.calls[0]?.[0]).toEqual({ qty: 3 })
+  expect(new FormData(form.element).get('qty')).toBe('3')
+  expect(wrapper.get('label').element.control).toBe(input.element)
+  expect(input.attributes('aria-describedby')).toBe('units qty-help')
+
+  await input.setValue('0')
+  await input.trigger('blur')
+  await form.trigger('submit')
+  expect(onFormSubmit.mock.calls[1]?.[0]).toEqual({ qty: 0 })
+  expect(wrapper.getComponent(FieldRoot).attributes('data-dirty')).toBeDefined()
+
+  await input.setValue('')
+  await input.trigger('blur')
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(2)
+  expect(input.element).toHaveFocus()
+  expect(input.attributes('aria-invalid')).toBe('true')
+  wrapper.unmount()
+})
+
+it('skips validation while the required NumberField itself is disabled', async () => {
+  const disabled = ref(true)
+  const onFormSubmit = vi.fn()
+  const wrapper = mount({
+    components: { FieldRoot, FormRoot, NumberFieldInput, NumberFieldRoot },
+    setup: () => ({ disabled, onFormSubmit }),
+    template: `
+      <FormRoot @form-submit="onFormSubmit">
+        <FieldRoot name="qty" required>
+          <NumberFieldRoot :disabled="disabled"><NumberFieldInput /></NumberFieldRoot>
+        </FieldRoot>
+      </FormRoot>
+    `,
+  })
+  const form = wrapper.get('form')
+  const input = wrapper.get('[role="spinbutton"]')
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(1)
+  expect(input.attributes('aria-invalid')).toBeUndefined()
+
+  disabled.value = false
+  await nextTick()
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(1)
+  expect(input.attributes('aria-invalid')).toBe('true')
+
+  disabled.value = true
+  await nextTick()
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(2)
+  expect(input.attributes('aria-invalid')).toBeUndefined()
+  wrapper.unmount()
+})
+
+it('only skips the required constraint on a readonly NumberField', async () => {
+  const readonly = ref(true)
+  const invalid = ref(false)
+  const validate = vi.fn<() => string | undefined>(() => undefined)
+  const onFormSubmit = vi.fn()
+  const wrapper = mount({
+    components: { FieldRoot, FormRoot, NumberFieldInput, NumberFieldRoot },
+    setup: () => ({ invalid, readonly, validate, onFormSubmit }),
+    template: `
+      <FormRoot @form-submit="onFormSubmit">
+        <FieldRoot name="qty" required :validate="validate" :invalid="invalid">
+          <NumberFieldRoot :readonly="readonly"><NumberFieldInput /></NumberFieldRoot>
+        </FieldRoot>
+      </FormRoot>
+    `,
+  })
+  const form = wrapper.get('form')
+  const input = wrapper.get('[role="spinbutton"]')
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(1)
+  expect(input.attributes('aria-invalid')).toBeUndefined()
+
+  validate.mockReturnValueOnce('Unavailable')
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(1)
+  expect(input.attributes('aria-invalid')).toBe('true')
+
+  invalid.value = true
+  await nextTick()
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(1)
+  expect(input.attributes('aria-invalid')).toBe('true')
+
+  invalid.value = false
+  readonly.value = false
+  await nextTick()
+  await form.trigger('submit')
+  expect(onFormSubmit).toHaveBeenCalledTimes(1)
+  expect(input.attributes('aria-invalid')).toBe('true')
+  wrapper.unmount()
+})
+
+it('only reports blur after focus actually leaves the NumberField', async () => {
+  const validate = vi.fn()
+  const wrapper = mount(() => h(FieldRoot, { validationMode: 'onBlur', validate }, () =>
+    h(NumberFieldRoot, { defaultValue: 3 }, () => h(NumberFieldInput))), { attachTo: document.body })
+  const field = wrapper.getComponent(FieldRoot)
+  const input = wrapper.get<HTMLInputElement>('[role="spinbutton"]').element
+  input.focus()
+  input.addEventListener('blur', () => input.focus(), { once: true })
+  input.blur()
+  await flushPromises()
+  expect(input).toHaveFocus()
+  expect(field.attributes('data-focused')).toBe('')
+  expect(field.attributes('data-touched')).toBeUndefined()
+  expect(validate).not.toHaveBeenCalled()
+
+  input.blur()
+  await flushPromises()
+  expect(field.attributes('data-focused')).toBeUndefined()
+  expect(field.attributes('data-touched')).toBe('')
+  expect(validate).toHaveBeenCalledTimes(1)
+  wrapper.unmount()
+})
+
+it.each(['remove', 'replace', 'replace input'])('ignores pending input and blur on %s', async (action) => {
+  const visible = ref(true)
+  const validate = vi.fn()
+  const wrapper = mount({
+    components: { FieldControl, FieldRoot, NumberFieldRoot, NumberFieldInput },
+    setup: () => ({ visible, action, validate }),
+    template: `
+      <FieldRoot validation-mode="onChange" :validate="validate">
+        <NumberFieldRoot v-if="visible || action === 'replace input'" @update:model-value="visible = false">
+          <NumberFieldInput v-if="visible" />
+          <FieldControl v-else />
+        </NumberFieldRoot>
+        <FieldControl v-else-if="action === 'replace'" />
+      </FieldRoot>
+    `,
+  })
+  const input = wrapper.get('[role="spinbutton"]')
+  await input.setValue('5')
+  await input.trigger('blur')
+  await flushPromises()
+  expect(wrapper.find('[role="spinbutton"]').exists()).toBe(false)
+  expect(wrapper.findComponent(FieldControl).exists()).toBe(action !== 'remove')
+  const field = wrapper.getComponent(FieldRoot)
+  expect(field.attributes('data-touched')).toBeUndefined()
+  expect(field.attributes('data-filled')).toBeUndefined()
+  expect(field.attributes('data-dirty')).toBeUndefined()
+  expect(validate).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+it('discards pending validation when another control replaces the NumberField', async () => {
+  const numberMounted = ref(true)
+  const replacementMounted = ref(false)
+  let finish!: (message: string) => void
+  const validate = vi.fn(() => new Promise<string>((resolve) => { finish = resolve }))
+  const wrapper = mount({
+    components: { FieldControl, FieldRoot, NumberFieldRoot, NumberFieldInput },
+    setup: () => ({ numberMounted, replacementMounted, validate }),
+    template: `
+      <FieldRoot validation-mode="onChange" :validate="validate">
+        <NumberFieldRoot v-if="numberMounted" :default-value="3"><NumberFieldInput /></NumberFieldRoot>
+        <FieldControl v-if="replacementMounted" />
+      </FieldRoot>
+    `,
+  })
+
+  await wrapper.get('[role="spinbutton"]').trigger('keydown', { key: 'ArrowUp' })
+  await nextTick()
+  expect(validate).toHaveBeenCalledExactlyOnceWith(4, {})
+
+  replacementMounted.value = true
+  await nextTick()
+  finish('Error for the old number')
+  await flushPromises()
+  const replacement = wrapper.getComponent(FieldControl)
+  expect(replacement.attributes('aria-invalid')).toBeUndefined()
+
+  await replacement.get('input').setValue('new value')
+  expect(validate).toHaveBeenLastCalledWith('new value', {})
+  numberMounted.value = false
+  await nextTick()
+  finish('Error for the replacement')
+  await flushPromises()
+  expect(replacement.attributes('aria-invalid')).toBe('true')
+  expect(replacement.get('input').element.validationMessage).toBe('Error for the replacement')
+  wrapper.unmount()
+})
+
+it.each(['unregisters', 'becomes disabled'])('cancels a debounced validation when the NumberField %s', async (action) => {
+  vi.useFakeTimers()
+  onTestFinished(() => vi.useRealTimers())
+  const active = ref(true)
+  const validate = vi.fn()
+  const wrapper = mount({
+    components: { FieldRoot, NumberFieldRoot, NumberFieldInput },
+    setup: () => ({ active, action, validate }),
+    template: `
+      <FieldRoot validation-mode="onChange" :validation-debounce-time="100" :validate="validate">
+        <NumberFieldRoot v-if="active || action === 'becomes disabled'" :disabled="!active" :min="1" :default-value="3">
+          <NumberFieldInput />
+        </NumberFieldRoot>
+      </FieldRoot>
+    `,
+  })
+  await wrapper.get('[role="spinbutton"]').trigger('keydown', { key: 'ArrowUp' })
+  await nextTick()
+  expect(wrapper.getComponent(FieldRoot).attributes('data-dirty')).toBe('')
+  active.value = false
+  await nextTick()
+  await vi.advanceTimersByTimeAsync(100)
+  expect(validate).not.toHaveBeenCalled()
+
+  active.value = true
+  await nextTick()
+  await wrapper.get('[role="spinbutton"]').trigger('keydown', { key: 'Home' })
+  await vi.advanceTimersByTimeAsync(100)
+  expect(validate).toHaveBeenCalledExactlyOnceWith(1, {})
+  wrapper.unmount()
+})
+
+it.each(['while disabled', 'after re-enabling'])('discards async validation that finishes %s', async (timing) => {
+  const disabled = ref(false)
+  let finish!: (message: string) => void
+  const pending = new Promise<string>((resolve) => { finish = resolve })
+  const validate = vi.fn((): string | Promise<string> => 'Current error').mockReturnValueOnce(pending)
+  const wrapper = mount(() => h(FieldRoot, { disabled: disabled.value, validationMode: 'onChange', validate }, () =>
+    h(NumberFieldRoot, { defaultValue: 3 }, () => h(NumberFieldInput))))
+  const input = wrapper.get('[role="spinbutton"]')
+  await input.trigger('keydown', { key: 'ArrowUp' })
+  await nextTick()
+  expect(validate).toHaveBeenCalledExactlyOnceWith(4, {})
+
+  disabled.value = true
+  await nextTick()
+  if (timing === 'after re-enabling') {
+    disabled.value = false
+    await nextTick()
+  }
+  finish('Stale error')
+  await flushPromises()
+  disabled.value = false
+  await nextTick()
+  expect(input.attributes('aria-invalid')).toBeUndefined()
+
+  const field = wrapper.getComponent(FieldRoot)
+  expect(field.vm.validate()).toBe(false)
+  expect(validate).toHaveBeenCalledTimes(2)
+  expect(validate).toHaveBeenLastCalledWith(4, {})
+  await nextTick()
+  expect(input.attributes('aria-invalid')).toBe('true')
+  wrapper.unmount()
+})
+
+it('clears dirty when the controlled NumberField returns to its initial value', async () => {
+  const value = ref(3)
+  const wrapper = mount({
+    components: { FieldRoot, NumberFieldInput, NumberFieldRoot },
+    setup: () => ({ value }),
+    template: `
+      <FieldRoot>
+        <NumberFieldRoot v-model="value"><NumberFieldInput /></NumberFieldRoot>
+      </FieldRoot>
+    `,
+  })
+  const field = wrapper.getComponent(FieldRoot)
+  await wrapper.get('[role="spinbutton"]').trigger('keydown', { key: 'ArrowUp' })
+  await nextTick()
+  expect(value.value).toBe(4)
+  expect(field.attributes('data-dirty')).toBe('')
+
+  value.value = 3
+  await nextTick()
+  expect(field.attributes('data-dirty')).toBeUndefined()
+
+  value.value = 5
+  await nextTick()
+  expect(field.attributes('data-dirty')).toBeUndefined()
+  wrapper.unmount()
+})
+
+it('reports accepted numbers and inherits a disabled FieldRoot', async () => {
+  const value = ref(3)
+  const disabled = ref(false)
+  const wrapper = mount(() => h(FieldRoot, { disabled: disabled.value }, () =>
+    h(NumberFieldRoot, { modelValue: value.value }, () => [
+      h(NumberFieldInput),
+      h(NumberFieldIncrement),
+    ])))
+  const field = wrapper.getComponent(FieldRoot)
+  const input = wrapper.get<HTMLInputElement>('[role="spinbutton"]')
+  await input.trigger('keydown', { key: 'ArrowUp' })
+  expect(input.element.value).toBe('3')
+  expect(field.attributes('data-dirty')).toBeUndefined()
+
+  value.value = 0
+  disabled.value = true
+  await nextTick()
+  expect(field.attributes('data-filled')).toBe('')
+  expect(input.element.disabled).toBe(true)
+  expect(wrapper.get('button').element.disabled).toBe(true)
+  wrapper.unmount()
 })
 
 describe('given checkbox in a form', async () => {
