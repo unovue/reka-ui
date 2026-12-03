@@ -1173,6 +1173,74 @@ it.each(['remove', 'replace', 'replace input'])('ignores pending input and blur 
   wrapper.unmount()
 })
 
+it('discards pending validation when another control replaces the NumberField', async () => {
+  const numberMounted = ref(true)
+  const replacementMounted = ref(false)
+  let finish!: (message: string) => void
+  const validate = vi.fn(() => new Promise<string>((resolve) => { finish = resolve }))
+  const wrapper = mount({
+    components: { FieldControl, FieldRoot, NumberFieldRoot, NumberFieldInput },
+    setup: () => ({ numberMounted, replacementMounted, validate }),
+    template: `
+      <FieldRoot validation-mode="onChange" :validate="validate">
+        <NumberFieldRoot v-if="numberMounted" :default-value="3"><NumberFieldInput /></NumberFieldRoot>
+        <FieldControl v-if="replacementMounted" />
+      </FieldRoot>
+    `,
+  })
+
+  await wrapper.get('[role="spinbutton"]').trigger('keydown', { key: 'ArrowUp' })
+  await nextTick()
+  expect(validate).toHaveBeenCalledExactlyOnceWith(4, {})
+
+  replacementMounted.value = true
+  await nextTick()
+  finish('Error for the old number')
+  await flushPromises()
+  const replacement = wrapper.getComponent(FieldControl)
+  expect(replacement.attributes('aria-invalid')).toBeUndefined()
+
+  await replacement.get('input').setValue('new value')
+  expect(validate).toHaveBeenLastCalledWith('new value', {})
+  numberMounted.value = false
+  await nextTick()
+  finish('Error for the replacement')
+  await flushPromises()
+  expect(replacement.attributes('aria-invalid')).toBe('true')
+  expect(replacement.get('input').element.validationMessage).toBe('Error for the replacement')
+  wrapper.unmount()
+})
+
+it('cancels a debounced validation when the NumberField unregisters', async ({ onTestFinished }) => {
+  vi.useFakeTimers()
+  onTestFinished(() => vi.useRealTimers())
+  const mounted = ref(true)
+  const validate = vi.fn()
+  const wrapper = mount({
+    components: { FieldRoot, NumberFieldRoot, NumberFieldInput },
+    setup: () => ({ mounted, validate }),
+    template: `
+      <FieldRoot validation-mode="onChange" :validation-debounce-time="100" :validate="validate">
+        <NumberFieldRoot v-if="mounted" :default-value="3"><NumberFieldInput /></NumberFieldRoot>
+      </FieldRoot>
+    `,
+  })
+  await wrapper.get('[role="spinbutton"]').trigger('keydown', { key: 'ArrowUp' })
+  await nextTick()
+  expect(wrapper.getComponent(FieldRoot).attributes('data-dirty')).toBe('')
+  mounted.value = false
+  await nextTick()
+  await vi.advanceTimersByTimeAsync(100)
+  expect(validate).not.toHaveBeenCalled()
+
+  mounted.value = true
+  await nextTick()
+  await wrapper.get('[role="spinbutton"]').trigger('keydown', { key: 'ArrowDown' })
+  await vi.advanceTimersByTimeAsync(100)
+  expect(validate).toHaveBeenCalledExactlyOnceWith(2, {})
+  wrapper.unmount()
+})
+
 it('clears dirty when the controlled NumberField returns to its initial value', async () => {
   const value = ref(3)
   const wrapper = mount({

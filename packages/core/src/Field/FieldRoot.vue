@@ -226,6 +226,7 @@ const {
   value,
   commit,
   change,
+  cancelPending,
   reset: resetValidation,
 } = useFieldValidation({
   validate: computed(() => props.validate),
@@ -235,6 +236,10 @@ const {
   shouldValidateOnChange,
   markedDirty,
 })
+
+// A pending validation belongs to the control that started it. Cancel it before
+// the next registration can start validating its own value.
+watch(control, cancelPending, { flush: 'sync' })
 
 const clearedServerError = ref(false)
 const serverError = computed(() => {
