@@ -1,5 +1,6 @@
 import type { Component } from 'vue'
 import type { SegmentPart } from '@/shared/date'
+import { CalendarDateTime } from '@internationalized/date'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, onMounted, ref } from 'vue'
@@ -26,6 +27,24 @@ it('follows the new segment order after the locale changes', async () => {
   day!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
 
   expect(document.activeElement).toBe(month)
+  wrapper.unmount()
+})
+
+it('navigates into newly rendered time segments after granularity changes', async () => {
+  const granularity = ref<'day' | 'minute'>('day')
+  const defaultValue = new CalendarDateTime(2025, 1, 10, 13, 0)
+  const wrapper = mount(() => h(DateFieldRoot, { granularity: granularity.value, locale: 'en-GB', defaultValue }, {
+    default: ({ segments }: { segments: { part: SegmentPart, value: string }[] }) =>
+      segments.filter(item => item.part !== 'literal').map(item => h(DateFieldInput, { key: item.part, part: item.part }, () => item.value)),
+  }), { attachTo: document.body })
+
+  granularity.value = 'minute'
+  await nextTick()
+  const year = wrapper.get<HTMLElement>('[data-reka-date-field-segment="year"]').element
+  year.focus()
+  year.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+
+  expect(document.activeElement).toBe(wrapper.get('[data-reka-date-field-segment="hour"]').element)
   wrapper.unmount()
 })
 

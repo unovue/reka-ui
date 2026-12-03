@@ -149,7 +149,6 @@ const dir = useDirection(propDir)
 const formatter = useDateFormatter(locale.value, {
   hourCycle: normalizeHourCycle(props.hourCycle),
 })
-const { syncRoot, segmentElements } = useFieldSegmentElements(locale, getTimeFieldSegmentElements)
 
 const step = computed(() => normalizeDateStep(props))
 
@@ -301,6 +300,8 @@ const inferredGranularity = computed(() => {
 
   return 'minute'
 })
+
+const { syncRoot, segmentElements } = useFieldSegmentElements(locale, inferredGranularity, getTimeFieldSegmentElements)
 
 const initialSegments = initializeTimeSegmentValues(inferredGranularity.value)
 

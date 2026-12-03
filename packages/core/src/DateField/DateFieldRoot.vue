@@ -140,7 +140,6 @@ const resolvedRequired = computed(() => (fieldContext ? (props.required || field
 const formatter = useDateFormatter(locale.value, {
   hourCycle: normalizeHourCycle(props.hourCycle),
 })
-const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, getSegmentElements)
 
 const isPassive = props.modelValue === undefined
 
@@ -180,6 +179,8 @@ const inferredGranularity = computed(() => {
 
   return hasTime(placeholder.value) ? 'minute' : 'day'
 })
+
+const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, inferredGranularity, getSegmentElements)
 
 const isInvalid = computed(() => {
   if (!modelValue.value)
