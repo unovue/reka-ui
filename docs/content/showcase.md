@@ -86,7 +86,7 @@ projects:
     image: /showcase/zeal.png
 
   - title: Knovum
-    description: Local-first desktop workspace where AI answers cite the exact page, paragraph or timestamp they came from.
+    description: A local-first AI knowledge workspace — connect what you know, create what's next.
     url: https://github.com/madebyzan/knovum
     image: https://raw.githubusercontent.com/madebyzan/knovum/main/docs/assets/readme/showcase.png
 
