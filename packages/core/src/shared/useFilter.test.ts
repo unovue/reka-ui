@@ -65,6 +65,23 @@ describe('useFilter', () => {
   })
 
   describe('collator options', () => {
+    it('matches expansions in both directions at each substring position', () => {
+      const base = useFilter({ sensitivity: 'base' })
+      for (const [label, query] of [['Straße', 'STRASSE'], ['STRASSE', 'Straße']]) {
+        expect(base.startsWith(`${label} Nord`, query)).toBe(true)
+        expect(base.endsWith(`Alte ${label}`, query)).toBe(true)
+        expect(base.contains(`Alte ${label} Nord`, query)).toBe(true)
+      }
+      expect(base.startsWith('Alte Straße', 'STRASSE')).toBe(false)
+      expect(base.endsWith('Straße Nord', 'STRASSE')).toBe(false)
+      expect(useFilter({ sensitivity: 'variant' }).contains('Alte Straße Nord', 'STRASSE')).toBe(false)
+    })
+
+    it('respects options that allow different-length ASCII matches', () => {
+      expect(useFilter({ ignorePunctuation: true }).contains('a b-c d', 'bc')).toBe(true)
+      expect(useFilter({ numeric: true }).startsWith('001 cat', '1')).toBe(true)
+    })
+
     it('ignores case and accents at base sensitivity', () => {
       const base = useFilter({ sensitivity: 'base' })
       expect(base.contains('Café Latte', 'cafe')).toBe(true)
