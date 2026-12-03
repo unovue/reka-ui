@@ -35,7 +35,7 @@ Inside `packages/core/src/`:
 
 ## Getting started
 
-**Prerequisites:** Node ≥ 22 and pnpm 10 (the repo pins `pnpm@10.13.1` via the
+**Prerequisites:** Node ≥ 22 and pnpm 12 (the repo pins `pnpm@12.26.0` via the
 `packageManager` field; [Corepack](https://nodejs.org/api/corepack.html) will
 pick this up automatically).
 

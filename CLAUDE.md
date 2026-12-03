@@ -1,6 +1,6 @@
 # reka-ui — agent notes
 
-Vue 3 headless component library. pnpm monorepo. Node ≥ 22, pnpm 10.
+Vue 3 headless component library. pnpm monorepo. Node ≥ 22, pnpm 12.
 
 ## Commands (from repo root)
 - Install: `pnpm i`
