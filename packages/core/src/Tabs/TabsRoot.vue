@@ -108,7 +108,7 @@ const agentContext = provideTabsRootContext({
   orientation,
   dir,
   unmountOnHide,
-  activationMode: props.activationMode,
+  get activationMode() { return props.activationMode },
   baseId: useId(undefined, 'reka-tabs'),
   tabsList,
   contentIds,
