@@ -8,9 +8,18 @@ import { getDaysInMonth } from '@/date/comparators'
 import { cycleField, getFieldValue, setFields } from '@/date/temporal'
 import { getActiveElement, snapValueToStep, useKbd } from '@/shared'
 import { dateFieldMessages, messagesTranslate } from '@/shared/translations'
+import { isSegmentDayValid } from './parser'
 import { isAcceptableSegmentKey, isNumberString, isSegmentNavigationKey } from './segment'
 
 const DIGIT_REG = /^\d$/
+
+/** The length of the longest month in the date's calendar year: 31 in the Gregorian calendar, 30 in the Islamic ones. */
+function getDaysInLongestMonth(date: DateValue) {
+  let days = 0
+  for (let month = 1; month <= date.monthsInYear; month++)
+    days = Math.max(days, date.with({ day: 1, month }).daysInMonth)
+  return days
+}
 
 type MinuteSecondIncrementProps = {
   e: KeyboardEvent
@@ -61,9 +70,10 @@ function daySegmentAttrs(props: SegmentAttrProps) {
 
   const date = setFields(placeholder, dateFields)
 
-  const valueNow = date.day
+  // The typed day, also while the month doesn't have it (31 November, until the month is typed).
+  const valueNow = segmentValues.day ?? date.day
   const valueMin = 1
-  const valueMax = getDaysInMonth(date)
+  const valueMax = Math.max(getDaysInMonth(date), valueNow)
   const valueText = isEmpty ? props.t('dateFieldEmpty') : `${valueNow}`
 
   return {
@@ -337,6 +347,12 @@ export class DateFieldSegmentController {
   hasLeftFocus = true
   /** Set after a leading `0`: the next digit completes the segment. */
   lastKeyZero = false
+  /**
+   * Set by a segment's key handler when the typed value is complete. Focus moves once the
+   * value is committed: moving it first can take focus out of the field, which commits a
+   * snapped date that the commit of the same keystroke would then overwrite.
+   */
+  private shouldFocusNext = false
 
   constructor(readonly props: UseDateFieldSegmentProps) {}
 
@@ -696,20 +712,13 @@ export class DateFieldSegmentController {
 
     if (isNumberString(e.key)) {
       const num = Number.parseInt(e.key)
-      const segmentMonthValue = this.props.segmentValues.value.month
-
-      const daysInMonth = segmentMonthValue
-        ? getDaysInMonth(setFields(this.props.placeholder.value, { month: segmentMonthValue }))
-        // if the month is not set, we default to the maximum number of days in a month
-        // so that user can input any possible day
-        : 31
-
-      const { value, moveToNext } = this.updateDayOrMonth(daysInMonth, num, prevValue, e)
+      // Any day a month of this calendar can have: whether the month has it is checked once every segment is filled.
+      const { value, moveToNext } = this.updateDayOrMonth(getDaysInLongestMonth(this.props.placeholder.value), num, prevValue, e)
 
       this.props.segmentValues.value.day = value
 
       if (moveToNext)
-        this.props.focusNext()
+        this.shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -736,7 +745,7 @@ export class DateFieldSegmentController {
       this.props.segmentValues.value.month = value
 
       if (moveToNext)
-        this.props.focusNext()
+        this.shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -763,7 +772,7 @@ export class DateFieldSegmentController {
       this.props.segmentValues.value.year = value
 
       if (moveToNext)
-        this.props.focusNext()
+        this.shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -828,7 +837,7 @@ export class DateFieldSegmentController {
       this.props.segmentValues.value.hour = internalValue
 
       if (moveToNext)
-        this.props.focusNext()
+        this.shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -857,7 +866,7 @@ export class DateFieldSegmentController {
       this.props.segmentValues.value.minute = value
 
       if (moveToNext)
-        this.props.focusNext()
+        this.shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -885,7 +894,7 @@ export class DateFieldSegmentController {
       this.props.segmentValues.value.second = value
 
       if (moveToNext)
-        this.props.focusNext()
+        this.shouldFocusNext = true
     }
 
     if (e.key === kbd.BACKSPACE) {
@@ -948,7 +957,9 @@ export class DateFieldSegmentController {
     // Segments don't use Escape; leave it to an enclosing layer such as a Dialog.
     if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE)
       e.preventDefault()
-    switch (toValue(this.props.part)) {
+    const part = toValue(this.props.part)
+    this.shouldFocusNext = false
+    switch (part) {
       case 'day':
         this.handleDaySegmentKeydown(e)
         break
@@ -981,9 +992,18 @@ export class DateFieldSegmentController {
         // (e.g., setting day: 31 before month: 3 would incorrectly constrain the day)
         const dateRef = setFields(this.props.placeholder.value, updateObject)
 
-        this.props.setModelValue(dateRef, keydownReason(e.key), e)
+        // A typed day is held back while the month doesn't have it, as the month or year
+        // may be typed next. Stepping the day, month or year with the arrow keys commits
+        // right away, so the day snaps to the month's length as it always did. Stepping a
+        // time segment says nothing about the date, and leaves the typed day alone.
+        const isStep = (e.key === kbd.ARROW_UP || e.key === kbd.ARROW_DOWN) && (part === 'day' || part === 'month' || part === 'year')
+        const isValid = isStep || isSegmentDayValid(this.props.placeholder.value, this.props.segmentValues.value)
+        this.props.setModelValue(isValid ? dateRef : undefined, keydownReason(e.key), e)
       }
     }
+
+    if (this.shouldFocusNext)
+      this.props.focusNext()
   }
 
   handleSegmentFocusOut(event?: FocusEvent) {
@@ -1009,7 +1029,8 @@ export class DateFieldSegmentController {
 
     if (Object.values(this.props.segmentValues.value).every(item => item !== null)) {
       const dateRef = setFields(this.props.placeholder.value, { ...this.props.segmentValues.value as Record<AnyExceptLiteral, number> })
-      this.props.setModelValue(dateRef, 'step-snap', event)
+      // A typed day the month doesn't have stays held back; leaving the field snaps it.
+      this.props.setModelValue(isSegmentDayValid(this.props.placeholder.value, this.props.segmentValues.value) ? dateRef : undefined, 'step-snap', event)
     }
   }
 

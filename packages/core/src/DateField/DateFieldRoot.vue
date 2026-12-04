@@ -207,13 +207,14 @@ const attrs = useAttrs()
 // surface comes after the consumer's attrs (its role / aria-disabled / data-*
 // win, as before) and its keydown handler chains with theirs.
 function getRootAttrs() {
+  const rootAttrs = { ...root.attrs.value, onFocusout }
   if (!field)
-    return mergeProps(attrs, root.attrs.value)
+    return mergeProps(attrs, rootAttrs)
   return mergeProps(
     field.dataAttributes(),
     attrs,
     { ...field.ariaAttrs(attrs, disabled.value) },
-    root.attrs.value,
+    rootAttrs,
     // The Field's own invalid state also marks the group.
     { 'data-invalid': isInvalid.value || field.context.invalid.value ? '' : undefined },
   )
@@ -231,6 +232,14 @@ const nativeInputId = computed(() => field ? field.id() : props.id)
 // the time zone, as each end of `DateRangeFieldRoot` does. Only one of the two
 // is ever named.
 const nativeInput = ref<InstanceType<typeof VisuallyHidden>>()
+
+// The hidden input hands focus straight back to a segment, so focus that moves to it
+// hasn't left the segments: a typed day the month doesn't have is not snapped yet.
+function onFocusout(event: FocusEvent) {
+  if (event.relatedTarget && event.relatedTarget === nativeInput.value?.$el)
+    return
+  root.attrs.value.onFocusout(event)
+}
 
 // Touched once focus leaves the whole group (and a composing picker's
 // trigger and calendar), not when it moves between segments.

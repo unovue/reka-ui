@@ -14,8 +14,10 @@ import {
   createSegmentFieldSegmentSurface,
   editableSegments,
   getDefaultDate,
+  getSnappedSegmentDate,
   initializeSegmentValues,
   isSameTemporalValue,
+  isSegmentDayValid,
   normalizeDateStep,
   normalizeHourCycle,
   syncSegmentValues,
@@ -254,10 +256,32 @@ export function useDateField(props: UseDateFieldProps = {}): UseDateFieldReturn 
       segmentValues.value = { ...syncSegmentValues({ value, formatter }) }
     }
     // If segment has null value, means that user modified it, thus do not reset the segmentValues
-    else if (Object.values(segmentValues.value).every(segment => segment !== null)) {
+    // nor when every segment is filled with a day the month doesn't have: that is held back, not cleared
+    else if (Object.values(segmentValues.value).every(segment => segment !== null) && isSegmentDayValid(placeholder.value, segmentValues.value)) {
       segmentValues.value = { ...initialSegments }
     }
   })
+
+  // A typed day the month doesn't have (31 November) is kept, and the value held back,
+  // while focus is in the segments: the month or year may be typed next. Once focus
+  // leaves them, the day snaps to the month's last day and that date is committed.
+  function onFocusout(event: FocusEvent) {
+    if (disabled.value || readonly.value)
+      return
+    const next = event.relatedTarget as HTMLElement | null
+    // Focus on something else in the field has left the segments too. A picker's trigger
+    // is one, although it carries the segment attribute to take part in arrow navigation.
+    const part = next && parentElement.value?.contains(next) ? next.getAttribute('data-reka-date-field-segment') : null
+    if (part && part !== 'trigger')
+      return
+    const snapped = getSnappedSegmentDate(placeholder.value, segmentValues.value)
+    if (!snapped)
+      return
+    // The model already holds the snapped date when the commit that held the typed day
+    // back was refused: only the segments are left to put right.
+    if (!setModelValue(snapped, 'segment-input', event) && isSameTemporalValue(modelValue.value, snapped))
+      resetSegments()
+  }
 
   function resetSegments() {
     const value = modelValue.value
@@ -293,7 +317,7 @@ export function useDateField(props: UseDateFieldProps = {}): UseDateFieldReturn 
     setPlaceholder,
   }
 
-  const root = createSegmentFieldRootSurface({ disabled, readonly, isInvalid, dir, onKeydown: navigation.onKeydown })
+  const root = createSegmentFieldRootSurface({ disabled, readonly, isInvalid, dir, onKeydown: navigation.onKeydown, onFocusout })
 
   return {
     modelValue,

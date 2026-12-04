@@ -13,8 +13,10 @@ import {
   createSegmentFieldRootSurface,
   createSegmentFieldSegmentSurface,
   getDefaultDate,
+  getSnappedSegmentDate,
   initializeSegmentValues,
   isSameTemporalValue,
+  isSegmentDayValid,
   normalizeDateStep,
   normalizeHourCycle,
   syncSegmentValues,
@@ -111,6 +113,8 @@ export interface UseDateRangeFieldReturn {
   context: DateRangeFieldRootContext
 }
 
+const SEGMENT_TYPE_ATTRIBUTE = 'data-reka-date-range-field-segment-type'
+
 /** The `DateRangeFieldInput` surface. A once-per-segment factory. @internal */
 export function createDateRangeFieldInputSurface(
   context: DateRangeFieldRootContext,
@@ -127,7 +131,7 @@ export function createDateRangeFieldInputSurface(
     part,
     selectors: () => ({
       'data-reka-date-field-segment': toValue(part),
-      'data-reka-date-range-field-segment-type': toValue(type),
+      [SEGMENT_TYPE_ATTRIBUTE]: toValue(type),
     }),
   })
 }
@@ -248,7 +252,7 @@ export function useDateRangeField(props: UseDateRangeFieldProps = {}): UseDateRa
     parentElement,
     dir,
     segmentAttribute: 'data-reka-date-field-segment',
-    segmentAttributes: ['data-reka-date-field-segment', 'data-reka-date-range-field-segment-type'],
+    segmentAttributes: ['data-reka-date-field-segment', SEGMENT_TYPE_ATTRIBUTE],
   })
 
   watchSegmentFieldLocale(locale, formatter, navigation.refreshSegmentElements)
@@ -261,8 +265,32 @@ export function useDateRangeField(props: UseDateRangeFieldProps = {}): UseDateRa
     if (value)
       segmentValues[type].value = { ...syncSegmentValues({ value, formatter }) }
     // If segment has null value, means that user modified it, thus do not reset the segmentValues
-    else if (force || Object.values(segmentValues[type].value).every(segment => segment !== null))
+    // nor when every segment is filled with a day the month doesn't have: that is held back, not cleared
+    else if (force || (Object.values(segmentValues[type].value).every(segment => segment !== null) && isSegmentDayValid(placeholder.value, segmentValues[type].value)))
       segmentValues[type].value = { ...initialSegments }
+  }
+
+  // A typed day the month doesn't have (31 November) is kept, and that date held back,
+  // while focus is in its half of the range: the month or year may be typed next. Once
+  // focus leaves that half, for the other half or for outside the field, the day snaps to
+  // the month's last day and the date is committed.
+  function onFocusout(event: FocusEvent) {
+    if (disabled.value || readonly.value)
+      return
+    const type = (event.target as HTMLElement | null)?.getAttribute?.(SEGMENT_TYPE_ATTRIBUTE)
+    if (type !== 'start' && type !== 'end')
+      return
+    const next = event.relatedTarget as HTMLElement | null
+    if (next && parentElement.value?.contains(next) && next.getAttribute(SEGMENT_TYPE_ATTRIBUTE) === type)
+      return
+    const snapped = getSnappedSegmentDate(placeholder.value, segmentValues[type].value)
+    if (!snapped)
+      return
+    // The model already holds the snapped date when the commit that held the typed day
+    // back was refused: only the segments are left to put right.
+    const current = type === 'start' ? startValue.value : endValue.value
+    if (!setRangeValue(type, snapped, 'segment-input', event) && isSameTemporalValue(current, snapped))
+      syncSegments(type, snapped)
   }
 
   function resetSegments() {
@@ -332,7 +360,7 @@ export function useDateRangeField(props: UseDateRangeFieldProps = {}): UseDateRa
     setPlaceholder,
   }
 
-  const root = createSegmentFieldRootSurface({ disabled, readonly, isInvalid, dir, onKeydown: navigation.onKeydown })
+  const root = createSegmentFieldRootSurface({ disabled, readonly, isInvalid, dir, onKeydown: navigation.onKeydown, onFocusout })
 
   return {
     modelValue,

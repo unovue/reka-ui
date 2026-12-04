@@ -157,6 +157,8 @@ export interface SegmentFieldRootSurfaceOptions {
   isInvalid: Ref<boolean>
   dir: Ref<Direction>
   onKeydown: (event: KeyboardEvent) => void
+  /** Date fields: snaps a typed day the month doesn't have once focus leaves the segments. */
+  onFocusout?: (event: FocusEvent) => void
 }
 
 /** The `role="group"` root surface of a segmented field. @internal */
@@ -167,6 +169,7 @@ export function createSegmentFieldRootSurface(options: SegmentFieldRootSurfaceOp
       'aria-disabled': options.disabled.value ? true : undefined,
       'dir': options.dir.value,
       'onKeydown': options.onKeydown,
+      ...(options.onFocusout ? { onFocusout: options.onFocusout } : undefined),
     }),
     () => ({
       disabled: options.disabled.value,
