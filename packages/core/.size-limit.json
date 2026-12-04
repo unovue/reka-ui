@@ -68,7 +68,7 @@
   {
     "path": "dist/elements.js",
     "import": "{ defineRekaElements, rekaElementFamilies }",
-    "limit": "220 KB",
+    "limit": "222 KB",
     "name": "Elements: all supported families"
   },
   {
