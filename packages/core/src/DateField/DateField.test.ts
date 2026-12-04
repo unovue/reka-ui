@@ -1521,6 +1521,18 @@ describe('typing 0 over the month or day', () => {
     expect(emitted.at(-1)).toBeUndefined()
   })
 
+  it('forgets a leading 0 that Backspace took back', async () => {
+    const { user, month } = setup({ dateFieldProps: { defaultValue: calendarDate } })
+
+    await user.click(month)
+    await user.keyboard('{0}{Backspace}{1}')
+    // Still in the month: a 1 after a leading 0 would have been January and moved on.
+    expect(month).toHaveFocus()
+    await user.keyboard('{0}')
+
+    expect(month).toHaveTextContent('10')
+  })
+
   it('emits `undefined` once when 0 is typed over the month of a controlled field', async () => {
     const emitted: (DateValue | undefined)[] = []
     let rerender: ReturnType<typeof setup>['rerender']

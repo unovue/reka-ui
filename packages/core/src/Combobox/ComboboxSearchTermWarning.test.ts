@@ -72,6 +72,22 @@ describe('given a ComboboxRoot bound with the removed search-term model', () => 
     expect(root).toHaveClass('keep')
   })
 
+  it('does not render a search-term that a bound object gains after mount', async () => {
+    const bound = ref<Record<string, string>>({ class: 'keep' })
+    const wrapper = mount(defineComponent({
+      components: { ComboboxRoot },
+      setup: () => ({ bound }),
+      template: `<ComboboxRoot data-testid="root" v-bind="bound" />`,
+    }), { attachTo: document.body })
+    bound.value = { 'class': 'keep', 'search-term': 'typed' }
+    await nextTick()
+
+    const root = wrapper.find('[data-testid=root]').element
+    expect(root.getAttributeNames().filter(name => name.includes('search'))).toEqual([])
+    expect(root).toHaveClass('keep')
+    wrapper.unmount()
+  })
+
   it('stays silent in production', () => {
     vi.stubEnv('NODE_ENV', 'production')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})

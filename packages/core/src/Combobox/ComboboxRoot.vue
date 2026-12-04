@@ -244,19 +244,19 @@ defineSlots<{
 // attribute otherwise.
 const attrs = useAttrs()
 const isSearchTermAttr = (key: string) => ['searchTerm', 'onUpdate:searchTerm'].includes(camelize(key))
-const hasSearchTermAttr = Object.keys(attrs).some(isSearchTermAttr)
+// Read on every render (a bound object can gain the key later); copied only when it is there.
 function rootAttrs() {
-  if (!hasSearchTermAttr)
-    return attrs
-  const rest: Record<string, unknown> = {}
+  let rest: Record<string, unknown> | undefined
   for (const key in attrs) {
-    if (!isSearchTermAttr(key))
-      rest[key] = attrs[key]
+    if (isSearchTermAttr(key)) {
+      rest ??= { ...attrs }
+      delete rest[key]
+    }
   }
-  return rest
+  return rest ?? attrs
 }
 if (process.env.NODE_ENV !== 'production') {
-  if (hasSearchTermAttr) {
+  if (Object.keys(attrs).some(isSearchTermAttr)) {
     console.warn('[reka-ui] ComboboxRoot: `search-term` / `update:search-term` (`v-model:search-term`) is not a prop or event of `ComboboxRoot` and is ignored. Bind the typed text with `v-model` on `ComboboxInput` instead.')
   }
 }

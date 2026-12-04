@@ -370,6 +370,8 @@ export class DateFieldSegmentController {
 
   deleteValue(prevValue: number | null, e: KeyboardEvent) {
     this.hasLeftFocus = false
+    // Backspace takes a pending leading 0 back with the rest: the next digit starts the segment anew.
+    this.lastKeyZero = false
     if (prevValue === null)
       return prevValue
 
