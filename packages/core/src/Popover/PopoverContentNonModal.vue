@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PopoverContentImplEmits, PopoverContentImplProps } from './PopoverContentImpl.vue'
 import { ref, watch } from 'vue'
-import { getTabbableCandidates, hasFocusLeftScope } from '@/FocusScope/utils'
+import { findVisible, getTabbableCandidates, hasFocusLeftScope } from '@/FocusScope/utils'
 import { injectPopperRootContext } from '@/Popper/PopperRootContext'
 import { containsComposed, getActiveElement, useForwardElement, useForwardPropsEmits } from '@/shared'
 import { getPopupRootStore } from '@/shared/popupHandle'
@@ -22,8 +22,8 @@ function isWithinCustomAnchor(target: Node | null | undefined) {
 
 /**
  * Whether opening leaves the focus where it is: it is in the `PopoverAnchor` (an input that
- * opens the popover on focus, or as you type) and the content has nothing tabbable to move
- * it to. The content element itself would take it otherwise, and typing would stop. Focus
+ * opens the popover on focus, or as you type) and the content has nothing tabbable and visible
+ * to move it to. The content element itself would take it otherwise, and typing would stop. Focus
  * on a trigger inside the anchor opens the popover like any trigger.
  */
 function keepsFocusInAnchor(content: HTMLElement) {
@@ -31,7 +31,7 @@ function keepsFocusInAnchor(content: HTMLElement) {
   const trigger = rootContext.triggerElement.value
   return isWithinCustomAnchor(active)
     && !(trigger && containsComposed(trigger, active))
-    && getTabbableCandidates(content).length === 0
+    && !findVisible(getTabbableCandidates(content), content)
 }
 const hasInteractedOutsideRef = ref(false)
 const hasPointerDownOutsideRef = ref(false)

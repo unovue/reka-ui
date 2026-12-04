@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { defineComponent, h, ref } from 'vue'
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from '.'
@@ -83,6 +83,22 @@ describe('given a Popover opened by an input used as its anchor, in a real brows
 
   it('keeps focus in the input so typing continues when the content has nothing tabbable', async () => {
     const { get } = mountAnchoredPopover()
+
+    await userEvent.click(get('input')!)
+    await expect.poll(() => get('content')).not.toBeNull()
+    await settle()
+    await userEvent.keyboard('abc')
+
+    expect(document.activeElement).toBe(get('input'))
+    expect(get<HTMLInputElement>('input')!.value).toBe('abc')
+  })
+
+  it('keeps focus in the input when the only tabbable element of the content is hidden', async () => {
+    const { get } = mountAnchoredPopover({ tabbableContent: true })
+    const style = document.createElement('style')
+    style.textContent = '[data-testid="content"] button { display: none; }'
+    document.head.append(style)
+    onTestFinished(() => style.remove())
 
     await userEvent.click(get('input')!)
     await expect.poll(() => get('content')).not.toBeNull()
