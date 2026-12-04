@@ -1,7 +1,7 @@
 import type { DateRangeFieldRootProps } from './DateRangeFieldRoot.vue'
 import type { DateRange } from '@/shared/date'
 import userEvent from '@testing-library/user-event'
-import { render } from '@testing-library/vue'
+import { fireEvent, render } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { useTestKbd } from '@/shared'
@@ -444,5 +444,185 @@ describe('hidden input value', () => {
     await user.click(end.day)
     await user.keyboard(kbd.BACKSPACE)
     expect(input).toHaveValue('')
+  })
+})
+
+/** A range as plain strings, to compare what was emitted (`undefined` for an empty end). */
+function rangeText(range: { start?: { toString: () => string }, end?: { toString: () => string } }) {
+  return { start: range.start?.toString(), end: range.end?.toString() }
+}
+
+describe('typing 0 over a month or day', () => {
+  it.each(['start', 'end'] as const)('clears the %s of the range', async (type) => {
+    const emitted: any[] = []
+    const returned = setup({
+      dateFieldProps: { modelValue: calendarDate },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await returned.user.click(returned[type].month)
+    await returned.user.keyboard('{0}')
+
+    expect(returned[type].month).toHaveTextContent('mm')
+    expect(emitted.map(rangeText)).toEqual([{ ...rangeText(calendarDate), [type]: undefined }])
+  })
+})
+
+describe('clearing one end of the range with no `modelValue` bound', () => {
+  it.each([
+    { name: '0 typed over the month', keys: '{0}' },
+    { name: 'Backspace over a one-digit month', keys: '{Backspace}' },
+  ])('emits the range without its start once for $name', async ({ keys }) => {
+    const emitted: any[] = []
+    const { user, start } = setup({
+      dateFieldProps: { defaultValue: calendarDate },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(start.month)
+    await user.keyboard(keys)
+    await new Promise(resolve => setTimeout(resolve))
+
+    expect(start.month).toHaveTextContent('mm')
+    expect(emitted.map(rangeText)).toEqual([{ ...rangeText(calendarDate), start: undefined }])
+  })
+})
+
+describe('a typed day the month doesn\'t have', () => {
+  const range = { start: new Temporal.PlainDate(2026, 11, 30), end: new Temporal.PlainDate(2026, 12, 5) }
+
+  function setupRange() {
+    const emitted: any[] = []
+    const returned = setup({
+      dateFieldProps: { modelValue: range, locale: 'en-GB' },
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return returned.rerender({ dateFieldProps: { modelValue: data as any, locale: 'en-GB' } })
+        },
+      },
+    })
+    return { ...returned, emitted }
+  }
+
+  it('is kept while focus stays in its half of the range', async () => {
+    const { user, start, emitted } = setupRange()
+
+    await user.click(start.day)
+    await user.keyboard('31')
+    expect(start.month).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
+    expect(start.year).toHaveFocus()
+
+    expect(start.day).toHaveTextContent('31')
+    expect(rangeText(emitted.at(-1))).toEqual({ start: undefined, end: '2026-12-05' })
+
+    await user.keyboard('{ArrowLeft}')
+    await user.keyboard('12')
+    expect(start.day).toHaveTextContent('31')
+    expect(String(emitted.at(-1).start)).toBe('2026-12-31')
+  })
+
+  it('snaps to the month\'s last day when focus moves to the other half', async () => {
+    const { user, start, end, emitted } = setupRange()
+
+    await user.click(start.day)
+    await user.keyboard('31')
+    emitted.length = 0
+    await user.click(end.day)
+
+    expect(start.day).toHaveTextContent('30')
+    expect(emitted).toHaveLength(1)
+    expect(String(emitted[0].start)).toBe('2026-11-30')
+    expect(String(emitted[0].end)).toBe('2026-12-05')
+  })
+
+  it('snaps when typing the last digit moves focus on to the other half', async () => {
+    const emitted: any[] = []
+    const { user, start, end } = setup({
+      dateFieldProps: { locale: 'en-GB', placeholder: new Temporal.PlainDate(2026, 1, 1) },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(start.day)
+    await user.keyboard('31112026')
+
+    expect(end.day).toHaveFocus()
+    expect(start.day).toHaveTextContent('30')
+    expect(emitted).toHaveLength(1)
+    expect(String(emitted[0].start)).toBe('2026-11-30')
+  })
+
+  it('snaps the end when focus leaves the field', async () => {
+    const { user, end, emitted } = setupRange()
+
+    await user.click(end.month)
+    await user.keyboard('02')
+    await user.click(end.day)
+    await user.keyboard('30')
+    expect(end.day).toHaveTextContent('30')
+    expect(end.month).toHaveFocus()
+    emitted.length = 0
+    await user.tab()
+    expect(end.day).toHaveTextContent('30')
+    await user.tab()
+
+    expect(end.day).toHaveTextContent('28')
+    expect(emitted).toHaveLength(1)
+    expect(String(emitted[0].start)).toBe('2026-11-30')
+    expect(String(emitted[0].end)).toBe('2026-02-28')
+  })
+
+  it('emits nothing when focus leaves a range whose dates exist', async () => {
+    const { user, start, end, emitted } = setupRange()
+
+    await user.click(start.day)
+    await user.click(end.year)
+    await user.tab()
+
+    expect(emitted).toEqual([])
+  })
+
+  it.each(['hour', 'minute'])('is kept, and that date held back, when the %s is stepped with the arrow keys', async (part) => {
+    const emitted: any[] = []
+    const timed = { start: new Temporal.PlainDateTime(2026, 11, 30, 10, 30), end: new Temporal.PlainDateTime(2026, 12, 5, 10, 30) }
+    const returned = setup({
+      dateFieldProps: { modelValue: timed, locale: 'en-GB', hourCycle: 24 },
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return returned.rerender({ dateFieldProps: { modelValue: data as any, locale: 'en-GB', hourCycle: 24 } })
+        },
+      },
+    })
+    const { user, start, getByTestId } = returned
+
+    await user.click(start.day)
+    await user.keyboard('31')
+    expect(start.day).toHaveTextContent('31')
+    expect(emitted.at(-1).start).toBeUndefined()
+    emitted.length = 0
+
+    const segment = getByTestId(`start-${part}`)
+    const before = segment.textContent
+    await user.click(segment)
+    await user.keyboard('{ArrowUp}')
+
+    expect(segment.textContent).not.toBe(before)
+    expect(start.day).toHaveTextContent('31')
+    expect(emitted.filter(data => data.start)).toEqual([])
+  })
+
+  it('is left alone when the field has become readonly', async () => {
+    const { user, start, emitted, rerender } = setupRange()
+
+    await user.click(start.day)
+    await user.keyboard('31')
+    emitted.length = 0
+    await rerender({ dateFieldProps: { modelValue: { start: undefined, end: range.end } as any, locale: 'en-GB', readonly: true } })
+    await fireEvent.focusOut(start.month)
+
+    expect(start.day).toHaveTextContent('31')
+    expect(emitted).toEqual([])
   })
 })

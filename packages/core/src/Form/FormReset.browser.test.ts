@@ -213,36 +213,55 @@ describe.each([
 describe.each(['DateField', 'DateRangeField', 'DatePicker', 'DateRangePicker'])('given a %s with a segment typed into but not committed', (name) => {
   const item = formResetCases.find(item => item.name === name)!
 
-  // A leading zero waits for a second digit: the segment shows it, the value stays.
+  // A first digit waits for a second one: the segment shows it, and the field still holds no value.
+  // (A key typed over a filled segment commits: a leading zero clears the value, as Backspace does.)
   it.each([
     ['uncontrolled', {}],
     ['controlled', { controlled: true }],
-  ])('shows its default in every segment again when the form is reset (%s)', async (_, { controlled }: { controlled?: boolean }) => {
-    const model = ref<unknown>(item.defaultValue)
+  ])('shows every segment empty again when the form is reset (%s)', async (_, { controlled }: { controlled?: boolean }) => {
+    // `null` is the controlled empty value.
+    const model = ref<unknown>(null)
     const { events, ...listeners } = recorder()
     const { form, data } = mountForm(() => h('form', [item.render({
       'name': 'field',
-      'defaultValue': item.defaultValue,
       ...(controlled ? { modelValue: model.value } : {}),
       'onUpdate:modelValue': (value: unknown, details: { reason: string, event?: Event }) => {
         listeners['onUpdate:modelValue'](value, details)
-        model.value = value
+        model.value = value ?? null
       },
     })]))
+    await settle()
+    const emptyDisplay = item.display(form)
+    const emptyData = data()
+    form.querySelector<HTMLElement>('[role="spinbutton"]')!.focus()
+    await userEvent.keyboard('1')
+    await settle()
+    expect(item.display(form)).not.toBe(emptyDisplay)
+    expect(data()).toEqual(emptyData)
+
+    form.reset()
+    await settle()
+
+    expect(item.display(form)).toBe(emptyDisplay)
+    expect(data()).toEqual(emptyData)
+    // The field never held a value.
+    expect(events).toEqual([])
+  })
+
+  it('goes back to its default when a leading zero cleared the value', async () => {
+    const { form, data } = mountForm(() => h('form', [item.render({ name: 'field', defaultValue: item.defaultValue })]))
     await settle()
     form.querySelector<HTMLElement>('[role="spinbutton"]')!.focus()
     await userEvent.keyboard('0')
     await settle()
     expect(item.display(form)).not.toBe(item.defaultDisplay)
-    expect(data()).toEqual(item.defaultData)
+    expect(data()).not.toEqual(item.defaultData)
 
     form.reset()
     await settle()
 
     expect(item.display(form)).toBe(item.defaultDisplay)
     expect(data()).toEqual(item.defaultData)
-    // The value never left its default.
-    expect(events).toEqual([])
   })
 })
 

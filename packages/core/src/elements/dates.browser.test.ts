@@ -253,7 +253,8 @@ describe('date field elements', () => {
     expect(document.activeElement).toBe(segment('year'))
     await userEvent.keyboard('{ArrowLeft}{ArrowDown}')
     expect(segment('day').getAttribute('aria-valuenow')).toBe('2')
-    expect(values.map(iso)).toEqual(['2026-11-14', '2026-11-03', '2026-11-02'])
+    // The leading zero empties the day, so the field holds no date until the 3 completes it.
+    expect(values.map(iso)).toEqual(['2026-11-14', 'undefined', '2026-11-03', '2026-11-02'])
     await vi.waitFor(() => expect(new FormData(form).get('birthday')).toBe('2026-11-02'))
 
     // Clearing a segment leaves the date incomplete: nothing to submit.
@@ -487,7 +488,8 @@ describe('calendar elements: views', () => {
       </reka-calendar-grid-body></reka-calendar-grid>`).join('')
     const october = () => query('reka-calendar-view[view="month"] reka-calendar-cell-trigger[value="2026-10-01"]')
     await vi.waitFor(() => expect(october().getAttribute('tabindex')).toBe('0'))
-    expect(october().getAttribute('aria-label')).toBe('October 2026')
+    // The name contains the text the cell shows.
+    expect(october().getAttribute('aria-label')).toBe('Oct 2026')
     expect(document.querySelectorAll('reka-calendar-view[view="month"] reka-calendar-cell-trigger')).toHaveLength(12)
 
     // Picking a month drills down: the day view renders, the month view stops.

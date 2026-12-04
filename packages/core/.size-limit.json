@@ -32,7 +32,7 @@
   {
     "path": "dist/index.js",
     "import": "{ DateFieldRoot, DateFieldInput }",
-    "limit": "17 KB",
+    "limit": "18 KB",
     "name": "DateField"
   },
   {
@@ -80,7 +80,7 @@
   {
     "path": "dist/index.js",
     "import": "*",
-    "limit": "235 KB",
+    "limit": "237 KB",
     "name": "Full library"
   },
   {

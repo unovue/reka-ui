@@ -28,6 +28,8 @@ export type DateFieldRootContext = {
   elements: Ref<Set<HTMLElement>>
   focusNext: () => void
   setFocusedElement: (el: HTMLElement) => void
+  /** Called when a segment loses focus: snaps a typed day the month doesn't have once focus has left the segments. @internal */
+  onSegmentFocusout?: (event: FocusEvent) => void
   /** Request a value change. Returns `false` when unchanged or cancelled. */
   setModelValue: (value: DateValue | undefined, reason?: DateFieldChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Request a placeholder change. Returns `false` when unchanged or cancelled. */
@@ -87,7 +89,7 @@ export const [injectDateFieldRootContext, provideDateFieldRootContext]
 </script>
 
 <script setup lang="ts">
-import { computed, mergeProps, ref, toRefs, useAttrs, watch } from 'vue'
+import { computed, mergeProps, nextTick, ref, toRefs, useAttrs, watch } from 'vue'
 import { isZonedDateTime, toIsoString } from '@/date/temporal'
 import { createPendingFieldInput } from '@/Field/pendingFieldInput'
 import { useFieldBinding } from '@/Field/useFieldBinding'
@@ -166,6 +168,7 @@ const {
   focusFirstSegment,
   resetSegments,
   isControlled,
+  lastChangeDetails,
 } = useDateField({
   modelValue: () => props.modelValue,
   defaultValue: props.defaultValue,
@@ -232,9 +235,46 @@ const nativeInputId = computed(() => field ? field.id() : props.id)
 // is ever named.
 const nativeInput = ref<InstanceType<typeof VisuallyHidden>>()
 
+// The hidden input hands focus straight back to a segment, so focus that moves to it
+// hasn't left the segments: a typed day the month doesn't have is not snapped yet.
+let snappedOnFocusout = false
+const snapOnFocusout = context.onSegmentFocusout!
+context.onSegmentFocusout = (event) => {
+  snappedOnFocusout = false
+  if (event.relatedTarget && event.relatedTarget === nativeInput.value?.$el)
+    return
+  const before = lastChangeDetails.value
+  snapOnFocusout(event)
+  snappedOnFocusout = lastChangeDetails.value !== before && !lastChangeDetails.value.isCanceled
+}
+
 // Touched once focus leaves the whole group (and a composing picker's
 // trigger and calendar), not when it moves between segments.
-const focusWithin = useFieldFocusWithin(field, parentElement)
+// A date snapped as focus left is the user's edit, and the Field validates on
+// blur from the hidden input, which has it after the next render: the blur is
+// reported then, unless focus has come back.
+let blurDeferred = false
+const focusWithin = useFieldFocusWithin(field && {
+  context: field.context,
+  onFocus() {
+    if (blurDeferred)
+      blurDeferred = false
+    else
+      field.onFocus()
+  },
+  onBlur() {
+    if (!snappedOnFocusout)
+      return field.onBlur()
+    snappedOnFocusout = false
+    blurDeferred = true
+    nextTick(() => {
+      if (!blurDeferred)
+        return
+      blurDeferred = false
+      field.onBlur()
+    })
+  },
+}, parentElement)
 
 // The user's recorded edit, once it arrives, is input; anything else is
 // programmatic, which updates `filled` but isn't dirtying. Flushed after

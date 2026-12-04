@@ -14,6 +14,7 @@ import {
   isSameYear,
   isSameYearMonth,
 } from './comparators'
+import { getMonthCellLabel } from './monthCellLabel'
 import { compareDateValues, endOfMonth, endOfYear, isSameDay, isSameMonth, isToday, startOfMonth, startOfYear, toCalendar, today, toPlainDate } from './temporal'
 
 type DateDuration = Temporal.DurationLikeObject
@@ -102,7 +103,7 @@ export interface CalendarUnitAdapter {
   prevPageEnd: (grid: CalendarGridData[], layout: CalendarLayout, fn?: CalendarPageFunction) => DateValue
   /** Text inside a cell: `5`, `Sep`, `2026`. */
   formatCell: (formatter: Formatter, d: DateValue, locale: string) => string
-  /** `aria-label` of a cell: `Saturday, September 5, 2026`, `September 2026`, `2026`. */
+  /** `aria-label` of a cell: `Saturday, September 5, 2026`, `Sep 2026` (it contains the cell text), `2026`. */
   formatLabel: (formatter: Formatter, d: DateValue) => string
   /** Heading for the rendered page(s). */
   formatHeading: (formatter: Formatter, grid: CalendarGridData[], options: DateFormatterOptions) => string
@@ -278,7 +279,8 @@ const monthAdapter: CalendarUnitAdapter = {
     return endOfYear(fn ? fn(current, 'month') : current.subtract({ years: 1 }))
   },
   formatCell: (formatter, d) => formatter.custom(d, MONTH_CELL_OPTIONS),
-  formatLabel: (formatter, d) => formatter.custom(d, MONTH_LABEL_OPTIONS),
+  // The name contains the text the cell shows ("Jan 2026" for "Jan"), in the locale's order of month and year.
+  formatLabel: (formatter, d) => getMonthCellLabel(formatter.toParts(d, MONTH_LABEL_OPTIONS), formatter.custom(d, MONTH_CELL_OPTIONS)),
   formatHeading: (formatter, grid, options) => grid.length ? formatter.fullYear(grid[0].value, options) : '',
   defaultLabel: 'Month Picker',
 }

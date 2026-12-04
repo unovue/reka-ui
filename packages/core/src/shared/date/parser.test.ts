@@ -2,7 +2,7 @@ import type { SegmentValueObj } from './types'
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 import { useDateFormatter } from '@/shared/useDateFormatter'
-import { createContent, initializeSegmentValues, initializeTimeSegmentValues, syncSegmentValues, syncTimeSegmentValues } from './parser'
+import { createContent, getSnappedSegmentDate, initializeSegmentValues, initializeTimeSegmentValues, isSegmentDayValid, syncSegmentValues, syncTimeSegmentValues } from './parser'
 
 // #2789: direct tests for the segment model the date and time fields share.
 
@@ -101,9 +101,14 @@ describe('createContent', () => {
     expect(obj.day).toBe('31')
   })
 
-  it('snaps the day to the filled month', () => {
+  it('shows a typed day the filled month does not have as typed', () => {
     const { obj } = content({ granularity: 'day', dateRef: new Temporal.PlainDate(2023, 2, 1), segmentValues: { day: 31, month: 2, year: null } })
-    expect(obj.day).toBe('28')
+    expect(obj.day).toBe('31')
+  })
+
+  it('formats the day in the typed year', () => {
+    const { obj } = content({ granularity: 'day', dateRef: new Temporal.PlainDate(2023, 1, 1), segmentValues: { day: 29, month: 2, year: 2028 } })
+    expect(obj.day).toBe('29')
   })
 
   it('time parts: placeholders, hour cycle and day period', () => {
@@ -139,5 +144,31 @@ describe('createContent', () => {
       locale,
     })
     expect(arr.filter(s => s.part !== 'literal').map(s => [s.part, s.value])).toEqual([['hour', '09'], ['minute', '05']])
+  })
+})
+
+describe('a day the month does not have', () => {
+  const dateRef = new Temporal.PlainDate(2026, 1, 1)
+
+  it('isSegmentDayValid checks the day against the month and year in the segments', () => {
+    expect(isSegmentDayValid(dateRef, { day: 30, month: 11, year: 2026 })).toBe(true)
+    expect(isSegmentDayValid(dateRef, { day: 31, month: 11, year: 2026 })).toBe(false)
+    expect(isSegmentDayValid(dateRef, { day: 29, month: 2, year: 2026 })).toBe(false)
+    expect(isSegmentDayValid(dateRef, { day: 29, month: 2, year: 2028 })).toBe(true)
+    // An empty day has nothing to check, and time segments have no day.
+    expect(isSegmentDayValid(dateRef, { day: null, month: 2, year: 2026 })).toBe(true)
+    expect(isSegmentDayValid(dateRef, { hour: 9, minute: 30, dayPeriod: 'AM' } as never)).toBe(true)
+  })
+
+  it('getSnappedSegmentDate gives the month\'s last day, and nothing when there is nothing to snap', () => {
+    expect(getSnappedSegmentDate(dateRef, { day: 31, month: 11, year: 2026 })?.toString()).toBe('2026-11-30')
+    expect(getSnappedSegmentDate(dateRef, { day: 30, month: 2, year: 2028 })?.toString()).toBe('2028-02-29')
+    expect(getSnappedSegmentDate(dateRef, { day: 30, month: 11, year: 2026 })).toBeUndefined()
+    expect(getSnappedSegmentDate(dateRef, { day: 31, month: 11, year: null })).toBeUndefined()
+  })
+
+  it('getSnappedSegmentDate keeps the time of a date with one', () => {
+    const snapped = getSnappedSegmentDate(new Temporal.PlainDateTime(2026, 1, 1, 0, 0), { day: 31, month: 11, year: 2026, hour: 14, minute: 5, dayPeriod: 'PM' })
+    expect(snapped?.toString()).toBe('2026-11-30T14:05:00')
   })
 })
