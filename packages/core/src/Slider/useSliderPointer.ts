@@ -1,7 +1,7 @@
 import type { SliderRootContext } from './SliderRoot.vue'
 import type { SliderOrientation } from './utils'
 import { getCurrentInstance } from 'vue'
-import { linearScale } from './utils'
+import { isSecondaryMouseButton, linearScale } from './utils'
 
 export interface UseSliderPointerOptions {
   element: () => HTMLElement | undefined
@@ -91,6 +91,8 @@ export function useSliderPointer(options: UseSliderPointerOptions) {
     reset,
     handlers: {
       onPointerdown(event: PointerEvent) {
+        if (isSecondaryMouseButton(event))
+          return
         const target = event.target as HTMLElement
         target.setPointerCapture(event.pointerId)
         grabs.set(event.pointerId, {})

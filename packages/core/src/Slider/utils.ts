@@ -2,8 +2,11 @@ import type { ComputedRef } from 'vue'
 import type { FieldControlBinding } from '@/Field/useFieldBinding'
 import type { Translate } from '@/shared/translations'
 import { clamp, createRekaContext } from '@/shared'
+import { isSecondaryMouseButton } from '@/shared/isSecondaryMouseButton'
 import { linearScale } from '@/shared/linearScale'
 import { messagesTranslate, sliderMessages } from '@/shared/translations'
+
+export { isSecondaryMouseButton }
 
 export function getNextSortedValues(prevValues: number[] = [], nextValue: number, atIndex: number) {
   const nextValues = [...prevValues]
