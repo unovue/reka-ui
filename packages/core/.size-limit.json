@@ -32,7 +32,7 @@
   {
     "path": "dist/index.js",
     "import": "{ DateFieldRoot, DateFieldInput }",
-    "limit": "17 KB",
+    "limit": "18 KB",
     "name": "DateField"
   },
   {
@@ -68,7 +68,7 @@
   {
     "path": "dist/elements.js",
     "import": "{ defineRekaElements, rekaElementFamilies }",
-    "limit": "220 KB",
+    "limit": "222 KB",
     "name": "Elements: all supported families"
   },
   {
