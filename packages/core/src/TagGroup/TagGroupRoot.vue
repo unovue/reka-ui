@@ -136,7 +136,8 @@ function recordRequestedSelection(value: T | Array<T> | undefined, details: { re
     requestedSelection = undefined
     return
   }
-  requestedSelection = value === undefined || value === null ? [] : Array.isArray(value) ? value : [value]
+  // Copied: the parent receives the same array and may edit it.
+  requestedSelection = value === undefined || value === null ? [] : Array.isArray(value) ? [...value] : [value]
 }
 
 // Whether the model now holds what the user asked for. A request is used up by

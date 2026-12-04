@@ -717,6 +717,37 @@ describe('given required non-native controls in a Form', () => {
     expect(field.attributes('data-dirty')).toBeUndefined()
   })
 
+  it('does not treat a TagGroup selection the parent rejects by emptying the emitted array as user input', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: [] as string[] }),
+      methods: {
+        onUpdate(value: string[]) {
+          value.splice(0)
+          ;(this as unknown as { selected: string[] }).selected = value
+        },
+      },
+      template: `
+        <FormRoot :errors="{ frameworks: 'Server says no' }">
+          <FieldRoot name="frameworks">
+            <TagGroupRoot selection-mode="multiple" :model-value="selected" @update:model-value="onUpdate">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
+    expect(field.attributes('data-invalid')).toBe('')
+
+    await tag.trigger('click')
+    await nextTick()
+    expect(tag.attributes('aria-selected')).toBe('false')
+    // The server error is still shown: nothing the user asked for was applied.
+    expect(field.attributes('data-invalid')).toBe('')
+  })
+
   it('reports an empty string TagGroup value as not filled', async () => {
     const wrapper = mount({
       components: { ...components, TagGroupRoot, TagGroupItem },
