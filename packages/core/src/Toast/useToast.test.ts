@@ -187,6 +187,20 @@ describe('useToastTimer', () => {
     scope.stop()
   })
 
+  it('does not start a timeout when it resumes while the toast is closed', async () => {
+    // The viewport resumes every toast on pointer leave, focus out and window focus, closed ones too.
+    const onTimeout = vi.fn(() => true)
+    const { open, timer, scope } = setup(onTimeout)
+    open.value = false
+    await nextTick()
+
+    timer.resume()
+    vi.advanceTimersByTime(5000)
+
+    expect(onTimeout).not.toHaveBeenCalled()
+    scope.stop()
+  })
+
   it('never times out with an infinite duration', () => {
     const onTimeout = vi.fn(() => true)
     const { scope } = setup(onTimeout, Number.POSITIVE_INFINITY)
