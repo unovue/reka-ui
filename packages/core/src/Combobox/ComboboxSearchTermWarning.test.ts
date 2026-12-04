@@ -58,6 +58,20 @@ describe('given a ComboboxRoot bound with the removed search-term model', () => 
     expect(warnings[0][0]).toContain('ComboboxInput')
   })
 
+  it.each([
+    ['v-model:search-term', 'v-model:search-term="search"'],
+    ['v-model:searchTerm', 'v-model:searchTerm="search"'],
+    ['a search-term prop alone', ':search-term="search"'],
+  ])('does not render %s as an attribute of the root element', (_, binding) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    mounted = mountCombobox(`${binding} data-testid="root" class="keep"`)
+    mounted.search.value = 'typed'
+
+    const root = mounted.wrapper.find('[data-testid=root]').element
+    expect(root.getAttributeNames().filter(name => name.toLowerCase().includes('search'))).toEqual([])
+    expect(root).toHaveClass('keep')
+  })
+
   it('stays silent in production', () => {
     vi.stubEnv('NODE_ENV', 'production')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})

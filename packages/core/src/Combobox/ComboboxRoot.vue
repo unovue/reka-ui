@@ -240,8 +240,23 @@ defineSlots<{
 // The root has no `searchTerm` model: the typed text is `ComboboxInput`'s
 // `v-model`. Vue passes an unknown `v-model:search-term` through as attributes
 // without a warning, so a search bound to it would never run (#3276).
+// They are kept off the root element as well: a stray `search-term="…"`
+// attribute otherwise.
+const attrs = useAttrs()
+const isSearchTermAttr = (key: string) => ['searchTerm', 'onUpdate:searchTerm'].includes(camelize(key))
+const hasSearchTermAttr = Object.keys(attrs).some(isSearchTermAttr)
+function rootAttrs() {
+  if (!hasSearchTermAttr)
+    return attrs
+  const rest: Record<string, unknown> = {}
+  for (const key in attrs) {
+    if (!isSearchTermAttr(key))
+      rest[key] = attrs[key]
+  }
+  return rest
+}
 if (process.env.NODE_ENV !== 'production') {
-  if (Object.keys(useAttrs()).some(key => ['searchTerm', 'onUpdate:searchTerm'].includes(camelize(key)))) {
+  if (hasSearchTermAttr) {
     console.warn('[reka-ui] ComboboxRoot: `search-term` / `update:search-term` (`v-model:search-term`) is not a prop or event of `ComboboxRoot` and is ignored. Bind the typed text with `v-model` on `ComboboxInput` instead.')
   }
 }
@@ -396,13 +411,16 @@ function onFormReset(event: Event) {
 const bindFormReset = formResetBinder(onFormReset)
 
 providePopperRoot('combobox')
+
+// The hidden input below is not `required` for a multiple combobox with any
+// selection (`['']` included): it is not missing a value.
 </script>
 
 <template>
   <component
     :is="renderAs(as, asChild)"
     :ref="forwardRef"
-    v-bind="mergeProps(root.attrs.value, $attrs)"
+    v-bind="mergeProps(root.attrs.value, rootAttrs())"
     @vue:mounted="bindFormReset"
   >
     <slot
@@ -410,7 +428,6 @@ providePopperRoot('combobox')
       :model-value="modelValue"
     />
 
-    <!-- Base UI: a multiple combobox with any selection (`['']` included) is not missing a value. -->
     <VisuallyHiddenInput
       v-if="(field ? field.name(name) : name) && isFormControl"
       :name="(field ? field.name(name) : name)!"
