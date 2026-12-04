@@ -558,7 +558,7 @@ describe('given required non-native controls in a Form', () => {
     await tag.trigger('click')
     expect(field.attributes('data-invalid')).toBe('')
 
-    wrapper.vm.selected.push('vue')
+    ;(wrapper.vm as unknown as { selected: string[] }).selected.push('vue')
     await nextTick()
     expect(field.attributes('data-valid')).toBe('')
   })
@@ -582,7 +582,7 @@ describe('given required non-native controls in a Form', () => {
     expect(field.attributes('data-filled')).toBe('')
 
     // E.g. the parent clearing its state after a successful submit.
-    wrapper.vm.selected = []
+    ;(wrapper.vm as unknown as { selected: string[] }).selected = []
     await nextTick()
     expect(field.attributes('data-filled')).toBeUndefined()
     expect(field.attributes('data-dirty')).toBeUndefined()
@@ -608,7 +608,7 @@ describe('given required non-native controls in a Form', () => {
     await nextTick()
     expect(field.attributes('data-focused')).toBe('')
 
-    wrapper.vm.selected = []
+    ;(wrapper.vm as unknown as { selected: string[] }).selected = []
     await nextTick()
     expect(field.attributes('data-filled')).toBeUndefined()
     expect(field.attributes('data-dirty')).toBeUndefined()
@@ -670,7 +670,7 @@ describe('given required non-native controls in a Form', () => {
     expect(field.attributes('data-dirty')).toBeUndefined()
 
     // A later change that is not the one the user asked for.
-    wrapper.vm.selected = ['nuxt']
+    ;(wrapper.vm as unknown as { selected: string[] }).selected = ['nuxt']
     await nextTick()
     expect(field.attributes('data-dirty')).toBeUndefined()
   })
@@ -694,11 +694,11 @@ describe('given required non-native controls in a Form', () => {
     await nextTick()
     expect(field.attributes('data-filled')).toBe('')
 
-    wrapper.vm.selected = ''
+    ;(wrapper.vm as unknown as { selected: string | number }).selected = ''
     await nextTick()
     expect(field.attributes('data-filled')).toBeUndefined()
 
-    wrapper.vm.selected = 0
+    ;(wrapper.vm as unknown as { selected: string | number }).selected = 0
     await nextTick()
     expect(field.attributes('data-filled')).toBe('')
   })
