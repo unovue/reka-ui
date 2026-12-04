@@ -119,6 +119,30 @@ it('does not prevent Escape key propagation and dismisses an enclosing Dialog (#
   expect(queryByTestId('dialog-content')).toBeNull()
 })
 
+it('leaves a character typed with Control or Command held to the browser', async () => {
+  const { getByTestId } = render(DateField, { props: { dateFieldProps: { modelValue: calendarDate } } })
+  const day = getByTestId('day')
+  /** Whether the segment prevented the key's default. */
+  function prevented(init: KeyboardEventInit) {
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+    day.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  expect(prevented({ key: 'c', ctrlKey: true })).toBe(false)
+  expect(prevented({ key: 'v', metaKey: true })).toBe(false)
+  expect(prevented({ key: '1', ctrlKey: true })).toBe(false)
+  await nextTick()
+  expect(day).toHaveTextContent('20')
+  // A plain character, an arrow with the modifier held, and AltGr (Control with Alt) are still the segment's.
+  expect(prevented({ key: 'c' })).toBe(true)
+  expect(prevented({ key: 'ArrowUp', ctrlKey: true })).toBe(true)
+  await nextTick()
+  expect(day).toHaveTextContent('21')
+  expect(prevented({ key: '1', ctrlKey: true, altKey: true })).toBe(true)
+  await nextTick()
+  expect(day).toHaveTextContent('1')
+})
+
 describe('dateField', async () => {
   it('populates segment with value - `CalendarDate`', async () => {
     const { month, day, year } = setup({
