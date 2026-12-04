@@ -31,6 +31,8 @@ export type DateRangeFieldRootContext = {
   elements: Ref<Set<HTMLElement>>
   focusNext: () => void
   setFocusedElement: (el: HTMLElement) => void
+  /** Called when a segment loses focus: snaps a typed day the month doesn't have once focus has left the segments. @internal */
+  onSegmentFocusout?: (event: FocusEvent) => void
   /** Request a range change. Returns `false` when unchanged or cancelled. */
   setModelValue: (value: DateRange, reason?: DateRangeFieldChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Change one end of the range, keeping the other. */

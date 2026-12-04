@@ -256,6 +256,7 @@ export default defineConfig({
             text: 'Component',
             items: [
               { text: 'Config Provider', link: '/docs/utilities/config-provider' },
+              { text: 'Dismissable Layer Branch', link: '/docs/utilities/dismissable-layer' },
               { text: 'Focus Scope', link: '/docs/utilities/focus-scope' },
               { text: 'Presence', link: '/docs/utilities/presence' },
               { text: 'Primitive', link: '/docs/utilities/primitive' },

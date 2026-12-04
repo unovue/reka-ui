@@ -149,7 +149,7 @@ describe('month adapter', () => {
   it('formats cells, labels and headings', () => {
     const formatter = useDateFormatter('en-US')
     expect(month.formatCell(formatter, sep5, 'en-US')).toBe('Sep')
-    expect(month.formatLabel(formatter, sep5)).toBe('September 2026')
+    expect(month.formatLabel(formatter, sep5)).toBe('Sep 2026')
     expect(month.formatHeading(formatter, month.createGrid(sep5, layout), {})).toBe('2026')
   })
 })

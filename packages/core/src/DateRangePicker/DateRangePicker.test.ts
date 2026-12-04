@@ -347,3 +347,71 @@ describe('given a DateRangePickerContent with an openAutoFocus listener', () => 
     }
   })
 })
+
+/** A range as plain strings, to compare what was emitted (`undefined` for an empty end). */
+function rangeText(range: { start?: { toString: () => string }, end?: { toString: () => string } }) {
+  return { start: range.start?.toString(), end: range.end?.toString() }
+}
+
+describe('typing 0 over a month or day', () => {
+  it('clears that end of the range', async () => {
+    const emitted: any[] = []
+    const { user, start } = setup({
+      dateFieldProps: { modelValue: calendarDate },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(start.month)
+    await user.keyboard('{0}')
+
+    expect(start.month).toHaveTextContent('mm')
+    expect(emitted.map(rangeText)).toEqual([{ ...rangeText(calendarDate), start: undefined }])
+  })
+})
+
+describe('clearing one end of the range with no `modelValue` bound', () => {
+  it.each([
+    { name: '0 typed over the month', keys: '{0}' },
+    { name: 'Backspace over a one-digit month', keys: '{Backspace}' },
+  ])('emits the range without its start once for $name', async ({ keys }) => {
+    const emitted: any[] = []
+    const { user, start } = setup({
+      dateFieldProps: { defaultValue: calendarDate },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(start.month)
+    await user.keyboard(keys)
+    await new Promise(resolve => setTimeout(resolve))
+
+    expect(start.month).toHaveTextContent('mm')
+    expect(emitted.map(rangeText)).toEqual([{ ...rangeText(calendarDate), start: undefined }])
+  })
+})
+
+describe('a typed day the month doesn\'t have', () => {
+  it('snaps to the month\'s last day when focus moves from that half to the trigger', async () => {
+    const emitted: any[] = []
+    const { user, start, getByTestId, rerender } = setup({
+      dateFieldProps: { modelValue: { start: new Temporal.PlainDate(2026, 11, 30), end: new Temporal.PlainDate(2026, 12, 5) }, locale: 'en-GB' },
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return rerender({ dateFieldProps: { modelValue: data as any, locale: 'en-GB' } })
+        },
+      },
+    })
+
+    await user.click(start.day)
+    await user.keyboard('31')
+    expect(start.month).toHaveFocus()
+    expect(start.day).toHaveTextContent('31')
+    emitted.length = 0
+
+    getByTestId('trigger').focus()
+    await vi.waitFor(() => expect(start.day).toHaveTextContent('30'))
+    expect(emitted).toHaveLength(1)
+    expect(String(emitted[0].start)).toBe('2026-11-30')
+    expect(String(emitted[0].end)).toBe('2026-12-05')
+  })
+})

@@ -41,6 +41,25 @@ export function syncSegmentValues(props: SyncDateSegmentValuesProps) {
   return Object.fromEntries(dateValues) as SegmentValueObj
 }
 
+/**
+ * Whether the month and year in the segments have the day in the segments (31 November
+ * doesn't exist). Empty segments are read from `dateRef`; `true` without a day segment.
+ */
+export function isSegmentDayValid(dateRef: DateValue, segmentValues: SegmentValueObj) {
+  return !('day' in segmentValues) || segmentValues.day === null || setFields(dateRef, segmentValues).day === segmentValues.day
+}
+
+/**
+ * The date to commit for filled segments whose day the month doesn't have (31 November):
+ * the same date on the month's last day. `undefined` when there is nothing to snap,
+ * that is while a segment is empty or when the segments already form a date.
+ */
+export function getSnappedSegmentDate(dateRef: DateValue, segmentValues: SegmentValueObj) {
+  if (Object.values(segmentValues).includes(null) || isSegmentDayValid(dateRef, segmentValues))
+    return undefined
+  return setFields(dateRef, segmentValues)
+}
+
 export function initializeTimeSegmentValues(granularity: 'hour' | 'minute' | 'second'): SegmentValueObj {
   return Object.fromEntries(
     TIME_SEGMENT_PARTS.map((part) => {
@@ -110,13 +129,13 @@ function createContentObj(props: CreateContentObjProps) {
             /**
              * Edge case for the day field:
              *
-             * 1. If the month is filled,
-             *   we need to ensure that the day snaps to the maximum value of that month.
-             * 2. If the month is not filled,
+             * 1. If the month is filled and has the typed day, we use that month.
+             * 2. Otherwise,
              *   we default to the month with the maximum number of days (here just using January, 31 days),
-             *   so that user can input any possible day.
+             *   so that the typed day is shown as is.
              */
-            month: segmentValues.month ?? 1,
+            month: isSegmentDayValid(props.dateRef, segmentValues) ? segmentValues.month ?? 1 : 1,
+            year: segmentValues.year,
           }), part, { hourCycle: normalizeHourCycle(props.hourCycle) })
         }
         return formatter.part(setFields(props.dateRef, { [part as DateTimeField]: value }), part, {
@@ -135,7 +154,8 @@ function createContentObj(props: CreateContentObjProps) {
             return formatter.part(setFields(props.dateRef, {
               [part]: value,
               // Same logic as above for the day field
-              month: segmentValues.month ?? 1,
+              month: isSegmentDayValid(props.dateRef, segmentValues) ? segmentValues.month ?? 1 : 1,
+              year: segmentValues.year,
             }), part)
           }
 

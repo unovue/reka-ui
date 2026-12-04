@@ -318,6 +318,31 @@ import { PopoverAnchor, PopoverArrow, PopoverClose, PopoverContent, PopoverPorta
 }
 ```
 
+Moving focus onto the anchor, or onto an element inside it, does not close a non-modal popover; a press on it still does. This lets an input be the anchor and open the popover when it is focused or typed in. When the content has nothing tabbable, focus stays in the input as the popover opens. When it does, focus moves to the first tabbable element as usual; cancel `openAutoFocus` to keep it in the input.
+
+```vue line=10,14
+<script setup>
+import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot } from 'reka-ui'
+import { ref } from 'vue'
+
+const open = ref(false)
+</script>
+
+<template>
+  <PopoverRoot v-model:open="open">
+    <PopoverAnchor as-child>
+      <input @focus="open = true">
+    </PopoverAnchor>
+
+    <PopoverPortal>
+      <PopoverContent @open-auto-focus.prevent>
+        …
+      </PopoverContent>
+    </PopoverPortal>
+  </PopoverRoot>
+</template>
+```
+
 ### Close using slot props
 
 Alternatively, you can use the `close` method provided by the `PopoverRoot` slot props to programmatically close the popover.

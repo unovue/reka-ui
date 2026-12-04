@@ -4,7 +4,7 @@ import type { ComboboxInteractionType } from './useCombobox'
 import type { DismissableLayerDismissDetails, DismissableLayerEmits, DismissableLayerProps, FocusOutsideEvent, PointerDownOutsideEvent } from '@/DismissableLayer'
 import type { PopperContentProps } from '@/Popper'
 
-import { createRekaContext, getActiveElement, getOwnerDocument, isHTMLElement, useContentId, useContentMounted, useFocusGuards, useForwardElement, useForwardProps, useHideOthers } from '@/shared'
+import { createRekaContext, getActiveElement, getOwnerDocument, isHTMLElement, useContentId, useContentMounted, useFocusGuards, useForwardElement, useForwardProps } from '@/shared'
 import { useBodyScrollLock } from '@/shared/useBodyScrollLock'
 
 // `true` only in the `reka-ui/vapor` build (see vapor/README.md)
@@ -90,8 +90,8 @@ defineOptions({
 const props = withDefaults(defineProps<ComboboxContentImplProps & {
   present?: boolean
   /**
-   * Internal: whether the dismissal layer and the modal hiding of the page apply. A content
-   * that is only still mounted for its exit animation hands them back at once.
+   * Internal: whether the dismissal layer applies. A content that is only still mounted for
+   * its exit animation hands it back at once.
    */
   layerPresent?: boolean
 }>(), {
@@ -137,8 +137,7 @@ useFocusGuards(currentElement)
 // reference while the element is rendered.
 useContentId(rootContext, currentElement)
 useContentMounted(rootContext, currentElement)
-const ariaHiddenTarget = computed(() => (props.layerPresent ?? props.present) ? rootContext.parentElement.value : undefined)
-useHideOthers(ariaHiddenTarget)
+// The list is not modal, so the rest of the page stays in the accessibility tree while it is open.
 
 const pickedProps = computed(() => {
   if (props.position === 'popper') {

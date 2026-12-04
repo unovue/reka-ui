@@ -13,6 +13,7 @@ import CalendarViews from './story/_CalendarViews.vue'
 
 const kbd = useTestKbd()
 const sep5 = new Temporal.PlainDate(2026, 9, 5)
+const jan1980 = new Temporal.PlainDate(1980, 1, 20)
 
 type Listeners = Partial<Record<'onUpdate:modelValue' | 'onUpdate:placeholder' | 'onUpdate:view', (...args: any[]) => void>>
 
@@ -44,9 +45,37 @@ describe('calendar — granularity="month" (replaces MonthPicker)', () => {
     expect(calendar.querySelectorAll('[data-reka-calendar-cell-trigger]')).toHaveLength(12)
     expect(calendar.querySelectorAll('[data-row]')).toHaveLength(3)
     expect(getByTestId('cell-2026-09-01')).toHaveTextContent('Sep')
-    expect(getByTestId('cell-2026-09-01')).toHaveAttribute('aria-label', 'September 2026')
+    expect(getByTestId('cell-2026-09-01')).toHaveAttribute('aria-label', 'Sep 2026')
     expect(calendar).toHaveAttribute('data-view', 'month')
     expect(getByTestId('grid')).toHaveAttribute('aria-labelledby')
+  })
+
+  it('includes the visible month text in the cell accessible name', () => {
+    const { getByTestId } = setupUnit({ granularity: 'month', defaultPlaceholder: jan1980, locale: 'en' })
+    const january = getByTestId('cell-1980-01-01')
+    expect(january).toHaveTextContent('Jan')
+    expect(january).toHaveAttribute('aria-label', 'Jan 1980')
+  })
+
+  it('uses the visible short month in the cell accessible name for locales where it differs', () => {
+    const { getByTestId } = setupUnit({ granularity: 'month', defaultPlaceholder: jan1980, locale: 'de' })
+    const march = getByTestId('cell-1980-03-01')
+    expect(march).toHaveTextContent('Mär')
+    expect(march).toHaveAttribute('aria-label', 'Mär 1980')
+  })
+
+  it('keeps the locale order of month and year in the cell accessible name', () => {
+    const { getByTestId } = setupUnit({ granularity: 'month', defaultPlaceholder: jan1980, locale: 'ja' })
+    const march = getByTestId('cell-1980-03-01')
+    expect(march).toHaveTextContent('3月')
+    expect(march).toHaveAttribute('aria-label', '1980年3月')
+  })
+
+  it('swaps the visible month into the locale order when the two forms differ', () => {
+    const { getByTestId } = setupUnit({ granularity: 'month', defaultPlaceholder: jan1980, locale: 'hu' })
+    const march = getByTestId('cell-1980-03-01')
+    expect(march).toHaveTextContent('márc.')
+    expect(march).toHaveAttribute('aria-label', '1980. márc.')
   })
 
   it('honours columns', () => {

@@ -11,6 +11,7 @@ import RangeCalendarViews from './story/_RangeCalendarViews.vue'
 
 const kbd = useTestKbd()
 const sep5 = new Temporal.PlainDate(2026, 9, 5)
+const jan1980 = new Temporal.PlainDate(1980, 1, 20)
 
 type Listeners = Partial<Record<'onUpdate:modelValue' | 'onUpdate:validModelValue' | 'onUpdate:view', (...args: any[]) => void>>
 
@@ -33,6 +34,34 @@ describe('range calendar — granularity="month" (replaces MonthRangePicker)', (
   it('passes axe', async () => {
     const { calendar } = setupUnit({ granularity: 'month', defaultPlaceholder: sep5 })
     expect(await axe(calendar)).toHaveNoViolations()
+  })
+
+  it('includes the visible month text in the cell accessible name', () => {
+    const { getByTestId } = setupUnit({ granularity: 'month', defaultPlaceholder: jan1980, locale: 'en' })
+    const january = getByTestId('cell-1980-01-01')
+    expect(january).toHaveTextContent('Jan')
+    expect(january).toHaveAttribute('aria-label', 'Jan 1980')
+  })
+
+  it('uses the visible short month in the cell accessible name for locales where it differs', () => {
+    const { getByTestId } = setupUnit({ granularity: 'month', defaultPlaceholder: jan1980, locale: 'de' })
+    const march = getByTestId('cell-1980-03-01')
+    expect(march).toHaveTextContent('Mär')
+    expect(march).toHaveAttribute('aria-label', 'Mär 1980')
+  })
+
+  it('keeps the locale order of month and year in the cell accessible name', () => {
+    const { getByTestId } = setupUnit({ granularity: 'month', defaultPlaceholder: jan1980, locale: 'ja' })
+    const march = getByTestId('cell-1980-03-01')
+    expect(march).toHaveTextContent('3月')
+    expect(march).toHaveAttribute('aria-label', '1980年3月')
+  })
+
+  it('swaps the visible month into the locale order when the two forms differ', () => {
+    const { getByTestId } = setupUnit({ granularity: 'month', defaultPlaceholder: jan1980, locale: 'hu' })
+    const march = getByTestId('cell-1980-03-01')
+    expect(march).toHaveTextContent('márc.')
+    expect(march).toHaveAttribute('aria-label', '1980. márc.')
   })
 
   it('selects a month range in two clicks and reports it', async () => {

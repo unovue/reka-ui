@@ -1,4 +1,6 @@
 import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { fireEvent } from '@testing-library/vue'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -78,6 +80,41 @@ describe('given a DismissableLayerBranch', () => {
     await nextTick()
     expect(branches.includes(branch)).toBe(false)
     expect(branches.length).toBe(0)
+  })
+})
+
+describe('given unmounted DismissableLayers with disableOutsidePointerEvents (#3465)', () => {
+  setFlagsFromString('--expose-gc')
+  const gc = runInNewContext('gc') as () => void
+
+  async function mountAndUnmount(disableOutsidePointerEvents: boolean) {
+    const wrapper = mount(DismissableLayerPrimitive, { props: { disableOutsidePointerEvents }, attachTo: document.body })
+    await nextTick()
+    const layer = new WeakRef(wrapper.element)
+    wrapper.unmount()
+    await nextTick()
+    return layer
+  }
+
+  // jsdom keeps the element whose computed style was read last (a bare `<div>` that
+  // never met a layer is kept the same way), and mounting the backdrop reads the
+  // layer's. Read another element's style so that only the layer's own references count.
+  function releaseComputedStyle() {
+    const other = document.createElement('span')
+    document.body.append(other)
+    void getComputedStyle(other).position
+    other.remove()
+  }
+
+  it.each([true, false])('should let the layer elements be garbage collected (disableOutsidePointerEvents=%s)', async (disableOutsidePointerEvents) => {
+    const layers: WeakRef<Element>[] = []
+    for (let i = 0; i < 5; i++)
+      layers.push(await mountAndUnmount(disableOutsidePointerEvents))
+    releaseComputedStyle()
+    await sleep(1)
+    gc()
+
+    expect(layers.filter(layer => layer.deref())).toHaveLength(0)
   })
 })
 
