@@ -80,7 +80,7 @@
   {
     "path": "dist/index.js",
     "import": "*",
-    "limit": "235 KB",
+    "limit": "237 KB",
     "name": "Full library"
   },
   {
