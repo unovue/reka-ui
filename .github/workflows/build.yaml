@@ -120,20 +120,8 @@ jobs:
       - name: Setup (Install node & pnpm)
         uses: ./.github/actions/setup
 
-      # The runner image has no Firefox or WebKit system libraries, so this pulls a few
-      # hundred packages through apt. The Ubuntu mirror sometimes serves them at a
-      # crawl (a job once sat here for 28 minutes). Each attempt is cut off after
-      # four minutes and tried again; apt keeps what it has already downloaded.
       - name: Install ${{ matrix.browser }}
-        timeout-minutes: 13
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 240 pnpm --filter reka-ui exec playwright install --with-deps ${{ matrix.browser }}; then
-              exit 0
-            fi
-            echo "::warning::Browser install attempt $attempt did not finish in time or failed"
-          done
-          exit 1
+        run: pnpm --filter reka-ui exec playwright install --with-deps ${{ matrix.browser }}
 
       # The built `reka-ui/elements` entry, loaded next to the source as a second
       # copy of the library (src/elements/copies.browser.test.ts).
@@ -158,20 +146,8 @@ jobs:
       - name: Setup (Install node & pnpm)
         uses: ./.github/actions/setup
 
-      # The runner image has no Firefox or WebKit system libraries, so this pulls a few
-      # hundred packages through apt. The Ubuntu mirror sometimes serves them at a
-      # crawl (a job once sat here for 28 minutes). Each attempt is cut off after
-      # four minutes and tried again; apt keeps what it has already downloaded.
       - name: Install Chromium
-        timeout-minutes: 13
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 240 pnpm --filter reka-ui exec playwright install --with-deps chromium; then
-              exit 0
-            fi
-            echo "::warning::Browser install attempt $attempt did not finish in time or failed"
-          done
-          exit 1
+        run: pnpm --filter reka-ui exec playwright install --with-deps chromium
 
       - name: Test (Vapor build plugins, Node)
         run: pnpm --filter reka-ui test:vapor:node
