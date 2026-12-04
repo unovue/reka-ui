@@ -73,6 +73,54 @@ function pointerGesture(target: HTMLElement, pointerType: 'pen' | 'touch', path:
   document.dispatchEvent(new PointerEvent('pointerup', { ...base, button: 0, buttons: 0, clientX: x, clientY: y }))
 }
 
+/** How far back from the release the carousel reads the speed of a drag, in ms. */
+const RELEASE_WINDOW = 80
+const FAST_DRAG_ATTEMPTS = 5
+
+/**
+ * A real mouse drag across a fresh carousel, from `inset` px inside its end edge to `inset` px
+ * inside its start edge, that was released at speed.
+ *
+ * The carousel reads the speed from the moves of the last 80ms before the release, and the mouse
+ * is driven from another process: on a busy runner the moves can arrive further apart than that,
+ * which is a slow drag and not the case under test. Such a gesture is made again on a fresh
+ * carousel, so what follows is always asserted on a fast one.
+ *
+ * `released` is the scroll position at the release, read as it happens: by the time the command
+ * returns, the momentum may have run its course.
+ */
+async function fastMouseDrag(props: Record<string, unknown>, inset: number, steps: number) {
+  for (let attempt = 1; ; attempt++) {
+    const mounted = mountCarousel(props)
+    await measured(mounted.viewport)
+    const box = mounted.viewport.getBoundingClientRect()
+    const y = box.top + 40
+    const moves: number[] = []
+    let up: number | undefined
+    let released = 0
+    const onMove = (event: PointerEvent) => {
+      if (event.buttons & 1)
+        moves.push(event.timeStamp)
+    }
+    // In the capture phase on the window: before the carousel hears of the release.
+    const onUp = (event: PointerEvent) => {
+      up = event.timeStamp
+      released = mounted.scroll()
+    }
+    window.addEventListener('pointermove', onMove, true)
+    window.addEventListener('pointerup', onUp, true)
+    await commands.mouseDrag(box.right - inset, y, box.left + inset, y, steps)
+    window.removeEventListener('pointermove', onMove, true)
+    window.removeEventListener('pointerup', onUp, true)
+    // Two moves at least, at different times: a speed needs a distance and a time.
+    const recent = moves.filter(time => up !== undefined && up - time <= RELEASE_WINDOW)
+    if (recent.length >= 2 && recent.at(-1)! > recent[0])
+      return { ...mounted, released }
+    if (attempt === FAST_DRAG_ATTEMPTS)
+      throw new Error(`No fast drag in ${FAST_DRAG_ATTEMPTS} attempts: the last ${RELEASE_WINDOW}ms before the release never held two mouse moves`)
+  }
+}
+
 afterEach(async () => {
   document.body.innerHTML = ''
   await commands.setReducedMotion('no-preference')
@@ -103,12 +151,7 @@ describe('given a Carousel dragged in a real browser', () => {
   })
 
   it('keeps moving after a fast release with dragFree, and rests between snaps', async () => {
-    const { viewport, model, scroll } = mountCarousel({ dragFree: true })
-    await measured(viewport)
-    const box = viewport.getBoundingClientRect()
-    const y = box.top + 40
-    await commands.mouseDrag(box.right - 10, y, box.left + 10, y, 3)
-    const released = scroll()
+    const { viewport, model, scroll, released } = await fastMouseDrag({ dragFree: true }, 10, 3)
     await settled(viewport)
     expect(scroll()).toBeGreaterThan(released + 10)
     expect(viewport.style.scrollSnapType).toBe('none')
@@ -116,11 +159,7 @@ describe('given a Carousel dragged in a real browser', () => {
   })
 
   it('skips past several snaps on a fast drag with skipSnaps', async () => {
-    const { viewport, model, scroll } = mountCarousel({ skipSnaps: true })
-    await measured(viewport)
-    const box = viewport.getBoundingClientRect()
-    const y = box.top + 40
-    await commands.mouseDrag(box.right - 5, y, box.left + 5, y, 2)
+    const { viewport, model, scroll } = await fastMouseDrag({ skipSnaps: true }, 5, 2)
     await settled(viewport)
     expect(model.value).toBeGreaterThanOrEqual(2)
     expect(scroll()).toBeCloseTo(model.value * SIZE, 0)
@@ -173,6 +212,18 @@ describe('given a Carousel that reports why it moved, in a real browser', () => 
     await mouseAway()
     await expect.poll(() => playing.value, { timeout: 3000 }).toBe(false)
     expect(new Set(reasons)).toEqual(new Set(['auto-scroll']))
+    expect(playingReasons).toEqual(['end-reached'])
+  })
+
+  it('reports auto-scroll for the step that reaches the end of the track', async () => {
+    // Fast enough that the first step is the last one in every engine and at any frame rate: it
+    // stops the auto-scroll, and the snap it reached is still the auto-scroll's doing. At a lower
+    // speed the same happens whenever a late frame makes the last step cross into the last snap.
+    const { model, playing, reasons, playingReasons } = mountCarousel({ autoScroll: { speed: 60000 } })
+    await mouseAway()
+    await expect.poll(() => playing.value, { timeout: 3000 }).toBe(false)
+    await expect.poll(() => model.value).toBe(COUNT - 1)
+    expect(reasons).toEqual(['auto-scroll'])
     expect(playingReasons).toEqual(['end-reached'])
   })
 
@@ -270,19 +321,27 @@ describe('given a rotating Carousel in a real browser', () => {
 
   it('stops when keyboard focus enters it', async () => {
     const { model, playing, get } = mountCarousel({ autoplay: { delay: 400 } })
+    // The snap the focus found: on a busy runner the rotation can advance before a late key lands.
+    let found: number | undefined
+    window.addEventListener('focusin', () => found = model.value, { capture: true, once: true })
     await userEvent.keyboard('{Tab}')
     await expect.poll(() => playing.value).toBe(false)
     expect(get('root').contains(document.activeElement)).toBe(true)
     await sleep(900)
-    expect(model.value).toBe(0)
+    expect(found).toBeDefined()
+    expect(model.value).toBe(found)
   })
 
   it('stops on interaction', async () => {
     const { model, playing, get } = mountCarousel({ autoplay: { delay: 400 } })
+    // The snap the click found: on a busy runner the rotation can advance before a late click lands.
+    let found: number | undefined
+    window.addEventListener('click', () => found = model.value, { capture: true, once: true })
     await userEvent.click(get('next'))
     await expect.poll(() => playing.value).toBe(false)
     await sleep(900)
-    expect(model.value).toBe(1)
+    expect(found).toBeDefined()
+    expect(model.value).toBe(found! + 1)
   })
 
   it('stops on the last snap with stopOnLastSnap', async () => {
