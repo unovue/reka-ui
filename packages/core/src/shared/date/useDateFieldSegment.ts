@@ -414,7 +414,7 @@ export class DateFieldSegmentController {
     return getFieldValue(cycleField(setFields(dateRef, { [part]: prevValue }), part, sign), part)
   }
 
-  updateDayOrMonth(max: number, num: number, prev: number | null, e?: KeyboardEvent) {
+  updateDayOrMonth(max: number, num: number, prev: number | null, e?: KeyboardEvent): { value: number | null, moveToNext: boolean } {
     let moveToNext = false
     const maxStart = Math.floor(max / 10)
 
@@ -485,6 +485,9 @@ export class DateFieldSegmentController {
        * than the max start digit (0-3 in most months), and if so, we're
        * going to move to the next segment.
        */
+      // A 0 that starts the segment over is a first 0: no month or day is 0.
+      if (num === 0)
+        return this.updateDayOrMonth(max, num, null, e)
       if (num > maxStart || total > max) {
         // move to next
         moveToNext = true

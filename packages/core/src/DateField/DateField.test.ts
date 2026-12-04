@@ -1504,6 +1504,23 @@ describe('typing 0 over the month or day', () => {
     expect(reasons).toEqual(['segment-clear'])
   })
 
+  it.each(['month', 'day'] as const)('empties the %s when 0 restarts a segment that was stepped with the arrows', async (part) => {
+    const emitted: (DateValue | undefined)[] = []
+    const returned = setup({
+      dateFieldProps: { defaultValue: calendarDate },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+    const segment = returned[part]
+
+    // 1 then a few steps up leaves a one-digit value that 0 cannot extend (30 is no month, 40 no
+    // day), so the keystroke starts the segment over.
+    await returned.user.click(segment)
+    await returned.user.keyboard(part === 'month' ? '{1}{ArrowUp}{ArrowUp}{0}' : '{1}{ArrowUp}{ArrowUp}{ArrowUp}{0}')
+
+    expect(segment).toHaveTextContent(part === 'month' ? 'mm' : 'dd')
+    expect(emitted.at(-1)).toBeUndefined()
+  })
+
   it('emits `undefined` once when 0 is typed over the month of a controlled field', async () => {
     const emitted: (DateValue | undefined)[] = []
     let rerender: ReturnType<typeof setup>['rerender']
