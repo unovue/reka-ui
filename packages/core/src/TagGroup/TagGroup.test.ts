@@ -1,7 +1,7 @@
 import type { TagGroupSelectionMode } from '.'
 import userEvent from '@testing-library/user-event'
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, nextTick, ref } from 'vue'
 import { FieldDescription, FieldLabel, FieldRoot } from '@/Field'
@@ -160,6 +160,50 @@ describe('tagGroup', () => {
       await user.tab()
       await user.keyboard('{Delete}')
       expect(wrapper.vm.removed).toEqual([['Vue']])
+    })
+
+    it('allows one removal with @remove.once and keeps later selections intact', async () => {
+      const onRemove = vi.fn()
+      const wrapper = mount({
+        components: { TagGroupRoot, TagGroupItem, TagGroupItemDelete },
+        methods: { onRemove },
+        template: `
+          <TagGroupRoot selection-mode="multiple" :default-value="['Vue', 'Nuxt']" @remove.once="onRemove">
+            <TagGroupItem value="Vue"><TagGroupItemDelete /></TagGroupItem>
+            <TagGroupItem value="Nuxt">Nuxt</TagGroupItem>
+          </TagGroupRoot>
+        `,
+      })
+
+      await wrapper.get('button').trigger('click')
+      expect(onRemove).toHaveBeenCalledWith(['Vue'])
+      const secondRow = wrapper.findAll('[role="row"]')[1]
+      const event = new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })
+      secondRow.element.dispatchEvent(event)
+      await nextTick()
+      expect(event.defaultPrevented).toBe(false)
+      expect(secondRow.attributes('aria-selected')).toBe('true')
+      expect(onRemove).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the first removal when a controlled selection listener clicks another delete button', async () => {
+      const onRemove = vi.fn()
+      const onUpdate = vi.fn()
+      const wrapper = mount({
+        components: { TagGroupRoot, TagGroupItem, TagGroupItemDelete },
+        methods: { onRemove, onUpdate },
+        template: `
+          <TagGroupRoot model-value="Vue" selection-mode="single" @update:model-value="onUpdate" @remove.once="onRemove">
+            <TagGroupItem value="Vue"><TagGroupItemDelete /></TagGroupItem>
+            <TagGroupItem value="Nuxt"><TagGroupItemDelete /></TagGroupItem>
+          </TagGroupRoot>
+        `,
+      })
+      const [first, second] = wrapper.findAll('button')
+      onUpdate.mockImplementationOnce(() => second.element.click())
+      await first.trigger('click')
+      expect(onUpdate).toHaveBeenCalledTimes(1)
+      expect(onRemove.mock.calls).toEqual([[['Vue']]])
     })
 
     it('removes only its tag from the delete button', async () => {
@@ -351,7 +395,7 @@ describe('tagGroup', () => {
     wrapper.unmount()
   })
 
-  it('takes only its label, description and disabled state from a Field', async () => {
+  it('takes its label, description and disabled state from a Field, and reports focus and selection to it', async () => {
     const wrapper = mount(defineComponent({
       components: { FieldRoot, FieldLabel, TagGroupRoot, TagGroupItem },
       props: { disabled: Boolean },
@@ -375,19 +419,20 @@ describe('tagGroup', () => {
     expect(grid.attributes('aria-required')).toBeUndefined()
     expect(grid.attributes('data-invalid')).toBeUndefined()
 
-    // Focus and selection are not reported to the field.
+    // Focus and selection are reported to the field.
     const row = wrapper.get('[role="row"]')
     expect(row.attributes('aria-disabled')).toBeUndefined()
     ;(row.element as HTMLElement).focus()
     await nextTick()
-    expect(field.attributes('data-focused')).toBeUndefined()
+    expect(field.attributes('data-focused')).toBe('')
     await row.trigger('click')
     expect(row.attributes('aria-selected')).toBe('true')
-    expect(field.attributes('data-dirty')).toBeUndefined()
-    expect(field.attributes('data-filled')).toBeUndefined()
+    expect(field.attributes('data-dirty')).toBe('')
+    expect(field.attributes('data-filled')).toBe('')
     ;(row.element as HTMLElement).blur()
     await nextTick()
-    expect(field.attributes('data-touched')).toBeUndefined()
+    expect(field.attributes('data-focused')).toBeUndefined()
+    expect(field.attributes('data-touched')).toBe('')
 
     await wrapper.setProps({ disabled: true })
     expect(row.attributes('aria-disabled')).toBe('true')

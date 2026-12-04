@@ -423,7 +423,9 @@ function registerControl(registration: FieldControlRegistration) {
   // that remounts must not turn its current value into the initial one.
   if (!initialValueCaptured) {
     initialValueCaptured = true
-    initialValue.value = current
+    // Copied, as a parent can keep its array and edit it in place: the baseline
+    // would then change along with the value it is compared to.
+    initialValue.value = Array.isArray(current) ? [...current] : current
   }
   // A control mounted with a value (e.g. `<input value="…">`) is filled from the start.
   filled.value = isFilled(current)

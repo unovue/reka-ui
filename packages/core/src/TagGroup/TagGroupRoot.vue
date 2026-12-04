@@ -4,7 +4,7 @@ import type { TagGroupChangeReason } from './useTagGroup'
 import type { PrimitiveProps } from '@/Primitive'
 import type { BaseChangeReason, ChangeEventDetails } from '@/shared'
 import type { AcceptableValue, Direction } from '@/shared/types'
-import { createRekaContext, useDirection, useForwardElement } from '@/shared'
+import { createRekaContext, useDirection, useForwardElement, valueComparator } from '@/shared'
 
 export type TagGroupSelectionMode = 'none' | 'single' | 'multiple'
 
@@ -78,8 +78,10 @@ export const [injectTagGroupRootContext, provideTagGroupRootContext]
 </script>
 
 <script setup lang="ts" generic="T extends AcceptableValue = AcceptableValue">
-import { getCurrentInstance, mergeProps, onMounted, ref } from 'vue'
+import { getCurrentInstance, mergeProps, onMounted, ref, watch } from 'vue'
+import { isProgrammaticChange } from '@/Field/pendingFieldInput'
 import { useFieldBinding } from '@/Field/useFieldBinding'
+import { useFieldFocusWithin } from '@/Field/useFieldFocusWithin'
 import { renderAs } from '@/Primitive/renderAs'
 import { useRovingFocusGroup } from '@/RovingFocus/useRovingFocusGroup'
 import { useTagGroup } from './useTagGroup'
@@ -113,13 +115,37 @@ const instance = getCurrentInstance()
 // Optional Field participation: `null` outside a `FieldRoot` (and inside
 // another control of the field, which owns it), so every binding below is
 // inert without a Field. A tag group is not a form control: the field labels,
-// describes and disables it, and focuses a tag for its label, and that is all.
-// It takes no id, name or `required` from the field, and reports no focus or
-// value changes to it.
+// describes and disables it, and focuses a tag for its label. It takes no id,
+// name or `required` from the field, but reports its focus and its selection,
+// so a field that requires a selection is revalidated as the user selects.
 const field = useFieldBinding({
   element: () => getFocusTarget(),
   getValue: () => modelValue.value,
 })
+
+let usedRemoveOnce = false
+let removingOnce = false
+
+// The selection the user last asked for, kept until the model next changes so
+// the field can tell an accepted request from a parent-driven change.
+let requestedSelection: T[] | undefined
+
+function recordRequestedSelection(value: T | Array<T> | undefined, details: { reason: string }) {
+  if (isProgrammaticChange(details.reason))
+    return
+  requestedSelection = value === undefined || value === null ? [] : Array.isArray(value) ? value : [value]
+}
+
+// Whether the model now holds what the user asked for. A request is used up by
+// the first model change after it, so one the parent rejected leaves nothing behind.
+function takeRequestedSelection() {
+  const requested = requestedSelection
+  requestedSelection = undefined
+  const current = selectedValues.value
+  return !!requested
+    && requested.length === current.length
+    && requested.every(item => valueComparator(current, item, props.by))
+}
 
 // Tags register during their setup, which happens while this component
 // renders, so the group reads "empty" only once mounted.
@@ -128,7 +154,7 @@ onMounted(() => {
   isMounted.value = true
 })
 
-const { modelValue, root, context, getFocusTarget } = useTagGroup<T>({
+const { modelValue, selectedValues, root, context, getFocusTarget } = useTagGroup<T>({
   modelValue: () => props.modelValue,
   defaultValue: props.defaultValue,
   selectionMode: () => props.selectionMode,
@@ -138,14 +164,56 @@ const { modelValue, root, context, getFocusTarget } = useTagGroup<T>({
   dir,
   by: () => props.by,
   // Tags are removable only when the consumer listens to `remove`, as there is
-  // nothing to remove them from otherwise.
-  allowsRemoving: () => Boolean(instance?.vnode.props?.onRemove),
+  // nothing to remove them from otherwise. A `.once` listener hears a single
+  // removal, so the tags stop being removable after it.
+  allowsRemoving: () => {
+    const listeners = instance?.vnode.props
+    return Boolean(listeners?.onRemove || (listeners?.onRemoveOnce && !usedRemoveOnce))
+  },
   mounted: isMounted,
   rootElement: currentElement,
-  emit: emits,
+  emit: (event: string, ...args: unknown[]) => {
+    if (event === 'remove')
+      usedRemoveOnce = true
+    ;(emits as (event: string, ...args: unknown[]) => void)(event, ...args)
+  },
+  onUpdate: field ? recordRequestedSelection : undefined,
 })
 
+// With only a `.once` listener, a removal that is still deselecting its tags
+// is the one removal: a controlled selection update can synchronously ask for
+// another (e.g. by clicking another delete button) before `remove` is emitted.
+const removeTags = context.removeTags
+context.removeTags = (...args) => {
+  if (removingOnce)
+    return
+  const listeners = instance?.vnode.props
+  removingOnce = Boolean(listeners?.onRemoveOnce && !listeners.onRemove)
+  try {
+    removeTags(...args)
+  }
+  finally {
+    removingOnce = false
+  }
+}
+
 provideTagGroupRootContext(context as unknown as TagGroupRootContext)
+
+// Notify the field when the selection changes, including in-place edits to a
+// controlled array. A change to what the user asked for is the user selecting,
+// whenever the parent accepts it; anything else is programmatic, which updates
+// `filled` but isn't dirtying. A request the parent rejects leaves the field alone.
+if (field) {
+  watch(modelValue, (value) => {
+    if (takeRequestedSelection())
+      field.input(value)
+    else
+      field.sync(value)
+  }, { deep: 1 })
+}
+
+// Focused while focus is anywhere in the group, touched once it leaves.
+const focusWithin = useFieldFocusWithin(field, currentElement as Ref<HTMLElement | undefined>)
 
 // The roving group owns the tab stop; the tags read it to make their delete button tabbable.
 const roving = useRovingFocusGroup({
@@ -166,6 +234,7 @@ function renderAttrs(attrs: Record<string, unknown>) {
     const aria = field.ariaAttrs(attrs)
     merged['aria-labelledby'] = aria['aria-labelledby']
     merged['aria-describedby'] = aria['aria-describedby']
+    return mergeProps(merged, { onFocusin: focusWithin!.onFocusin, onFocusout: focusWithin!.onFocusout })
   }
   return merged
 }
