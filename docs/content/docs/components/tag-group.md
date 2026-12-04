@@ -170,7 +170,7 @@ When there are no tags, the root renders as a focusable `group` with a `data-emp
 
 ### With a label and description
 
-Place the root in a `FieldRoot` to label and describe it.
+Place the root in a `FieldRoot` to label and describe it. The group also reports its focus and the selections the user makes to the field, so a `required` field is validated as tags are selected or cleared.
 
 ```vue line=2-3,7
 <template>
