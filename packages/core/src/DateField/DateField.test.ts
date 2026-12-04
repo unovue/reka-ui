@@ -139,10 +139,10 @@ it('leaves a character typed with Control or Command held to the browser', async
   expect(prevented({ key: 'c' })).toBe(true)
   expect(prevented({ key: 'ArrowUp', ctrlKey: true })).toBe(true)
   await nextTick()
-  expect(day).toHaveTextContent('21')
+  expect(day).toHaveTextContent(/^21$/)
   expect(prevented({ key: '1', ctrlKey: true, altKey: true })).toBe(true)
   await nextTick()
-  expect(day).toHaveTextContent('1')
+  expect(day).toHaveTextContent(/^1$/)
 })
 
 describe('dateField', async () => {
@@ -1964,6 +1964,41 @@ describe('a typed day the month doesn\'t have', () => {
     expect(getByTestId('field')).toHaveAttribute('data-valid')
     expect(getByTestId('field')).toHaveAttribute('data-touched')
     expect(getByTestId('field')).not.toHaveAttribute('data-focused')
+  })
+
+  it('is validated on blur as the snapped date, against the field\'s limits', async () => {
+    const user = userEvent.setup()
+    const { getByTestId, container } = render({
+      components: { FieldRoot, FieldError, DateFieldRoot, DateFieldInput },
+      setup: () => ({ placeholder, minValue: new Temporal.PlainDate(2026, 12, 1) }),
+      template: `
+        <FieldRoot name="date" validation-mode="onBlur" data-testid="field">
+          <DateFieldRoot v-slot="{ segments }" locale="en-GB" :placeholder="placeholder" :min-value="minValue">
+            <DateFieldInput v-for="item in segments" :key="item.part" :part="item.part" :data-testid="item.part">
+              {{ item.value }}
+            </DateFieldInput>
+          </DateFieldRoot>
+          <FieldError data-testid="error" />
+        </FieldRoot>
+        <button data-testid="next">next</button>
+      `,
+    })
+    const input = container.querySelector('input')!
+
+    await user.click(getByTestId('day'))
+    await user.keyboard('31112026')
+    expect(input.value).toBe('')
+    await user.click(getByTestId('next'))
+    await nextTick()
+    await nextTick()
+
+    // 30 November is before the minimum: the blur validates the date the field ends up with.
+    expect(input.value).toBe('2026-11-30')
+    expect(input.validity.rangeUnderflow).toBe(true)
+    expect(getByTestId('field')).toHaveAttribute('data-invalid')
+    expect(getByTestId('field')).toHaveAttribute('data-touched')
+    expect(getByTestId('field')).not.toHaveAttribute('data-focused')
+    expect(getByTestId('error')).toBeInTheDocument()
   })
 
   it('still reports a missing value on blur when the date was emptied', async () => {
