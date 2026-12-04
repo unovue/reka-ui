@@ -604,6 +604,8 @@ One case breaks: a wrapper that already passed its own `filter` prop down to `Li
 - Root contexts: Tree `modelValue` and `expanded` are read-only, `onSelect(value, reason?, event?)` / `onToggle(value, reason?, event?)` return a boolean, `handleMultipleReplace` takes the keyboard event as a fifth argument, `setModelValue(value, reason?, event?)` and `setExpanded(keys, reason?, event?)` are new and write in one change, and `items` is typed `T[] | undefined`; Pagination `page` is read-only and `onPageChange(value, reason?, event?)` returns a boolean; Stepper `modelValue` is read-only and `changeModelValue(value, reason?, event?)` returns a boolean, and the `StepperItem` context's refs are read-only.
 - `goToStep`, `nextStep` and `prevStep` (StepperRoot slot props and template ref) return `false` when blocked, unchanged or cancelled. v2 returned `undefined`.
 - `goToStep(step)` onto a disabled step (its `StepperItem` has `disabled`) is blocked: it returns `false` and emits nothing. v2's check never fired, so it moved there.
+- `StepperItem` no longer renders `aria-current` (v2: `aria-current="true"`). The current step's `StepperTrigger` carries `aria-current="step"`. Rewrite item selectors on `[aria-current]` / `aria-[current=true]:` to `[data-state='current']` / `data-[state=current]:`.
+- `StepperTitle` renders a `div` (v2: `h4`). Add `as="h4"` to a `StepperTitle` without `as` or `as-child` only where the project relies on the heading (a `h4` selector, heading navigation in tests); otherwise leave it.
 - New and additive: `useTree()`, `usePagination()`, `useStepper()`, `useToolbar()`.
 
 **How to find it.**

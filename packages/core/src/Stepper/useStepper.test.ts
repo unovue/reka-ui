@@ -132,7 +132,9 @@ describe('useStepper — surfaces', () => {
   it('items report completed / current / upcoming and linear focusability', () => {
     const s = withStepper({ defaultValue: 2 })
     expect(s.getItem(1).item.attrs.value).toMatchObject({ 'data-state': 'completed' })
-    expect(s.getItem(2).item.attrs.value).toMatchObject({ 'data-state': 'current', 'aria-current': 'true' })
+    expect(s.getItem(2).item.attrs.value).toMatchObject({ 'data-state': 'current' })
+    expect(s.getItem(2).item.attrs.value['aria-current']).toBeUndefined()
+    expect(s.getItem(2).trigger.attrs.value['aria-current']).toBe('step')
     const upcoming = s.getItem(3)
     expect(upcoming.item.attrs.value['data-state']).toBe('upcoming')
     expect(upcoming.trigger.attrs.value.tabindex).toBe(0)

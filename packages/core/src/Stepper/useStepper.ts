@@ -93,12 +93,10 @@ function itemState(context: StepperRootContext, item: StepperItemContext): Stepp
   }
 }
 
-/** The `StepperItem` surface: `aria-current` and the `'' | undefined` `disabled` shape. */
+/** The `StepperItem` surface: the `'' | undefined` `disabled` shape. The current step is marked on the trigger. */
 export function getStepperItemSurface(context: StepperRootContext, item: StepperItemContext): PartSurface<StepperItemState> {
   return createPartSurface<StepperItemState>(
     () => ({
-      // The trigger carries `aria-current="step"`; the item keeps `"true"` for backward compatibility.
-      'aria-current': item.isCurrent.value ? 'true' : undefined,
       'disabled': item.disabled.value || !item.isFocusable.value ? '' : undefined,
       // A container, not a control: its trigger carries the disabled state, so `Primitive`
       // must not add `aria-disabled` for the `disabled` attribute above.

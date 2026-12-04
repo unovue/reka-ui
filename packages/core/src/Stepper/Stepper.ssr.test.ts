@@ -9,7 +9,7 @@ function createFixture(parts: { title?: boolean, description?: boolean } = { tit
     setup() {
       return () => h(StepperRoot, { defaultValue: 1 }, () => h(StepperItem, { step: 1 }, () => [
         h(StepperTrigger, { 'data-testid': 'trigger' }, () => '1'),
-        parts.title ? h(StepperTitle, () => 'Title') : null,
+        parts.title ? h(StepperTitle, { 'data-testid': 'title' }, () => 'Title') : null,
         parts.description ? h(StepperDescription, () => 'Desc') : null,
       ]))
     },
@@ -27,7 +27,7 @@ describe('given a Stepper rendered on the server', () => {
     container.innerHTML = await renderToString(createSSRApp(createFixture()))
 
     const trigger = container.querySelector('[data-testid="trigger"]')!
-    const titleId = container.querySelector('h4')!.id
+    const titleId = container.querySelector('[data-testid="title"]')!.id
     const descriptionId = container.querySelector('p')!.id
     expect(titleId).toBeTruthy()
     expect(descriptionId).toBeTruthy()
@@ -46,7 +46,7 @@ describe('given a Stepper rendered on the server', () => {
     await nextTick()
 
     const trigger = container.querySelector('[data-testid="trigger"]')!
-    expect(trigger.getAttribute('aria-labelledby')).toBe(container.querySelector('h4')!.id)
+    expect(trigger.getAttribute('aria-labelledby')).toBe(container.querySelector('[data-testid="title"]')!.id)
     expect(trigger.hasAttribute('aria-describedby')).toBe(false)
     const messages = [...warn.mock.calls, ...error.mock.calls].map(args => String(args[0]))
     expect(messages.filter(message => /hydration/i.test(message))).toEqual([])
