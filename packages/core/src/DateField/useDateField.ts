@@ -313,11 +313,12 @@ export function useDateField(props: UseDateFieldProps = {}): UseDateFieldReturn 
     elements: navigation.segmentElements,
     setFocusedElement: navigation.setFocusedElement,
     focusNext: navigation.focusNext,
+    onSegmentFocusout: onFocusout,
     setModelValue,
     setPlaceholder,
   }
 
-  const root = createSegmentFieldRootSurface({ disabled, readonly, isInvalid, dir, onKeydown: navigation.onKeydown, onFocusout })
+  const root = createSegmentFieldRootSurface({ disabled, readonly, isInvalid, dir, onKeydown: navigation.onKeydown })
 
   return {
     modelValue,

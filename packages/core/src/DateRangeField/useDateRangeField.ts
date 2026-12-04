@@ -355,12 +355,13 @@ export function useDateRangeField(props: UseDateRangeFieldProps = {}): UseDateRa
     elements: navigation.segmentElements,
     setFocusedElement: navigation.setFocusedElement,
     focusNext: navigation.focusNext,
+    onSegmentFocusout: onFocusout,
     setModelValue,
     setRangeValue,
     setPlaceholder,
   }
 
-  const root = createSegmentFieldRootSurface({ disabled, readonly, isInvalid, dir, onKeydown: navigation.onKeydown, onFocusout })
+  const root = createSegmentFieldRootSurface({ disabled, readonly, isInvalid, dir, onKeydown: navigation.onKeydown })
 
   return {
     modelValue,

@@ -28,6 +28,8 @@ export type DateFieldRootContext = {
   elements: Ref<Set<HTMLElement>>
   focusNext: () => void
   setFocusedElement: (el: HTMLElement) => void
+  /** Called when a segment loses focus: snaps a typed day the month doesn't have once focus has left the segments. @internal */
+  onSegmentFocusout?: (event: FocusEvent) => void
   /** Request a value change. Returns `false` when unchanged or cancelled. */
   setModelValue: (value: DateValue | undefined, reason?: DateFieldChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Request a placeholder change. Returns `false` when unchanged or cancelled. */
@@ -208,14 +210,13 @@ const attrs = useAttrs()
 // surface comes after the consumer's attrs (its role / aria-disabled / data-*
 // win, as before) and its keydown handler chains with theirs.
 function getRootAttrs() {
-  const rootAttrs = { ...root.attrs.value, onFocusout }
   if (!field)
-    return mergeProps(attrs, rootAttrs)
+    return mergeProps(attrs, root.attrs.value)
   return mergeProps(
     field.dataAttributes(),
     attrs,
     { ...field.ariaAttrs(attrs, disabled.value) },
-    rootAttrs,
+    root.attrs.value,
     // The Field's own invalid state also marks the group.
     { 'data-invalid': isInvalid.value || field.context.invalid.value ? '' : undefined },
   )
@@ -237,12 +238,13 @@ const nativeInput = ref<InstanceType<typeof VisuallyHidden>>()
 // The hidden input hands focus straight back to a segment, so focus that moves to it
 // hasn't left the segments: a typed day the month doesn't have is not snapped yet.
 let snappedOnFocusout = false
-function onFocusout(event: FocusEvent) {
+const snapOnFocusout = context.onSegmentFocusout!
+context.onSegmentFocusout = (event) => {
   snappedOnFocusout = false
   if (event.relatedTarget && event.relatedTarget === nativeInput.value?.$el)
     return
   const before = lastChangeDetails.value
-  root.attrs.value.onFocusout(event)
+  snapOnFocusout(event)
   snappedOnFocusout = lastChangeDetails.value !== before && !lastChangeDetails.value.isCanceled
 }
 

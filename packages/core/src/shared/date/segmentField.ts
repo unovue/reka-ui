@@ -50,6 +50,11 @@ export interface SegmentFieldSegmentContext {
   isInvalid: Ref<boolean>
   focusNext: () => void
   setFocusedElement: (el: HTMLElement) => void
+  /**
+   * Date fields: called when a segment loses focus, to snap a typed day the month doesn't
+   * have once focus has left the segments. On the segments' own listener, so the root needs none.
+   */
+  onSegmentFocusout?: (event: FocusEvent) => void
 }
 
 export interface CreateSegmentFieldSegmentSurfaceOptions {
@@ -104,8 +109,10 @@ export function createSegmentFieldSegmentSurface(options: CreateSegmentFieldSegm
     }
     if (event.type === 'focusout') {
       segment.hasLeftFocus = true
-      if (!snapOnFocusOut)
-        return
+      if (snapOnFocusOut)
+        segment.handleEvent(event)
+      context.onSegmentFocusout?.(event as FocusEvent)
+      return
     }
     segment.handleEvent(event)
   }
@@ -157,8 +164,6 @@ export interface SegmentFieldRootSurfaceOptions {
   isInvalid: Ref<boolean>
   dir: Ref<Direction>
   onKeydown: (event: KeyboardEvent) => void
-  /** Date fields: snaps a typed day the month doesn't have once focus leaves the segments. */
-  onFocusout?: (event: FocusEvent) => void
 }
 
 /** The `role="group"` root surface of a segmented field. @internal */
@@ -169,7 +174,6 @@ export function createSegmentFieldRootSurface(options: SegmentFieldRootSurfaceOp
       'aria-disabled': options.disabled.value ? true : undefined,
       'dir': options.dir.value,
       'onKeydown': options.onKeydown,
-      ...(options.onFocusout ? { onFocusout: options.onFocusout } : undefined),
     }),
     () => ({
       disabled: options.disabled.value,
