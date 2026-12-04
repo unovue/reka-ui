@@ -132,6 +132,8 @@ jobs:
               exit 0
             fi
             echo "::warning::Browser install attempt $attempt did not finish in time or failed"
+            # A cut-off attempt can stop apt while it unpacks; finish that before trying again.
+            sudo dpkg --configure -a || true
           done
           exit 1
 
@@ -170,6 +172,8 @@ jobs:
               exit 0
             fi
             echo "::warning::Browser install attempt $attempt did not finish in time or failed"
+            # A cut-off attempt can stop apt while it unpacks; finish that before trying again.
+            sudo dpkg --configure -a || true
           done
           exit 1
 
