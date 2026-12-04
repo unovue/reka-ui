@@ -900,6 +900,11 @@ export function useCarouselViewport(context: CarouselRootContext, element: Ref<H
         const max = getScrollSize(el) - getViewportSize(el)
         if ((step > 0 && expected >= max - 0.5) || (step < 0 && expected <= 0.5)) {
           autoScrollFrame = 0
+          // The step that reached the end can cross into another snap. Once playing stops the
+          // scroll handler would report that snap as a scroll of the user's: report it here.
+          const nearest = getNearestSnapIndex(getScroll(el), context.snaps.value, context.modelValue.value)
+          if (nearest !== context.modelValue.value)
+            context.changeModelValue(nearest, 'auto-scroll')
           // Kept playing (cancelled, or a controlled parent ignored it): rest at the end with snapping back on.
           if (!context.setPlaying(false, 'end-reached'))
             setScrollSnapSuspended(false)

@@ -176,6 +176,18 @@ describe('given a Carousel that reports why it moved, in a real browser', () => 
     expect(playingReasons).toEqual(['end-reached'])
   })
 
+  it('reports auto-scroll for the step that reaches the end of the track', async () => {
+    // Fast enough that the first step is the last one in every engine and at any frame rate: it
+    // stops the auto-scroll, and the snap it reached is still the auto-scroll's doing. At a lower
+    // speed the same happens whenever a late frame makes the last step cross into the last snap.
+    const { model, playing, reasons, playingReasons } = mountCarousel({ autoScroll: { speed: 60000 } })
+    await mouseAway()
+    await expect.poll(() => playing.value, { timeout: 3000 }).toBe(false)
+    await expect.poll(() => model.value).toBe(COUNT - 1)
+    expect(reasons).toEqual(['auto-scroll'])
+    expect(playingReasons).toEqual(['end-reached'])
+  })
+
   it('keeps its place when beforeUpdate cancels a drag', async () => {
     document.body.innerHTML = ''
     const updates: number[] = []
