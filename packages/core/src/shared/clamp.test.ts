@@ -38,6 +38,25 @@ describe('snapValueToStep', () => {
   })
 })
 
+describe('snapValueToStep with a max between two steps', () => {
+  it.each([
+    [0.31, 0, 0.2999999, 0.1, 0.2],
+    [5, 0, 2.9999999, 1, 2],
+    [1, 0.025, 0.3249999, 0.1, 0.225],
+  ])('snaps %s (min %s, max %s, step %s) to the last step at or below max', (value, min, max, step, expected) => {
+    expect(snapValueToStep(value, min, max, step)).toBe(expected)
+  })
+
+  it('keeps a max that is itself a step', () => {
+    expect(snapValueToStep(0.5, 0, 0.3, 0.1)).toBe(0.3)
+    expect(snapValueToStep(1, 0.025, 0.325, 0.1)).toBe(0.325)
+  })
+
+  it('does not pass a max just below a step when there is no min', () => {
+    expect(snapValueToStep(0.5, undefined, 0.2999999, 0.1)).toBe(0.2)
+  })
+})
+
 describe('handleDecimalOperation', () => {
   it('keeps an operand written in exponent notation', () => {
     expect(handleDecimalOperation('+', 0, 1e-7)).toBe(1e-7)
