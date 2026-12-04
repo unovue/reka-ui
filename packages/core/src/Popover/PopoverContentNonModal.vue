@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { PopoverContentImplEmits, PopoverContentImplProps } from './PopoverContentImpl.vue'
 import { ref, watch } from 'vue'
-import { hasFocusLeftScope } from '@/FocusScope/utils'
-import { containsComposed, useForwardElement, useForwardPropsEmits } from '@/shared'
+import { getTabbableCandidates, hasFocusLeftScope } from '@/FocusScope/utils'
+import { injectPopperRootContext } from '@/Popper/PopperRootContext'
+import { containsComposed, getActiveElement, useForwardElement, useForwardPropsEmits } from '@/shared'
 import { getPopupRootStore } from '@/shared/popupHandle'
 import PopoverContentImpl from './PopoverContentImpl.vue'
 import { injectPopoverRootContext } from './PopoverRoot.vue'
@@ -11,6 +12,27 @@ const props = withDefaults(defineProps<PopoverContentImplProps & { present?: boo
 const emits = defineEmits<PopoverContentImplEmits>()
 const rootContext = injectPopoverRootContext()
 const handleStore = getPopupRootStore(rootContext)
+const popperContext = injectPopperRootContext('popover')
+
+/** Whether `target` is in the element of a `PopoverAnchor`. A virtual anchor holds no element. */
+function isWithinCustomAnchor(target: Node | null | undefined) {
+  const anchor = rootContext.hasCustomAnchor.value ? popperContext.anchor.value : undefined
+  return !!target && anchor instanceof Element && containsComposed(anchor, target)
+}
+
+/**
+ * Whether opening leaves the focus where it is: it is in the `PopoverAnchor` (an input that
+ * opens the popover on focus, or as you type) and the content has nothing tabbable to move
+ * it to. The content element itself would take it otherwise, and typing would stop. Focus
+ * on a trigger inside the anchor opens the popover like any trigger.
+ */
+function keepsFocusInAnchor(content: HTMLElement) {
+  const active = getActiveElement(content)
+  const trigger = rootContext.triggerElement.value
+  return isWithinCustomAnchor(active)
+    && !(trigger && containsComposed(trigger, active))
+    && getTabbableCandidates(content).length === 0
+}
 const hasInteractedOutsideRef = ref(false)
 const hasPointerDownOutsideRef = ref(false)
 
@@ -39,6 +61,11 @@ watch(() => props.present, (isPresent, wasPresent) => {
     v-bind="forwarded"
     :trap-focus="false"
     :disable-outside-pointer-events="false"
+    @open-auto-focus="
+      (event) => {
+        if (!event.defaultPrevented && keepsFocusInAnchor(event.target as HTMLElement)) event.preventDefault();
+      }
+    "
     @close-auto-focus="
       (event) => {
         if (!event.defaultPrevented) {
