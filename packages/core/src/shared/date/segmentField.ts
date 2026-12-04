@@ -193,7 +193,7 @@ export interface UseSegmentFieldNavigationOptions {
  * The DOM-bound part every field repeats: the ordered set of focusable
  * segments, ArrowLeft / ArrowRight navigation, and auto-advance. Segments are
  * collected on mount; call `refreshSegmentElements()` after the segment order
- * changes (a locale change does it for you).
+ * changes (a locale change or a new root element does it for you).
  *
  * @lifecycle setup — collects the segments `onMounted` when called inside a component.
  * @internal
@@ -216,6 +216,20 @@ export function useSegmentFieldNavigation(options: UseSegmentFieldNavigationOpti
 
   if (getCurrentInstance())
     onMounted(refreshSegmentElements)
+
+  // A root can render a new element while its component stays (`as` changes, or the child
+  // under `asChild` is replaced): the segments inside were rendered again with it, and the
+  // collected ones are no longer in the document. The new ones are in place by the time the
+  // root's ref is set, so they are collected right then, not a flush later.
+  // (The ref is emptied before it gets the new element, so the last element is kept here.)
+  let collectedIn: HTMLElement | undefined
+  watch(options.parentElement, (element) => {
+    if (!element)
+      return
+    if (collectedIn && element !== collectedIn)
+      refreshSegmentElements()
+    collectedIn = element
+  }, { flush: 'sync', immediate: true })
 
   const { nextFocusableSegment, prevFocusableSegment, focusNext } = useSegmentNavigation({
     segmentElements,

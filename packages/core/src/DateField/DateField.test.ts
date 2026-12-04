@@ -1995,3 +1995,34 @@ describe('a typed day the month doesn\'t have', () => {
     expect(getByTestId('error')).toBeInTheDocument()
   })
 })
+
+describe('a root that renders a new element', () => {
+  it.each([false, true])('moves focus from the native input to the segments rendered with it (asChild=%s)', async (asChild) => {
+    const tag = ref('div')
+    const { container } = render({
+      components: { DateFieldRoot, DateFieldInput },
+      setup: () => ({ tag, asChild }),
+      template: `
+        <DateFieldRoot v-slot="{ segments }" name="date" locale="en-GB" :as="asChild ? undefined : tag" :as-child="asChild">
+          <component :is="asChild ? tag : 'span'">
+            <DateFieldInput v-for="item in segments" :key="item.part" :part="item.part" :data-testid="item.part">
+              {{ item.value }}
+            </DateFieldInput>
+          </component>
+        </DateFieldRoot>
+      `,
+    })
+    await nextTick()
+    const before = container.querySelector<HTMLElement>('[data-testid="day"]')!
+
+    tag.value = 'section'
+    await nextTick()
+
+    const day = container.querySelector<HTMLElement>('[data-testid="day"]')!
+    expect(day).not.toBe(before)
+    container.querySelector<HTMLInputElement>('input[name="date"]')!.focus()
+    expect(day).toHaveFocus()
+    await fireEvent.keyDown(day, { key: 'ArrowRight' })
+    expect(container.querySelector('[data-testid="month"]')).toHaveFocus()
+  })
+})
