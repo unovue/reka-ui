@@ -29,7 +29,7 @@ import { resolveDirection } from '@/shared/useDirection'
  *
  * - `segment-input`: a digit (or `a` / `p` on the day period) completed or edited the date.
  * - `segment-increment` / `segment-decrement`: ArrowUp / ArrowDown on a segment.
- * - `segment-clear`: Backspace removed a digit, or cleared the date.
+ * - `segment-clear`: Backspace removed a digit or cleared the date, or `0` typed over the month or day cleared it.
  * - `step-snap`: `stepSnapping` rounded a time segment when it lost focus.
  */
 export type DateFieldChangeReason

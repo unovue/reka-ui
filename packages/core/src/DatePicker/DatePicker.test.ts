@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { ConfigProvider } from '@/ConfigProvider'
 import { cycleField, getFieldValue } from '@/date'
 import { useTestKbd } from '@/shared'
@@ -562,5 +562,106 @@ describe('given a DatePickerContent with an openAutoFocus listener', () => {
       await user.keyboard('{Escape}')
       await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     }
+  })
+})
+
+describe('typing 0 over a month or day', () => {
+  it('clears the value', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, month } = setup({
+      datePickerProps: { modelValue: calendarDate, granularity: 'day' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(month)
+    await user.keyboard('{0}')
+
+    expect(month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
+  })
+})
+
+describe('clearing the value from the segments', () => {
+  const keys = [
+    { name: '0 typed over the month', keys: '{0}' },
+    { name: 'Backspace over a one-digit month', keys: '{Backspace}' },
+  ]
+
+  it.each(keys)('emits `undefined` once for $name when no `modelValue` is bound', async ({ keys }) => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, month } = setup({
+      datePickerProps: { defaultValue: calendarDate, granularity: 'day' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(month)
+    await user.keyboard(keys)
+    await nextTick()
+
+    expect(month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
+  })
+
+  it.each(keys)('emits `undefined` once for $name when `v-model` started empty', async ({ keys }) => {
+    const emitted: (DateValue | undefined)[] = []
+    let rerender: ReturnType<typeof setup>['rerender']
+    const returned = setup({
+      datePickerProps: { granularity: 'day' },
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return rerender({ datePickerProps: { modelValue: data ?? null, granularity: 'day' } })
+        },
+      },
+    })
+    rerender = returned.rerender
+    await rerender({ datePickerProps: { modelValue: calendarDate, granularity: 'day' } })
+    expect(returned.month).toHaveTextContent(String(calendarDate.month))
+
+    await returned.user.click(returned.month)
+    await returned.user.keyboard(keys)
+    await nextTick()
+
+    expect(returned.month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
+  })
+
+  it.each(keys)('emits `undefined` once for $name when the value is controlled', async ({ keys }) => {
+    const emitted: (DateValue | undefined)[] = []
+    let rerender: ReturnType<typeof setup>['rerender']
+    const returned = setup({
+      datePickerProps: { modelValue: calendarDate, granularity: 'day' },
+      emits: {
+        'onUpdate:modelValue': (data) => {
+          emitted.push(data)
+          return rerender({ datePickerProps: { modelValue: data ?? null, granularity: 'day' } })
+        },
+      },
+    })
+    rerender = returned.rerender
+
+    await returned.user.click(returned.month)
+    await returned.user.keyboard(keys)
+    await nextTick()
+
+    expect(returned.month).toHaveTextContent('mm')
+    expect(emitted).toEqual([undefined])
+  })
+
+  it('doesn\'t emit when the parent clears a `v-model` that started empty', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { rerender, month } = setup({
+      datePickerProps: { granularity: 'day' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await rerender({ datePickerProps: { modelValue: calendarDate, granularity: 'day' } })
+    expect(month).toHaveTextContent(String(calendarDate.month))
+    // `null` is the controlled empty value.
+    await rerender({ datePickerProps: { modelValue: null, granularity: 'day' } })
+    await nextTick()
+
+    expect(month).toHaveTextContent('mm')
+    expect(emitted).toEqual([])
   })
 })

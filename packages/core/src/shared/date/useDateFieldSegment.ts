@@ -280,7 +280,7 @@ export const segmentBuilders = {
  *
  * - `segment-input`: a digit, or `a` / `p` on the day period, completed or edited the value.
  * - `segment-increment` / `segment-decrement`: ArrowUp / ArrowDown on a segment.
- * - `segment-clear`: Backspace removed a digit, or cleared the value.
+ * - `segment-clear`: Backspace removed a digit or cleared the value, or `0` typed over the month or day cleared it.
  * - `step-snap`: `stepSnapping` rounded a segment to its step when it lost focus.
  */
 export type SegmentFieldChangeReason
@@ -398,7 +398,7 @@ export class DateFieldSegmentController {
     return getFieldValue(cycleField(setFields(dateRef, { [part]: prevValue }), part, sign), part)
   }
 
-  updateDayOrMonth(max: number, num: number, prev: number | null) {
+  updateDayOrMonth(max: number, num: number, prev: number | null, e?: KeyboardEvent) {
     let moveToNext = false
     const maxStart = Math.floor(max / 10)
 
@@ -422,6 +422,10 @@ export class DateFieldSegmentController {
 
       if (num === 0) {
         this.lastKeyZero = true
+        // The segment is emptied, so the field no longer holds a date (same as Backspace).
+        // Nothing to report when it holds none already.
+        if (this.props.modelValue.value !== undefined)
+          this.props.setModelValue(undefined, 'segment-clear', e)
         return { value: null, moveToNext }
       }
       /**
@@ -700,7 +704,7 @@ export class DateFieldSegmentController {
         // so that user can input any possible day
         : 31
 
-      const { value, moveToNext } = this.updateDayOrMonth(daysInMonth, num, prevValue)
+      const { value, moveToNext } = this.updateDayOrMonth(daysInMonth, num, prevValue, e)
 
       this.props.segmentValues.value.day = value
 
@@ -727,7 +731,7 @@ export class DateFieldSegmentController {
 
     if (isNumberString(e.key)) {
       const num = Number.parseInt(e.key)
-      const { value, moveToNext } = this.updateDayOrMonth(12, num, prevValue)
+      const { value, moveToNext } = this.updateDayOrMonth(12, num, prevValue, e)
 
       this.props.segmentValues.value.month = value
 
