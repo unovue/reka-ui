@@ -2069,6 +2069,9 @@ describe('a root that renders a new element', () => {
 
     tag.value = 'section'
     await nextTick()
+    // Vue drops an event that is not newer than the listener it reaches (vuejs/core#6566), and the
+    // new root got its listeners this very millisecond: a key pressed right away would be ignored.
+    await new Promise(resolve => setTimeout(resolve, 5))
 
     const day = container.querySelector<HTMLElement>('[data-testid="day"]')!
     expect(day).not.toBe(before)
