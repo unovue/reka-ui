@@ -142,6 +142,8 @@ function focusFirstInvalid() {
 // Set on a valid submit, so server `errors` arriving in response focus the
 // first field they invalidate.
 let awaitingServerErrors = false
+// Vue calls a `.once` listener a single time, so only that submit is handled here.
+let usedFormSubmitOnce = false
 
 watch(serverErrors, async () => {
   if (!awaitingServerErrors)
@@ -166,7 +168,10 @@ function handleSubmit(event: Event) {
   awaitingServerErrors = true
   emit('submit', event as SubmitEvent)
 
-  if (instance?.vnode.props?.onFormSubmit) {
+  const listeners = instance?.vnode.props
+  if (listeners?.onFormSubmit || (listeners?.onFormSubmitOnce && !usedFormSubmitOnce)) {
+    if (listeners.onFormSubmitOnce)
+      usedFormSubmitOnce = true
     event.preventDefault()
     emit('formSubmit', getValues(), event as SubmitEvent)
   }

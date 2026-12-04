@@ -4,6 +4,7 @@ import { NumberFormatter, NumberParser } from '@internationalized/number'
 import { unrefElement, useEventListener } from '@vueuse/core'
 import { createEventHook, isClient } from '@vueuse/shared'
 import { computed, onScopeDispose, ref } from 'vue'
+import { getDecimalCount } from '@/shared/clamp'
 
 const HOLD_DELAY = 400
 const REPEAT_INTERVAL = 60
@@ -163,26 +164,15 @@ export function useNumberParser(locale: Ref<string>, options: Ref<Intl.NumberFor
 }
 
 export function handleDecimalOperation(operator: '-' | '+', value1: number, value2: number): number {
-  let result = operator === '+' ? value1 + value2 : value1 - value2
+  // Counted from the number, not its string: a small step prints in exponent notation (`1e-7`).
+  const precision = Math.max(getDecimalCount(value1), getDecimalCount(value2))
+  const multiplier = 10 ** precision
+  const left = Math.round(value1 * multiplier)
+  const right = Math.round(value2 * multiplier)
+  const scaled = operator === '+' ? left + right : left - right
 
-  // Check if we have decimals
-  if (value1 % 1 !== 0 || value2 % 1 !== 0) {
-    const value1Decimal = value1.toString().split('.')
-    const value2Decimal = value2.toString().split('.')
-    const value1DecimalLength = (value1Decimal[1] && value1Decimal[1].length) || 0
-    const value2DecimalLength = (value2Decimal[1] && value2Decimal[1].length) || 0
-    const multiplier = 10 ** Math.max(value1DecimalLength, value2DecimalLength)
-
-    // Transform the decimals to integers based on the precision
-    value1 = Math.round(value1 * multiplier)
-    value2 = Math.round(value2 * multiplier)
-
-    // Perform the operation on integers values to make sure we don't get a fancy decimal value
-    result = operator === '+' ? value1 + value2 : value1 - value2
-
-    // Transform the integer result back to decimal
-    result /= multiplier
-  }
-
-  return result
+  // Fall back to native arithmetic if scaling exceeds the safe integer range.
+  if (Number.isSafeInteger(left) && Number.isSafeInteger(right) && Number.isSafeInteger(scaled))
+    return scaled / multiplier
+  return operator === '+' ? value1 + value2 : value1 - value2
 }

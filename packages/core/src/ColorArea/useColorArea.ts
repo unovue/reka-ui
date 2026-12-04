@@ -6,6 +6,7 @@ import { computed, nextTick, ref, toValue } from 'vue'
 import { createPartSurface, getterRef, translationKey, useControllableState, useTranslations } from '@/shared'
 import { colorToHex, convertToSpace, getAreaBackgroundStyle, getChannelColorSpace, getChannelRange, getChannelValue, isEqualColor, normalizeColor, setChannelValues } from '@/shared/color'
 import { createChangeEndTracker } from '@/shared/color/changeEnd'
+import { isSecondaryMouseButton } from '@/shared/isSecondaryMouseButton'
 import { colorAreaInputMessages } from '@/shared/translations'
 import { resolveDirection } from '@/shared/useDirection'
 import { convertValueToPercentage, linearScale } from './utils'
@@ -249,7 +250,7 @@ export function createColorAreaAreaSurface(rootContext: ColorAreaRootContext, ar
   }
 
   function handlePointerDown(event: PointerEvent) {
-    if (rootContext.disabled.value)
+    if (rootContext.disabled.value || isSecondaryMouseButton(event))
       return
 
     const target = event.target as HTMLElement

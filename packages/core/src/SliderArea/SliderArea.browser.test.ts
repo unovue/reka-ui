@@ -48,6 +48,24 @@ describe('given a SliderArea, in a real browser', () => {
 
   afterEach(() => restore())
 
+  it.each(['right', 'middle'] as const)('ignores a %s click on the track', async (button) => {
+    const { root, thumb, commits } = mountSliderArea()
+
+    await userEvent.click(root, { button, position: { x: 100, y: 120 } })
+
+    expect(thumb.getAttribute('aria-valuetext')).toBe('20, 20')
+    expect(commits).toEqual([])
+  })
+
+  it('moves the thumb to a primary click on the track', async () => {
+    const { root, thumb, commits } = mountSliderArea()
+
+    await userEvent.click(root, { position: { x: 100, y: 120 } })
+
+    expect(thumb.getAttribute('aria-valuetext')).not.toBe('20, 20')
+    expect(commits).toHaveLength(1)
+  })
+
   it('commits a plain drag once', async () => {
     const { root, thumb, commits } = mountSliderArea()
 

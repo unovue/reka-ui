@@ -1,11 +1,12 @@
 import { mount } from '@vue/test-utils'
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { nextTick } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { CheckboxRoot } from '@/Checkbox'
 import { DateFieldRoot } from '@/DateField'
 import { FieldControl, FieldError, FieldLabel, FieldRoot } from '@/Field'
-import { SelectRoot, SelectTrigger } from '@/Select'
+import { SelectContent, SelectItem, SelectItemText, SelectPortal, SelectRoot, SelectTrigger, SelectViewport } from '@/Select'
+import { injectTagGroupRootContext, TagGroupItem, TagGroupRoot } from '@/TagGroup'
 import { FormRoot } from '.'
 
 const components = { FormRoot, FieldRoot, FieldControl, FieldError, FieldLabel }
@@ -182,6 +183,29 @@ describe('given a Form submission', () => {
 
     expect(event.defaultPrevented).toBe(true)
     expect(onFormSubmit).toHaveBeenCalledWith({ email: 'jane@example.com', username: 'jane' }, event)
+  })
+
+  it('prevents the first valid submit handled by @form-submit.once and allows the next native submit', async () => {
+    const onFormSubmit = vi.fn()
+    const wrapper = mount({
+      components,
+      methods: { onFormSubmit },
+      template: `
+        <FormRoot @form-submit.once="onFormSubmit">
+          <FieldRoot name="email" required><FieldControl /></FieldRoot>
+        </FormRoot>
+      `,
+    })
+
+    expect((await submit(wrapper)).defaultPrevented).toBe(true)
+    expect(onFormSubmit).not.toHaveBeenCalled()
+
+    await wrapper.get('input').setValue('jane@example.com')
+    const first = await submit(wrapper)
+    expect(first.defaultPrevented).toBe(true)
+    expect(onFormSubmit).toHaveBeenCalledWith({ email: 'jane@example.com' }, first)
+    expect((await submit(wrapper)).defaultPrevented).toBe(false)
+    expect(onFormSubmit).toHaveBeenCalledTimes(1)
   })
 
   it('focuses the first invalid control in document order, not registration order', async () => {
@@ -486,6 +510,359 @@ describe('given required non-native controls in a Form', () => {
 
     await submit(wrapper)
     expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it('revalidates a required TagGroup when a tag is selected or cleared', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      template: `
+        <FormRoot>
+          <FieldRoot name="framework" required>
+            <TagGroupRoot selection-mode="single">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
+    expect((await submit(wrapper)).defaultPrevented).toBe(true)
+    expect(field.attributes('data-invalid')).toBe('')
+
+    tag.element.focus()
+    await tag.trigger('click')
+    expect(field.attributes('data-valid')).toBe('')
+    await tag.trigger('click')
+    expect(field.attributes('data-invalid')).toBe('')
+  })
+
+  it('validates the accepted selection of a controlled TagGroup', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: [] as string[] }),
+      template: `
+        <FormRoot>
+          <FieldRoot name="frameworks" required>
+            <TagGroupRoot selection-mode="multiple" :model-value="selected">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
+    await submit(wrapper)
+    tag.element.focus()
+    await tag.trigger('click')
+    expect(field.attributes('data-invalid')).toBe('')
+
+    ;(wrapper.vm as unknown as { selected: string[] }).selected.push('vue')
+    await nextTick()
+    expect(field.attributes('data-valid')).toBe('')
+  })
+
+  it('does not treat a parent-driven TagGroup selection change as user input', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: ['vue'] as string[] }),
+      template: `
+        <FormRoot @form-submit="() => {}">
+          <FieldRoot name="frameworks" required>
+            <TagGroupRoot v-model="selected" selection-mode="multiple">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    await submit(wrapper)
+    expect(field.attributes('data-filled')).toBe('')
+
+    // E.g. the parent clearing its state after a successful submit.
+    ;(wrapper.vm as unknown as { selected: string[] }).selected = []
+    await nextTick()
+    expect(field.attributes('data-filled')).toBeUndefined()
+    expect(field.attributes('data-dirty')).toBeUndefined()
+    expect(field.attributes('data-invalid')).toBeUndefined()
+  })
+
+  it('does not treat a parent reset as user input while the TagGroup has focus', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: ['vue'] as string[] }),
+      template: `
+        <FormRoot :errors="{ frameworks: 'Server says no' }">
+          <FieldRoot name="frameworks">
+            <TagGroupRoot v-model="selected" selection-mode="multiple">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    wrapper.get<HTMLElement>('[role="row"]').element.focus()
+    await nextTick()
+    expect(field.attributes('data-focused')).toBe('')
+
+    ;(wrapper.vm as unknown as { selected: string[] }).selected = []
+    await nextTick()
+    expect(field.attributes('data-filled')).toBeUndefined()
+    expect(field.attributes('data-dirty')).toBeUndefined()
+    expect(field.attributes('data-invalid')).toBe('')
+  })
+
+  it('validates a TagGroup selection the parent accepts after focus has left', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: [] as string[], requested: [] as string[] }),
+      template: `
+        <FormRoot>
+          <FieldRoot name="frameworks" required>
+            <TagGroupRoot selection-mode="multiple" :model-value="selected" @update:model-value="requested = $event">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+              <TagGroupItem value="nuxt">Nuxt</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+          <button type="button">After</button>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
+    await submit(wrapper)
+    expect(field.attributes('data-invalid')).toBe('')
+
+    tag.element.focus()
+    await tag.trigger('click')
+    wrapper.get<HTMLElement>('button').element.focus()
+    await nextTick()
+    expect(field.attributes('data-invalid')).toBe('')
+
+    wrapper.vm.selected = wrapper.vm.requested
+    await nextTick()
+    expect(field.attributes('data-valid')).toBe('')
+    expect(field.attributes('data-dirty')).toBe('')
+  })
+
+  it('leaves nothing behind when the parent rejects a TagGroup selection', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: ['vue'] as string[] }),
+      template: `
+        <FormRoot>
+          <FieldRoot name="frameworks">
+            <TagGroupRoot selection-mode="multiple" :model-value="selected">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+              <TagGroupItem value="nuxt">Nuxt</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tags = wrapper.findAll<HTMLElement>('[role="row"]')
+    tags[1].element.focus()
+    await tags[1].trigger('click')
+    expect(field.attributes('data-dirty')).toBeUndefined()
+
+    // A later change that is not the one the user asked for.
+    ;(wrapper.vm as unknown as { selected: string[] }).selected = ['nuxt']
+    await nextTick()
+    expect(field.attributes('data-dirty')).toBeUndefined()
+  })
+
+  it('does not treat a programmatic TagGroup selection as the one the user asked for before it', async () => {
+    let toggle!: (value: string) => boolean
+    const Programmatic = defineComponent({
+      setup() {
+        const context = injectTagGroupRootContext()
+        toggle = value => context.toggleSelection(value)
+        return () => null
+      },
+    })
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem, Programmatic },
+      data: () => ({ selected: [] as string[] }),
+      methods: {
+        // Only a programmatic change is accepted: the user's click is rejected.
+        onUpdate(value: string[], details: { reason: string }) {
+          if (details.reason === 'imperative-action')
+            (this as unknown as { selected: string[] }).selected = value
+        },
+      },
+      template: `
+        <FormRoot>
+          <FieldRoot name="frameworks">
+            <TagGroupRoot selection-mode="multiple" :model-value="selected" @update:model-value="onUpdate">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+              <Programmatic />
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
+    await tag.trigger('click')
+    expect(tag.attributes('aria-selected')).toBe('false')
+
+    toggle('vue')
+    await nextTick()
+    expect(tag.attributes('aria-selected')).toBe('true')
+    expect(field.attributes('data-filled')).toBe('')
+    expect(field.attributes('data-dirty')).toBeUndefined()
+  })
+
+  it('does not treat a TagGroup selection the parent rejects by emptying the emitted array as user input', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: [] as string[] }),
+      methods: {
+        onUpdate(value: string[]) {
+          value.splice(0)
+          ;(this as unknown as { selected: string[] }).selected = value
+        },
+      },
+      template: `
+        <FormRoot :errors="{ frameworks: 'Server says no' }">
+          <FieldRoot name="frameworks">
+            <TagGroupRoot selection-mode="multiple" :model-value="selected" @update:model-value="onUpdate">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
+    expect(field.attributes('data-invalid')).toBe('')
+
+    await tag.trigger('click')
+    await nextTick()
+    expect(tag.attributes('aria-selected')).toBe('false')
+    // The server error is still shown: nothing the user asked for was applied.
+    expect(field.attributes('data-invalid')).toBe('')
+  })
+
+  it('reports an empty string TagGroup value as not filled', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: 'vue' as string | number }),
+      template: `
+        <FormRoot>
+          <FieldRoot name="framework">
+            <TagGroupRoot v-model="selected" selection-mode="single">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+              <TagGroupItem :value="0">Zero</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    })
+    const field = wrapper.getComponent(FieldRoot)
+    await nextTick()
+    expect(field.attributes('data-filled')).toBe('')
+
+    ;(wrapper.vm as unknown as { selected: string | number }).selected = ''
+    await nextTick()
+    expect(field.attributes('data-filled')).toBeUndefined()
+
+    ;(wrapper.vm as unknown as { selected: string | number }).selected = 0
+    await nextTick()
+    expect(field.attributes('data-filled')).toBe('')
+  })
+
+  it('marks the field dirty when the parent accepts a TagGroup selection by editing its array in place', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      data: () => ({ selected: [] as string[] }),
+      template: `
+        <FormRoot>
+          <FieldRoot name="frameworks">
+            <TagGroupRoot selection-mode="multiple" :model-value="selected" @update:model-value="selected.splice(0, selected.length, ...$event)">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
+    tag.element.focus()
+    await tag.trigger('click')
+    await nextTick()
+    expect(tag.attributes('aria-selected')).toBe('true')
+    expect(field.attributes('data-dirty')).toBe('')
+
+    await tag.trigger('click')
+    await nextTick()
+    expect(field.attributes('data-dirty')).toBeUndefined()
+  })
+
+  it('marks the field dirty when the parent accepts a multiple Select value by editing its array in place', async () => {
+    const wrapper = mount({
+      components: { ...components, SelectRoot, SelectTrigger, SelectPortal, SelectContent, SelectViewport, SelectItem, SelectItemText },
+      data: () => ({ selected: [] as string[] }),
+      template: `
+        <FormRoot>
+          <FieldRoot name="fruits">
+            <SelectRoot multiple default-open :model-value="selected" @update:model-value="selected.splice(0, selected.length, ...$event)">
+              <SelectTrigger aria-label="Fruits" />
+              <SelectPortal>
+                <SelectContent>
+                  <SelectViewport>
+                    <SelectItem value="apple"><SelectItemText>Apple</SelectItemText></SelectItem>
+                  </SelectViewport>
+                </SelectContent>
+              </SelectPortal>
+            </SelectRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    await nextTick()
+    const field = wrapper.getComponent(FieldRoot)
+    const option = document.querySelector<HTMLElement>('[role="option"]')!
+    option.focus()
+    option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await nextTick()
+    expect(wrapper.vm.selected).toEqual(['apple'])
+    expect(field.attributes('data-dirty')).toBe('')
+  })
+
+  it('reports TagGroup focus to the field and validates it on blur', async () => {
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem },
+      template: `
+        <FormRoot validation-mode="onBlur">
+          <FieldRoot name="frameworks" required>
+            <TagGroupRoot selection-mode="multiple">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+            </TagGroupRoot>
+          </FieldRoot>
+          <button type="button">After</button>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
+
+    tag.element.focus()
+    await nextTick()
+    expect(field.attributes('data-focused')).toBe('')
+
+    await tag.trigger('click')
+    await tag.trigger('click')
+    wrapper.get<HTMLElement>('button').element.focus()
+    await nextTick()
+    expect(field.attributes('data-focused')).toBeUndefined()
+    expect(field.attributes('data-touched')).toBe('')
+    expect(field.attributes('data-invalid')).toBe('')
   })
 
   it('blocks submission until a required Checkbox is checked', async () => {

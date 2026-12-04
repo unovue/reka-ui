@@ -18,6 +18,7 @@ import {
   getSliderThumbTransform,
   getThumbInBoundsOffset,
   hasMinStepsBetweenValues,
+  isSecondaryMouseButton,
   PAGE_KEYS,
   roundValue,
 } from './utils'
@@ -603,7 +604,7 @@ export function useSlider(props: UseSliderProps = {}): UseSliderReturn {
   // shows becomes part of the starting values, as it always has; one a
   // controlled parent has not rendered yet still counts as this slide's change.
   function onPointerdown(event?: Event) {
-    if (disabled.value)
+    if (disabled.value || (event && isSecondaryMouseButton(event as PointerEvent)))
       return
     const slide = openSlide(event)
     if (!isSameValues(currentModelValue.value, slide.start)) {

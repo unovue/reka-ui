@@ -180,6 +180,10 @@ export function useCollapsibleContent(props: CollapsibleContentProps, emitConten
   )
 
   function onBeforeMatch(ev: Event) {
+    // `beforematch` bubbles, and the browser fires one at every hidden ancestor of the match. Each
+    // content answers only its own: a nested content's event would otherwise be answered here again.
+    if (ev.target !== ev.currentTarget)
+      return
     requestAnimationFrame(() => {
       if (rootContext.onContentFound)
         rootContext.onContentFound(ev)

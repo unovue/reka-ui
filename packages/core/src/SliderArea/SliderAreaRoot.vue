@@ -91,7 +91,7 @@ import { renderAs } from '@/Primitive/renderAs'
 import { formResetBinder } from '@/shared/formReset'
 import { resetControllableState, useControllableState } from '@/shared/useControllableState'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
-import { ARROW_KEYS, hasMinStepsBetweenValues, linearScale, PAGE_KEYS } from '../Slider/utils'
+import { ARROW_KEYS, hasMinStepsBetweenValues, isSecondaryMouseButton, linearScale, PAGE_KEYS } from '../Slider/utils'
 import { getClosestThumbIndex, snapToStep } from './utils'
 
 defineOptions({
@@ -392,7 +392,7 @@ function endSlide(event: PointerEvent) {
 }
 
 function handlePointerDown(event: PointerEvent) {
-  if (disabled.value)
+  if (disabled.value || isSecondaryMouseButton(event))
     return
 
   const target = event.target as HTMLElement
