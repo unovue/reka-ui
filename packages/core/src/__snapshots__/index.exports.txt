@@ -1,4 +1,4 @@
-# values (594)
+# values (595)
 AccordionContent
 AccordionHeader
 AccordionItem
@@ -167,6 +167,7 @@ DialogPortal
 DialogRoot
 DialogTitle
 DialogTrigger
+DismissableLayerBranch
 DrawerBackdrop
 DrawerClose
 DrawerDescription
@@ -594,7 +595,7 @@ useTooltip
 useTree
 withDefault
 
-# types (990)
+# types (991)
 AcceptableInputValue
 AcceptableValue
 AccordionChangeReason
@@ -910,6 +911,7 @@ DialogTriggerProps
 DialogTriggerState
 Direction
 DisclosureState
+DismissableLayerBranchProps
 DrawerBackdropProps
 DrawerCloseProps
 DrawerContentState

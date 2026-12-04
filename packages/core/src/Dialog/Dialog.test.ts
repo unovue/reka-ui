@@ -394,6 +394,46 @@ describe('given a default Dialog, openAutoFocus', () => {
   })
 })
 
+// An `openAutoFocus` handler that focuses the first field itself, without
+// `preventDefault()`, leaves the default auto-focus to run after it. That must
+// keep focus on the field the handler chose, not move it on to the next one.
+describe('given a Dialog whose openAutoFocus handler focuses the first field', () => {
+  const FocusFirstFieldDialog = defineComponent({
+    components: { DialogRoot, DialogTrigger, DialogContent, DialogClose, DialogTitle },
+    setup() {
+      const first = ref<HTMLInputElement>()
+      return { first, onOpenAutoFocus: () => first.value?.focus() }
+    },
+    template: `<DialogRoot>
+  <DialogTrigger>${OPEN_TEXT}</DialogTrigger>
+  <DialogContent @open-auto-focus="onOpenAutoFocus">
+    <DialogTitle>${TITLE_TEXT}</DialogTitle>
+    <input ref="first" data-testid="first" />
+    <input data-testid="second" />
+    <DialogClose>${CLOSE_TEXT}</DialogClose>
+  </DialogContent>
+</DialogRoot>`,
+  })
+
+  it('should keep focus on the first field', async () => {
+    document.body.innerHTML = ''
+    const wrapper = mount(FocusFirstFieldDialog, { attachTo: document.body })
+
+    await fireEvent.click(wrapper.find('button').element)
+    const first = await vi.waitFor(() => {
+      const el = document.querySelector<HTMLInputElement>('[data-testid="first"]')
+      expect(el).not.toBeNull()
+      return el!
+    })
+    await flushPromises()
+    await sleep(0)
+
+    expect(document.activeElement).toBe(first)
+
+    wrapper.unmount()
+  })
+})
+
 // Two dialogs with `unmountOnHide: false` coexist on the page (e.g. a menu
 // drawer and a cart slideover), so both contents are force-mounted from the
 // start. Hidden layers/scopes must not participate in the global

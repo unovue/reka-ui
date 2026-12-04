@@ -97,8 +97,7 @@ describe('focusFirst: today’s behaviour per family', () => {
     expect(run('rovingFocus', FIRST_FOCUSABLE, focusA)).toEqual({ active: 'a', result: undefined, calls: [] })
     expect(run('menu', FIRST_FOCUSABLE, focusA)).toEqual({ active: 'a', result: undefined, calls: [] })
     expect(run('navigationMenu', FIRST_FOCUSABLE, focusA)).toEqual({ active: 'a', result: true, calls: [] })
-    // No early return: focusing `a` again does not move focus, so the walk goes on to `b`.
-    expect(run('focusScope', FIRST_FOCUSABLE, focusA)).toEqual({ active: 'b', result: true, calls: [{ id: 'a', options: PREVENT_SCROLL }, { id: 'b', options: PREVENT_SCROLL }] })
+    expect(run('focusScope', FIRST_FOCUSABLE, focusA)).toEqual({ active: 'a', result: true, calls: [] })
   })
 
   it('(d) the first candidate is disabled, the second focusable', () => {
@@ -118,7 +117,7 @@ describe('focusFirst: today’s behaviour per family', () => {
       c[0].focus()
       ;(c[0] as HTMLInputElement).setSelectionRange(0, 0)
     }
-    expect(run('focusScopeSelect', INPUT_FIRST, focusAndCollapse)).toMatchObject({ active: 'b', selected: '' })
+    expect(run('focusScopeSelect', INPUT_FIRST, focusAndCollapse)).toMatchObject({ active: 'a', selected: '' })
     expect(run('focusScopeSelect', INPUT_SECOND)).toMatchObject({ active: 'b', selected: 'hello' })
     // An input that does not take focus is still selected on the way past it.
     expect(run('focusScopeSelect', DISABLED_INPUT_FIRST)).toMatchObject({ active: 'b', selected: 'hello' })

@@ -202,6 +202,12 @@
         "default": "./dist/dialog.js"
       }
     },
+    "./dismissable-layer": {
+      "import": {
+        "types": "./dist/dismissable-layer.d.ts",
+        "default": "./dist/dismissable-layer.js"
+      }
+    },
     "./drawer": {
       "import": {
         "types": "./dist/drawer.d.ts",
@@ -565,6 +571,9 @@
       ],
       "dialog": [
         "./dist/dialog.d.ts"
+      ],
+      "dismissable-layer": [
+        "./dist/dismissable-layer.d.ts"
       ],
       "drawer": [
         "./dist/drawer.d.ts"

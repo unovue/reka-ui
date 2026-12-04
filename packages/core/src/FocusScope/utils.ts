@@ -63,11 +63,10 @@ export function hasFocusLeftScope(container: EventTarget | null): boolean {
 
 /**
  * Attempts focusing the first element in a list of candidates.
- * Stops when focus has actually moved. A candidate that already has focus does
- * not stop the walk: focusing it again moves nothing, so the next one is tried.
+ * Stops when focus has moved, or at a candidate that already has focus.
  */
 export function focusFirst(candidates: HTMLElement[], { select = false } = {}): true | undefined {
-  return sharedFocusFirst(candidates, { select, preventScroll: true, stopWhenAlreadyFocused: false }) || undefined
+  return sharedFocusFirst(candidates, { select, preventScroll: true }) || undefined
 }
 
 /**

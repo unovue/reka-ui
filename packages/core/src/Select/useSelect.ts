@@ -7,7 +7,7 @@ import type { ListboxNavigationIntent } from '@/Listbox/useListbox'
 import type { BaseChangeReason, By, ChangeEventDetails, DisclosureState, PartSurface, SelectionState } from '@/shared'
 import type { ListItemData, ListItemGroupData, ListItems } from '@/shared/listItems'
 import type { AcceptableValue, Direction } from '@/shared/types'
-import { computed, getCurrentScope, isRef, nextTick, onBeforeUnmount, onMounted, onScopeDispose, ref, shallowRef, toValue, watch, watchEffect } from 'vue'
+import { computed, getCurrentScope, isRef, nextTick, onBeforeUnmount, onMounted, onScopeDispose, onUpdated, ref, shallowRef, toValue, watch, watchEffect } from 'vue'
 import { getTabbableCandidates, isHidden } from '@/FocusScope/utils'
 import { focusFirst } from '@/Menu/utils'
 import {
@@ -34,6 +34,9 @@ import { getNextMatch, wrapArray } from '@/shared/useTypeahead'
 import { SelectClosedItems } from './closedItems'
 import { TextObserver } from './textObserver'
 import { OPEN_KEYS, SELECTION_KEYS, shouldShowPlaceholder } from './utils'
+
+// `true` only in the `reka-ui/vapor` build (see vapor/README.md)
+const IS_VAPOR = !!(typeof __VAPOR__ === 'boolean' && __VAPOR__)
 
 // =============================================================================
 // Headless composables for the Select family (#2723, #2824).
@@ -1560,6 +1563,36 @@ export function useSelectItemTextLabel<T extends AcceptableValue = AcceptableVal
 // Item text / indicator
 // -----------------------------------------------------------------------------
 
+// What a `SelectItem` SFC's update checks for its item text, by item context: `null`
+// while it has no text, `false` once a second text made its texts watch (see
+// `onSelectItemUpdated`).
+interface ItemTextUpdate {
+  check: () => void
+  /** Makes the text watch instead, from now on. */
+  watch: () => void
+}
+const itemUpdates = new WeakMap<SelectItemContext<any>, ItemTextUpdate | null | false>()
+
+/**
+ * For the `SelectItem` SFC, whose `value` and `disabled` are props, so that
+ * any change of either re-renders it: its first `SelectItemText` re-registers
+ * from that update instead of watching them. Not in Vapor, where a prop
+ * change re-runs only the effects that read it, so the item text watches.
+ *
+ * @internal
+ * @lifecycle setup
+ */
+export function onSelectItemUpdated(itemContext: SelectItemContext<any>): void {
+  if (IS_VAPOR)
+    return
+  itemUpdates.set(itemContext, null)
+  onUpdated(() => {
+    const entry = itemUpdates.get(itemContext)
+    if (entry)
+      entry.check()
+  })
+}
+
 export interface UseSelectItemTextOptions<T = AcceptableValue> {
   context: SelectRootContext<T>
   itemContext: SelectItemContext<T>
@@ -1616,7 +1649,40 @@ export function useSelectItemText<T extends AcceptableValue = AcceptableValue>(o
     options.contentContext?.textObserver?.unobserve(observed)
     observer?.disconnect()
   })
-  watch([() => itemContext.value, () => itemContext.disabled.value], () => register(), { flush: 'post' })
+  // A new value or `disabled` registers the text again. Under the `SelectItem` SFC,
+  // where both are props, every such change re-renders the item: its update checks
+  // them for its first text, which needs no watcher of its own. A second text in the
+  // same item makes both watch, so they register again in their mount order (the
+  // registry keeps the last one).
+  let value = itemContext.value
+  let isDisabled = itemContext.disabled.value
+  function check() {
+    const nextValue = itemContext.value
+    const nextDisabled = itemContext.disabled.value
+    if (Object.is(nextValue, value) && Object.is(nextDisabled, isDisabled))
+      return
+    value = nextValue
+    isDisabled = nextDisabled
+    register()
+  }
+  const watchItem = (immediate = false) => watch([() => itemContext.value, () => itemContext.disabled.value], check, { flush: 'post', immediate })
+  const slot = itemUpdates.get(itemContext)
+  if (slot === null) {
+    const scope = getCurrentScope()
+    const entry: ItemTextUpdate = { check, watch: () => scope?.run(() => watchItem(true)) }
+    itemUpdates.set(itemContext, entry)
+    onBeforeUnmount(() => {
+      if (itemUpdates.get(itemContext) === entry)
+        itemUpdates.set(itemContext, null)
+    })
+  }
+  else {
+    if (slot) {
+      itemUpdates.set(itemContext, false)
+      slot.watch()
+    }
+    watchItem()
+  }
 
   const itemText = createPartSurface<Record<string, never>>(
     () => ({ id: itemContext.textId }),
@@ -1637,5 +1703,5 @@ export function useSelectItemIndicator(itemContext: SelectItemContext<any>): { i
     () => ({ 'aria-hidden': 'true' }),
     () => ({ state: selectionState(itemContext.isSelected.value) }),
   )
-  return { indicator, present: computed(() => itemContext.isSelected.value) }
+  return { indicator, present: getterRef(() => itemContext.isSelected.value) }
 }
