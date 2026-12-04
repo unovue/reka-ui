@@ -309,7 +309,10 @@ export interface UseStepperReturn {
    * `context.itemDisabled.set(el, () => parts.context.disabled.value)` so
    * `goToStep` reads the item's current disabled state; without it, a linear
    * stepper falls back to the rendered `disabled` attribute, which lags a
-   * render, so a second synchronous `nextStep()` can return `false`.
+   * render, so a second synchronous `nextStep()` can return `false`. When the
+   * triggers are not added in step order, also call
+   * `context.stepperItemValues.set(el, parts.context.step)`: a trigger without
+   * a registered step stands for its position in `context.totalStepperItems`.
    */
   getItem: (step: MaybeRefOrGetter<number>, options?: { disabled?: MaybeRefOrGetter<boolean | undefined>, completed?: MaybeRefOrGetter<boolean | undefined> }) => StepperItemParts
   context: StepperRootContext
@@ -356,6 +359,18 @@ export function useStepper(props: UseStepperProps = {}): UseStepperReturn {
     return setState(value, reason, event)
   }
 
+  // Triggers register in mount order, which can differ from their step order, so a step is
+  // looked up by its value. A trigger registered without one stands for its position.
+  function findStepperItem(step: number) {
+    return totalStepperItemsArray.value.find((element, index) => (stepperItemValues.get(element)?.value ?? index + 1) === step)
+  }
+
+  // The item's own state where the trigger registered it, else its rendered attribute.
+  function isItemDisabled(element: HTMLElement) {
+    const registered = itemDisabled.get(element)
+    return registered ? registered() : element.hasAttribute('disabled')
+  }
+
   function goToStep(step: number, reason: StepperChangeReason | BaseChangeReason = 'imperative-action', event?: Event) {
     if (step > totalSteps.value)
       return false
@@ -366,11 +381,9 @@ export function useStepper(props: UseStepperProps = {}): UseStepperReturn {
     // Block a step whose item is disabled. This reads the item's own state at
     // call time, not the trigger's `disabled` attribute: that attribute also
     // encodes linear reachability and only updates on the next render, so two
-    // synchronous `nextStep()` calls would read it stale. (v2 read the wrong
-    // index and tested the empty attribute for truthiness, so it never blocked.)
-    const target = totalStepperItemsArray.value[step - 1]
-    const isTargetDisabled = target && itemDisabled.get(target)
-    if (isTargetDisabled ? isTargetDisabled() : target?.hasAttribute('disabled'))
+    // synchronous `nextStep()` calls would read it stale.
+    const target = findStepperItem(step)
+    if (target && isItemDisabled(target))
       return false
 
     if (linear.value) {
@@ -397,21 +410,29 @@ export function useStepper(props: UseStepperProps = {}): UseStepperReturn {
     return (modelValue.value ?? 1) > 1
   }
 
-  const nextStepperItem = ref<HTMLElement | null>(null)
-  const prevStepperItem = ref<HTMLElement | null>(null)
-  const isNextDisabled = computed(() => nextStepperItem.value ? nextStepperItem.value.getAttribute('disabled') === '' : true)
-  const isPrevDisabled = computed(() => prevStepperItem.value ? prevStepperItem.value.getAttribute('disabled') === '' : true)
-
-  // The neighbours' `disabled` attribute is only up to date after the render
-  // that follows a step change, so it is read on the next tick.
-  function syncNeighbours() {
+  // Read by `isStepDisabled` for a trigger that has not registered its disabled state:
+  // its `disabled` attribute is only up to date after the render that follows a change.
+  const renderedTick = ref(0)
+  function afterRender() {
     nextTick(() => {
-      nextStepperItem.value = totalStepperItemsArray.value.length && modelValue.value! < totalStepperItemsArray.value.length ? totalStepperItemsArray.value[modelValue.value!] : null
-      prevStepperItem.value = totalStepperItemsArray.value.length && modelValue.value! > 1 ? totalStepperItemsArray.value[modelValue.value! - 2] : null
+      renderedTick.value++
     })
   }
-  watch(modelValue, syncNeighbours)
-  watch(totalStepperItemsArray, syncNeighbours)
+  watch(modelValue, afterRender)
+  watch(totalStepperItemsArray, afterRender)
+
+  // A step without a registered trigger cannot be navigated to, so it counts as disabled.
+  function isStepDisabled(step: number) {
+    const target = findStepperItem(step)
+    if (!target)
+      return true
+    if (!itemDisabled.has(target))
+      void renderedTick.value
+    return isItemDisabled(target)
+  }
+
+  const isNextDisabled = computed(() => isStepDisabled((modelValue.value ?? 1) + 1))
+  const isPrevDisabled = computed(() => isStepDisabled((modelValue.value ?? 1) - 1))
 
   const context: StepperRootContext = {
     modelValue,
