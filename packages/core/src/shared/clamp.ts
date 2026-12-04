@@ -52,6 +52,17 @@ export function getDecimalCount(value: number) {
 }
 
 /**
+ * The last step counted from `origin` that is not above `max`. The step count is rounded first, so
+ * that floating point noise does not drop a `max` that is itself a step (`0.3 / 0.1` is `2.99…`);
+ * that rounding can also lift a `max` just below a step onto it, which is taken back here.
+ */
+function lastStepWithin(origin: number, max: number, step: number) {
+  const steps = Math.floor(roundToStepPrecision((max - origin) / step, step))
+  const value = origin + steps * step
+  return roundToStepPrecision(value, step, origin) > max ? origin + (steps - 1) * step : value
+}
+
+/**
  * The function `snapValueToStep` snaps a given value to the nearest step within a specified range.
  * @param {number} value - The `value` parameter represents the number that you want to snap to the
  * nearest step value.
@@ -77,10 +88,10 @@ export function snapValueToStep(value: number, min: number | undefined, max: num
     if (snappedValue < min)
       snappedValue = min
     else if (!Number.isNaN(max) && snappedValue > max)
-      snappedValue = min + Math.floor(roundToStepPrecision((max - min) / step, step)) * step
+      snappedValue = lastStepWithin(min, max, step)
   }
   else if (!Number.isNaN(max) && snappedValue > max) {
-    snappedValue = Math.floor(roundToStepPrecision(max / step, step)) * step
+    snappedValue = lastStepWithin(0, max, step)
   }
 
   // correct floating point behavior by rounding to step precision

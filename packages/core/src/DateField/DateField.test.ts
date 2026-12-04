@@ -1504,6 +1504,35 @@ describe('typing 0 over the month or day', () => {
     expect(reasons).toEqual(['segment-clear'])
   })
 
+  it.each(['month', 'day'] as const)('empties the %s when 0 restarts a segment that was stepped with the arrows', async (part) => {
+    const emitted: (DateValue | undefined)[] = []
+    const returned = setup({
+      dateFieldProps: { defaultValue: calendarDate },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+    const segment = returned[part]
+
+    // 1 then a few steps up leaves a one-digit value that 0 cannot extend (30 is no month, 40 no
+    // day), so the keystroke starts the segment over.
+    await returned.user.click(segment)
+    await returned.user.keyboard(part === 'month' ? '{1}{ArrowUp}{ArrowUp}{0}' : '{1}{ArrowUp}{ArrowUp}{ArrowUp}{0}')
+
+    expect(segment).toHaveTextContent(part === 'month' ? 'mm' : 'dd')
+    expect(emitted.at(-1)).toBeUndefined()
+  })
+
+  it('forgets a leading 0 that Backspace took back', async () => {
+    const { user, month } = setup({ dateFieldProps: { defaultValue: calendarDate } })
+
+    await user.click(month)
+    await user.keyboard('{0}{Backspace}{1}')
+    // Still in the month: a 1 after a leading 0 would have been January and moved on.
+    expect(month).toHaveFocus()
+    await user.keyboard('{0}')
+
+    expect(month).toHaveTextContent('10')
+  })
+
   it('emits `undefined` once when 0 is typed over the month of a controlled field', async () => {
     const emitted: (DateValue | undefined)[] = []
     let rerender: ReturnType<typeof setup>['rerender']
@@ -2052,6 +2081,9 @@ describe('a root that renders a new element', () => {
 
     tag.value = 'section'
     await nextTick()
+    // Vue drops an event that is not newer than the listener it reaches (vuejs/core#6566), and the
+    // new root got its listeners this very millisecond: a key pressed right away would be ignored.
+    await new Promise(resolve => setTimeout(resolve, 5))
 
     const day = container.querySelector<HTMLElement>('[data-testid="day"]')!
     expect(day).not.toBe(before)
