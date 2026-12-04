@@ -82,6 +82,15 @@ watch(() => props.present, (isPresent, wasPresent) => {
     "
     @interact-outside="
       async (event) => {
+        // Focus on a custom anchor is not outside: an input used as the anchor that opens the
+        // popover on focus gets its `focusin` once the content has mounted, and would close
+        // what it has just opened. It is no interaction outside either, so closing later still
+        // returns the focus to the trigger. A press on the anchor still dismisses.
+        if (event.detail.originalEvent.type === 'focusin' && isWithinCustomAnchor(event.target as HTMLElement)) {
+          event.preventDefault();
+          return;
+        }
+
         if (!event.defaultPrevented) {
           hasInteractedOutsideRef = true;
           if (event.detail.originalEvent.type === 'pointerdown') {
