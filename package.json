@@ -32,14 +32,14 @@
   },
   "devDependencies": {
     "@antfu/eslint-config": "^8.0.0",
-    "@commitlint/cli": "^21.0.2",
-    "@commitlint/config-conventional": "^21.0.2",
-    "bumpp": "^12.1.1",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "bumpp": "^12.3.0",
     "eslint": "^10.2.0",
     "eslint-plugin-vuejs-accessibility": "^2.5.0",
     "lint-staged": "^16.4.0",
     "simple-git-hooks": "^2.13.1",
-    "tsx": "^4.20.3",
+    "tsx": "^4.23.15",
     "typescript": "5.8.3"
   },
   "commitlint": {
