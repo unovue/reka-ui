@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { fireEvent, render } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import { cycleField, getFieldValue } from '@/date'
+import { DialogContent, DialogDescription, DialogRoot, DialogTitle } from '@/Dialog'
 import { useTestKbd } from '@/shared'
 import DateField from './story/_DateField.vue'
 
@@ -85,6 +86,37 @@ function setup(props: { dateFieldProps?: DateFieldRootProps, emits?: { 'onUpdate
 it('should pass axe accessibility tests', async () => {
   const { container } = setup()
   expect(await axe(container)).toHaveNoViolations()
+})
+
+it('does not prevent Escape key propagation and dismisses an enclosing Dialog (#3518)', async () => {
+  const open = ref(true)
+  const user = userEvent.setup()
+  const { getByTestId, queryByTestId } = render({
+    components: { DialogRoot, DialogContent, DialogTitle, DialogDescription, DateField },
+    setup() {
+      return { open, calendarDate }
+    },
+    template: `
+      <DialogRoot v-model:open="open">
+        <DialogContent data-testid="dialog-content">
+          <DialogTitle>Pick a date</DialogTitle>
+          <DialogDescription>Choose a date</DialogDescription>
+          <DateField :date-field-props="{ modelValue: calendarDate }" />
+        </DialogContent>
+      </DialogRoot>
+    `,
+  })
+
+  await nextTick()
+  const day = getByTestId('day')
+  await user.click(day)
+  expect(day).toHaveFocus()
+
+  await user.keyboard(kbd.ESCAPE)
+  await nextTick()
+
+  expect(open.value).toBe(false)
+  expect(queryByTestId('dialog-content')).toBeNull()
 })
 
 describe('dateField', async () => {
