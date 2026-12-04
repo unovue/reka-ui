@@ -8,8 +8,10 @@ import { CollapsibleContent, CollapsibleRoot } from '.'
 // `height: var(--reka-collapsible-content-height)` to and from
 // `data-starting-style` / `data-ending-style`.
 
+// A second long: the tests sample the panel while it is between 20px and 80px, and a stalled
+// runner has to land inside that stretch (600ms here; 240ms at 400ms was missed on WebKit in CI).
 const PANEL_CSS = `
-  .panel { overflow: hidden; height: var(--reka-collapsible-content-height); transition: height 400ms linear; }
+  .panel { overflow: hidden; height: var(--reka-collapsible-content-height); transition: height 1000ms linear; }
   .panel[data-starting-style], .panel[data-ending-style] { height: 0; }
   .inner { height: 100px; }
 `
