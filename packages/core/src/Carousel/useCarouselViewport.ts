@@ -368,6 +368,16 @@ export function useCarouselViewport(context: CarouselRootContext, element: Ref<H
     if (!snap || !el || !context.measured.value)
       return
     if (Math.abs(snap.position - getScroll(el)) < 1) {
+      // A scroll towards another snap that has not moved yet, or is passing by, would carry
+      // on and take the current snap with it: stop it here. No `scrollend` is sure to follow,
+      // and a frame the browser already produced can still land, so settle on a timer.
+      if (programmaticTarget !== undefined) {
+        setScroll(snap.position, 'instant')
+        programmaticTarget = index
+        programmaticRetries = 0
+        settleSoon(index)
+        return
+      }
       programmaticTarget = undefined
       if (snapSuspended.value && !autoScrollRunning.value)
         setScrollSnapSuspended(false)
@@ -467,12 +477,18 @@ export function useCarouselViewport(context: CarouselRootContext, element: Ref<H
       clearTimeout(scrollEndTimer)
     scrollEndTimer = undefined
   }
+  /** Settles when no `scrollend` will: with a `target`, only if nothing aimed elsewhere or took over since. */
+  function settleSoon(target?: number) {
+    clearScrollEndTimer()
+    scrollEndTimer = setTimeout(() => {
+      if (target === undefined || programmaticTarget === target)
+        settle()
+    }, SCROLL_END_DELAY)
+  }
   function onScroll() {
     const win = ownerWindow(element.value)
-    if (!('onscrollend' in win)) {
-      clearScrollEndTimer()
-      scrollEndTimer = setTimeout(settle, SCROLL_END_DELAY)
-    }
+    if (!('onscrollend' in win))
+      settleSoon()
     if (scrollFrame)
       return
     scrollFrame = win.requestAnimationFrame(() => {
@@ -808,7 +824,8 @@ export function useCarouselViewport(context: CarouselRootContext, element: Ref<H
       return
     event.preventDefault()
     context.reportInteraction(event)
-    interrupt()
+    // Momentum only: this wheel doesn't scroll the track, so a programmatic scroll (the page it just made) keeps running.
+    stopMomentum()
     if (wheelLocked)
       return
     wheelDelta += delta
@@ -842,7 +859,8 @@ export function useCarouselViewport(context: CarouselRootContext, element: Ref<H
     if (handled) {
       event.preventDefault()
       context.reportInteraction(event)
-      interrupt()
+      // Momentum only: a key doesn't scroll the track, so a programmatic scroll keeps running, and the next step has to know to turn it.
+      stopMomentum()
     }
   }
 
