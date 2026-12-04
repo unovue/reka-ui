@@ -131,8 +131,11 @@ let removingOnce = false
 let requestedSelection: T[] | undefined
 
 function recordRequestedSelection(value: T | Array<T> | undefined, details: { reason: string }) {
-  if (isProgrammaticChange(details.reason))
+  // A programmatic change replaces whatever the user asked for before it.
+  if (isProgrammaticChange(details.reason)) {
+    requestedSelection = undefined
     return
+  }
   requestedSelection = value === undefined || value === null ? [] : Array.isArray(value) ? value : [value]
 }
 

@@ -1,12 +1,12 @@
 import { mount } from '@vue/test-utils'
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { nextTick } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { CheckboxRoot } from '@/Checkbox'
 import { DateFieldRoot } from '@/DateField'
 import { FieldControl, FieldError, FieldLabel, FieldRoot } from '@/Field'
 import { SelectContent, SelectItem, SelectItemText, SelectPortal, SelectRoot, SelectTrigger, SelectViewport } from '@/Select'
-import { TagGroupItem, TagGroupRoot } from '@/TagGroup'
+import { injectTagGroupRootContext, TagGroupItem, TagGroupRoot } from '@/TagGroup'
 import { FormRoot } from '.'
 
 const components = { FormRoot, FieldRoot, FieldControl, FieldError, FieldLabel }
@@ -672,6 +672,48 @@ describe('given required non-native controls in a Form', () => {
     // A later change that is not the one the user asked for.
     ;(wrapper.vm as unknown as { selected: string[] }).selected = ['nuxt']
     await nextTick()
+    expect(field.attributes('data-dirty')).toBeUndefined()
+  })
+
+  it('does not treat a programmatic TagGroup selection as the one the user asked for before it', async () => {
+    let toggle!: (value: string) => boolean
+    const Programmatic = defineComponent({
+      setup() {
+        const context = injectTagGroupRootContext()
+        toggle = value => context.toggleSelection(value)
+        return () => null
+      },
+    })
+    const wrapper = mount({
+      components: { ...components, TagGroupRoot, TagGroupItem, Programmatic },
+      data: () => ({ selected: [] as string[] }),
+      methods: {
+        // Only a programmatic change is accepted: the user's click is rejected.
+        onUpdate(value: string[], details: { reason: string }) {
+          if (details.reason === 'imperative-action')
+            (this as unknown as { selected: string[] }).selected = value
+        },
+      },
+      template: `
+        <FormRoot>
+          <FieldRoot name="frameworks">
+            <TagGroupRoot selection-mode="multiple" :model-value="selected" @update:model-value="onUpdate">
+              <TagGroupItem value="vue">Vue</TagGroupItem>
+              <Programmatic />
+            </TagGroupRoot>
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    const field = wrapper.getComponent(FieldRoot)
+    const tag = wrapper.get<HTMLElement>('[role="row"]')
+    await tag.trigger('click')
+    expect(tag.attributes('aria-selected')).toBe('false')
+
+    toggle('vue')
+    await nextTick()
+    expect(tag.attributes('aria-selected')).toBe('true')
+    expect(field.attributes('data-filled')).toBe('')
     expect(field.attributes('data-dirty')).toBeUndefined()
   })
 
