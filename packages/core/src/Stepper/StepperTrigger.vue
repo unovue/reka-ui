@@ -53,6 +53,10 @@ function sync(vnode: VNode | null | undefined) {
     rootContext.totalStepperItems.value.add(element)
     itemContext.parts.value |= STEPPER_PARTS.TRIGGER_MOUNTED
   }
+  else {
+    // The item marks the current step itself again (`aria-current`).
+    itemContext.parts.value &= ~STEPPER_PARTS.TRIGGER_MOUNTED
+  }
 }
 </script>
 

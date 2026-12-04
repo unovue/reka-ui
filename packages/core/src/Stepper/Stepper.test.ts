@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { render } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
-import { defineComponent, nextTick } from 'vue'
+import { defineComponent, nextTick, ref } from 'vue'
 import { useTestKbd } from '@/shared'
 import { StepperDescription, StepperItem, StepperRoot, StepperTitle, StepperTrigger } from '.'
 import Stepper from './story/_Stepper.vue'
@@ -396,6 +396,7 @@ describe('stepper trigger accessibility', () => {
         expect(trigger).not.toHaveAttribute('aria-current')
     }
     // The item is a wrapper, not the control: one current step, on the trigger (#3273).
+    await nextTick()
     for (const { step } of steps)
       expect(getByTestId(`stepper-item-${step}`)).not.toHaveAttribute('aria-current')
 
@@ -424,6 +425,52 @@ describe('stepper trigger accessibility', () => {
     expect(trigger).toHaveAttribute('aria-labelledby', 'external')
     expect(trigger).toHaveAccessibleName('External')
     expect(trigger).toHaveAccessibleDescription('Desc')
+  })
+
+  it('marks the current step on the item when it has no trigger', async () => {
+    const value = ref(1)
+    const { getByTestId, container } = render(defineComponent({
+      components: parts,
+      setup: () => ({ value }),
+      template: `
+        <StepperRoot :model-value="value">
+          <StepperItem v-for="step in 2" :key="step" :step="step" :data-testid="'item-' + step">
+            <StepperTitle>Step {{ step }}</StepperTitle>
+          </StepperItem>
+        </StepperRoot>`,
+    }))
+    await nextTick()
+
+    expect(getByTestId('item-1')).toHaveAttribute('aria-current', 'step')
+    expect(container.querySelectorAll('[aria-current]')).toHaveLength(1)
+
+    value.value = 2
+    await nextTick()
+    expect(getByTestId('item-2')).toHaveAttribute('aria-current', 'step')
+    expect(container.querySelectorAll('[aria-current]')).toHaveLength(1)
+  })
+
+  it('hands the marker back to the item when its trigger is removed', async () => {
+    const withTrigger = ref(true)
+    const { getByTestId, container } = render(defineComponent({
+      components: parts,
+      setup: () => ({ withTrigger }),
+      template: `
+        <StepperRoot :model-value="1">
+          <StepperItem :step="1" data-testid="item">
+            <StepperTrigger v-if="withTrigger" data-testid="trigger">1</StepperTrigger>
+          </StepperItem>
+        </StepperRoot>`,
+    }))
+    await nextTick()
+    expect(getByTestId('trigger')).toHaveAttribute('aria-current', 'step')
+    expect(getByTestId('item')).not.toHaveAttribute('aria-current')
+
+    withTrigger.value = false
+    await nextTick()
+    await nextTick()
+    expect(getByTestId('item')).toHaveAttribute('aria-current', 'step')
+    expect(container.querySelectorAll('[aria-current]')).toHaveLength(1)
   })
 
   it('marks the current step even when it is completed', async () => {

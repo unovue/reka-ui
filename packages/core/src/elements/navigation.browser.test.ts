@@ -117,7 +117,7 @@ describe('stepper elements', () => {
     const [title] = document.querySelectorAll<HTMLElement>('reka-stepper-title')
     const [description] = document.querySelectorAll<HTMLElement>('reka-stepper-description')
     await vi.waitFor(() => expect(first.getAttribute('aria-current')).toBe('step'))
-    expect(firstItem.hasAttribute('aria-current')).toBe(false)
+    await vi.waitFor(() => expect(firstItem.hasAttribute('aria-current')).toBe(false))
     expect(root.getAttribute('role')).toBe('group')
     expect(first.getAttribute('role')).toBe('button')
     // Named by its title and description (#3296)
