@@ -93,12 +93,24 @@ function itemState(context: StepperRootContext, item: StepperItemContext): Stepp
   }
 }
 
-/** The `StepperItem` surface: `aria-current` and the `'' | undefined` `disabled` shape. */
+/**
+ * `StepperItemContext.parts` flags. Until the trigger has mounted (`TRIGGER_MOUNTED`), which
+ * parts are rendered is unknown: the title and description usually come after the trigger. The
+ * server render and the first client render reference both ids so that the server HTML names the
+ * trigger and hydration matches it; an id without an element is ignored.
+ *
+ * @internal
+ */
+export const STEPPER_PARTS = { TITLE: 1, DESCRIPTION: 2, TRIGGER_MOUNTED: 4 } as const
+
+/**
+ * The `StepperItem` surface: the `'' | undefined` `disabled` shape, and `aria-current` for an item
+ * without a trigger. With a trigger, the current step is marked there, on the control, once.
+ */
 export function getStepperItemSurface(context: StepperRootContext, item: StepperItemContext): PartSurface<StepperItemState> {
   return createPartSurface<StepperItemState>(
     () => ({
-      // The trigger carries `aria-current="step"`; the item keeps `"true"` for backward compatibility.
-      'aria-current': item.isCurrent.value ? 'true' : undefined,
+      'aria-current': item.isCurrent.value && !(item.parts.value & STEPPER_PARTS.TRIGGER_MOUNTED) ? 'step' : undefined,
       'disabled': item.disabled.value || !item.isFocusable.value ? '' : undefined,
       // A container, not a control: its trigger carries the disabled state, so `Primitive`
       // must not add `aria-disabled` for the `disabled` attribute above.
@@ -116,16 +128,6 @@ export function getStepperItemSurface(context: StepperRootContext, item: Stepper
  * `context.itemDisabled.set(el, () => item.disabled.value)` so `goToStep`
  * reads the item's current state instead of the last-rendered attribute.
  */
-/**
- * `StepperItemContext.parts` flags. Until the trigger has mounted (`TRIGGER_MOUNTED`), which
- * parts are rendered is unknown: the title and description usually come after the trigger. The
- * server render and the first client render reference both ids so that the server HTML names the
- * trigger and hydration matches it; an id without an element is ignored.
- *
- * @internal
- */
-export const STEPPER_PARTS = { TITLE: 1, DESCRIPTION: 2, TRIGGER_MOUNTED: 4 } as const
-
 /**
  * Reports a rendered part (`StepperTitle` / `StepperDescription`) to its item from setup until
  * its scope is disposed.

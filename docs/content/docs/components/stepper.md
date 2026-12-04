@@ -245,7 +245,25 @@ const stepper = useTemplateRef('stepper')
 
 `StepperTrigger` is named by the item's rendered `StepperTitle` and `StepperDescription`, in that order, through `aria-labelledby`. Only the parts that are rendered are referenced. Pass an `aria-label` or `aria-labelledby` to `StepperTrigger` to name it yourself; the description is then exposed through `aria-describedby`.
 
-The trigger of the current step has `aria-current="step"`. `StepperItem` keeps `aria-current="true"` for styling.
+The current step is marked once, with `aria-current="step"`: on its `StepperTrigger`, or on the `StepperItem` itself when the item has no trigger.
+
+To style the current item, use `data-state="current"`. A current step that is also `completed` reports `data-state="completed"`; reach it through the marker instead:
+
+```css
+.StepperItem:is([aria-current='step'], :has([aria-current='step'])) {
+  /* the current step, completed or not */
+}
+```
+
+### Title
+
+`StepperTitle` renders a `div`, so it adds nothing to the heading outline of the page. When the steps are sections of the page, pass the heading level that fits where the stepper sits:
+
+```vue
+<StepperTitle as="h3">
+  Address
+</StepperTitle>
+```
 
 ### Step announcements
 

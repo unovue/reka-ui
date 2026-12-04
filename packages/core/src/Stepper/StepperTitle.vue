@@ -10,7 +10,7 @@ import { Primitive } from '@/Primitive'
 
 export interface StepperTitleProps extends PrimitiveProps { }
 
-const props = withDefaults(defineProps<StepperTitleProps>(), { as: 'h4' })
+const props = withDefaults(defineProps<StepperTitleProps>(), { as: 'div' })
 const itemContext = injectStepperItemContext()
 // A consumer `id` on the part is followed by the trigger's reference (#3377).
 claimReferencedId(itemContext, 'titleId')

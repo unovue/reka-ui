@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { render } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
-import { defineComponent, nextTick } from 'vue'
+import { defineComponent, nextTick, ref } from 'vue'
 import { useTestKbd } from '@/shared'
 import { StepperDescription, StepperItem, StepperRoot, StepperTitle, StepperTrigger } from '.'
 import Stepper from './story/_Stepper.vue'
@@ -54,7 +54,7 @@ it('should pass axe accessibility tests', async () => {
 describe('stepper', async () => {
   it('respects a default value if provided', async () => {
     const { getByTestId } = setup({ stepperProps: { modelValue: 2, steps } })
-    expect(getByTestId('stepper-item-2')).toHaveAttribute('aria-current', 'true')
+    expect(getByTestId('stepper-item-trigger-2')).toHaveAttribute('aria-current', 'step')
   })
 
   it('reports completed, current and upcoming on data-state', async () => {
@@ -65,7 +65,7 @@ describe('stepper', async () => {
       expect(getByTestId(`stepper-${part}-2`)).toHaveAttribute('data-state', 'current')
       expect(getByTestId(`stepper-${part}-3`)).toHaveAttribute('data-state', 'upcoming')
     }
-    expect(getByTestId('stepper-item-1')).not.toHaveAttribute('aria-current')
+    expect(getByTestId('stepper-item-trigger-1')).not.toHaveAttribute('aria-current')
 
     await user.click(getByTestId('stepper-item-trigger-3'))
     expect(getByTestId('stepper-item-2')).toHaveAttribute('data-state', 'completed')
@@ -152,25 +152,25 @@ describe('stepper', async () => {
     const secondItem = getByTestId('stepper-item-trigger-2')
 
     await user.click(secondItem)
-    expect(getByTestId('stepper-item-2')).toHaveAttribute('aria-current', 'true')
+    expect(getByTestId('stepper-item-trigger-2')).toHaveAttribute('aria-current', 'step')
   })
 
   it.each([kbd.ENTER, kbd.SPACE])('selects a step using the %s key', async (key) => {
     const { getByTestId, user } = setup({ stepperProps: { steps } })
 
     const firstItem = getByTestId('stepper-item-trigger-1')
-    const secondItem = getByTestId('stepper-item-2')
-    const thirdItem = getByTestId('stepper-item-3')
+    const secondItem = getByTestId('stepper-item-trigger-2')
+    const thirdItem = getByTestId('stepper-item-trigger-3')
 
     await user.click(firstItem)
     await user.keyboard(kbd.ARROW_RIGHT)
 
     await user.keyboard(key)
-    expect(secondItem).toHaveAttribute('aria-current', 'true')
+    expect(secondItem).toHaveAttribute('aria-current', 'step')
     await user.keyboard(kbd.ARROW_RIGHT)
 
     await user.keyboard(key)
-    expect(thirdItem).toHaveAttribute('aria-current', 'true')
+    expect(thirdItem).toHaveAttribute('aria-current', 'step')
   })
 
   it('enables the next step for linear steppers', async () => {
@@ -180,11 +180,11 @@ describe('stepper', async () => {
     const thirdItem = getByTestId('stepper-item-trigger-3')
 
     await user.click(secondItem)
-    expect(getByTestId('stepper-item-2')).toHaveAttribute('aria-current', 'true')
+    expect(getByTestId('stepper-item-trigger-2')).toHaveAttribute('aria-current', 'step')
     expect(getByTestId('stepper-item-3')).not.toHaveAttribute('data-disabled', '')
 
     await user.click(thirdItem)
-    expect(getByTestId('stepper-item-3')).toHaveAttribute('aria-current', 'true')
+    expect(getByTestId('stepper-item-trigger-3')).toHaveAttribute('aria-current', 'step')
     expect(getByTestId('stepper-item-4')).not.toHaveAttribute('data-disabled', '')
   })
 
@@ -287,9 +287,9 @@ describe('stepper', async () => {
 const parts = { StepperRoot, StepperItem, StepperTrigger, StepperTitle, StepperDescription }
 
 describe('stepper trigger accessibility', () => {
-  // The markup reported in #3273, inside a page with a heading and a landmark. The title is
-  // rendered as a `span`: its default `h4` is a heading of the page outline, whose level is the
-  // consumer's to choose (axe `heading-order` under an `h1`).
+  // The markup reported in #3273, inside a page with a heading and a landmark, with every part
+  // at its default. The title is not a heading: a level of the page outline is the consumer's
+  // to choose with `as` (a default `h4` failed axe `heading-order` under an `h1`).
   it('passes axe with a title and a description inside the trigger', async () => {
     const { container, getByRole } = render(defineComponent({
       components: parts,
@@ -299,7 +299,7 @@ describe('stepper trigger accessibility', () => {
           <StepperRoot :model-value="1" aria-label="Progress">
             <StepperItem :step="1">
               <StepperTrigger>
-                <StepperTitle as="span">Warehouse</StepperTitle>
+                <StepperTitle>Warehouse</StepperTitle>
                 <StepperDescription>Where the load goes</StepperDescription>
               </StepperTrigger>
             </StepperItem>
@@ -311,6 +311,8 @@ describe('stepper trigger accessibility', () => {
     const trigger = getByRole('button', { name: 'Warehouse Where the load goes' })
     expect(trigger).toHaveAttribute('aria-current', 'step')
     expect(getByRole('group', { name: 'Progress' })).toBeInTheDocument()
+    expect(container.querySelector('h2, h3, h4, h5, h6')).toBeNull()
+    expect(container.querySelectorAll('[aria-current]')).toHaveLength(1)
     expect(await axe(container)).toHaveNoViolations()
   })
 
@@ -393,8 +395,10 @@ describe('stepper trigger accessibility', () => {
       else
         expect(trigger).not.toHaveAttribute('aria-current')
     }
-    // kept on the item for backward compatibility
-    expect(getByTestId('stepper-item-2')).toHaveAttribute('aria-current', 'true')
+    // The item is a wrapper, not the control: one current step, on the trigger (#3273).
+    await nextTick()
+    for (const { step } of steps)
+      expect(getByTestId(`stepper-item-${step}`)).not.toHaveAttribute('aria-current')
 
     await user.click(getByTestId('stepper-item-trigger-3'))
     expect(getByTestId('stepper-item-trigger-3')).toHaveAttribute('aria-current', 'step')
@@ -423,6 +427,52 @@ describe('stepper trigger accessibility', () => {
     expect(trigger).toHaveAccessibleDescription('Desc')
   })
 
+  it('marks the current step on the item when it has no trigger', async () => {
+    const value = ref(1)
+    const { getByTestId, container } = render(defineComponent({
+      components: parts,
+      setup: () => ({ value }),
+      template: `
+        <StepperRoot :model-value="value">
+          <StepperItem v-for="step in 2" :key="step" :step="step" :data-testid="'item-' + step">
+            <StepperTitle>Step {{ step }}</StepperTitle>
+          </StepperItem>
+        </StepperRoot>`,
+    }))
+    await nextTick()
+
+    expect(getByTestId('item-1')).toHaveAttribute('aria-current', 'step')
+    expect(container.querySelectorAll('[aria-current]')).toHaveLength(1)
+
+    value.value = 2
+    await nextTick()
+    expect(getByTestId('item-2')).toHaveAttribute('aria-current', 'step')
+    expect(container.querySelectorAll('[aria-current]')).toHaveLength(1)
+  })
+
+  it('hands the marker back to the item when its trigger is removed', async () => {
+    const withTrigger = ref(true)
+    const { getByTestId, container } = render(defineComponent({
+      components: parts,
+      setup: () => ({ withTrigger }),
+      template: `
+        <StepperRoot :model-value="1">
+          <StepperItem :step="1" data-testid="item">
+            <StepperTrigger v-if="withTrigger" data-testid="trigger">1</StepperTrigger>
+          </StepperItem>
+        </StepperRoot>`,
+    }))
+    await nextTick()
+    expect(getByTestId('trigger')).toHaveAttribute('aria-current', 'step')
+    expect(getByTestId('item')).not.toHaveAttribute('aria-current')
+
+    withTrigger.value = false
+    await nextTick()
+    await nextTick()
+    expect(getByTestId('item')).toHaveAttribute('aria-current', 'step')
+    expect(container.querySelectorAll('[aria-current]')).toHaveLength(1)
+  })
+
   it('marks the current step even when it is completed', async () => {
     const { getByTestId } = render(defineComponent({
       components: parts,
@@ -439,7 +489,7 @@ describe('stepper trigger accessibility', () => {
     await nextTick()
 
     expect(getByTestId('trigger-2')).toHaveAttribute('aria-current', 'step')
-    expect(getByTestId('item-2')).toHaveAttribute('aria-current', 'true')
+    expect(getByTestId('item-2')).not.toHaveAttribute('aria-current')
     expect(getByTestId('item-2')).toHaveAttribute('data-state', 'completed')
     expect(getByTestId('trigger-1')).not.toHaveAttribute('aria-current')
     expect(getByTestId('item-1')).not.toHaveAttribute('aria-current')
