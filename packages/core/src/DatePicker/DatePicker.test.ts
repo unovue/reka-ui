@@ -715,3 +715,17 @@ describe('given a DatePickerContent with an openAutoFocus listener', () => {
     }
   })
 })
+
+describe('autocomplete', () => {
+  it('sets `autocomplete` on the hidden native input of the field', () => {
+    const { container } = setup({ datePickerProps: { name: 'expiry', autocomplete: 'cc-exp' } })
+    const input = container.querySelector('input')!
+    expect(input).toHaveAttribute('name', 'expiry')
+    expect(input).toHaveAttribute('autocomplete', 'cc-exp')
+  })
+
+  it('leaves `autocomplete` off the hidden native input by default', () => {
+    const { container } = setup()
+    expect(container.querySelector('input')).not.toHaveAttribute('autocomplete')
+  })
+})
