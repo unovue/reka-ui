@@ -978,6 +978,14 @@ describe('given a virtualized Combobox', () => {
   })
 })
 
+it.each([0, 0n])('displays a selected numeric zero (%s) in the single-select input', async (modelValue) => {
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue }, () => h(ComboboxInput)))
+  await nextTick()
+
+  expect(wrapper.get('input').element.value).toBe('0')
+  wrapper.unmount()
+})
+
 describe('given a Combobox with object', async () => {
   let wrapper: VueWrapper<InstanceType<typeof ComboboxObject>>
   let valueBox: DOMWrapper<HTMLInputElement>

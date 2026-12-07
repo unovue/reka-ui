@@ -132,10 +132,8 @@ function resetSearchTerm() {
   if (props.displayValue) {
     modelValue.value = props.displayValue(rootModelValue)
   }
-  else if (!rootContext.multiple.value && rootModelValue && !Array.isArray(rootModelValue)) {
-    if (typeof rootModelValue !== 'object')
-      modelValue.value = rootModelValue.toString()
-    else modelValue.value = ''
+  else if (!rootContext.multiple.value && rootModelValue != null && typeof rootModelValue !== 'object') {
+    modelValue.value = rootModelValue.toString()
   }
   else {
     modelValue.value = ''
