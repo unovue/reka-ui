@@ -2,6 +2,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
+import { ColorSliderRoot, ColorSliderThumb } from './'
 import ColorSlider from './story/_ColorSlider.vue'
 
 globalThis.ResizeObserver = class ResizeObserver {
@@ -74,8 +75,7 @@ describe('given default ColorSlider', () => {
       const initialValue = Number(thumb.attributes('aria-valuenow'))
       await thumb.trigger('keydown', { key: 'ArrowRight' })
       const newValue = Number(thumb.attributes('aria-valuenow'))
-      // Due to hex↔hsl round-trip precision, check that value increased
-      expect(newValue).toBeGreaterThan(initialValue)
+      expect(newValue).toBe(initialValue + 1)
     })
 
     it('should decrement on ArrowLeft', async () => {
@@ -100,6 +100,38 @@ describe('given default ColorSlider', () => {
       await thumb.trigger('keydown', { key: 'Home' })
       expect(thumb.attributes('aria-valuenow')).toBe('0')
     })
+  })
+})
+
+describe('given a controlled ColorSlider', () => {
+  it('reflects a one-step parent update in the thumb and form value', async () => {
+    const form = document.createElement('form')
+    const wrapper = mount(ColorSliderRoot, {
+      attachTo: form,
+      props: { modelValue: '#400000', channel: 'red', name: 'color' },
+      slots: { default: ColorSliderThumb },
+    })
+
+    await wrapper.setProps({ modelValue: '#410000' })
+    expect(wrapper.get('[role="slider"]').attributes('aria-valuenow')).toBe('65')
+    expect(new FormData(form).get('color')).toBe('#410000')
+    wrapper.unmount()
+  })
+
+  it('preserves hue for a grayscale hex update and accepts an explicit achromatic hue', async () => {
+    const wrapper = mount(ColorSliderRoot, {
+      props: { modelValue: '#00ff00', channel: 'hue' },
+      slots: { default: ColorSliderThumb },
+    })
+    const thumb = wrapper.get('[role="slider"]')
+
+    await wrapper.setProps({ modelValue: '#808080' })
+    expect(thumb.attributes('aria-valuenow')).toBe('120')
+    await wrapper.setProps({ modelValue: { space: 'hsl', h: 180, s: 0, l: 50, alpha: 1 } })
+    expect(thumb.attributes('aria-valuenow')).toBe('180')
+    await wrapper.setProps({ modelValue: { space: 'hsb', h: 200, s: 0, b: 50, alpha: 1 } })
+    expect(thumb.attributes('aria-valuenow')).toBe('200')
+    wrapper.unmount()
   })
 })
 

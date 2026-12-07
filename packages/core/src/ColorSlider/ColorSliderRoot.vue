@@ -88,6 +88,7 @@ const modelValue = useVModel(props, 'modelValue', emits, {
 function toNativeSpace(color: Color, ch: ColorChannelType, space: ColorSpace): Color {
   switch (ch) {
     case 'hue':
+      return color.space === 'hsb' ? { ...convertToHsl(color), h: color.h } : convertToHsl(color)
     case 'lightness':
       return convertToHsl(color)
     case 'saturation':
@@ -109,49 +110,29 @@ function toNativeSpace(color: Color, ch: ColorChannelType, space: ColorSpace): C
 // Convert to the channel's native space to avoid cross-space round-trips during drag.
 const internalColor = ref<Color>(toNativeSpace(normalizeColor(modelValue.value ?? props.defaultValue ?? '#000000'), channel.value, colorSpace.value))
 
-// Check if a color is achromatic (hue information is lost in hex round-trips)
-function isAchromatic(color: Color): boolean {
-  const hsl = convertToHsl(color)
-  return hsl.s === 0 || hsl.l === 0 || hsl.l >= 100
-}
-
-// Sync internal color from external modelValue changes (e.g. parent updates)
-watch(() => modelValue.value, (newVal) => {
-  if (newVal == null)
+// A hex echo of the slider's own update has lost the native channel precision.
+let emittedHex: string | undefined
+watch(() => modelValue.value, (value) => {
+  const isEcho = value === emittedHex
+  emittedHex = undefined
+  if (value == null || isEcho)
     return
-  const parsed = normalizeColor(newVal)
-  const currentHex = colorToString(internalColor.value, 'hex')
-  const newHex = colorToString(parsed, 'hex')
-  // Only update if the external value actually changed (avoid overwriting
-  // precision during our own drag updates)
-  if (currentHex !== newHex) {
-    const nativeColor = toNativeSpace(parsed, channel.value, colorSpace.value)
-    const currentChannelVal = getChannelValue(internalColor.value, channel.value)
-    const newChannelVal = getChannelValue(nativeColor, channel.value)
 
-    // Preserve this slider's channel value when:
-    // 1. Color is achromatic (hue completely lost in hex round-trip)
-    // 2. Channel value diff is within 2% of range (8-bit RGB quantization drift)
-    // We still update the rest of the color so the track gradient stays correct.
-    const range = channelRange.value.max - channelRange.value.min
-    const shouldPreserve = (channel.value === 'hue' && isAchromatic(parsed))
-      || Math.abs(currentChannelVal - newChannelVal) < range * 0.02
-
-    if (shouldPreserve) {
-      internalColor.value = setChannelValue(nativeColor, channel.value, currentChannelVal)
-    }
-    else {
-      internalColor.value = nativeColor
-    }
-  }
+  const parsed = normalizeColor(value)
+  const nextColor = toNativeSpace(parsed, channel.value, colorSpace.value)
+  // Grayscale RGB carries no hue. Keep the thumb at the user's last hue.
+  if (channel.value === 'hue' && parsed.space === 'rgb' && parsed.r === parsed.g && parsed.g === parsed.b)
+    internalColor.value = setChannelValue(nextColor, 'hue', getChannelValue(internalColor.value, 'hue'))
+  else
+    internalColor.value = nextColor
 })
 
 const color = computed({
   get: () => internalColor.value,
   set: (newColor: Color) => {
     internalColor.value = newColor
-    const hexString = colorToString(newColor, 'hex')
-    modelValue.value = hexString
+    emittedHex = colorToString(newColor, 'hex')
+    modelValue.value = emittedHex
     emits('update:color', newColor)
   },
 })
