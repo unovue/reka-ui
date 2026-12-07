@@ -313,6 +313,38 @@ describe('test Primitive functionalities', () => {
     expect(wrapper.html()).toBe('<p data-state="open"></p>')
   })
 
+  it('should omit the slot only while rendering a self-closing tag', async () => {
+    const slot = vi.fn(() => 'Content')
+    const wrapper = mount(Primitive, {
+      props: { as: 'input' },
+      slots: { default: slot },
+    })
+
+    expect(slot).not.toHaveBeenCalled()
+    await wrapper.setProps({ as: 'textarea' })
+    expect(wrapper.html()).toBe('<textarea>Content</textarea>')
+
+    slot.mockClear()
+    await wrapper.setProps({ as: 'input' })
+    expect(wrapper.element.tagName).toBe('INPUT')
+    expect(slot).not.toHaveBeenCalled()
+  })
+
+  it('should move attributes between the wrapper and the child when asChild changes', async () => {
+    const wrapper = mount(Primitive, {
+      props: { as: 'section' },
+      attrs: { id: 'target' },
+      slots: { default: '<button>Child</button>' },
+    })
+
+    await wrapper.setProps({ asChild: true })
+    expect(wrapper.html()).toBe('<button id="target">Child</button>')
+
+    await wrapper.setProps({ asChild: false })
+    expect(wrapper.get('section').attributes('id')).toBe('target')
+    expect(wrapper.get('button').attributes('id')).toBeUndefined()
+  })
+
   it('should create no setup context', () => {
     // A setup context costs an attrs proxy and an `expose` closure per instance, and Primitive
     // wraps nearly every part
