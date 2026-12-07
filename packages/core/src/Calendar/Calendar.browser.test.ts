@@ -1,7 +1,9 @@
+import type { DateValue } from '@internationalized/date'
 import { CalendarDate, CalendarDateTime } from '@internationalized/date'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
+import RangeCalendar from '@/RangeCalendar/story/_RangeCalendar.vue'
 import Calendar from './story/_Calendar.vue'
 
 function activeTestId() {
@@ -40,4 +42,23 @@ describe('given a Calendar, in a real browser', () => {
     await expect.poll(activeTestId).toBe('date-2-25')
     expect(document.activeElement?.getAttribute('data-value')).toBe('2024-02-25T10:30:00')
   })
+})
+
+it.each([
+  { name: 'Calendar', component: Calendar },
+  { name: 'RangeCalendar', component: RangeCalendar },
+])('tabs into $name when the minimum falls after the placeholder in the same month', async ({ component }) => {
+  const wrapper = mount(component, {
+    attachTo: document.body,
+    props: {
+      calendarProps: {
+        placeholder: new CalendarDate(2024, 1, 1),
+        minValue: new CalendarDate(2024, 1, 15),
+        isDateUnavailable: (day: DateValue) => day.day === 15,
+      },
+    },
+  })
+  wrapper.get<HTMLElement>('[data-testid="next-year-button"]').element.focus()
+  await userEvent.keyboard('{Tab}')
+  expect(activeTestId()).toBe('date-1-16')
 })
