@@ -3,7 +3,8 @@ import type { HTMLAttributes, Ref } from 'vue'
 import type { PrimitiveProps } from '@/Primitive'
 import type { FormFieldProps } from '@/shared/types'
 import { useVModel } from '@vueuse/core'
-import { computed, ref, toRefs } from 'vue'
+import { isEqual } from 'ohash'
+import { computed, nextTick, ref, toRefs, watch } from 'vue'
 import { clamp, createRekaContext, isNullish, snapValueToStep, useFormControl, useLocale } from '@/shared'
 
 export interface NumberFieldRootProps extends PrimitiveProps, FormFieldProps {
@@ -62,6 +63,7 @@ interface NumberFieldRootContext {
   validate: (val: string) => boolean
   applyInputValue: (val: string) => void
   disabled: Ref<boolean>
+  required: Ref<boolean>
   readonly: Ref<boolean>
   disableWheelChange: Ref<boolean>
   invertWheelChange: Ref<boolean>
@@ -76,6 +78,7 @@ export const [injectNumberFieldRootContext, provideNumberFieldRootContext] = cre
 </script>
 
 <script setup lang="ts">
+import { injectFieldRootContext } from '@/Field'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
@@ -93,18 +96,49 @@ const props = withDefaults(defineProps<NumberFieldRootProps>(), {
   focusOnChange: true,
 })
 const emits = defineEmits<NumberFieldRootEmits>()
-const { disabled, readonly, disableWheelChange, invertWheelChange, min, max, step, stepSnapping, allowInvalid, keepValueOnUnparsableInput, formatOptions, id, locale: propLocale, startingValue } = toRefs(props)
+const { readonly, disableWheelChange, invertWheelChange, min, max, step, stepSnapping, allowInvalid, keepValueOnUnparsableInput, formatOptions, id, locale: propLocale, startingValue } = toRefs(props)
+
+const fieldContext = injectFieldRootContext(null)
+const disabled = computed(() => props.disabled || Boolean(fieldContext?.disabled.value))
+const required = computed(() => props.required || Boolean(fieldContext?.required.value))
+const name = computed(() => fieldContext?.name.value ?? props.name)
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: props.defaultValue,
   passive: (props.modelValue === undefined) as false,
 }) as Ref<number | undefined>
 
+const inputEl = ref<HTMLInputElement>()
+
+if (fieldContext) {
+  watch(modelValue, (value) => {
+    if (!inputEl.value || fieldContext.getControlElement() !== inputEl.value)
+      return
+    fieldContext.reportControlState({
+      filled: !isNullish(value) && !Number.isNaN(value),
+      // Restoring the initial value clears dirty. Only user edits can set it.
+      dirty: isEqual(value ?? '', fieldContext.initialValue.value ?? '') ? false : undefined,
+    })
+  })
+}
+
+function setValue(value: number | undefined) {
+  const previous = modelValue.value
+  const input = inputEl.value
+  modelValue.value = value
+  if (fieldContext && input && previous !== value) {
+    // A controlled update can be rejected or transformed by the parent.
+    nextTick(() => {
+      if (previous !== modelValue.value && fieldContext.getControlElement() === input)
+        fieldContext.handleControlInput({ value: modelValue.value })
+    })
+  }
+}
+
 const { primitiveElement, currentElement } = usePrimitiveElement()
 
 const locale = useLocale(propLocale)
 const isFormControl = useFormControl(currentElement)
-const inputEl = ref<HTMLInputElement>()
 
 const isDecreaseDisabled = computed(() => {
   if (isNullish(modelValue.value) || isNaN(modelValue.value))
@@ -155,7 +189,7 @@ function handleChangingValue(type: 'increase' | 'decrease', multiplier = 1) {
   if (props.focusOnChange) {
     inputEl.value?.focus()
   }
-  if (props.disabled || props.readonly)
+  if (disabled.value || props.readonly)
     return
   const currentInputValue = numberParser.parse(inputEl.value?.value ?? '')
   if (isNaN(currentInputValue)) {
@@ -163,9 +197,9 @@ function handleChangingValue(type: 'increase' | 'decrease', multiplier = 1) {
     // (e.g. a negative max would otherwise be violated by the bare 0 fallback).
     // `startingValue` is used as given: kept within min/max, but not snapped to the step grid
     // (a starting price of 40 with step 3 stays 40). The next tick aligns it via getNextValue.
-    modelValue.value = startingValue.value === undefined
+    setValue(startingValue.value === undefined
       ? clampInputValue(min.value ?? 0)
-      : numberParser.parse(numberFormatter.format(clamp(startingValue.value, min.value, max.value)))
+      : numberParser.parse(numberFormatter.format(clamp(startingValue.value, min.value, max.value))))
     return
   }
 
@@ -174,7 +208,7 @@ function handleChangingValue(type: 'increase' | 'decrease', multiplier = 1) {
   // direction — ArrowUp above `max` would lower it. Do nothing instead, like HTML stepUp/stepDown.
   if (type === 'increase' ? nextValue < currentInputValue : nextValue > currentInputValue)
     return
-  modelValue.value = nextValue
+  setValue(nextValue)
 }
 
 function handleIncrease(multiplier = 1) {
@@ -185,12 +219,12 @@ function handleDecrease(multiplier = 1) {
 }
 
 function handleMinMaxValue(type: 'min' | 'max') {
-  if (props.disabled || props.readonly)
+  if (disabled.value || props.readonly)
     return
   if (type === 'min' && min.value !== undefined)
-    modelValue.value = clampInputValue(min.value)
+    setValue(clampInputValue(min.value))
   else if (type === 'max' && max.value !== undefined)
-    modelValue.value = clampInputValue(max.value)
+    setValue(clampInputValue(max.value))
 }
 
 // Formatter
@@ -249,14 +283,14 @@ function applyInputValue(val: string) {
   if (isNaN(parsedValue)) {
     // Text that cannot be parsed clears the value, unless `keepValueOnUnparsableInput` asks to keep it.
     if (!keepValueOnUnparsableInput.value || isBlank)
-      modelValue.value = undefined
+      setValue(undefined)
   }
   else if (allowInvalid.value) {
     // Keep the typed value as-is, only normalize formatting precision
-    modelValue.value = numberParser.parse(numberFormatter.format(parsedValue))
+    setValue(numberParser.parse(numberFormatter.format(parsedValue)))
   }
   else {
-    modelValue.value = clampInputValue(parsedValue)
+    setValue(clampInputValue(parsedValue))
   }
 
   // Set to empty state if input value is empty
@@ -280,6 +314,7 @@ const agentContext = provideNumberFieldRootContext({
   validate,
   applyInputValue,
   disabled,
+  required,
   disableWheelChange,
   invertWheelChange,
   max,

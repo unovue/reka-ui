@@ -10,6 +10,7 @@ export interface SelectTriggerProps extends PopperAnchorProps {
 import type { PopperAnchorProps } from '@/Popper'
 import { computed, onBeforeUnmount, onMounted, toRaw, useAttrs } from 'vue'
 import { injectFieldRootContext } from '@/Field'
+import { getFieldAriaAttrs } from '@/Field/getFieldAriaAttrs'
 import { PopperAnchor } from '@/Popper'
 import { Primitive } from '@/Primitive'
 import { disabledAttr, useForwardExpose, useId, useRenderedContentId, useTypeahead } from '@/shared'
@@ -48,14 +49,10 @@ function getResolvedId() {
   return (attrs.id as string | undefined) ?? fieldContext?.fieldId.value
 }
 function getFieldAttrs() {
-  const mergeIds = (consumerValue: unknown, fieldValue: string | undefined) =>
-    [consumerValue as string | undefined, fieldValue].filter(Boolean).join(' ') || undefined
   return {
     ...fieldContext?.dataAttributes.value,
-    'id': getResolvedId(),
-    'aria-labelledby': mergeIds(attrs['aria-labelledby'], fieldContext?.labelId.value),
-    'aria-describedby': mergeIds(attrs['aria-describedby'], fieldContext?.describedBy.value),
-    'aria-invalid': attrs['aria-invalid'] ?? (fieldContext?.invalid.value || undefined),
+    id: getResolvedId(),
+    ...getFieldAriaAttrs(fieldContext, attrs),
   }
 }
 

@@ -116,11 +116,10 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
   // The custom message Base UI-style validation installed, and the one it displaced.
   let installedCustomValidity: [element: NativeControl, message: string, displaced: string] | undefined
 
-  function clearDebounce() {
-    if (debounceTimer !== undefined) {
-      clearTimeout(debounceTimer)
-      debounceTimer = undefined
-    }
+  function cancelPending() {
+    clearTimeout(debounceTimer)
+    debounceTimer = undefined
+    return ++commitId
   }
 
   function setCustomValidity(element: NativeControl, message: string) {
@@ -175,8 +174,7 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
    * change, so its messages can replace the native ones).
    */
   function commit(currentValue: unknown, source: FieldValiditySource) {
-    clearDebounce()
-    const id = ++commitId
+    const id = cancelPending()
 
     // Don't read our own previous message back as a native constraint.
     clearCustomValidity()
@@ -250,7 +248,7 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
    */
   function revalidate(currentValue: unknown, source: FieldValiditySource) {
     // Any pending validation belongs to the value before this edit.
-    commitId++
+    cancelPending()
     if (validity.value.valid !== false)
       return
     clearCustomValidity()
@@ -266,7 +264,6 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
 
   /** Runs on a value change: validates (debounced) when on-change validation applies. */
   function change(currentValue: unknown, source: FieldValiditySource) {
-    clearDebounce()
     if (!options.shouldValidateOnChange()) {
       revalidate(currentValue, source)
       return
@@ -274,19 +271,15 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
 
     const debounceTime = options.validationDebounceTime.value
     if (debounceTime && currentValue !== '') {
-      commitId++
-      debounceTimer = setTimeout(() => {
-        debounceTimer = undefined
-        commit(currentValue, source)
-      }, debounceTime)
+      cancelPending()
+      debounceTimer = setTimeout(commit, debounceTime, currentValue, source)
       return
     }
     commit(currentValue, source)
   }
 
   function reset() {
-    clearDebounce()
-    commitId++
+    cancelPending()
     clearCustomValidity()
     validity.value = { ...DEFAULT_VALIDITY_STATE }
     errors.value = []
@@ -294,10 +287,7 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
   }
 
   // A pending debounce or async `validate` must not outlive the field.
-  onScopeDispose(() => {
-    clearDebounce()
-    commitId++
-  })
+  onScopeDispose(cancelPending)
 
   return {
     validity,
@@ -305,6 +295,7 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
     value,
     commit,
     change,
+    cancelPending,
     reset,
   }
 }
