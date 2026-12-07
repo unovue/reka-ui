@@ -161,3 +161,59 @@ describe('given a virtualized Listbox whose options change, in a real browser', 
     expect(selected.value).toBe('Option 5')
   })
 })
+
+describe('bulk selection in a virtualized multiple Listbox', () => {
+  function mountMultiple(values: string[], max: number, isOptionDisabled?: (option: string) => boolean) {
+    const selected = ref<string[]>([])
+    const invalid = ref(0)
+    mount(() => h(ListboxRoot, {
+      'multiple': true,
+      'selectionBehavior': 'replace',
+      'modelValue': selected.value,
+      'max': max,
+      'onUpdate:modelValue': (value: string[]) => { selected.value = value },
+      'onInvalid': () => { invalid.value++ },
+    }, () => h(ListboxContent, { style: { height: '140px', overflow: 'auto' } }, () =>
+      h(ListboxVirtualizer, { options: values, estimateSize: ROW_HEIGHT, overscan: 1, isOptionDisabled }, {
+        default: ({ option }: { option: string }) => h(ListboxItem, {
+          value: option,
+          disabled: option === 'B' || isOptionDisabled?.(option),
+          style: { height: `${ROW_HEIGHT}px` },
+        }, () => option),
+      }))), { attachTo: document.body })
+    return { selected, invalid }
+  }
+
+  it.each([0, 2])('selects only enabled rows when the slot disables a row (max=%s)', async (max) => {
+    const { selected, invalid } = mountMultiple(['A', 'B', 'C'], max)
+    await expect.poll(renderedIndexes).toContain(2)
+    await userEvent.tab()
+    await userEvent.keyboard('{Control>}a{/Control}')
+    expect(selected.value).toEqual(['A', 'C'])
+    expect(invalid.value).toBe(0)
+  })
+
+  it.each([
+    ['select-all', '{Control>}a{/Control}'],
+    ['range selection', '{Enter}{Shift>}{End}{/Shift}'],
+  ])('excludes disabled options outside the viewport from %s', async (_, keys) => {
+    const disabled = (option: string) => option === 'Option 100'
+    const enabled = options.filter(option => !disabled(option))
+    const { selected, invalid } = mountMultiple(options, enabled.length, disabled)
+    await expect.poll(renderedIndexes).toContain(0)
+    expect(renderedIndexes()).not.toContain(100)
+    await userEvent.tab()
+    await userEvent.keyboard(keys)
+    expect(selected.value).toEqual(enabled)
+    expect(invalid.value).toBe(0)
+  })
+
+  it('still reports a selection that exceeds max after filtering disabled rows', async () => {
+    const { selected, invalid } = mountMultiple(['A', 'B', 'C'], 1)
+    await expect.poll(renderedIndexes).toContain(2)
+    await userEvent.tab()
+    await userEvent.keyboard('{Control>}a{/Control}')
+    expect(selected.value).toEqual([])
+    expect(invalid.value).toBe(1)
+  })
+})

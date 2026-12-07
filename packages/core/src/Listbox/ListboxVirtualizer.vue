@@ -8,6 +8,8 @@ export interface ListboxVirtualizerProps<T extends AcceptableValue = AcceptableV
   estimateSize?: number | ((index: number) => number)
   /** Text content for each item to achieve type-ahead feature */
   textContent?: (option: T) => string
+  /** Identifies disabled options for bulk keyboard selection, including rows outside the viewport. Use the same predicate for the item's disabled prop. */
+  isOptionDisabled?: (option: T) => boolean
 }
 </script>
 
@@ -263,36 +265,36 @@ const optionsWithMetadata = computed(() => {
   }))
 })
 
-function handleMultipleReplace(event: Event, intent: 'first' | 'last' | 'prev' | 'next') {
-  if (!rootContext.firstValue?.value || !rootContext.multiple.value || !Array.isArray(rootContext.modelValue.value))
+function getSelectableOptions(options: T[]) {
+  // Mounted items can also be disabled by their slot or a wrapper component.
+  const disabledOptions = new Set(getItems(true)
+    .filter(item => item.ref.hasAttribute('data-disabled'))
+    .map(item => props.options[Number(item.ref.closest<HTMLElement>('[data-index]')?.dataset.index)]))
+  return options.filter(option => !disabledOptions.has(option) && !props.isOptionDisabled?.(option))
+}
+
+function handleMultipleReplace(intent: 'first' | 'last' | 'prev' | 'next') {
+  const anchor = rootContext.firstValue?.value
+  if (anchor === undefined || !rootContext.multiple.value || !Array.isArray(rootContext.modelValue.value))
     return
 
-  const collection = getItems().filter(i => i.ref.dataset.disabled !== '')
-  const lastValue = collection.find(i => i.ref === rootContext.highlightedElement.value)?.value
-  if (!lastValue)
+  let end = getItems().find(item => item.ref === rootContext.highlightedElement.value)?.value
+  if (intent === 'first')
+    end = props.options[0]
+  else if (intent === 'last')
+    end = props.options.at(-1)
+  if (end === undefined)
     return
 
-  let value: T[] | null = null
-  switch (intent) {
-    case 'prev':
-    case 'next': {
-      value = findValuesBetween(props.options, rootContext.firstValue.value as T, lastValue)
-      break
-    }
-    case 'first': {
-      value = findValuesBetween(props.options, rootContext.firstValue.value as T, props.options?.[0])
-      break
-    }
-    case 'last': {
-      value = findValuesBetween(props.options, rootContext.firstValue.value as T, props.options.at(-1)!)
-      break
-    }
-  }
-  if (!rootContext.exceedsMax(value ?? []))
-    rootContext.modelValue.value = value
+  const options = getSelectableOptions(findValuesBetween(props.options, anchor as T, end))
+  if (!rootContext.exceedsMax(options))
+    rootContext.modelValue.value = options
 }
 
 rootContext.virtualKeydownHook.on((event) => {
+  if (rootContext.disabled.value)
+    return
+
   const isMetaKey = event.altKey || event.ctrlKey || event.metaKey
   const isTabKey = event.key === 'Tab' && !isMetaKey
   if (isTabKey)
@@ -303,13 +305,14 @@ rootContext.virtualKeydownHook.on((event) => {
   // Meta + A, select all feature
   if (isMetaKey && event.key === 'a' && rootContext.multiple.value) {
     event.preventDefault()
-    if (!rootContext.exceedsMax([...props.options]))
-      rootContext.modelValue.value = [...props.options]
+    const options = getSelectableOptions(props.options)
+    if (!rootContext.exceedsMax(options))
+      rootContext.modelValue.value = options
     // purposely make the focus to last
     intent = 'last'
   }
   else if (event.shiftKey && intent) {
-    handleMultipleReplace(event, intent)
+    handleMultipleReplace(intent)
   }
 
   if (['first', 'last'].includes(intent)) {

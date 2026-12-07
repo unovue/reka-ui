@@ -262,6 +262,8 @@ const filteredPeople = computed(() => people.filter(p => startsWith(p.name, sear
 
 Rendering a long list of item can slow down the app, thus using virtualization would significantly improve the performance.
 
+For a multiple Listbox with disabled options, pass the same predicate to the virtualizer's `isOptionDisabled` prop and the item's `disabled` prop. This lets select-all and range selection skip disabled options outside the viewport and apply `max` to the enabled options.
+
 See the [virtualization guide](../guides/virtualization.md) for more general info on virtualization.
 
 ```vue line=18-23
