@@ -97,6 +97,24 @@ describe('asChild adoption (Vapor)', () => {
     expect(byId('string-style').style.display).toBe('none')
   })
 
+  it('sets and clears the priority of an adopted inline style', async () => {
+    await mount(Fixture)
+    const { style } = byId('decorated')
+    state().color = 'red !important'
+    await nextTick()
+    expect(style.color).toBe('red')
+    expect(style.getPropertyPriority('color')).toBe('important')
+
+    state().color = 'green'
+    await nextTick()
+    expect(style.color).toBe('green')
+    expect(style.getPropertyPriority('color')).toBe('')
+
+    state().decorated = false
+    await nextTick()
+    expect(style.color).toBe('')
+  })
+
   it('keeps a style the child owns, also after the adopted style changes', async () => {
     await mount(Fixture)
     const el = byId('child-style')

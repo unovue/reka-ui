@@ -68,7 +68,7 @@ defineExpose({ inputValue, decorated, nestedSwapped, withListener, checked, pare
 
   <Primitive
     as-child
-    v-bind="decorated ? { class: 'parent', style: { color: 'blue' } } : {}"
+    v-bind="decorated ? { class: 'parent', style: { color } } : {}"
   >
     <span
       id="decorated"
