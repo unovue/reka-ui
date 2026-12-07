@@ -109,6 +109,10 @@ function changeDate(e: MouseEvent | KeyboardEvent, date: DateValue) {
   if (rootContext.isDateDisabled(date) || rootContext.isDateUnavailable?.(date))
     return
 
+  // A click can arrive without hover or focus; validate the day being activated.
+  if (!rootContext.focusedValue.value || !isSameDay(rootContext.focusedValue.value, date))
+    rootContext.focusedValue.value = date.copy()
+
   if (rootContext.startValue.value && rootContext.highlightedRange.value === null) {
     if (isSameDay(date, rootContext.startValue.value) && !rootContext.preventDeselect.value && !rootContext.endValue.value) {
       rootContext.startValue.value = undefined
@@ -151,21 +155,14 @@ function changeDate(e: MouseEvent | KeyboardEvent, date: DateValue) {
       rootContext.endValue.value = undefined
       rootContext.startValue.value = date.copy()
     }
-    else if (rootContext.fixedDate.value === 'start') {
-      if (date.compare(rootContext.startValue.value) < 0) {
-        rootContext.startValue.value = date.copy()
+    else {
+      const range = rootContext.highlightedRange.value
+      if (!range) {
+        e.preventDefault()
+        return
       }
-      else {
-        rootContext.endValue.value = date.copy()
-      }
-    }
-    else if (rootContext.fixedDate.value === 'end') {
-      if (date.compare(rootContext.endValue.value) > 0) {
-        rootContext.endValue.value = date.copy()
-      }
-      else {
-        rootContext.startValue.value = date.copy()
-      }
+      rootContext.startValue.value = range.start
+      rootContext.endValue.value = range.end
     }
   }
 }
