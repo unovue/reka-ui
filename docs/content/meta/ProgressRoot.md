@@ -52,7 +52,7 @@
   {
     'name': 'update:modelValue',
     'description': '<p>Called when the progress value changes. The listener receives a number, or <code>null</code> or <code>undefined</code> for indeterminate progress.</p>\n',
-    'type': '[value: number | null]'
+    'type': '[value: number | null | undefined]'
   }
 ]" />
 
@@ -83,7 +83,7 @@
 | Name | Description | Type |
 | --- | --- | --- |
 | `update:max` | Event handler called when the max value changes | `[value: number]` |
-| `update:modelValue` | Called when the progress value changes. The listener receives a number, or null or undefined for indeterminate progress. | `[value: number \| null]` |
+| `update:modelValue` | Called when the progress value changes. The listener receives a number, or null or undefined for indeterminate progress. | `[value: number \| null \| undefined]` |
 
 **Slots**
 
