@@ -82,7 +82,10 @@ watch(path, () => {
 
   <div class="lg:hidden">
     <DropdownMenuRoot v-model:open="isPopoverOpen">
-      <DropdownMenuTrigger class="p-2 rounded-lg">
+      <DropdownMenuTrigger
+        aria-label="Navigation menu"
+        class="p-2 rounded-lg"
+      >
         <Icon
           icon="lucide:ellipsis"
           class="text-lg"
