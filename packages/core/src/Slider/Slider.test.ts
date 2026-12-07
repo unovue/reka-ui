@@ -39,6 +39,30 @@ it.each([
 })
 
 it.each([
+  { end: 0.3, minSteps: 1 },
+  { end: 0.5, minSteps: 3 },
+])('allows exactly $minSteps fractional steps between thumbs and blocks the next step', async ({ end, minSteps }) => {
+  const wrapper = mount(SliderRoot, {
+    props: { step: 0.1, minStepsBetweenThumbs: minSteps, defaultValue: [0.1, end] },
+    slots: { default: () => [h(SliderThumb), h(SliderThumb)] },
+  })
+  const first = wrapper.findAll('[role="slider"]')[0]!
+  await first.trigger('keydown', { key: 'ArrowRight' })
+  await first.trigger('keydown', { key: 'ArrowRight' })
+  expect(wrapper.emitted('valueCommit')).toEqual([[[0.2, end]]])
+  expect(first.attributes('aria-valuenow')).toBe('0.2')
+})
+
+it('keeps the finer precision of off-grid thumb values when checking the gap', async () => {
+  const wrapper = mount(SliderRoot, {
+    props: { step: 0.1, minStepsBetweenThumbs: 1, defaultValue: [0.1, 0.2999] },
+    slots: { default: () => [h(SliderThumb), h(SliderThumb)] },
+  })
+  await wrapper.findAll('[role="slider"]')[0]!.trigger('keydown', { key: 'ArrowRight' })
+  expect(wrapper.emitted('valueCommit')).toBeUndefined()
+})
+
+it.each([
   { defaultValue: [50], clientX: 85, min: 0, max: 60, expected: [60] },
   { defaultValue: [50], clientX: 15, min: 40, max: 100, expected: [40] },
   { defaultValue: [50], clientX: 45, min: 20, max: 60, expected: [45] },
