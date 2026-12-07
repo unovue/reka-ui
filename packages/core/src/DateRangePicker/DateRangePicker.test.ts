@@ -56,6 +56,28 @@ it('should pass axe accessibility tests', async () => {
 })
 
 describe('dateRangePicker', async () => {
+  it('updates the field and range calendar when date matchers change while open', async () => {
+    const props = { modelValue: calendarDate, isDateUnavailable: () => false }
+    const { rerender, user, trigger, input } = setup({ dateFieldProps: props })
+    await user.click(trigger)
+    const target = await screen.findByTestId('date-1-3')
+    const selected = screen.getByTestId('date-1-20')
+
+    await rerender({ dateFieldProps: {
+      ...props,
+      isDateDisabled: (date: DateValue) => date.day === 3,
+      isDateUnavailable: (date: DateValue) => date.day === 20,
+    } })
+    expect(target).toHaveAttribute('data-disabled')
+    expect(selected).toHaveAttribute('data-unavailable')
+    expect(input).toHaveAttribute('data-invalid')
+
+    await rerender({ dateFieldProps: props })
+    expect(target).not.toHaveAttribute('data-disabled')
+    expect(selected).not.toHaveAttribute('data-unavailable')
+    expect(input).not.toHaveAttribute('data-invalid')
+  })
+
   it('populates segment with value - `CalendarDate`', async () => {
     const { start, end } = setup({
       dateFieldProps: { modelValue: calendarDate },
