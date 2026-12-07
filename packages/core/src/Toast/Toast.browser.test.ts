@@ -281,6 +281,23 @@ describe('toast pause options, in a real browser', () => {
     await expect.poll(() => open.value, CLOSES).toBe(false)
   })
 
+  it('keeps a hovered toast paused when focus leaves its action', async () => {
+    const { open, events, startCountdown } = mountPausableToast()
+    await expect.poll(() => el('[data-action]')).toBeTruthy()
+    await userEvent.hover(el('[data-testid="toast"]')!)
+    el('[data-action]')!.focus()
+    el('[data-testid="outside"]')!.focus()
+
+    await startCountdown()
+    await sleep(DURATION * 3)
+    expect(open.value).toBe(true)
+    expect(events).toEqual(['pause'])
+
+    await userEvent.hover(el('[data-testid="outside"]')!)
+    await expect.poll(() => open.value, CLOSES).toBe(false)
+    expect(events).toEqual(['pause', 'resume'])
+  })
+
   it('closes on time while hovered when the hover pause is off', async () => {
     const { open, startCountdown } = mountPausableToast({ disableHoverPause: true })
     await expect.poll(() => el('[data-testid="toast"]')).toBeTruthy()
