@@ -18,18 +18,6 @@ const props = defineProps<ScrollAreaThumbProps>()
 const rootContext = injectScrollAreaRootContext()
 const scrollbarContextVisible = injectScrollAreaScrollbarVisibleContext()
 
-function handlePointerDown(event: MouseEvent) {
-  const thumb = event.target as HTMLElement
-  const thumbRect = thumb.getBoundingClientRect()
-  const x = event.clientX - thumbRect.left
-  const y = event.clientY - thumbRect.top
-  scrollbarContextVisible.handleThumbDown(event, { x, y })
-}
-
-function handlePointerUp(event: MouseEvent) {
-  scrollbarContextVisible.handleThumbUp(event)
-}
-
 const { forwardRef, currentElement: thumbElement } = useForwardExpose()
 const viewport = computed(() => rootContext.viewport.value)
 
@@ -43,12 +31,12 @@ watch(viewport, (element, _, onCleanup) => {
   onCleanup(cleanup)
 }, { immediate: true, flush: 'post' })
 
-const sizes = computed(() => scrollbarContextVisible.sizes.value)
+watch(thumbElement, (thumb) => {
+  if (thumb)
+    scrollbarContextVisible.onThumbChange(thumb)
+}, { flush: 'post' })
 
-watchOnce(sizes, () => {
-  scrollbarContextVisible.onThumbChange(thumbElement.value!)
-  scrollbarContextVisible.onThumbPositionChange()
-})
+watchOnce(scrollbarContextVisible.sizes, scrollbarContextVisible.onThumbPositionChange)
 </script>
 
 <template>
@@ -61,8 +49,6 @@ watchOnce(sizes, () => {
     }"
     :as-child="props.asChild"
     :as="as"
-    @pointerdown="handlePointerDown"
-    @pointerup="handlePointerUp"
   >
     <slot />
   </Primitive>

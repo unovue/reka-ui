@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { commands, userEvent } from 'vitest/browser'
 import { defineComponent, h } from 'vue'
 import { ScrollAreaRoot, ScrollAreaScrollbar, ScrollAreaThumb, ScrollAreaViewport } from '.'
 
@@ -71,6 +71,103 @@ describe('scroll area thumb in a real browser', () => {
 })
 
 describe('scroll area scrollbar in a real browser', () => {
+  function mountDragScrollbars() {
+    const previousSelect = document.body.style.webkitUserSelect
+    document.body.style.webkitUserSelect = 'text'
+    const wrapper = mount(ScrollAreaRoot, {
+      props: { type: 'always' },
+      attachTo: document.body,
+      slots: { default: () => [
+        h(ScrollAreaViewport, { style: 'scroll-behavior: smooth' }),
+        h(ScrollAreaScrollbar, { orientation: 'horizontal' }),
+        h(ScrollAreaScrollbar, { orientation: 'vertical' }),
+      ] },
+    })
+    const viewport = wrapper.get<HTMLElement>('[data-reka-scroll-area-viewport]').element
+    const scrollbars = wrapper.findAll<HTMLElement>('[data-scrollbarimpl]').map(({ element }) => {
+      // Synthetic pointer events have no browser-owned pointer to capture.
+      vi.spyOn(element, 'setPointerCapture').mockImplementation(() => {})
+      return element
+    })
+    return {
+      viewport,
+      wrapper,
+      pointer(type: string, pointerId = 1, index = 0) {
+        scrollbars[index]!.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId }))
+      },
+      cleanup() {
+        if (scrollbars[0]!.isConnected)
+          wrapper.unmount()
+        document.body.style.webkitUserSelect = previousSelect
+      },
+    }
+  }
+
+  it.each(['pointerup', 'pointercancel', 'lostpointercapture', 'unmount'])('restores drag styles on %s', (end) => {
+    const { pointer, viewport, wrapper, cleanup } = mountDragScrollbars()
+    try {
+      pointer('pointerdown')
+      expect(document.body.style.webkitUserSelect).toBe('none')
+      expect(viewport.style.scrollBehavior).toBe('auto')
+      if (end === 'pointerup') {
+        pointer('pointerup', 2)
+        expect(document.body.style.webkitUserSelect).toBe('none')
+      }
+
+      if (end === 'unmount')
+        wrapper.unmount()
+      else
+        pointer(end)
+      expect(document.body.style.webkitUserSelect).toBe('text')
+      expect(viewport.style.scrollBehavior).toBe('smooth')
+      document.body.style.webkitUserSelect = 'all'
+      pointer('pointerup')
+      expect(document.body.style.webkitUserSelect).toBe('all')
+    }
+    finally {
+      cleanup()
+    }
+  })
+
+  it('keeps shared drag styles until both scrollbars finish', () => {
+    const { pointer, viewport, cleanup } = mountDragScrollbars()
+    try {
+      pointer('pointerdown', 1, 0)
+      pointer('pointerdown', 2, 1)
+      pointer('pointercancel', 1, 0)
+      expect(document.body.style.webkitUserSelect).toBe('none')
+      expect(viewport.style.scrollBehavior).toBe('auto')
+      pointer('pointerup', 2, 1)
+      expect(document.body.style.webkitUserSelect).toBe('text')
+      expect(viewport.style.scrollBehavior).toBe('smooth')
+    }
+    finally {
+      cleanup()
+    }
+  })
+
+  it('drags the thumb from its grabbed point', async () => {
+    const wrapper = mount(ScrollAreaRoot, {
+      props: { type: 'always', style: 'width: 200px; height: 200px' },
+      attachTo: document.body,
+      slots: { default: () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%' }, () => h('div', { style: 'height: 2000px' })),
+        h(ScrollAreaScrollbar, { style: 'width: 10px; height: 200px' }, () => h(ScrollAreaThumb, { 'data-testid': 'thumb' })),
+      ] },
+    })
+    try {
+      const viewport = wrapper.get<HTMLElement>('[data-reka-scroll-area-viewport]').element
+      const thumb = wrapper.get<HTMLElement>('[data-testid=thumb]').element
+      await expect.poll(() => thumb.offsetHeight).toBe(20)
+      const { x, y } = thumb.getBoundingClientRect()
+      await commands.mouseDrag(x + 2, y + 2, x + 2, y + 32, 4)
+      expect(viewport.scrollTop).toBeCloseTo(300, -1)
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
+
   it.each(['vertical', 'horizontal'] as const)('scrolls the viewport when the wheel is used over the %s scrollbar', async (orientation) => {
     const wrapper = mount(defineComponent({
       setup: () => () => h(ScrollAreaRoot, { type: 'always', style: 'width: 200px; height: 200px;' }, () => [
