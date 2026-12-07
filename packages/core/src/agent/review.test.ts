@@ -246,6 +246,25 @@ describe('refs and natives', () => {
     expect(agent.snapshot().filter(c => c.component === 'radio-group').map(c => c.value)).toEqual(['free', 'pro'])
   })
 
+  it('keeps same-name native radios in separate shadow roots independent', async () => {
+    const agent = bridge()
+    for (const checked of ['free', 'pro']) {
+      const host = document.body.appendChild(document.createElement('div'))
+      const mountPoint = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'))
+      mount(defineComponent({ render: () => [
+        h(SwitchRoot),
+        ...['free', 'pro'].map(value => h('input', { type: 'radio', name: 'plan', value, checked: value === checked })),
+      ] }), { attachTo: mountPoint })
+    }
+    await nextTick()
+
+    const groups = () => agent.snapshot().filter(c => c.component === 'radio-group')
+    expect(groups().map(c => c.value).sort()).toEqual(['free', 'pro'])
+    const result = await agent.act({ steps: [{ ref: groups().find(c => c.value === 'free')!.ref, action: 'setValue', args: ['pro'] }] })
+    expect(result.ok).toBe(true)
+    expect(groups().map(c => c.value)).toEqual(['pro', 'pro'])
+  })
+
   it('hears a native field changed before any scan, with what it held before', async () => {
     mount(defineComponent({ render: () => h('input', { 'aria-label': 'Name', 'value': 'Ada' }) }), { attachTo: document.body })
     const agent = bridge()
