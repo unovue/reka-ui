@@ -1,6 +1,8 @@
 import type { MaybeRef } from 'vue'
 import { computed, unref } from 'vue'
 
+const PRINTABLE_ASCII = /^[\x20-\x7E]*$/
+
 /**
  * Provides locale-aware string filtering functions.
  * Uses `Intl.Collator` for comparison to ensure proper Unicode handling.
@@ -20,53 +22,54 @@ export function useFilter(options?: MaybeRef<Intl.CollatorOptions>) {
   const computedOptions = computed(() => unref(options))
   const collator = computed(() => new Intl.Collator('en', { usage: 'search', ...computedOptions.value }))
 
-  const startsWith = (string: string, substring: string) => {
-    if (substring.length === 0)
-      return true
-
-    string = string.normalize('NFC')
-    substring = substring.normalize('NFC')
-    return collator.value.compare(string.slice(0, substring.length), substring) === 0
-  }
-
-  const endsWith = (string: string, substring: string) => {
-    if (substring.length === 0)
-      return true
-
-    string = string.normalize('NFC')
-    substring = substring.normalize('NFC')
-    return collator.value.compare(string.slice(-substring.length), substring) === 0
-  }
-
-  const contains = (string: string, substring: string) => {
+  function matches(string: string, substring: string, method: 'startsWith' | 'endsWith' | 'includes') {
     if (substring.length === 0)
       return true
 
     string = string.normalize('NFC')
     substring = substring.normalize('NFC')
 
-    if (substring.length > string.length)
-      return false
-
-    // Read before the fast path below, so callers inside an effect keep tracking the collator.
+    // Track reactive collator options even when the exact match succeeds.
     const compare = collator.value.compare
-
-    // Identical strings always collate equal, so an exact match short-circuits the scan.
-    if (string.includes(substring))
+    if (string[method](substring))
       return true
 
-    const sliceLen = substring.length
-    for (let scan = 0; scan + sliceLen <= string.length; scan++) {
-      if (compare(substring, string.slice(scan, scan + sliceLen)) === 0)
-        return true
+    function matchesLength(length: number) {
+      const last = string.length - length
+      if (last < 0)
+        return false
+      const first = method === 'endsWith' ? last : 0
+      const stop = method === 'startsWith' ? 0 : last
+      for (let start = first; start <= stop; start++) {
+        if (compare(string.slice(start, start + length), substring) === 0)
+          return true
+      }
+      return false
     }
 
+    if (matchesLength(substring.length))
+      return true
+
+    // Printable ASCII matches have equal lengths unless punctuation is ignored
+    // or numbers with different numbers of leading zeroes compare equal.
+    const options = computedOptions.value
+    if (!options?.ignorePunctuation && !options?.numeric && PRINTABLE_ASCII.test(string) && PRINTABLE_ASCII.test(substring))
+      return false
+
+    // Collation can expand one character into several (e.g. ß and ss), or
+    // ignore characters. The matching span can be shorter or longer than the query.
+    if (compare('', substring) === 0)
+      return true
+    for (let length = 1; length <= string.length; length++) {
+      if (length !== substring.length && matchesLength(length))
+        return true
+    }
     return false
   }
 
   return {
-    startsWith,
-    endsWith,
-    contains,
+    startsWith: (string: string, substring: string) => matches(string, substring, 'startsWith'),
+    endsWith: (string: string, substring: string) => matches(string, substring, 'endsWith'),
+    contains: (string: string, substring: string) => matches(string, substring, 'includes'),
   }
 }
