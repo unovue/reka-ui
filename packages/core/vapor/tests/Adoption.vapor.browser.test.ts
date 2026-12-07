@@ -7,6 +7,7 @@ import { byId, exposed, mount, text, until } from './utils'
 declare const __VAPOR__: boolean
 
 interface State {
+  editable: boolean | undefined
   inputValue: string | null
   decorated: boolean
   nestedSwapped: boolean
@@ -73,6 +74,24 @@ describe('asChild adoption (Vapor)', () => {
     const el = byId('nested-b')
     expect(el.dataset.inner).toBe('yes')
     expect(el.dataset.outer).toBe('yes')
+  })
+
+  it('preserves an explicit false on enumerated attributes until the value is removed', async () => {
+    await mount(Fixture)
+    const el = byId('editable-child')
+    expect(el.isContentEditable).toBe(false)
+    expect(el.getAttribute('draggable')).toBe('false')
+
+    state().editable = true
+    await nextTick()
+    expect(el.isContentEditable).toBe(true)
+    expect(el.draggable).toBe(true)
+
+    state().editable = undefined
+    await nextTick()
+    expect(el.hasAttribute('contenteditable')).toBe(false)
+    expect(el.isContentEditable).toBe(true)
+    expect(el.hasAttribute('draggable')).toBe(false)
   })
 
   it('resets a live boolean property, not only its attribute', async () => {
