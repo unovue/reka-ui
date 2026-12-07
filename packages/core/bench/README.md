@@ -21,9 +21,10 @@ pnpm bench:compare before.json after.json
 `pnpm bench --help` lists every option. The first run needs Chromium:
 `pnpm --filter reka-ui exec playwright install chromium`.
 
-A run writes `<out>` (JSON), the same name with `.md` (the tables below), and, last of all,
-`<out>.done`. Scripts that wait for a run must wait for the `.done` file: the JSON existing does
-not mean the run finished. Without `--out` the files go to `bench/dist/<label>.*` (git-ignored).
+A run writes JSON to `<out>` and the Markdown tables beside it. The report replaces a trailing
+`.json` extension (case-insensitive) with `.md` and appends `.md` to other filenames. Scripts that
+wait for a run must wait for `<out>.done`, which the runner writes last. Without `--out` the files
+go to `bench/dist/<label>.*` (git-ignored).
 
 To measure another checkout (another branch in a worktree, built there), point `--lib` at its
 `packages/core`. The fixtures are generated for the major version found there, and families
