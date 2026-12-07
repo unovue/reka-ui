@@ -132,7 +132,6 @@ const dir = useDirection(propDir)
 const formatter = useDateFormatter(locale.value, {
   hourCycle: normalizeHourCycle(props.hourCycle),
 })
-const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, getSegmentElements)
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: props.defaultValue ?? { start: undefined, end: undefined },
@@ -159,6 +158,8 @@ const inferredGranularity = computed(() => {
 
   return hasTime(placeholder.value) ? 'minute' : 'day'
 })
+
+const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, inferredGranularity, getSegmentElements)
 
 const isStartInvalid = computed(() => {
   if (!modelValue.value?.start)
