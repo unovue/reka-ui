@@ -40,8 +40,9 @@ export const [injectSwitchRootContext, provideSwitchRootContext]
 </script>
 
 <script setup lang="ts" generic="TrueValue = true, FalseValue = false">
+import { useEventListener } from '@vueuse/core'
 import { computed, toRefs } from 'vue'
-import { Primitive } from '@/Primitive'
+import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
 import { useControllableModel } from '@/shared/useControllableModel'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
@@ -70,7 +71,9 @@ defineSlots<{
 
 const { disabled } = toRefs(props)
 
-const modelValue = useControllableModel<TrueValue | FalseValue>(props, emit, props.defaultValue ?? props.falseValue)
+const initialValue = (props.defaultValue ?? props.falseValue) as TrueValue | FalseValue
+const initiallyControlled = props.modelValue !== undefined
+const modelValue = useControllableModel<TrueValue | FalseValue>(props, emit, initialValue)
 
 const checked = computed(() => modelValue.value === props.trueValue)
 
@@ -83,6 +86,27 @@ function toggleCheck() {
 
 const { forwardRef, currentElement } = useForwardExpose()
 const isFormControl = useFormControl(currentElement)
+const { primitiveElement: inputRef, currentElement: inputElement } = usePrimitiveElement()
+const nativeInput = computed(() => inputElement.value as HTMLInputElement | undefined)
+
+useEventListener(() => nativeInput.value?.form, 'reset', (event) => {
+  const input = nativeInput.value
+  if (!input || event.target !== input.form)
+    return
+
+  const controlled = initiallyControlled || props.modelValue !== undefined
+  const resetChecked = controlled ? checked.value : initialValue === props.trueValue
+  // The browser applies defaultChecked after dispatch, before form.reset() returns.
+  input.defaultChecked = resetChecked
+  if (!controlled) {
+    // A later listener can cancel the native reset.
+    setTimeout(() => {
+      if (!event.defaultPrevented && nativeInput.value === input && props.modelValue === undefined && input.checked === resetChecked)
+        modelValue.value = initialValue
+    }, 0)
+  }
+})
+
 // Hidden form input is a sibling (not nested) of the control to avoid the
 // `nested-interactive` a11y violation; forward the parent scope id for scoped styles.
 const scopeIdAttrs = useForwardScopeId()
@@ -123,6 +147,7 @@ useAgentRegistration('switch', agentContext, props, currentElement)
 
   <VisuallyHiddenInput
     v-if="isFormControl && name"
+    ref="inputRef"
     type="checkbox"
     :name="name"
     :disabled="disabled"
