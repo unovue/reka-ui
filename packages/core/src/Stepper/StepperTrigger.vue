@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { PrimitiveProps } from '@/Primitive'
-import { computed, onMounted, ref, useAttrs, watchPostEffect } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useAttrs, watchPostEffect } from 'vue'
 import { getActiveElement, useArrowNavigation, useForwardExpose, useKbd } from '@/shared'
 
 export interface StepperTriggerProps extends PrimitiveProps {
@@ -58,32 +58,36 @@ function getAriaDescribedby() {
 const kbd = useKbd()
 const stepperItems = computed(() => Array.from(rootContext.totalStepperItems.value))
 
-function handleMouseDown(event: MouseEvent) {
-  if (itemContext.disabled.value)
-    return
-  if (rootContext.linear.value) {
-    if (itemContext.step.value <= rootContext.modelValue.value! || itemContext.step.value === rootContext.modelValue.value! + 1) {
-      if (event.ctrlKey === false) {
-        rootContext.changeModelValue(itemContext.step.value)
-        return
-      }
-    }
-  }
-  else {
-    if (event.ctrlKey === false) {
-      rootContext.changeModelValue(itemContext.step.value)
-      return
-    }
-  }
+// A press can end elsewhere without clicking the trigger. Forget it when the next
+// press starts so a click forwarded by a label can activate the trigger.
+let pressDocument: Document | undefined
+function clearPress() {
+  pressDocument?.removeEventListener('mousedown', clearPress, true)
+  pressDocument = undefined
+}
+onUnmounted(clearPress)
 
-  // prevent focus to avoid accidental activation
-  event.preventDefault()
+function handleMouseDown(event: MouseEvent) {
+  clearPress()
+  pressDocument = (event.currentTarget as HTMLElement).ownerDocument
+  pressDocument.addEventListener('mousedown', clearPress, true)
+  if (event.ctrlKey || !itemContext.isFocusable.value)
+    event.preventDefault()
+  else
+    rootContext.changeModelValue(itemContext.step.value)
+}
+
+function handleClick(event: MouseEvent) {
+  const endsPress = !!pressDocument && event.detail > 0
+  clearPress()
+  if (!endsPress && !event.ctrlKey && itemContext.isFocusable.value)
+    rootContext.changeModelValue(itemContext.step.value)
 }
 
 function handleKeyDown(event: KeyboardEvent) {
   event.preventDefault()
 
-  if (itemContext.disabled.value)
+  if (!itemContext.isFocusable.value)
     return
 
   if ((event.key === kbd.ENTER || event.key === kbd.SPACE) && !event.ctrlKey && !event.shiftKey)
@@ -132,6 +136,7 @@ watchPostEffect((cleanup) => {
     :aria-describedby="getAriaDescribedby()"
     :aria-labelledby="getAriaLabelledby()"
     @mousedown.left="handleMouseDown"
+    @click.left="handleClick"
     @keydown.enter.space.left.right.up.down="handleKeyDown"
   >
     <slot />
