@@ -4,10 +4,9 @@
 // - A prerelease goes out under its prerelease id (`2.12.0-beta.1` -> `beta`),
 //   never `latest`: npm 11 refuses a prerelease without `--tag`, and before
 //   that it would have replaced the stable release for every install.
-// - A stable version goes out as `latest`, unless npm's `latest` is already on
-//   a higher major (for example once 3.0.0 ships). npm refuses to move
-//   `latest` back to an older version without an explicit tag, so the release
-//   goes out as `v<major>-latest` (`v2-latest`) instead.
+// - A stable version can advance `latest`. A release from an older major uses
+//   `v<major>-latest` (for example `v2-latest` after 3.0.0 ships). An older
+//   minor or patch of the current major uses `backport`.
 // - If npm's `latest` can't be read for a stable version, the script exits
 //   with an error instead of guessing: an explicit `--tag latest` would skip
 //   npm's own check against moving `latest` backwards.
@@ -23,20 +22,21 @@ import { pathToFileURL } from 'node:url'
 // lowercase words are taken as the tag; anything else goes to `next`.
 const WORD_TAG = /^[a-z]+(?:-[a-z]+)*$/
 const LEADING_V = /^v/
+const VERSION_SUFFIX = /[+-]/
 
 /**
  * @param {string} version a semver version
- * @returns {number} its major version
+ * @returns {number[]} its major, minor and patch numbers
  */
-function major(version) {
-  return Number.parseInt(version.replace(LEADING_V, '').split('.')[0], 10)
+function releaseNumbers(version) {
+  return version.replace(LEADING_V, '').split(VERSION_SUFFIX, 1)[0].split('.').map(Number)
 }
 
 /**
  * The npm dist-tag `version` publishes under.
  * @param {string} version a semver version, e.g. `2.12.0` or `2.12.0-beta.1`
  * @param {string} [currentLatest] the version npm's `latest` points at, if known
- * @returns {string} the prerelease id, `latest`, `v<major>-latest`, or `next`
+ * @returns {string} the prerelease id, `latest`, `v<major>-latest`, `backport`, or `next`
  */
 export function distTag(version, currentLatest) {
   // Build metadata (`+build-1`) is not part of the prerelease.
@@ -48,8 +48,14 @@ export function distTag(version, currentLatest) {
       return id
     return 'next'
   }
-  if (currentLatest && major(currentLatest) > major(release))
-    return `v${major(release)}-latest`
+  if (currentLatest) {
+    const [major, minor, patch] = releaseNumbers(release)
+    const [latestMajor, latestMinor, latestPatch] = releaseNumbers(currentLatest)
+    if (major < latestMajor)
+      return `v${major}-latest`
+    if (major === latestMajor && (minor < latestMinor || (minor === latestMinor && patch < latestPatch)))
+      return 'backport'
+  }
   return 'latest'
 }
 

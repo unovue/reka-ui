@@ -70,9 +70,9 @@ jobs:
 
       # Must publish from repo root for provenance to work with OIDC.
       # The dist-tag comes from packages/core/scripts/npm-dist-tag.mjs, which
-      # `pub:release` uses too: a prerelease goes out under its id (`beta`), and
-      # a stable 2.x goes out as `v2-latest` instead of `latest` once a newer
-      # major is `latest` on npm. The script fails the step if it can't read
+      # `pub:release` uses too: prereleases use their id (`beta`), older majors
+      # use a maintenance tag (`v2-latest`) and backports within the current
+      # major use `backport`. The script fails the step if it can't read
       # npm's `latest`, since an explicit `--tag latest` would overwrite it.
       # npm refuses to publish over an existing version, so a rerun after a
       # failure that followed a successful publish skips the publish instead
