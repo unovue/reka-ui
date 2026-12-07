@@ -91,6 +91,7 @@ const layerPresent = computed(() => menuContext.open.value || !!props.forceMount
       "
       @escape-key-down="
         (event) => {
+          if (event.defaultPrevented) return;
           rootContext.onClose();
           // ensure pressing escape in submenu doesn't escape full screen mode
           event.preventDefault();
