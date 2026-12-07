@@ -142,14 +142,7 @@ onMounted(() => {
   watch(() => props.toastManager, (manager, _, onCleanup) => {
     if (!manager)
       return
-    const unsubscribe = manager[TOAST_MANAGER_SUBSCRIBE]((event) => {
-      if (event.action === 'add')
-        toastStore.add(event.options)
-      else if (event.action === 'close')
-        toastStore.close(event.id)
-      else
-        toastStore.update(event.id, event.updates)
-    })
+    const unsubscribe = manager[TOAST_MANAGER_SUBSCRIBE](toastStore.onManagerEvent)
     onCleanup(unsubscribe)
   }, { immediate: true })
 })
