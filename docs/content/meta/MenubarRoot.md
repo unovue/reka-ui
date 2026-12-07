@@ -40,7 +40,7 @@
   {
     'name': 'update:modelValue',
     'description': '<p>Event handler called when the value changes.</p>\n',
-    'type': '[value: boolean]'
+    'type': '[value: string]'
   }
 ]" />
 
@@ -69,7 +69,7 @@
 
 | Name | Description | Type |
 | --- | --- | --- |
-| `update:modelValue` | Event handler called when the value changes. | `[value: boolean]` |
+| `update:modelValue` | Event handler called when the value changes. | `[value: string]` |
 
 **Slots**
 
