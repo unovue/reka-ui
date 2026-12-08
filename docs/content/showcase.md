@@ -88,7 +88,7 @@ projects:
   - title: Knovum
     description: A local-first AI knowledge workspace — connect what you know, create what's next.
     url: https://github.com/madebyzan/knovum
-    image: https://raw.githubusercontent.com/madebyzan/knovum/main/docs/assets/readme/showcase.png
+    image: https://raw.githubusercontent.com/madebyzan/knovum/main/static/showcase.png
 
   - title: Article Banner
     description: Free blog banner and Open Graph image maker that runs in the browser.
