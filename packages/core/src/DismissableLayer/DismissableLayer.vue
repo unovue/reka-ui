@@ -174,8 +174,10 @@ onKeyStroke('Escape', (event) => {
   if (!isHighestLayer)
     return
   emits('escapeKeyDown', event)
-  if (!event.defaultPrevented)
+  if (!event.defaultPrevented) {
+    event.preventDefault()
     emits('dismiss')
+  }
 }, {
   // Listen on the layer's own window so Escape works for a layer rendered
   // inside an iframe, whose key events never reach the top-level window.
