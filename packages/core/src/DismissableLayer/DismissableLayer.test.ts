@@ -543,6 +543,13 @@ describe('given a default DismissableLayer', () => {
         expect(layer.emitted('dismiss')?.length).toBe(1)
       })
 
+      it('should prevent the default of the Escape it dismisses on', async () => {
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+        document.body.dispatchEvent(event)
+        await nextTick()
+        expect(event.defaultPrevented).toBe(true)
+      })
+
       it('should not close layer when prevented', async () => {
         await wrapper.setProps({ preventEscapeKeyDownEvent: true })
         const layer = wrapper.findComponent('#layer') as VueWrapper

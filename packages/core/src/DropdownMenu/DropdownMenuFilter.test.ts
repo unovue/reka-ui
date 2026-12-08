@@ -104,11 +104,12 @@ describe('given DropdownMenu with Filter', () => {
       expect(wrapper.vm.filterText).toBe('test')
 
       // Press Escape
-      const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+      const escapeEvent = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
       filterInput.dispatchEvent(escapeEvent)
       await nextTick()
 
       expect(wrapper.vm.filterText).toBe('')
+      expect(escapeEvent.defaultPrevented).toBe(true)
     })
 
     it('should sync aria-activedescendant with highlighted item', async () => {
