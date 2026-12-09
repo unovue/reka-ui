@@ -1,6 +1,7 @@
 import type { ScrollBodyOption } from './types'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { commands } from 'vitest/browser'
 import { defineComponent, h, nextTick } from 'vue'
 import { ConfigProvider } from '@/ConfigProvider'
 import { useBodyScrollLock } from './useBodyScrollLock'
@@ -216,5 +217,65 @@ describe('useBodyScrollLock, in a real browser', () => {
 
     await setLocked(0, false)
     expect(measure()).toEqual(before)
+  })
+})
+
+describe('useBodyScrollLock, with containment on the root or the body', () => {
+  // Containment stops the body's `overflow` from reaching the viewport, so hiding it on the body alone
+  // leaves the page scrollable (w3c/csswg-drafts#9003).
+  async function wheel() {
+    await commands.wheelAt(50, 50, 400)
+    await new Promise(resolve => setTimeout(resolve, 300))
+    return window.scrollY
+  }
+
+  afterEach(() => {
+    document.documentElement.style.removeProperty('overflow-x')
+    window.scrollTo(0, 0)
+  })
+
+  it.each([
+    ':root { container-type: inline-size }',
+    ':root { contain: layout }',
+    'body { contain: paint }',
+  ])('stops the page from scrolling with %s, and lets it scroll again on release', async (css) => {
+    styleBody({ css })
+    const setLocked = mountLockers()
+
+    await setLocked(0, true)
+    expect(await wheel()).toBe(0)
+
+    await setLocked(0, false)
+    expect(document.documentElement.style.overflow).toBe('')
+    await commands.wheelAt(50, 50, 400)
+    await expect.poll(() => window.scrollY).toBeGreaterThan(0)
+  })
+
+  it.each([
+    '',
+    ':root { container-type: scroll-state }',
+  ])('leaves the root overflow alone when the body overflow reaches the viewport (%s)', async (css) => {
+    // Hiding the root overflow as well would make the body a scroll container, which moves sticky content.
+    styleBody({ css })
+    const setLocked = mountLockers()
+
+    await setLocked(0, true)
+    expect(document.documentElement.style.overflow).toBe('')
+    expect(await wheel()).toBe(0)
+
+    await setLocked(0, false)
+  })
+
+  it('puts back an inline root overflow on release', async () => {
+    styleBody({ css: ':root { contain: layout }' })
+    document.documentElement.style.overflowX = 'clip'
+    const setLocked = mountLockers()
+
+    await setLocked(0, true)
+    expect(document.documentElement.style.overflow).toBe('hidden')
+
+    await setLocked(0, false)
+    expect(document.documentElement.style.overflowX).toBe('clip')
+    expect(document.documentElement.style.overflowY).toBe('')
   })
 })
