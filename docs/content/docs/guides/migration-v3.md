@@ -926,7 +926,7 @@ const start = Temporal.Now.plainDateISO()
 
 ### Load Temporal
 
-Reka UI reads the global `Temporal` and does not bundle a polyfill. On runtimes without native Temporal, install one and load it before the app mounts. Load it on the server too when you render there, and in your test setup.
+Reka UI reads the global `Temporal` and does not bundle a polyfill. On runtimes without native Temporal, install one and load it before the app mounts. Load it on the server too when you render there on Node.js before 26 (Node.js 26 and later have Temporal), and in your test setup when it runs on such a runtime.
 
 ```sh
 npm install temporal-polyfill-lite
@@ -939,7 +939,7 @@ import { install } from 'temporal-polyfill-lite/shim'
 install(false) // keeps the native Temporal when the browser has one
 ```
 
-Use `temporal-polyfill-lite/calendars-full/shim` if you use calendars other than `iso8601` and `gregory`, or serve locales whose default calendar is not Gregorian (`th`, `fa`, `ar-SA`, …). A date component that mounts without a global `Temporal` throws an error saying so. With server rendering, load the polyfill on the server too (in Nuxt, a universal plugin): see [Server-side rendering](/docs/guides/dates#server-side-rendering).
+Use `temporal-polyfill-lite/calendars-full/shim` if you use calendars other than `iso8601` and `gregory`, or serve locales whose default calendar is not Gregorian (`th`, `fa`, `ar-SA`, …). A date component that mounts without a global `Temporal` throws an error saying so. With server rendering on Node.js before 26, load the polyfill on the server too (in Nuxt, a universal plugin): see [Server-side rendering](/docs/guides/dates#server-side-rendering).
 
 The types come from TypeScript 6's `esnext.temporal` lib: use TypeScript 6 with `"lib": ["ESNext", "DOM", "DOM.Iterable"]`. `@vue/tsconfig` sets `lib` to `ES2022`, without Temporal, so override it in your own `tsconfig`. On TypeScript 5, add `import 'temporal-polyfill-lite/types/global'` to a `.d.ts` file. Without either, `skipLibCheck: true` turns `DateValue` into `any` without an error.
 
