@@ -90,4 +90,45 @@ describe('scroll area scrollbar in a real browser', () => {
       wrapper.unmount()
     }
   })
+
+  it('keeps a type="scroll" scrollbar mounted while a thumb drag pauses, and restores text selection', async () => {
+    // Issue #3612: a drag that pauses for longer than scrollHideDelay used to
+    // unmount the scrollbar, so the pending pointerup never restored
+    // document.body.style.webkitUserSelect and the page stayed unselectable.
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { type: 'scroll', scrollHideDelay: 800, style: 'width: 200px; height: 200px; margin: 20px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h('div', { style: 'width: 2000px; height: 2000px;' })),
+        h(ScrollAreaScrollbar, { 'orientation': 'vertical', 'data-testid': 'scrollbar', 'style': 'width: 10px; height: 200px;' }, () => h(ScrollAreaThumb, { 'data-testid': 'thumb' })),
+      ]),
+    }), { attachTo: document.body })
+    const viewport = wrapper.get('[data-reka-scroll-area-viewport]').element as HTMLElement
+    const pointerInit = { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, isPrimary: true }
+    try {
+      // A type="scroll" scrollbar only mounts once the viewport scrolls.
+      await userEvent.wheel(viewport, { delta: { y: 100 }, times: 3 })
+      await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0)
+      const scrollbar = () => wrapper.find('[data-testid=scrollbar]')
+      await expect.poll(() => scrollbar().exists()).toBe(true)
+
+      // Hold the thumb, then pause past scrollHideDelay while the drag is live.
+      const thumb = wrapper.get('[data-testid=thumb]').element as HTMLElement
+      await userEvent.hover(thumb)
+      thumb.dispatchEvent(new PointerEvent('pointerdown', pointerInit))
+      expect(document.body.style.webkitUserSelect).toBe('none')
+
+      await wait(1200)
+      expect(scrollbar().exists()).toBe(true)
+      expect(scrollbar().attributes('data-state')).toBe('visible')
+
+      thumb.dispatchEvent(new PointerEvent('pointerup', pointerInit))
+      expect(document.body.style.webkitUserSelect).toBe('')
+
+      // Only once the pointer leaves does the scrollbar hide again.
+      scrollbar().element.dispatchEvent(new PointerEvent('pointerleave', pointerInit))
+      await expect.poll(() => scrollbar().exists(), { timeout: 3000 }).toBe(false)
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
 })
