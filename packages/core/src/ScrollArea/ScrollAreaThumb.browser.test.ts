@@ -90,4 +90,24 @@ describe('scroll area scrollbar in a real browser', () => {
       wrapper.unmount()
     }
   })
+
+  it('scrolls the viewport on a horizontal swipe over the horizontal scrollbar', async () => {
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { type: 'always', style: 'width: 200px; height: 200px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h('div', { style: 'width: 2000px; height: 2000px;' })),
+        h(ScrollAreaScrollbar, { 'orientation': 'horizontal', 'data-testid': 'scrollbar', 'style': 'width: 200px; height: 10px;' }, () => h(ScrollAreaThumb)),
+      ]),
+    }), { attachTo: document.body })
+    const viewport = wrapper.get('[data-reka-scroll-area-viewport]').element as HTMLElement
+    const scrollbar = wrapper.get('[data-testid=scrollbar]').element as HTMLElement
+    try {
+      // A horizontal trackpad swipe reports its movement on `deltaX`.
+      await userEvent.wheel(scrollbar, { delta: { x: 100 }, times: 3 })
+      await expect.poll(() => viewport.scrollLeft).toBeGreaterThan(0)
+      expect(viewport.scrollTop).toBe(0)
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
 })
