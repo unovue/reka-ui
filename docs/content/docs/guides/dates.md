@@ -44,7 +44,7 @@ A date component that mounts without a global `Temporal` throws an error. In dev
 
 ### Server-side rendering
 
-Server rendering runs the date components too, so load the polyfill on the server as well as in the browser. Node.js has no native Temporal yet. In Nuxt, a universal plugin (one without a `.client` or `.server` suffix) runs in both:
+Server rendering runs the date components too, so the server needs Temporal as well as the browser. Node.js 26 and later enable Temporal by default and need no polyfill. On older Node.js versions, and on any other server runtime without native Temporal, load the polyfill on the server as well. In Nuxt, a universal plugin (one without a `.client` or `.server` suffix) runs in both:
 
 ```ts
 // plugins/temporal.ts
@@ -55,7 +55,7 @@ install(false)
 export default defineNuxtPlugin(() => {})
 ```
 
-The plugin installs the polyfill when the module loads, so it runs before any component renders. In another SSR setup, import the same code first in the server entry and in the client entry.
+The plugin installs the polyfill when the module loads, so it runs before any component renders. `install(false)` keeps a native Temporal, so the same plugin is safe on Node.js 26 and later. If you only render on Node.js 26 or later, a `.client` plugin is enough. In another SSR setup, import the same code first in the client entry, and in the server entry too when the server runs Node.js before 26.
 
 ### TypeScript
 
