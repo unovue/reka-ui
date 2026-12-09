@@ -102,12 +102,12 @@ describe('scroll area scrollbar in a real browser', () => {
       ]),
     }), { attachTo: document.body })
     const viewport = wrapper.get('[data-reka-scroll-area-viewport]').element as HTMLElement
-    const pointerInit = { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, isPrimary: true }
     try {
       // A type="scroll" scrollbar only mounts once the viewport scrolls.
       await userEvent.wheel(viewport, { delta: { y: 100 }, times: 3 })
       await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0)
       const scrollbar = () => wrapper.find('[data-testid=scrollbar]')
+      const thumb = () => wrapper.find('[data-testid=thumb]')
       await expect.poll(() => scrollbar().exists()).toBe(true)
 
       // Hold the thumb with a real pointer drag, then pause past scrollHideDelay
@@ -115,22 +115,29 @@ describe('scroll area scrollbar in a real browser', () => {
       // pointerup straight at the thumb would call the release handler itself,
       // so the test would pass even if pointer capture stopped routing the
       // release to the thumb.
-      const thumbBox = wrapper.get('[data-testid=thumb]').element.getBoundingClientRect()
+      const thumbBox = thumb().element.getBoundingClientRect()
       const thumbX = thumbBox.left + thumbBox.width / 2
       const thumbY = thumbBox.top + thumbBox.height / 2
 
-      const drag = commands.mouseDrag(thumbX, thumbY, thumbX, thumbY, 1, 1200)
+      const drag = commands.mouseDrag(thumbX, thumbY, thumbX, thumbY, 1, 2000)
       // While the pointer is held down the page must be marked unselectable.
       await expect.poll(() => document.body.style.webkitUserSelect).toBe('none')
+      // The hold outlasts scrollHideDelay, so the scrollbar and its thumb have to
+      // stay mounted while the drag is paused; otherwise the release is lost.
+      await wait(1000)
+      expect(scrollbar().exists()).toBe(true)
+      expect(scrollbar().attributes('data-state')).toBe('visible')
+      expect(thumb().exists()).toBe(true)
       await drag
       expect(document.body.style.webkitUserSelect).toBe('')
 
-      // The drag paused past the delay, so the scrollbar survived it.
+      // Released while still hovered: selectable again, and the scrollbar survives.
       expect(scrollbar().exists()).toBe(true)
       expect(scrollbar().attributes('data-state')).toBe('visible')
+      expect(thumb().exists()).toBe(true)
 
-      // Only once the pointer leaves does the scrollbar hide again.
-      scrollbar().element.dispatchEvent(new PointerEvent('pointerleave', pointerInit))
+      // A trusted pointer move off the scrollbar is what lets it hide again.
+      await userEvent.hover(viewport)
       await expect.poll(() => scrollbar().exists(), { timeout: 3000 }).toBe(false)
     }
     finally {
