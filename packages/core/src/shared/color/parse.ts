@@ -4,12 +4,15 @@ import { clamp } from '../clamp'
 const HEX3_RE = /^[0-9A-F]{3}$/i
 const HEX6_RE = /^[0-9A-F]{6}$/i
 const HEX8_RE = /^[0-9A-F]{8}$/i
-const RGB_RE = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)/
-const HSL_RE = /hsla?\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*(?:,\s*([\d.]+)\s*)?\)/
-const HSB_RE = /hsb[av]?\(\s*([\d.]+)\s*,\s*([\d.]+)%?\s*,\s*([\d.]+)%?\s*(?:,\s*([\d.]+)\s*)?\)/
+// A leading sign is allowed: out-of-range channels are clamped and the hue wrapped, as for values above the range
+const RGB_RE = /rgba?\(\s*([+-]?[\d.]+)\s*,\s*([+-]?[\d.]+)\s*,\s*([+-]?[\d.]+)\s*(?:,\s*([+-]?[\d.]+)\s*)?\)/
+const HSL_RE = /hsla?\(\s*([+-]?[\d.]+)\s*,\s*([+-]?[\d.]+)%\s*,\s*([+-]?[\d.]+)%\s*(?:,\s*([+-]?[\d.]+)\s*)?\)/
+const HSB_RE = /hsb[av]?\(\s*([+-]?[\d.]+)\s*,\s*([+-]?[\d.]+)%?\s*,\s*([+-]?[\d.]+)%?\s*(?:,\s*([+-]?[\d.]+)\s*)?\)/
 
-/** Hue is an angle: 400 is 40. 360 itself is kept, as the hue channel's range allows it. */
+/** Hue is an angle: 400 is 40 and -30 is 330. 360 itself is kept, as the hue channel's range allows it. */
 function wrapHue(hue: number): number {
+  if (hue < 0)
+    return ((hue % 360) + 360) % 360
   return hue > 360 ? hue % 360 : hue
 }
 

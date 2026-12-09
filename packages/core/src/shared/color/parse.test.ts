@@ -12,6 +12,15 @@ describe('parseColor', () => {
     expect(parseColor('hsb(10, 200%, 300%)')).toMatchObject({ s: 100, b: 100 })
   })
 
+  it('clamps negative channels and wraps a negative hue instead of throwing', () => {
+    expect(parseColor('rgb(-5, 20, 30)')).toEqual({ space: 'rgb', r: 0, g: 20, b: 30, alpha: 1 })
+    expect(parseColor('rgba(1, 2, 3, -1)')).toMatchObject({ alpha: 0 })
+    expect(parseColor('hsl(-30, 100%, 50%)')).toMatchObject({ h: 330 })
+    expect(parseColor('hsl(-360, -10%, 50%)')).toMatchObject({ h: 0, s: 0 })
+    expect(parseColor('hsb(-120, 50%, 50%)')).toMatchObject({ h: 240 })
+    expect(isValidColor('hsl(-30, 100%, 50%)')).toBe(true)
+  })
+
   it('keeps accepting whitespace, uppercase and text after functional notation', () => {
     expect(isValidColor('rgb(1, 2, 3)')).toBe(true)
     expect(isValidColor('  RGB(1,2,3)  ')).toBe(true)
