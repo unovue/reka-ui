@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { commands, userEvent } from 'vitest/browser'
 import { defineComponent, h } from 'vue'
 import { ScrollAreaRoot, ScrollAreaScrollbar, ScrollAreaThumb, ScrollAreaViewport } from '.'
 
@@ -110,18 +110,24 @@ describe('scroll area scrollbar in a real browser', () => {
       const scrollbar = () => wrapper.find('[data-testid=scrollbar]')
       await expect.poll(() => scrollbar().exists()).toBe(true)
 
-      // Hold the thumb, then pause past scrollHideDelay while the drag is live.
-      const thumb = wrapper.get('[data-testid=thumb]').element as HTMLElement
-      await userEvent.hover(thumb)
-      thumb.dispatchEvent(new PointerEvent('pointerdown', pointerInit))
-      expect(document.body.style.webkitUserSelect).toBe('none')
+      // Hold the thumb with a real pointer drag, then pause past scrollHideDelay
+      // while the drag is live. The hold has to be a genuine press: dispatching
+      // pointerup straight at the thumb would call the release handler itself,
+      // so the test would pass even if pointer capture stopped routing the
+      // release to the thumb.
+      const thumbBox = wrapper.get('[data-testid=thumb]').element.getBoundingClientRect()
+      const thumbX = thumbBox.left + thumbBox.width / 2
+      const thumbY = thumbBox.top + thumbBox.height / 2
 
-      await wait(1200)
+      const drag = commands.mouseDrag(thumbX, thumbY, thumbX, thumbY, 1, 1200)
+      // While the pointer is held down the page must be marked unselectable.
+      await expect.poll(() => document.body.style.webkitUserSelect).toBe('none')
+      await drag
+      expect(document.body.style.webkitUserSelect).toBe('')
+
+      // The drag paused past the delay, so the scrollbar survived it.
       expect(scrollbar().exists()).toBe(true)
       expect(scrollbar().attributes('data-state')).toBe('visible')
-
-      thumb.dispatchEvent(new PointerEvent('pointerup', pointerInit))
-      expect(document.body.style.webkitUserSelect).toBe('')
 
       // Only once the pointer leaves does the scrollbar hide again.
       scrollbar().element.dispatchEvent(new PointerEvent('pointerleave', pointerInit))
