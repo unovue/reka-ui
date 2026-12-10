@@ -289,7 +289,7 @@ useAgentRegistration('select', agentContext, props)
     />
 
     <BubbleSelect
-      v-if="isFormControl && resolvedName"
+      v-if="(isFormControl || form) && resolvedName"
       :key="nativeSelectKey"
       ref="bubbleSelect"
       aria-hidden="true"
