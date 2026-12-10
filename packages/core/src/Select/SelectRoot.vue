@@ -24,6 +24,8 @@ export interface SelectRootProps<T = AcceptableValue> extends FormFieldProps {
   multiple?: boolean
   /** Native html input `autocomplete` attribute. */
   autocomplete?: string
+  /** The `id` of the `form` the hidden native select belongs to. Useful when the Select is rendered outside of its form. */
+  form?: string
   /** When `true`, prevents the user from interacting with Select */
   disabled?: boolean
 }
@@ -296,6 +298,7 @@ useAgentRegistration('select', agentContext, props)
       :required="required"
       :name="resolvedName"
       :autocomplete="autocomplete"
+      :form="form"
       :disabled="disabled"
       :value="modelValue"
     >
