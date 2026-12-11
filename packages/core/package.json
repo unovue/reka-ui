@@ -148,7 +148,7 @@
     "@vitejs/plugin-vue": "^6.0.11",
     "@vitest/browser-playwright": "^5.1.1",
     "@vitest/coverage-istanbul": "^5.1.1",
-    "@vue/server-renderer": "^3.5.46",
+    "@vue/server-renderer": "^3.5.47",
     "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
     "jsdom": "^31.0.1",
@@ -159,8 +159,8 @@
     "vitest": "^5.1.1",
     "vitest-axe": "0.1.0",
     "vitest-canvas-mock": "^1.2.0",
-    "vue": "3.5.46",
-    "vue-tsc": "3.3.14",
-    "vue-vapor": "npm:vue@3.6.0-rc.17"
+    "vue": "3.5.47",
+    "vue-tsc": "3.4.1",
+    "vue-vapor": "npm:vue@3.6.0-rc.19"
   }
 }
