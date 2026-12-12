@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { commands, userEvent } from 'vitest/browser'
 import { defineComponent, h } from 'vue'
 import { ScrollAreaRoot, ScrollAreaScrollbar, ScrollAreaThumb, ScrollAreaViewport } from '.'
 
@@ -88,6 +88,64 @@ describe('scroll area scrollbar in a real browser', () => {
     }
     finally {
       wrapper.unmount()
+    }
+  })
+
+  it.each(['thumb', 'viewport'] as const)('keeps a type="scroll" scrollbar mounted during a drag that pauses over the %s', async (destination) => {
+    // Issue #3612: a drag that pauses for longer than scrollHideDelay used to
+    // unmount the scrollbar, so the pending pointerup never restored
+    // document.body.style.webkitUserSelect and the page stayed unselectable.
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { type: 'scroll', scrollHideDelay: 800, style: 'width: 200px; height: 200px; margin: 20px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h('div', { style: 'width: 2000px; height: 2000px;' })),
+        h(ScrollAreaScrollbar, { 'orientation': 'vertical', 'data-testid': 'scrollbar', 'style': 'width: 10px; height: 200px;' }, () => h(ScrollAreaThumb, { 'data-testid': 'thumb' })),
+      ]),
+    }), { attachTo: document.body })
+    const viewport = wrapper.get('[data-reka-scroll-area-viewport]').element as HTMLElement
+    const previousUserSelect = document.body.style.webkitUserSelect
+    try {
+      // A type="scroll" scrollbar only mounts once the viewport scrolls.
+      await userEvent.wheel(viewport, { delta: { y: 100 }, times: 3 })
+      await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0)
+      const scrollbar = () => wrapper.find('[data-testid=scrollbar]')
+      const thumb = () => wrapper.find('[data-testid=thumb]')
+      await expect.poll(() => scrollbar().exists()).toBe(true)
+
+      const thumbBox = thumb().element.getBoundingClientRect()
+      const thumbX = thumbBox.left + thumbBox.width / 2
+      const thumbY = thumbBox.top + thumbBox.height / 2
+      const viewportBox = viewport.getBoundingClientRect()
+      const outsideScrollbar = destination === 'viewport'
+      const releaseX = outsideScrollbar ? viewportBox.left + viewportBox.width / 2 : thumbX
+      const releaseY = outsideScrollbar ? viewportBox.top + viewportBox.height / 2 : thumbY
+      if (outsideScrollbar)
+        expect(scrollbar().element.contains(document.elementFromPoint(releaseX, releaseY))).toBe(false)
+
+      // Releasing over the viewport requires native pointer capture to route pointerup.
+      const drag = commands.mouseDrag(thumbX, thumbY, releaseX, releaseY, 1, 2000)
+      try {
+        await expect.poll(() => document.body.style.webkitUserSelect).toBe('none')
+        await wait(1000)
+        expect(scrollbar().exists()).toBe(true)
+        expect(scrollbar().attributes('data-state')).toBe('visible')
+        expect(thumb().exists()).toBe(true)
+      }
+      finally {
+        await drag
+      }
+      expect(document.body.style.webkitUserSelect).toBe(previousUserSelect)
+
+      if (!outsideScrollbar) {
+        expect(scrollbar().exists()).toBe(true)
+        expect(scrollbar().attributes('data-state')).toBe('visible')
+        expect(thumb().exists()).toBe(true)
+        await userEvent.hover(viewport)
+      }
+      await expect.poll(() => scrollbar().exists(), { timeout: 3000 }).toBe(false)
+    }
+    finally {
+      wrapper.unmount()
+      document.body.style.webkitUserSelect = previousUserSelect
     }
   })
 })

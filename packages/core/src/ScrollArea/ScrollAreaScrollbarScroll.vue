@@ -14,6 +14,8 @@ import { injectScrollAreaRootContext } from './ScrollAreaRoot.vue'
 import { injectScrollAreaScrollbarContext } from './ScrollAreaScrollbar.vue'
 import ScrollAreaScrollbarVisible from './ScrollAreaScrollbarVisible.vue'
 
+defineOptions({ inheritAttrs: false })
+
 defineProps<ScrollAreaScrollbarScrollProps>()
 
 const rootContext = injectScrollAreaRootContext()
@@ -41,6 +43,17 @@ const { state, dispatch } = useStateMachine('hidden', {
 })
 
 const visible = computed(() => state.value !== 'hidden')
+
+// Keep the scrollbar mounted while the pointer is over it: a thumb drag that
+// pauses for longer than scrollHideDelay would otherwise hide the scrollbar
+// and drop the pointerup that ends the drag.
+function handlePointerEnter() {
+  dispatch('POINTER_ENTER')
+}
+
+function handlePointerLeave() {
+  dispatch('POINTER_LEAVE')
+}
 
 watchEffect((onCleanup) => {
   if (state.value === 'idle') {
@@ -86,6 +99,8 @@ watchEffect((onCleanup) => {
       v-bind="$attrs"
       :ref="forwardRef"
       :data-state="visible ? 'visible' : 'hidden'"
+      @pointerenter="handlePointerEnter"
+      @pointerleave="handlePointerLeave"
     >
       <slot />
     </ScrollAreaScrollbarVisible>
