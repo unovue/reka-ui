@@ -143,6 +143,16 @@ describe('dateField', async () => {
     expect(thirdSeg).toHaveTextContent('yyyy')
   })
 
+  it('pads the day segment to two digits when the locale pads the month', async () => {
+    const { day, month, year } = setup({
+      dateFieldProps: { modelValue: new CalendarDate(2016, 5, 1), locale: 'pl-PL' },
+    })
+
+    expect(month).toHaveTextContent('05')
+    expect(day).toHaveTextContent('01')
+    expect(year).toHaveTextContent('2016')
+  })
+
   it('doesnt show the day period for locales that don\'t use them', async () => {
     const { queryByTestId } = setup({
       dateFieldProps: {
