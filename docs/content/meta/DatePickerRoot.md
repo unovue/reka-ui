@@ -4,7 +4,7 @@
 <PropsTable :data="[
   {
     'name': 'autocomplete',
-    'description': '<p>The <code>autocomplete</code> attribute of the hidden native input, such as <code>bday</code> for a birth date or <code>cc-exp</code> for a card expiry date.\nSee <a href=\'https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose\'>WCAG 1.3.5 Identify Input Purpose</a>.</p>\n',
+    'description': '<p>The <code>autocomplete</code> attribute of the hidden native input, such as <code>bday</code> for a birth date.\nThe input has the type <code>date</code> (<code>datetime-local</code> when the field has a time), so only a token for a whole date applies to it.\nSee <a href=\'https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose\'>WCAG 1.3.5 Identify Input Purpose</a>.</p>\n',
     'type': 'string',
     'required': false
   },
@@ -225,7 +225,7 @@
 
 | Name | Description | Type | Required | Default |
 | --- | --- | --- | --- | --- |
-| `autocomplete` | The autocomplete attribute of the hidden native input, such as bday for a birth date or cc-exp for a card expiry date. See WCAG 1.3.5 Identify Input Purpose. | `string` | No | - |
+| `autocomplete` | The autocomplete attribute of the hidden native input, such as bday for a birth date. The input has the type date (datetime-local when the field has a time), so only a token for a whole date applies to it. See WCAG 1.3.5 Identify Input Purpose. | `string` | No | - |
 | `closeOnSelect` | Whether or not to close the popover on date select | `boolean` | No | `false` |
 | `defaultOpen` | The open state of the popover when it is initially rendered. Use when you do not need to control its open state. | `boolean` | No | `false` |
 | `defaultPlaceholder` | The default placeholder date | `DateValue` | No | - |

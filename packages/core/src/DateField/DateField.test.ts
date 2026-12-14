@@ -1828,6 +1828,7 @@ describe('autocomplete', () => {
     })
     const input = container.querySelector('input')!
     expect(input).toHaveAttribute('name', 'birthday')
+    expect(input).toHaveAttribute('type', 'date')
     expect(input).toHaveAttribute('autocomplete', 'bday')
   })
 

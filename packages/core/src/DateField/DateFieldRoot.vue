@@ -79,7 +79,8 @@ export interface DateFieldRootProps extends PrimitiveProps, FormFieldProps {
   /** Id of the element */
   id?: string
   /**
-   * The `autocomplete` attribute of the hidden native input, such as `bday` for a birth date or `cc-exp` for a card expiry date.
+   * The `autocomplete` attribute of the hidden native input, such as `bday` for a birth date.
+   * The input has the type `date` (`datetime-local` when the field has a time), so only a token for a whole date applies to it.
    * See [WCAG 1.3.5 Identify Input Purpose](https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose).
    */
   autocomplete?: string
