@@ -1,9 +1,9 @@
 // pnpm bench [--family A,B] [--scenario mount,collection] [--runs N] [--rounds N] [--sizes 1000,5000]
 //            [--lib <packages/core dir>] [--label name] [--gate <load>] [--gate-wait <min>]
-//            [--out file.json] [--no-caffeinate]
+//            [--out file] [--no-caffeinate]
 //
 // Measures a BUILT reka-ui (<lib>/dist, default: this checkout) in headless Chromium and writes
-// <out> (JSON), <out minus .json>.md (tables) and, last of all, <out>.done. See ../README.md.
+// <out> (JSON), a sibling Markdown report and, last of all, <out>.done. See ../README.md.
 /* eslint-disable no-console */
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -50,7 +50,7 @@ if (opts.help) {
                       below L + 3 before each family (the run itself adds 2 to 3)
   --gate-wait M       ... for at most M minutes in total (default 40), then run anyway and
                       mark the timings as suspect
-  --out file.json     results file (default bench/dist/<label>.json)
+  --out file          JSON results file (default bench/dist/<label>.json)
   --no-caffeinate     macOS: don't hold a caffeinate assertion for the run`)
   process.exit(0)
 }
@@ -92,6 +92,7 @@ const commit = git(lib, 'rev-parse', 'HEAD')
 const branch = git(lib, 'rev-parse', '--abbrev-ref', 'HEAD')
 const label = opts.label ?? (branch && branch !== 'HEAD' ? branch.replaceAll('/', '-') : commit?.slice(0, 9) ?? info.kind)
 const out = resolve(opts.out ?? join(BENCH_ROOT, 'dist', `${label}.json`))
+const reportPath = `${out.replace(/\.json$/i, '')}.md`
 const done = `${out}.done`
 mkdirSync(resolve(out, '..'), { recursive: true })
 rmSync(done, { force: true })
@@ -177,7 +178,7 @@ const results = {
 writeFileSync(`${out}.tmp`, `${JSON.stringify(results)}\n`)
 renameSync(`${out}.tmp`, out)
 const md = report(results)
-writeFileSync(out.replace(/\.json$/, '.md'), `${md}\n`)
+writeFileSync(reportPath, `${md}\n`)
 console.log(`\n${md}\n`)
 log(`results: ${out}`)
 if (results.errors.length)
