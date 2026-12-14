@@ -18,6 +18,7 @@ type DateRangePickerRootContext = {
   minValue: Ref<DateValue | undefined>
   maxValue: Ref<DateValue | undefined>
   hourCycle: Ref<HourCycle | undefined>
+  forceLeadingZeros: Ref<boolean>
   granularity: Ref<Granularity | undefined>
   hideTimeZone: Ref<boolean>
   required: Ref<boolean>
@@ -118,6 +119,7 @@ const {
   granularity,
   hideTimeZone,
   hourCycle,
+  forceLeadingZeros,
   dir: propsDir,
   allowNonContiguousRanges,
   fixedDate,
@@ -193,6 +195,7 @@ provideDateRangePickerRootContext({
   granularity,
   hideTimeZone,
   hourCycle,
+  forceLeadingZeros,
   dateFieldRef,
   dir,
   fixedDate,
