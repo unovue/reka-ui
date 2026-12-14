@@ -56,6 +56,13 @@ async function virtualBackspace() {
   await cdp().send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Unidentified', windowsVirtualKeyCode: 229, nativeVirtualKeyCode: 229 })
 }
 
+/** Browser/IME sequence that reports the concrete key on keydown(229) first and still fires insertText beforeinput after. */
+async function imePassThroughKey(char: string) {
+  await cdp().send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: char, windowsVirtualKeyCode: 229, nativeVirtualKeyCode: 229 })
+  await cdp().send('Input.insertText', { text: char })
+  await cdp().send('Input.dispatchKeyEvent', { type: 'keyUp', key: char, windowsVirtualKeyCode: 229, nativeVirtualKeyCode: 229 })
+}
+
 describe.runIf(server.browser === 'chromium')('segments typed into from a virtual keyboard, in a real browser', () => {
   it('takes digits delivered through beforeinput, once each, and moves on between segments', async () => {
     mountFields()
@@ -77,6 +84,57 @@ describe.runIf(server.browser === 'chromium')('segments typed into from a virtua
     await virtualBackspace()
     await nextTick()
     expect(text('day')).toBe('01')
+  })
+
+  it('deletes backwards through beforeinput when the caret is collapsed at the start of a segment', async () => {
+    mountFields()
+    await nextTick()
+    await userEvent.click(get('day'))
+    await virtualKey('1')
+    await virtualKey('5')
+    await userEvent.click(get('day'))
+    const dayEl = get('day')
+    window.getSelection()?.collapse(dayEl.firstChild!, 0)
+    await virtualBackspace()
+    await nextTick()
+    expect(text('day')).toBe('01')
+  })
+
+  it('applies each digit once when keydown(229) with the concrete key precedes insertText', async () => {
+    mountFields()
+    await nextTick()
+    await userEvent.click(get('day'))
+    await imePassThroughKey('1')
+    await nextTick()
+    expect(text('day')).toBe('01')
+
+    await imePassThroughKey('1')
+    await nextTick()
+    expect(text('day')).toBe('11')
+    expect(document.activeElement).toBe(get('month'))
+
+    // Single digit that auto-advances focus from month to year must not leak into year.
+    await imePassThroughKey('5')
+    await nextTick()
+    expect(text('month')).toBe('05')
+    expect(document.activeElement).toBe(get('year'))
+    expect(text('year')).toBe('yyyy')
+  })
+
+  it('keeps IME composition working without double-applying committed digits', async () => {
+    mountFields()
+    await nextTick()
+    await userEvent.click(get('day'))
+    await cdp().send('Input.imeSetComposition', { text: 'ni', selectionStart: 2, selectionEnd: 2 })
+    await cdp().send('Input.insertText', { text: '你' })
+    await nextTick()
+    expect(text('day')).toBe('dd')
+
+    await cdp().send('Input.imeSetComposition', { text: '5', selectionStart: 1, selectionEnd: 1 })
+    await cdp().send('Input.insertText', { text: '5' })
+    await nextTick()
+    expect(text('day')).toBe('05')
+    expect(document.activeElement).toBe(get('month'))
   })
 
   it('takes digits and the day period in a time field, and digits in a range field', async () => {

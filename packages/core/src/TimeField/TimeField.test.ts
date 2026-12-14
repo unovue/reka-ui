@@ -1524,5 +1524,13 @@ describe('mobile virtual keyboard input (#3622)', () => {
     dayPeriod.dispatchEvent(new CompositionEvent('compositionend', { data: 'a' }))
     await nextTick()
     expect(dayPeriod.textContent?.trim()).toBe('AM')
+
+    // keydown(229) followed by beforeinput on dayPeriod does not double-apply or break follow-up input.
+    dayPeriod.dispatchEvent(new KeyboardEvent('keydown', { key: 'P', keyCode: 229, bubbles: true, cancelable: true }))
+    const periodBeforeInput = dispatchBeforeInput(dayPeriod, { inputType: 'insertText', data: 'p' })
+    dayPeriod.dispatchEvent(new KeyboardEvent('keyup', { key: 'P', keyCode: 229, bubbles: true }))
+    expect(periodBeforeInput.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(dayPeriod.textContent?.trim()).toBe('PM')
   })
 })

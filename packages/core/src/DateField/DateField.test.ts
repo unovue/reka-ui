@@ -1925,6 +1925,46 @@ describe('mobile virtual keyboard input (#3622)', () => {
     expect(day.textContent?.trim()).toBe('1')
   })
 
+  it('does not double-apply when keydown (keyCode 229) with a concrete key precedes beforeinput', async () => {
+    const { user, month, day } = setup()
+
+    await user.click(day)
+    const firstKeydown = new KeyboardEvent('keydown', { key: '1', keyCode: 229, bubbles: true, cancelable: true })
+    day.dispatchEvent(firstKeydown)
+    const firstBeforeInput = dispatchBeforeInput(day, { inputType: 'insertText', data: '1' })
+    day.dispatchEvent(new KeyboardEvent('keyup', { key: '1', keyCode: 229, bubbles: true }))
+    expect(firstKeydown.defaultPrevented).toBe(true)
+    expect(firstBeforeInput.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(day.textContent?.trim()).toBe('1')
+
+    // A second identical digit in the same sequence still applies once -> "11".
+    day.dispatchEvent(new KeyboardEvent('keydown', { key: '1', keyCode: 229, bubbles: true, cancelable: true }))
+    dispatchBeforeInput(day, { inputType: 'insertText', data: '1' })
+    day.dispatchEvent(new KeyboardEvent('keyup', { key: '1', keyCode: 229, bubbles: true }))
+    await nextTick()
+    expect(day.textContent?.trim()).toBe('11')
+
+    // Backspace in keydown(229) -> deleteContentBackward order deletes once ("11" -> "1").
+    await user.click(day)
+    day.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', keyCode: 229, bubbles: true, cancelable: true }))
+    const deleteBeforeInput = dispatchBeforeInput(day, { inputType: 'deleteContentBackward' })
+    day.dispatchEvent(new KeyboardEvent('keyup', { key: 'Backspace', keyCode: 229, bubbles: true }))
+    expect(deleteBeforeInput.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(day.textContent?.trim()).toBe('1')
+
+    // Digit that auto-advances focus from month -> day before insertText fires does not leak into day.
+    await user.click(month)
+    month.dispatchEvent(new KeyboardEvent('keydown', { key: '5', keyCode: 229, bubbles: true, cancelable: true }))
+    expect(day).toHaveFocus()
+    dispatchBeforeInput(day, { inputType: 'insertText', data: '5' })
+    day.dispatchEvent(new KeyboardEvent('keyup', { key: '5', keyCode: 229, bubbles: true }))
+    await nextTick()
+    expect(month.textContent?.trim()).toBe('5')
+    expect(day.textContent?.trim()).toBe('1')
+  })
+
   it('ignores paste and cut in beforeinput', async () => {
     const { user, day } = setup({
       dateFieldProps: { defaultValue: calendarDate },
@@ -1949,5 +1989,25 @@ describe('mobile virtual keyboard input (#3622)', () => {
     dispatchMobileKey(day, { inputType: 'insertText', data: '5' })
     await nextTick()
     expect(day.textContent?.trim()).toBe('20')
+  })
+
+  it('isolates pending IME deduplication state per field instance', async () => {
+    const user = userEvent.setup()
+    const { getAllByTestId } = render({
+      components: { DateField },
+      template: '<div><DateField /><DateField /></div>',
+    })
+    const [firstDay, secondDay] = getAllByTestId('day')
+
+    await user.click(firstDay)
+    firstDay.dispatchEvent(new KeyboardEvent('keydown', { key: '1', keyCode: 229, bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(firstDay.textContent?.trim()).toBe('1')
+
+    // A pending keydown(229) on the first field must not suppress beforeinput on a separate field.
+    await user.click(secondDay)
+    dispatchBeforeInput(secondDay, { inputType: 'insertText', data: '1' })
+    await nextTick()
+    expect(secondDay.textContent?.trim()).toBe('1')
   })
 })
