@@ -148,4 +148,77 @@ describe('scroll area scrollbar in a real browser', () => {
       document.body.style.webkitUserSelect = previousUserSelect
     }
   })
+
+  it('keeps a force-mounted type="scroll" scrollbar visible during a drag that starts where the pointer already rested', async () => {
+    // The pointer enters the scrollbar while it is hidden, where the state
+    // machine ignores POINTER_ENTER, so a paused drag used to hide it again.
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { type: 'scroll', scrollHideDelay: 800, style: 'width: 200px; height: 200px; margin: 20px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h('div', { style: 'width: 2000px; height: 2000px;' })),
+        h(ScrollAreaScrollbar, { 'orientation': 'vertical', 'forceMount': true, 'data-testid': 'scrollbar', 'style': 'width: 10px; height: 200px; top: 0; right: 0;' }, () => h(ScrollAreaThumb, { 'data-testid': 'thumb' })),
+      ]),
+    }), { attachTo: document.body })
+    const viewport = wrapper.get('[data-reka-scroll-area-viewport]').element as HTMLElement
+    const scrollbar = wrapper.get('[data-testid=scrollbar]')
+    const previousUserSelect = document.body.style.webkitUserSelect
+    try {
+      expect(scrollbar.attributes('data-state')).toBe('hidden')
+      const box = scrollbar.element.getBoundingClientRect()
+      const x = box.left + box.width / 2
+      const y = box.top + 5
+      await commands.wheelAt(x, y, 300)
+      await expect.poll(() => scrollbar.attributes('data-state')).toBe('visible')
+
+      // Press the track without moving the pointer first.
+      const drag = commands.mouseDrag(x, y, x, y, 1, 2000)
+      try {
+        await expect.poll(() => document.body.style.webkitUserSelect).toBe('none')
+        await wait(1400)
+        expect(scrollbar.attributes('data-state')).toBe('visible')
+      }
+      finally {
+        await drag
+      }
+      expect(document.body.style.webkitUserSelect).toBe(previousUserSelect)
+
+      await userEvent.hover(viewport)
+      await expect.poll(() => scrollbar.attributes('data-state'), { timeout: 3000 }).toBe('hidden')
+    }
+    finally {
+      wrapper.unmount()
+      document.body.style.webkitUserSelect = previousUserSelect
+    }
+  })
+
+  it('hides a type="scroll" scrollbar again after it unmounted under the pointer', async () => {
+    // An element removed under the pointer gets no pointerleave. The pointer
+    // must not count as still resting on the scrollbar the next time it mounts.
+    const style = document.createElement('style')
+    style.textContent = '@keyframes scrollbar-exit { from { opacity: 1 } to { opacity: 0 } } [data-testid=scrollbar][data-state=hidden] { animation: scrollbar-exit 1500ms linear }'
+    document.head.append(style)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { type: 'scroll', scrollHideDelay: 300, style: 'width: 200px; height: 200px; margin: 20px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h('div', { style: 'width: 2000px; height: 2000px;' })),
+        h(ScrollAreaScrollbar, { 'orientation': 'vertical', 'data-testid': 'scrollbar', 'style': 'width: 10px; height: 200px; top: 0; right: 0;' }, () => h(ScrollAreaThumb)),
+      ]),
+    }), { attachTo: document.body })
+    const viewport = wrapper.get('[data-reka-scroll-area-viewport]').element as HTMLElement
+    const scrollbar = () => wrapper.find('[data-testid=scrollbar]')
+    try {
+      const box = viewport.getBoundingClientRect()
+      await commands.wheelAt(box.left + 50, box.top + 50, 300)
+      // Enter the scrollbar while it plays its exit animation, then let it unmount.
+      await expect.poll(() => scrollbar().exists() && scrollbar().attributes('data-state')).toBe('hidden')
+      await userEvent.hover(scrollbar().element)
+      await expect.poll(() => scrollbar().exists(), { timeout: 4000 }).toBe(false)
+
+      await commands.wheelAt(box.left + 50, box.top + 50, 300)
+      await expect.poll(() => scrollbar().exists()).toBe(true)
+      await expect.poll(() => scrollbar().attributes('data-state'), { timeout: 2000 }).toBe('hidden')
+    }
+    finally {
+      wrapper.unmount()
+      style.remove()
+    }
+  })
 })
