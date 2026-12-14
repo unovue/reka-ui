@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { render } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
+import { nextTick } from 'vue'
 import { useTestKbd } from '@/shared'
 import TimeField from './story/_TimeField.vue'
 
@@ -1470,5 +1471,55 @@ describe('timeField dayPeriod across locales', () => {
 
     expect(getByTestId('value').textContent).toBe(afternoon.set({ hour: 15 }).toString())
     expect(getByTestId('dayPeriod')).toHaveTextContent('PM')
+  })
+})
+
+describe('mobile virtual keyboard input (#3622)', () => {
+  function dispatchBeforeInput(target: HTMLElement, init: InputEventInit, isComposing = false) {
+    const event = new InputEvent('beforeinput', { cancelable: true, bubbles: true, ...init })
+    Object.defineProperty(event, 'isComposing', { value: isComposing })
+    target.dispatchEvent(event)
+    return event
+  }
+
+  function dispatchMobileKey(target: HTMLElement, init: InputEventInit) {
+    const keydown = new KeyboardEvent('keydown', { key: 'Unidentified', keyCode: 229, bubbles: true, cancelable: true })
+    target.dispatchEvent(keydown)
+    const beforeInput = dispatchBeforeInput(target, init)
+    return { keydown, beforeInput }
+  }
+
+  it('updates hour, minute, and dayPeriod from mobile virtual keyboard events', async () => {
+    const { user, hour, getByTestId } = setup({
+      timeFieldProps: { defaultValue: time, hourCycle: 12 },
+    })
+    const minute = getByTestId('minute')
+    const dayPeriod = getByTestId('dayPeriod')
+
+    await user.click(hour)
+    dispatchMobileKey(hour, { inputType: 'insertText', data: '5' })
+    await nextTick()
+    expect(hour).toHaveTextContent('5')
+    expect(minute).toHaveFocus()
+
+    dispatchMobileKey(minute, { inputType: 'insertText', data: '4' })
+    await nextTick()
+    dispatchMobileKey(minute, { inputType: 'insertText', data: '2' })
+    await nextTick()
+    expect(minute).toHaveTextContent('42')
+
+    dispatchMobileKey(minute, { inputType: 'deleteContentBackward' })
+    await nextTick()
+    expect(minute).toHaveTextContent('4')
+
+    await user.click(dayPeriod)
+    expect(dayPeriod).toHaveTextContent('AM')
+    dispatchMobileKey(dayPeriod, { inputType: 'insertText', data: 'p' })
+    await nextTick()
+    expect(dayPeriod).toHaveTextContent('PM')
+
+    dayPeriod.dispatchEvent(new CompositionEvent('compositionend', { data: 'a' }))
+    await nextTick()
+    expect(dayPeriod).toHaveTextContent('AM')
   })
 })

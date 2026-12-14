@@ -1813,3 +1813,141 @@ it('does not prevent Escape key propagation and dismisses an enclosing Dialog (#
   expect(open.value).toBe(false)
   expect(queryByTestId('dialog-content')).toBeNull()
 })
+
+describe('mobile virtual keyboard input (#3622)', () => {
+  function dispatchBeforeInput(target: HTMLElement, init: InputEventInit, isComposing = false) {
+    const event = new InputEvent('beforeinput', { cancelable: true, bubbles: true, ...init })
+    Object.defineProperty(event, 'isComposing', { value: isComposing })
+    target.dispatchEvent(event)
+    return event
+  }
+
+  function dispatchMobileKey(target: HTMLElement, init: InputEventInit) {
+    const keydown = new KeyboardEvent('keydown', { key: 'Unidentified', keyCode: 229, bubbles: true, cancelable: true })
+    target.dispatchEvent(keydown)
+    const beforeInput = dispatchBeforeInput(target, init)
+    return { keydown, beforeInput }
+  }
+
+  it('accepts digits from a mobile virtual keyboard (Unidentified keydown + insertText beforeinput) and advances segments', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, month, day, year } = setup({
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(month)
+    expect(month).toHaveFocus()
+
+    // Month: "5" auto-advances focus to day.
+    const monthEvent = dispatchMobileKey(month, { inputType: 'insertText', data: '5' })
+    expect(monthEvent.keydown.defaultPrevented).toBe(false)
+    expect(monthEvent.beforeInput.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(month).toHaveTextContent('5')
+    expect(day).toHaveFocus()
+
+    // Day: "15" auto-advances focus to year.
+    dispatchMobileKey(day, { inputType: 'insertText', data: '1' })
+    await nextTick()
+    expect(day).toHaveTextContent('1')
+    expect(day).toHaveFocus()
+
+    dispatchMobileKey(day, { inputType: 'insertText', data: '5' })
+    await nextTick()
+    expect(day).toHaveTextContent('15')
+    expect(year).toHaveFocus()
+
+    // Year: "2026" commits the completed date.
+    for (const digit of '2026') {
+      dispatchMobileKey(year, { inputType: 'insertText', data: digit })
+      await nextTick()
+    }
+
+    expect(year).toHaveTextContent('2026')
+    expect(emitted.at(-1)?.toString()).toBe('2026-05-15')
+  })
+
+  it('handles Backspace from a mobile virtual keyboard (deleteContentBackward / deleteWordBackward)', async () => {
+    const { user, year, day } = setup({
+      dateFieldProps: { defaultValue: calendarDate },
+    })
+
+    await user.click(year)
+    expect(year).toHaveTextContent('1980')
+
+    const delEvent = dispatchMobileKey(year, { inputType: 'deleteContentBackward' })
+    expect(delEvent.keydown.defaultPrevented).toBe(false)
+    expect(delEvent.beforeInput.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(year).toHaveTextContent('198')
+
+    await user.click(day)
+    expect(day).toHaveTextContent('20')
+    dispatchMobileKey(day, { inputType: 'deleteWordBackward' })
+    await nextTick()
+    expect(day).toHaveTextContent('2')
+  })
+
+  it('handles insertReplacementText and multi-digit beforeinput, ignoring non-digits', async () => {
+    const { user, month, day } = setup()
+
+    await user.click(month)
+    dispatchBeforeInput(month, { inputType: 'insertReplacementText', data: '45' })
+    await nextTick()
+    expect(month).toHaveTextContent('4')
+    expect(day).toHaveTextContent('5')
+
+    dispatchBeforeInput(day, { inputType: 'insertText', data: 'x' })
+    await nextTick()
+    expect(day).toHaveTextContent('5')
+  })
+
+  it('does not double-apply a digit when Safari CJK IME fires beforeinput before keydown (keyCode 229)', async () => {
+    const { user, month, day } = setup()
+
+    await user.click(day)
+    const beforeInput = dispatchBeforeInput(day, { inputType: 'insertText', data: '1' })
+    expect(beforeInput.defaultPrevented).toBe(true)
+
+    const followUpKeydown = new KeyboardEvent('keydown', { key: '1', keyCode: 229, bubbles: true, cancelable: true })
+    day.dispatchEvent(followUpKeydown)
+    expect(followUpKeydown.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(day).toHaveTextContent('1')
+
+    // Also verify when the digit auto-advances focus from month -> day before the follow-up keydown arrives.
+    await user.click(month)
+    dispatchBeforeInput(month, { inputType: 'insertText', data: '5' })
+    expect(day).toHaveFocus()
+    day.dispatchEvent(new KeyboardEvent('keydown', { key: '5', keyCode: 229, bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(month).toHaveTextContent('5')
+    expect(day).toHaveTextContent('1')
+  })
+
+  it('ignores paste and cut in beforeinput', async () => {
+    const { user, day } = setup({
+      dateFieldProps: { defaultValue: calendarDate },
+    })
+
+    await user.click(day)
+    expect(day).toHaveTextContent('20')
+
+    const paste = dispatchBeforeInput(day, { inputType: 'insertFromPaste', data: '15' })
+    expect(paste.defaultPrevented).toBe(true)
+    const cut = dispatchBeforeInput(day, { inputType: 'deleteByCut' })
+    expect(cut.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(day).toHaveTextContent('20')
+  })
+
+  it('ignores mobile beforeinput when segment is readonly', async () => {
+    const { day, user } = setup({
+      dateFieldProps: { defaultValue: calendarDate, readonly: true },
+    })
+    await user.click(day)
+    dispatchMobileKey(day, { inputType: 'insertText', data: '5' })
+    await nextTick()
+    expect(day).toHaveTextContent('20')
+  })
+})

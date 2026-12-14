@@ -12,6 +12,71 @@ import { isSegmentDayValid } from './parser'
 import { isAcceptableSegmentKey, isNumberString, isSegmentNavigationKey } from './segment'
 
 const DIGIT_REG = /^\d$/
+const DAY_PERIOD_REG = /^[ap]$/i
+const BEFORE_INPUT_INSERT_TYPES = new Set(['insertText', 'insertReplacementText'])
+const BEFORE_INPUT_DELETE_BACKWARD_TYPES = new Set([
+  'deleteContentBackward',
+  'deleteWordBackward',
+  'deleteSoftLineBackward',
+])
+
+// Safari with a CJK IME active dispatches a non-composing `beforeinput` before
+// `keydown` (keyCode 229) for a directly-typed key. Track the key just handled
+// in `beforeinput` across segments so the immediate follow-up `keydown` is not
+// applied a second time (even if the key advanced focus to the next segment).
+let pendingBeforeInputKey: { key: string, timer: ReturnType<typeof setTimeout> } | null = null
+
+function clearPendingBeforeInputKey() {
+  if (!pendingBeforeInputKey)
+    return
+  clearTimeout(pendingBeforeInputKey.timer)
+  pendingBeforeInputKey = null
+}
+
+function recordBeforeInputKey(key: string) {
+  clearPendingBeforeInputKey()
+  pendingBeforeInputKey = {
+    key,
+    timer: setTimeout(() => {
+      pendingBeforeInputKey = null
+    }, 0),
+  }
+}
+
+function consumeBeforeInputKey(e: KeyboardEvent): boolean {
+  if (!pendingBeforeInputKey || e.keyCode !== 229)
+    return false
+  const matched = e.key === pendingBeforeInputKey.key
+  clearPendingBeforeInputKey()
+  return matched
+}
+
+function isDayPeriodSegment(el: HTMLElement): boolean {
+  return el.getAttribute('data-reka-date-field-segment') === 'dayPeriod'
+    || el.getAttribute('data-reka-time-field-segment') === 'dayPeriod'
+}
+
+function replaySegmentChars(data: string): string | null {
+  let lastDispatched: string | null = null
+  for (const char of data) {
+    // Dispatch to the focused segment so subsequent digits follow focus
+    // after `focusNext()` advances to the next segment (e.g. "34" → 3 in day, 4 in month).
+    const target = getActiveElement()
+    if (!(target instanceof HTMLElement))
+      break
+
+    if (!DIGIT_REG.test(char) && !(isDayPeriodSegment(target) && DAY_PERIOD_REG.test(char)))
+      continue
+
+    target.dispatchEvent(new KeyboardEvent('keydown', {
+      key: char,
+      bubbles: true,
+      cancelable: true,
+    }))
+    lastDispatched = char
+  }
+  return lastDispatched
+}
 
 /** The length of the longest month in the date's calendar year: 31 in the Gregorian calendar, 30 in the Islamic ones. */
 function getDaysInLongestMonth(date: DateValue) {
@@ -894,11 +959,18 @@ export function useDateField(props: UseDateFieldProps) {
 
   function handleSegmentKeydown(e: KeyboardEvent) {
     // A genuine composition keydown sets `isComposing` or reports `key === 'Process'`.
+    // Mobile virtual keyboards (notably Android Chromium/Edge) report `key === 'Unidentified'`
+    // and deliver the actual text or deletion via `beforeinput` / `compositionend`.
     // Don't use `keyCode === 229` alone: a CJK IME (e.g. Pinyin) keeps that flag set
     // while passing a directly-typed key through, so a real digit (`key === '1'`)
     // would be dropped and leak into the contenteditable as raw text.
-    if (e.isComposing || e.key === 'Process')
+    if (e.isComposing || e.key === 'Process' || e.key === 'Unidentified')
       return
+
+    if (consumeBeforeInputKey(e)) {
+      e.preventDefault()
+      return
+    }
 
     const disabled = props.disabled.value
     const readonly = props.readonly.value
@@ -984,15 +1056,39 @@ export function useDateField(props: UseDateFieldProps) {
   let preCompositionNodes: { node: ChildNode, value: string | null }[] | null = null
 
   function handleSegmentBeforeInput(e: InputEvent) {
-    // The segment's text is driven programmatically (keydown -> segmentValues ->
-    // Vue render), so the contenteditable must never be edited directly. Safari
-    // dispatches `beforeinput`/`input` BEFORE `keydown` while an IME is active,
-    // so a passed-through key (e.g. a digit typed while Pinyin is selected) would
-    // leak into the DOM as raw text before `handleSegmentKeydown` can prevent it.
     // Composition input keeps `isComposing` true, so let it through and reconcile
     // on `compositionend`.
-    if (!e.isComposing)
-      e.preventDefault()
+    if (e.isComposing)
+      return
+
+    // The segment's text is driven programmatically (keydown -> segmentValues ->
+    // Vue render), so the contenteditable must never be edited directly.
+    e.preventDefault()
+
+    if (props.disabled.value || props.readonly.value)
+      return
+
+    if (BEFORE_INPUT_INSERT_TYPES.has(e.inputType)) {
+      const data = e.data ?? e.dataTransfer?.getData('text/plain')
+      if (data) {
+        const handled = replaySegmentChars(data)
+        if (handled && data.length === 1)
+          recordBeforeInputKey(handled)
+      }
+      return
+    }
+
+    if (BEFORE_INPUT_DELETE_BACKWARD_TYPES.has(e.inputType)) {
+      const target = getActiveElement()
+      if (target instanceof HTMLElement) {
+        target.dispatchEvent(new KeyboardEvent('keydown', {
+          key: kbd.BACKSPACE,
+          bubbles: true,
+          cancelable: true,
+        }))
+        recordBeforeInputKey(kbd.BACKSPACE)
+      }
+    }
   }
 
   function handleSegmentCompositionStart(e: CompositionEvent) {
@@ -1018,22 +1114,7 @@ export function useDateField(props: UseDateFieldProps) {
     if (!data)
       return
 
-    for (const char of data) {
-      if (!DIGIT_REG.test(char))
-        continue
-
-      // Dispatch to the focused segment so subsequent digits follow focus
-      // after `focusNext()` advances to the next segment (e.g. "34" → 3 in day, 4 in month).
-      const target = getActiveElement()
-      if (!(target instanceof HTMLElement))
-        break
-
-      target.dispatchEvent(new KeyboardEvent('keydown', {
-        key: char,
-        bubbles: true,
-        cancelable: true,
-      }))
-    }
+    replaySegmentChars(data)
   }
 
   return {
