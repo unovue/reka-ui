@@ -160,8 +160,10 @@ onKeyStroke('Escape', (event) => {
   if (!isActive.value || !layerElement.value || layers.value.at(-1) !== layerElement.value)
     return
   emits('escapeKeyDown', event)
-  if (!event.defaultPrevented)
+  if (!event.defaultPrevented) {
+    event.preventDefault()
     emits('dismiss')
+  }
 }, {
   // Listen on the layer's own window so Escape works for a layer rendered
   // inside an iframe, whose key events never reach the top-level window.

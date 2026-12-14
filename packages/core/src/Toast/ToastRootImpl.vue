@@ -207,6 +207,8 @@ onKeyStroke('Escape', (event) => {
   event.stopPropagation()
   emits('escapeKeyDown', event)
   if (!event.defaultPrevented) {
+    // The Escape is used up here, so a native `<dialog>` around the toast stays open too.
+    event.preventDefault()
     providerContext.isFocusedToastEscapeKeyDownRef.value = true
     handleClose()
   }
