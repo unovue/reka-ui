@@ -36,6 +36,7 @@ describe('useBodyScrollLock', () => {
     document.body.style.overflow = ''
     document.body.style.paddingRight = ''
     document.body.style.marginRight = ''
+    document.documentElement.style.overflow = ''
     scrollBodyOption.value = true
     vi.resetModules()
   })
@@ -93,6 +94,54 @@ describe('useBodyScrollLock', () => {
     l2.value = false
     await nextTick()
     expect(document.body.style.overflow).toBe('')
+  })
+
+  it('should lock the document element so containment on the root cannot keep the page scrolling (#3616)', async () => {
+    const locked = useBodyScrollLock()
+    await nextTick()
+    expect(document.documentElement.style.overflow).toBe('')
+
+    locked.value = true
+    await nextTick()
+    // `<body>`'s `overflow: hidden` is not propagated to the viewport once `<html>` has layout
+    // containment, so the root element has to be locked as well.
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.documentElement.style.overflow).toBe('hidden')
+
+    locked.value = false
+    await nextTick()
+    expect(document.documentElement.style.overflow).toBe('')
+  })
+
+  it('should preserve a user overflow on the document element', async () => {
+    document.documentElement.style.overflow = 'scroll'
+
+    const locked = useBodyScrollLock()
+    await nextTick()
+
+    locked.value = true
+    await nextTick()
+    expect(document.documentElement.style.overflow).toBe('hidden')
+
+    locked.value = false
+    await nextTick()
+    expect(document.documentElement.style.overflow).toBe('scroll')
+  })
+
+  it('should keep the document element locked until the last holder unlocks', async () => {
+    const l1 = useBodyScrollLock(true)
+    const l2 = useBodyScrollLock(true)
+
+    await nextTick()
+    expect(document.documentElement.style.overflow).toBe('hidden')
+
+    l1.value = false
+    await nextTick()
+    expect(document.documentElement.style.overflow).toBe('hidden')
+
+    l2.value = false
+    await nextTick()
+    expect(document.documentElement.style.overflow).toBe('')
   })
 
   it('should not automatically lock', async () => {

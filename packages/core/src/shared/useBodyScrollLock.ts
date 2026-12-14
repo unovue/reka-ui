@@ -14,6 +14,8 @@ const pointerEventsOwner = Symbol('useBodyScrollLock')
 const useBodyLockStackCount = createSharedComposable(() => {
   const map = ref<Map<string, boolean>>(new Map())
   const initialOverflow = ref<string | undefined>()
+  // The `<html>` inline overflow the lock overwrites, put back as it was on release.
+  const initialDocumentOverflow = ref<string | undefined>()
   // The inline values the lock overwrites, put back as they were on release.
   let initialInlineStyle: { paddingRight: string, marginRight: string } | undefined
 
@@ -41,9 +43,11 @@ const useBodyLockStackCount = createSharedComposable(() => {
     releaseBodyPointerEvents(document, pointerEventsOwner)
     document.documentElement.style.removeProperty('--scrollbar-width')
     document.body.style.overflow = initialOverflow.value ?? ''
+    document.documentElement.style.overflow = initialDocumentOverflow.value ?? ''
     isIOS && stopTouchListeners?.()
 
     initialOverflow.value = undefined
+    initialDocumentOverflow.value = undefined
   }
 
   watch(locked, (val, oldVal) => {
@@ -58,6 +62,9 @@ const useBodyLockStackCount = createSharedComposable(() => {
 
     if (initialOverflow.value === undefined)
       initialOverflow.value = document.body.style.overflow
+
+    if (initialDocumentOverflow.value === undefined)
+      initialDocumentOverflow.value = document.documentElement.style.overflow
 
     const verticalScrollbarWidth = window.innerWidth - document.documentElement.clientWidth
 
@@ -133,6 +140,11 @@ const useBodyLockStackCount = createSharedComposable(() => {
         return
       acquireBodyPointerEvents(document, pointerEventsOwner)
       document.body.style.overflow = 'hidden'
+      // `<body>`'s `overflow` only reaches the viewport while `<html>` takes no part in layout
+      // containment. `contain: layout` / `container-type: inline-size` on `:root` cancel that
+      // propagation, so the lock has to cover the root element too (#3616). Written after the
+      // scrollbar gap is measured, as hiding the root overflow removes the scrollbar itself.
+      document.documentElement.style.overflow = 'hidden'
     })
   }, { immediate: true, flush: 'sync' })
 
