@@ -353,19 +353,22 @@ function nativeKind(el: HTMLElement) {
   return 'input'
 }
 
-// Radios group by their form element and name, as browsers group them, so each form gets its own key.
-const formKeys = new WeakMap<object, number>()
-let formCount = 0
-function formKey(owner: object | null) {
-  if (!owner)
-    return 'page'
-  let key = formKeys.get(owner)
-  if (key === undefined)
-    formKeys.set(owner, key = ++formCount)
-  return String(key)
+// Native radio groups share a tree, form owner and nonempty name.
+const radioNodeIds = new WeakMap<Node, number>()
+let radioNodeCount = 0
+function radioNodeId(node: Node) {
+  let id = radioNodeIds.get(node)
+  if (id === undefined)
+    radioNodeIds.set(node, id = ++radioNodeCount)
+  return id
 }
 
-const radioKey = (radio: HTMLInputElement) => (radio.name ? `${formKey(radio.form)}|${radio.name}` : `radio:${formKey(radio)}`)
+function radioKey(radio: HTMLInputElement) {
+  if (!radio.name)
+    return `radio:${radioNodeId(radio)}`
+  const formId = radio.form ? radioNodeId(radio.form) : ''
+  return `${radioNodeId(radio.getRootNode())}|${formId}|${radio.name}`
+}
 
 /** Brings the native entries up to date with the page and retires the ones that left. */
 export function scanNative(live: Entry[]) {
@@ -548,7 +551,7 @@ function observeNative() {
     const key = entry.adapter.keys[0]
     return key ? { key, value: state[key] } : undefined
   }
-  // A radio belongs to the group of its form and name now, which can differ from when it was scanned.
+  // A radio may have moved to a different tree or form, or changed its name, since the scan.
   const lookup = (target: HTMLElement) => {
     if ((target as HTMLInputElement).type === 'radio' && target.localName === 'input') {
       const group = radioGroups.get(radioKey(target as HTMLInputElement))
