@@ -78,6 +78,12 @@ export interface DateFieldRootProps extends PrimitiveProps, FormFieldProps {
   isDateUnavailable?: Matcher
   /** Id of the element */
   id?: string
+  /**
+   * The `autocomplete` attribute of the hidden native input, such as `bday` for a birth date.
+   * The input has the type `date`, or `datetime-local` when the field has a time. A whole-date token such as `bday` applies only to the `date` type, so it has no effect on a field with a time.
+   * See [WCAG 1.3.5 Identify Input Purpose](https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose).
+   */
+  autocomplete?: string
   /** The reading direction of the date field when applicable. <br> If omitted, inherits globally from `ConfigProvider` or assumes LTR (left-to-right) reading mode. */
   dir?: Direction
 }
@@ -423,6 +429,7 @@ defineExpose({
       tabindex="-1"
       :value="inputValue"
       :name="resolvedName"
+      :autocomplete="autocomplete"
       :disabled="disabled"
       :required="resolvedRequired"
       :max="inputMaxValue"
