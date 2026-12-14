@@ -65,7 +65,8 @@ function handleWheelScroll(event: WheelEvent, payload: number) {
 
     rootContext.viewport.value!.scrollLeft = scrollPos
     // prevent window scroll when wheeling on scrollbar
-    if (isScrollingWithinScrollbarBounds(scrollPos, payload))
+    // (in RTL `scrollLeft` runs from 0 down to -max)
+    if (isScrollingWithinScrollbarBounds(rootContext.dir.value === 'rtl' ? -scrollPos : scrollPos, payload))
       event.preventDefault()
   }
   else {
