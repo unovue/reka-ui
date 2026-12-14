@@ -347,6 +347,40 @@ describe('month range picker', () => {
 })
 
 describe('month range picker - maximumMonths', () => {
+  it.each([[1, 5], [5, 1]])('rejects a selection from month %i to %i across an unavailable month', async (start, end) => {
+    const { getByTestId, user, picker } = setup({
+      pickerProps: {
+        placeholder: new CalendarDate(1980, 3, 15),
+        maximumMonths: 5,
+        isMonthUnavailable: date => date.month === 3,
+      },
+    })
+
+    await user.click(getByTestId(`month-${start}`))
+    await user.click(getByTestId(`month-${end}`))
+    expect(picker.querySelector('[data-selection-end]')).toBeNull()
+    expect(getByTestId(`month-${start}`)).toHaveAttribute('data-selection-start')
+
+    const adjacentMonth = getByTestId(`month-${start === 1 ? 2 : 4}`)
+    await user.click(adjacentMonth)
+    expect(adjacentMonth).toHaveAttribute(start === 1 ? 'data-selection-end' : 'data-selection-start')
+  })
+
+  it('allows a selection across an unavailable month when non-contiguous ranges are enabled', async () => {
+    const { getByTestId, user } = setup({
+      pickerProps: {
+        placeholder: new CalendarDate(1980, 3, 15),
+        maximumMonths: 5,
+        isMonthUnavailable: date => date.month === 3,
+        allowNonContiguousRanges: true,
+      },
+    })
+
+    await user.click(getByTestId('month-1'))
+    await user.click(getByTestId('month-5'))
+    expect(getByTestId('month-5')).toHaveAttribute('data-selection-end')
+  })
+
   it('limits the maximum number of months that can be selected', async () => {
     const { getByTestId, user } = setup({
       pickerProps: {

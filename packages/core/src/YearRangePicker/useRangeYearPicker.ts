@@ -111,6 +111,8 @@ export function useRangeYearPickerState(props: UseRangeYearPickerProps) {
       return { start, end }
     }
 
+    let range = { start, end }
+
     if (props.maximumYears?.value && !props.end.value) {
       const maximumYears = props.maximumYears.value
       const anchor = props.start.value
@@ -119,23 +121,24 @@ export function useRangeYearPickerState(props: UseRangeYearPickerProps) {
       if (focused.year >= anchor.year) {
         const maxEnd = anchor.add({ years: maximumYears - 1 })
         const cappedEnd = focused.year > maxEnd.year ? maxEnd : focused
-        return { start: anchor, end: cappedEnd }
+        range = { start: anchor, end: cappedEnd }
       }
       else {
         const minStart = anchor.subtract({ years: maximumYears - 1 })
         const cappedStart = focused.year < minStart.year ? minStart : focused
-        return { start: cappedStart, end: anchor }
+        range = { start: cappedStart, end: anchor }
       }
     }
 
+    // A capped range is validated like any other, so it cannot span an unavailable year.
     const isValid = areAllYearsBetweenValid(
-      start,
-      end,
+      range.start,
+      range.end,
       props.allowNonContiguousRanges.value ? () => false : props.isYearUnavailable,
       rangeIsYearDisabled,
     )
     if (isValid)
-      return { start, end }
+      return range
 
     return null
   })

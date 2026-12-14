@@ -288,6 +288,40 @@ describe('year range picker', () => {
 })
 
 describe('year range picker - maximumYears', () => {
+  it.each([[1981, 1985], [1985, 1981]])('rejects a selection from %i to %i across an unavailable year', async (start, end) => {
+    const { getByTestId, user, picker } = setup({
+      pickerProps: {
+        placeholder: new CalendarDate(1985, 3, 15),
+        maximumYears: 5,
+        isYearUnavailable: date => date.year === 1983,
+      },
+    })
+
+    await user.click(getByTestId(`year-${start}`))
+    await user.click(getByTestId(`year-${end}`))
+    expect(picker.querySelector('[data-selection-end]')).toBeNull()
+    expect(getByTestId(`year-${start}`)).toHaveAttribute('data-selection-start')
+
+    const adjacentYear = getByTestId(`year-${start === 1981 ? 1982 : 1984}`)
+    await user.click(adjacentYear)
+    expect(adjacentYear).toHaveAttribute(start === 1981 ? 'data-selection-end' : 'data-selection-start')
+  })
+
+  it('allows a selection across an unavailable year when non-contiguous ranges are enabled', async () => {
+    const { getByTestId, user } = setup({
+      pickerProps: {
+        placeholder: new CalendarDate(1985, 3, 15),
+        maximumYears: 5,
+        isYearUnavailable: date => date.year === 1983,
+        allowNonContiguousRanges: true,
+      },
+    })
+
+    await user.click(getByTestId('year-1981'))
+    await user.click(getByTestId('year-1985'))
+    expect(getByTestId('year-1985')).toHaveAttribute('data-selection-end')
+  })
+
   it('limits the maximum number of years that can be selected', async () => {
     const { getByTestId, user } = setup({
       pickerProps: {

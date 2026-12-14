@@ -111,6 +111,8 @@ export function useRangeMonthPickerState(props: UseRangeMonthPickerProps) {
       return { start, end }
     }
 
+    let range = { start, end }
+
     if (props.maximumMonths?.value && !props.end.value) {
       const maximumMonths = props.maximumMonths.value
       const anchor = props.start.value
@@ -119,23 +121,24 @@ export function useRangeMonthPickerState(props: UseRangeMonthPickerProps) {
       if (compareYearMonth(focused, anchor) >= 0) {
         const maxEnd = anchor.add({ months: maximumMonths - 1 })
         const cappedEnd = compareYearMonth(focused, maxEnd) > 0 ? maxEnd : focused
-        return { start: anchor, end: cappedEnd }
+        range = { start: anchor, end: cappedEnd }
       }
       else {
         const minStart = anchor.subtract({ months: maximumMonths - 1 })
         const cappedStart = compareYearMonth(focused, minStart) < 0 ? minStart : focused
-        return { start: cappedStart, end: anchor }
+        range = { start: cappedStart, end: anchor }
       }
     }
 
+    // A capped range is validated like any other, so it cannot span an unavailable month.
     const isValid = areAllMonthsBetweenValid(
-      start,
-      end,
+      range.start,
+      range.end,
       props.allowNonContiguousRanges.value ? () => false : props.isMonthUnavailable,
       rangeIsMonthDisabled,
     )
     if (isValid)
-      return { start, end }
+      return range
 
     return null
   })
