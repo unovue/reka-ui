@@ -346,6 +346,77 @@ describe('month range picker', () => {
   })
 })
 
+describe('month range picker - fixedDate edits', () => {
+  it.each([
+    { fixedDate: 'start' as const, start: 1, end: 2, blocked: 4, allowed: 1 },
+    { fixedDate: 'end' as const, start: 5, end: 6, blocked: 2, allowed: 4 },
+  ])('rejects an edit of a completed range with a fixed $fixedDate across an unavailable month', async ({ fixedDate, start, end, blocked, allowed }) => {
+    const { getByTestId } = setup({
+      pickerProps: {
+        defaultValue: { start: new CalendarDate(1980, start, 1), end: new CalendarDate(1980, end, 1) },
+        fixedDate,
+        isMonthUnavailable: date => date.month === 3,
+      },
+    })
+
+    await fireEvent.click(getByTestId(`month-${blocked}`))
+    expect(getByTestId(`month-${start}`)).toHaveAttribute('data-selection-start')
+    expect(getByTestId(`month-${end}`)).toHaveAttribute('data-selection-end')
+
+    await fireEvent.click(getByTestId(`month-${allowed}`))
+    expect(getByTestId(`month-${allowed}`)).toHaveAttribute(fixedDate === 'start' ? 'data-selection-end' : 'data-selection-start')
+  })
+
+  it('previews a fixed-end edit up to the end that stays', async () => {
+    const { getByTestId, user } = setup({
+      pickerProps: {
+        defaultValue: { start: new CalendarDate(1980, 4, 1), end: new CalendarDate(1980, 8, 1) },
+        fixedDate: 'end',
+      },
+    })
+
+    await user.hover(getByTestId('month-2'))
+    expect(getByTestId('month-2')).toHaveAttribute('data-highlighted-start')
+    expect(getByTestId('month-8')).toHaveAttribute('data-highlighted-end')
+
+    await user.hover(getByTestId('month-6'))
+    expect(getByTestId('month-6')).toHaveAttribute('data-highlighted-start')
+    expect(getByTestId('month-8')).toHaveAttribute('data-highlighted-end')
+  })
+
+  it('can trim an unavailable month out of a fixed-end range', async () => {
+    const { getByTestId, user } = setup({
+      pickerProps: {
+        defaultValue: { start: new CalendarDate(1980, 1, 1), end: new CalendarDate(1980, 5, 1) },
+        fixedDate: 'end',
+        isMonthUnavailable: date => date.month === 3,
+      },
+    })
+
+    const newStart = getByTestId('month-4')
+    await user.hover(newStart)
+    expect(newStart).toHaveAttribute('data-highlighted-start')
+    await user.click(newStart)
+    expect(newStart).toHaveAttribute('data-selection-start')
+    expect(getByTestId('month-5')).toHaveAttribute('data-selection-end')
+  })
+
+  it('allows a fixed-start edit across an unavailable month when non-contiguous ranges are enabled', async () => {
+    const { getByTestId, user } = setup({
+      pickerProps: {
+        defaultValue: { start: new CalendarDate(1980, 1, 1), end: new CalendarDate(1980, 2, 1) },
+        fixedDate: 'start',
+        isMonthUnavailable: date => date.month === 3,
+        allowNonContiguousRanges: true,
+      },
+    })
+
+    await user.click(getByTestId('month-4'))
+    expect(getByTestId('month-1')).toHaveAttribute('data-selection-start')
+    expect(getByTestId('month-4')).toHaveAttribute('data-selection-end')
+  })
+})
+
 describe('month range picker - maximumMonths', () => {
   it.each([[1, 5], [5, 1]])('rejects a selection from month %i to %i across an unavailable month', async (start, end) => {
     const { getByTestId, user, picker } = setup({

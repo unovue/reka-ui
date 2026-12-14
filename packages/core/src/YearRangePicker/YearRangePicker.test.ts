@@ -287,6 +287,77 @@ describe('year range picker', () => {
   })
 })
 
+describe('year range picker - fixedDate edits', () => {
+  it.each([
+    { fixedDate: 'start' as const, start: 1981, end: 1982, blocked: 1984, allowed: 1981 },
+    { fixedDate: 'end' as const, start: 1985, end: 1986, blocked: 1982, allowed: 1984 },
+  ])('rejects an edit of a completed range with a fixed $fixedDate across an unavailable year', async ({ fixedDate, start, end, blocked, allowed }) => {
+    const { getByTestId } = setup({
+      pickerProps: {
+        defaultValue: { start: new CalendarDate(start, 1, 1), end: new CalendarDate(end, 1, 1) },
+        fixedDate,
+        isYearUnavailable: date => date.year === 1983,
+      },
+    })
+
+    await fireEvent.click(getByTestId(`year-${blocked}`))
+    expect(getByTestId(`year-${start}`)).toHaveAttribute('data-selection-start')
+    expect(getByTestId(`year-${end}`)).toHaveAttribute('data-selection-end')
+
+    await fireEvent.click(getByTestId(`year-${allowed}`))
+    expect(getByTestId(`year-${allowed}`)).toHaveAttribute(fixedDate === 'start' ? 'data-selection-end' : 'data-selection-start')
+  })
+
+  it('previews a fixed-end edit up to the end that stays', async () => {
+    const { getByTestId, user } = setup({
+      pickerProps: {
+        defaultValue: { start: new CalendarDate(1984, 1, 1), end: new CalendarDate(1988, 1, 1) },
+        fixedDate: 'end',
+      },
+    })
+
+    await user.hover(getByTestId('year-1982'))
+    expect(getByTestId('year-1982')).toHaveAttribute('data-highlighted-start')
+    expect(getByTestId('year-1988')).toHaveAttribute('data-highlighted-end')
+
+    await user.hover(getByTestId('year-1986'))
+    expect(getByTestId('year-1986')).toHaveAttribute('data-highlighted-start')
+    expect(getByTestId('year-1988')).toHaveAttribute('data-highlighted-end')
+  })
+
+  it('can trim an unavailable year out of a fixed-end range', async () => {
+    const { getByTestId, user } = setup({
+      pickerProps: {
+        defaultValue: { start: new CalendarDate(1981, 1, 1), end: new CalendarDate(1985, 1, 1) },
+        fixedDate: 'end',
+        isYearUnavailable: date => date.year === 1983,
+      },
+    })
+
+    const newStart = getByTestId('year-1984')
+    await user.hover(newStart)
+    expect(newStart).toHaveAttribute('data-highlighted-start')
+    await user.click(newStart)
+    expect(newStart).toHaveAttribute('data-selection-start')
+    expect(getByTestId('year-1985')).toHaveAttribute('data-selection-end')
+  })
+
+  it('allows a fixed-start edit across an unavailable year when non-contiguous ranges are enabled', async () => {
+    const { getByTestId, user } = setup({
+      pickerProps: {
+        defaultValue: { start: new CalendarDate(1981, 1, 1), end: new CalendarDate(1982, 1, 1) },
+        fixedDate: 'start',
+        isYearUnavailable: date => date.year === 1983,
+        allowNonContiguousRanges: true,
+      },
+    })
+
+    await user.click(getByTestId('year-1984'))
+    expect(getByTestId('year-1981')).toHaveAttribute('data-selection-start')
+    expect(getByTestId('year-1984')).toHaveAttribute('data-selection-end')
+  })
+})
+
 describe('year range picker - maximumYears', () => {
   it.each([[1981, 1985], [1985, 1981]])('rejects a selection from %i to %i across an unavailable year', async (start, end) => {
     const { getByTestId, user, picker } = setup({

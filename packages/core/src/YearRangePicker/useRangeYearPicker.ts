@@ -15,6 +15,15 @@ export type UseRangeYearPickerProps = {
   maximumYears?: Ref<number | undefined>
 }
 
+function getProposedRange(start: DateValue, end: DateValue | undefined, fixed: 'start' | 'end' | undefined, year: DateValue) {
+  if (end && fixed) {
+    // Crossing a fixed endpoint extends the range on that side, keeping the opposite endpoint.
+    const changesStart = fixed === 'start' ? year.year < start.year : year.year <= end.year
+    return changesStart ? { start: year, end } : { start, end: year }
+  }
+  return start.year < year.year ? { start, end: year } : { start: year, end: start }
+}
+
 export function useRangeYearPickerState(props: UseRangeYearPickerProps) {
   const isStartInvalid = computed(() => {
     if (!props.start.value)
@@ -103,9 +112,7 @@ export function useRangeYearPickerState(props: UseRangeYearPickerProps) {
     if (!props.start.value || !props.focusedValue.value)
       return null
 
-    const isStartBeforeFocused = props.start.value.year < props.focusedValue.value.year
-    const start = isStartBeforeFocused ? props.start.value : props.focusedValue.value
-    const end = isStartBeforeFocused ? props.focusedValue.value : props.start.value
+    const { start, end } = getProposedRange(props.start.value, props.end.value, props.fixedDate.value, props.focusedValue.value)
 
     if (isSameYear(start, end)) {
       return { start, end }
