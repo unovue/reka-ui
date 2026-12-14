@@ -1,8 +1,8 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { defineComponent, h } from 'vue'
-import { TooltipProvider, TooltipRoot, TooltipTrigger } from '.'
+import { defineComponent, h, nextTick, ref } from 'vue'
+import { TooltipContent, TooltipPortal, TooltipProvider, TooltipRoot, TooltipTrigger } from '.'
 
 function mountInForm(triggerProps: Record<string, unknown> = {}) {
   const onSubmit = vi.fn((event: Event) => event.preventDefault())
@@ -53,5 +53,53 @@ describe('given a TooltipTrigger inside a form, in a real browser', () => {
     await userEvent.click(get('trigger'))
 
     expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('given a Tooltip with an exit animation, in a real browser', () => {
+  let cleanup: (() => void) | undefined
+  afterEach(() => {
+    cleanup?.()
+    cleanup = undefined
+  })
+
+  it('stays open when it is reopened while the exit animation is still running', async () => {
+    const style = document.createElement('style')
+    style.textContent = `
+      @keyframes tooltip-exit { from { opacity: 1 } to { opacity: 0 } }
+      [data-testid="content"][data-state="closed"] { animation: tooltip-exit 400ms linear; }
+    `
+    document.head.appendChild(style)
+
+    const open = ref(false)
+    const onUpdateOpen = vi.fn((value: boolean) => {
+      open.value = value
+    })
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(TooltipProvider, null, () => h(TooltipRoot, { 'open': open.value, 'onUpdate:open': onUpdateOpen }, () => [
+        h(TooltipTrigger, null, () => 'info'),
+        h(TooltipPortal, null, () => h(TooltipContent, { 'data-testid': 'content' }, () => 'Details')),
+      ])),
+    }), { attachTo: document.body })
+    cleanup = () => {
+      wrapper.unmount()
+      style.remove()
+    }
+    const content = () => document.querySelector<HTMLElement>('[data-testid="content"]')
+
+    open.value = true
+    await expect.poll(() => content()?.dataset.state).toBe('instant-open')
+
+    open.value = false
+    await expect.poll(() => content()?.dataset.state).toBe('closed')
+    // Still mounted: the exit animation has not finished.
+    expect(content()!.getAnimations()).toHaveLength(1)
+
+    open.value = true
+    await nextTick()
+    await nextTick()
+
+    expect(onUpdateOpen).not.toHaveBeenCalled()
+    expect(content()?.dataset.state).toBe('instant-open')
   })
 })

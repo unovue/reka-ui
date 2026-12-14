@@ -80,6 +80,28 @@ describe('given default Tooltip', () => {
   })
 })
 
+it('keeps a force-mounted tooltip open until another tooltip opens', async () => {
+  const wrapper = mount(() => h(TooltipProvider, null, () => ['First', 'Second'].map(label =>
+    h(TooltipRoot, { key: label }, () => [
+      h(TooltipTrigger, null, () => label),
+      h(TooltipContent, { forceMount: true }, () => label),
+    ]))), { attachTo: document.body })
+
+  try {
+    await vi.waitFor(() => expect(wrapper.findAll('[role="tooltip"]')).toHaveLength(2))
+    const [first, second] = wrapper.findAll('button')
+    await first!.trigger('focus')
+    expect(first!.attributes('data-state')).toBe('instant-open')
+
+    await second!.trigger('focus')
+    expect(first!.attributes('data-state')).toBe('closed')
+    expect(second!.attributes('data-state')).toBe('instant-open')
+  }
+  finally {
+    wrapper.unmount()
+  }
+})
+
 describe('given tooltip within TooltipProvider', () => {
   let wrapper: VueWrapper<InstanceType<typeof Tooltip>>
 
