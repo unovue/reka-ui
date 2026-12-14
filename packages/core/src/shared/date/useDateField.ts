@@ -1,6 +1,6 @@
 import type { CalendarDateTime, DateFields, DateValue, TimeFields } from '@internationalized/date'
 import type { Ref } from 'vue'
-import type { AnyExceptLiteral, DateStep, HourCycle, SegmentPart, SegmentValueObj } from './types'
+import type { DateStep, HourCycle, SegmentPart, SegmentValueObj } from './types'
 import type { Formatter, Translate } from '@/shared'
 import {
   DateFormatter,
@@ -9,6 +9,7 @@ import { computed } from 'vue'
 import { getDaysInMonth, toDate } from '@/date'
 import { getActiveElement, snapValueToStep, useKbd, useTranslations } from '@/shared'
 import { isSegmentDayValid } from './parser'
+import { isSegmentPart } from './parts'
 import { isAcceptableSegmentKey, isNumberString, isSegmentNavigationKey } from './segment'
 
 const DIGIT_REG = /^\d$/
@@ -320,32 +321,14 @@ function literalSegmentAttrs(_props: SegmentAttrProps) {
   }
 }
 
-function timeZoneSegmentAttrs(props: SegmentAttrProps) {
+function readOnlySegmentAttrs(props: SegmentAttrProps, part: 'era' | 'timeZoneName') {
   return {
     'role': 'textbox',
-    'aria-label': props.t('dateFieldTimeZoneName'),
+    'aria-label': props.t(part === 'era' ? 'dateFieldEra' : 'dateFieldTimeZoneName'),
     'data-readonly': true,
-    'data-segment': 'timeZoneName',
+    'data-segment': part,
     'tabindex': props.disabled ? undefined : 0,
     'style': 'caret-color: transparent;',
-  }
-}
-
-function eraSegmentAttrs(props: SegmentAttrProps) {
-  const { segmentValues, placeholder } = props
-
-  const valueMin = 0
-  const valueMax = 0
-  const valueNow = 0
-  const valueText = 'era' in segmentValues ? segmentValues.era : placeholder.era
-
-  return {
-    ...commonSegmentAttrs(props),
-    'aria-label': props.t('dateFieldEra'),
-    'aria-valuemin': valueMin,
-    'aria-valuemax': valueMax,
-    'aria-valuenow': valueNow,
-    'aria-valuetext': valueText,
   }
 }
 
@@ -375,10 +358,10 @@ export const segmentBuilders = {
     attrs: literalSegmentAttrs,
   },
   timeZoneName: {
-    attrs: timeZoneSegmentAttrs,
+    attrs: (props: SegmentAttrProps) => readOnlySegmentAttrs(props, 'timeZoneName'),
   },
   era: {
-    attrs: eraSegmentAttrs,
+    attrs: (props: SegmentAttrProps) => readOnlySegmentAttrs(props, 'era'),
   },
 }
 
@@ -732,6 +715,8 @@ export function useDateField(props: UseDateFieldProps) {
     return { value: int, moveToNext }
   }
 
+  const readonly = computed(() => props.readonly.value || (props.part !== 'literal' && !isSegmentPart(props.part)))
+
   const attributes = computed(() => segmentBuilders[props.part]?.attrs({
     disabled: props.disabled.value,
     placeholder: props.placeholder.value,
@@ -1005,9 +990,7 @@ export function useDateField(props: UseDateFieldProps) {
       clearPendingInputKey(props.focusNext)
     }
 
-    const disabled = props.disabled.value
-    const readonly = props.readonly.value
-    if (disabled || readonly)
+    if (props.disabled.value || props.readonly.value)
       return
     // A character typed with Control or Command held is a shortcut of the browser or of the page
     // (copy, paste, select all, find, reload), not input for the segment. Named keys are handled
@@ -1018,6 +1001,9 @@ export function useDateField(props: UseDateFieldProps) {
     // Segments don't use Escape; leave it to an enclosing layer such as a Dialog.
     if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE)
       e.preventDefault()
+    if (!isSegmentPart(props.part))
+      return
+
     const segmentKeydownHandlers = {
       day: handleDaySegmentKeydown,
       month: handleMonthSegmentKeydown,
@@ -1026,15 +1012,14 @@ export function useDateField(props: UseDateFieldProps) {
       minute: handleMinuteSegmentKeydown,
       second: handleSecondSegmentKeydown,
       dayPeriod: handleDayPeriodSegmentKeydown,
-      timeZoneName: () => { },
     } as const
 
     shouldFocusNext = false
-    segmentKeydownHandlers[props.part as keyof typeof segmentKeydownHandlers](e)
+    segmentKeydownHandlers[props.part](e)
 
     if (![kbd.ARROW_LEFT, kbd.ARROW_RIGHT].includes(e.key) && e.key !== kbd.TAB && e.key !== kbd.SHIFT && isAcceptableSegmentKey(e.key)) {
       if (Object.values(props.segmentValues.value).every(item => item !== null)) {
-        const updateObject = { ...props.segmentValues.value as Record<AnyExceptLiteral, number> }
+        const updateObject = { ...props.segmentValues.value as DateFields & TimeFields }
 
         // Set all date fields at once to avoid order-dependent constraints
         // (e.g., setting day: 31 before month: 3 would incorrectly constrain the day)
@@ -1060,7 +1045,7 @@ export function useDateField(props: UseDateFieldProps) {
   }
 
   function handleSegmentFocusOut() {
-    if (!props.stepSnapping?.value)
+    if (!props.stepSnapping?.value || !isSegmentPart(props.part))
       return
 
     if (props.part === 'hour' && 'hour' in props.segmentValues.value && props.segmentValues.value.hour !== null && props.step.value.hour && props.step.value.hour > 1) {
@@ -1080,7 +1065,7 @@ export function useDateField(props: UseDateFieldProps) {
     }
 
     if (Object.values(props.segmentValues.value).every(item => item !== null)) {
-      const dateRef = props.placeholder.value.set({ ...props.segmentValues.value as Record<AnyExceptLiteral, number> })
+      const dateRef = props.placeholder.value.set({ ...props.segmentValues.value as DateFields & TimeFields })
       props.modelValue.value = isSegmentDayValid(props.placeholder.value, props.segmentValues.value) ? dateRef.copy() : undefined
     }
   }
@@ -1163,6 +1148,7 @@ export function useDateField(props: UseDateFieldProps) {
   }
 
   return {
+    readonly,
     handleSegmentClick,
     handleSegmentKeydown,
     handleSegmentBeforeInput,

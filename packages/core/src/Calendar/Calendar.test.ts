@@ -4,7 +4,7 @@ import type { CalendarRootProps } from './CalendarRoot.vue'
 import { CalendarDate, CalendarDateTime, toZoned } from '@internationalized/date'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, h } from 'vue'
 import { useTestKbd } from '@/shared'
@@ -597,6 +597,31 @@ describe('calendar', async () => {
     expect(thirdDayInMonth).toHaveAttribute('aria-disabled', 'true')
     await user.click(thirdDayInMonth)
     expect(thirdDayInMonth).not.toHaveAttribute('data-selected')
+  })
+
+  it('follows date matchers that are replaced after mount', async () => {
+    const onChange = vi.fn()
+    const props = { placeholder: calendarDate }
+    const { getByTestId, rerender, user } = setup({ calendarProps: props, emits: { 'onUpdate:modelValue': onChange } })
+    const disabledDay = getByTestId('date-1-3')
+    const unavailableDay = getByTestId('date-1-4')
+
+    await rerender({ calendarProps: {
+      ...props,
+      isDateDisabled: (date: DateValue) => date.day === 3,
+      isDateUnavailable: (date: DateValue) => date.day === 4,
+    } })
+    expect(disabledDay).toHaveAttribute('data-disabled')
+    expect(unavailableDay).toHaveAttribute('data-unavailable')
+    await user.click(disabledDay)
+    await user.click(unavailableDay)
+    expect(onChange).not.toHaveBeenCalled()
+
+    await rerender({ calendarProps: props })
+    expect(disabledDay).not.toHaveAttribute('data-disabled')
+    expect(unavailableDay).not.toHaveAttribute('data-unavailable')
+    await user.click(disabledDay)
+    expect(onChange).toHaveBeenCalledWith(calendarDate.set({ day: 3 }))
   })
 
   it('handles disabled dates appropriately', async () => {

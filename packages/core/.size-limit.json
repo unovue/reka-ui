@@ -62,7 +62,7 @@
   {
     "path": "dist/index.js",
     "import": "*",
-    "limit": "194 KB",
+    "limit": "197 KB",
     "name": "Full library"
   },
   {
@@ -74,7 +74,7 @@
   {
     "path": "dist/vapor/index.js",
     "import": "*",
-    "limit": "121 KB",
+    "limit": "123 KB",
     "name": "Vapor: full entry (reka-ui/vapor)"
   }
 ]

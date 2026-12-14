@@ -15,6 +15,15 @@ export type UseRangeYearPickerProps = {
   maximumYears?: Ref<number | undefined>
 }
 
+function getProposedRange(start: DateValue, end: DateValue | undefined, fixed: 'start' | 'end' | undefined, year: DateValue) {
+  if (end && fixed) {
+    // Crossing a fixed endpoint extends the range on that side, keeping the opposite endpoint.
+    const changesStart = fixed === 'start' ? year.year < start.year : year.year <= end.year
+    return changesStart ? { start: year, end } : { start, end: year }
+  }
+  return start.year < year.year ? { start, end: year } : { start: year, end: start }
+}
+
 export function useRangeYearPickerState(props: UseRangeYearPickerProps) {
   const isStartInvalid = computed(() => {
     if (!props.start.value)
@@ -103,13 +112,13 @@ export function useRangeYearPickerState(props: UseRangeYearPickerProps) {
     if (!props.start.value || !props.focusedValue.value)
       return null
 
-    const isStartBeforeFocused = props.start.value.year < props.focusedValue.value.year
-    const start = isStartBeforeFocused ? props.start.value : props.focusedValue.value
-    const end = isStartBeforeFocused ? props.focusedValue.value : props.start.value
+    const { start, end } = getProposedRange(props.start.value, props.end.value, props.fixedDate.value, props.focusedValue.value)
 
     if (isSameYear(start, end)) {
       return { start, end }
     }
+
+    let range = { start, end }
 
     if (props.maximumYears?.value && !props.end.value) {
       const maximumYears = props.maximumYears.value
@@ -119,23 +128,24 @@ export function useRangeYearPickerState(props: UseRangeYearPickerProps) {
       if (focused.year >= anchor.year) {
         const maxEnd = anchor.add({ years: maximumYears - 1 })
         const cappedEnd = focused.year > maxEnd.year ? maxEnd : focused
-        return { start: anchor, end: cappedEnd }
+        range = { start: anchor, end: cappedEnd }
       }
       else {
         const minStart = anchor.subtract({ years: maximumYears - 1 })
         const cappedStart = focused.year < minStart.year ? minStart : focused
-        return { start: cappedStart, end: anchor }
+        range = { start: cappedStart, end: anchor }
       }
     }
 
+    // A capped range is validated like any other, so it cannot span an unavailable year.
     const isValid = areAllYearsBetweenValid(
-      start,
-      end,
+      range.start,
+      range.end,
       props.allowNonContiguousRanges.value ? () => false : props.isYearUnavailable,
       rangeIsYearDisabled,
     )
     if (isValid)
-      return { start, end }
+      return range
 
     return null
   })
