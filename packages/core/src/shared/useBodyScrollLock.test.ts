@@ -128,6 +128,25 @@ describe('useBodyScrollLock', () => {
     expect(document.documentElement.style.overflow).toBe('scroll')
   })
 
+  it('should restore a longhand-only overflow on the document element (#3616)', async () => {
+    // `overflow-x: hidden` alone makes the `overflow` shorthand serialize as '', so restoring
+    // the shorthand would drop the horizontal clipping the page had set itself.
+    document.documentElement.style.overflowX = 'hidden'
+
+    const locked = useBodyScrollLock()
+    await nextTick()
+
+    locked.value = true
+    await nextTick()
+    expect(document.documentElement.style.overflowX).toBe('hidden')
+    expect(document.documentElement.style.overflowY).toBe('hidden')
+
+    locked.value = false
+    await nextTick()
+    expect(document.documentElement.style.overflowX).toBe('hidden')
+    expect(document.documentElement.style.overflowY).toBe('')
+  })
+
   it('should keep the document element locked until the last holder unlocks', async () => {
     const l1 = useBodyScrollLock(true)
     const l2 = useBodyScrollLock(true)

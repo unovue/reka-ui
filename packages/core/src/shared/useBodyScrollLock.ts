@@ -11,11 +11,38 @@ import { acquireBodyPointerEvents, releaseBodyPointerEvents } from './bodyPointe
 // The whole lock stack holds a single share of the body pointer-events owner.
 const pointerEventsOwner = Symbol('useBodyScrollLock')
 
+// The root element's `overflow` is restored through its longhands: reading the `overflow`
+// shorthand back gives `''` whenever only one axis is declared, and writing `''` would then
+// drop the axis the page had set itself.
+type InlineOverflow = { x: string, y: string, xPriority: string, yPriority: string }
+
+function readInlineOverflow(style: CSSStyleDeclaration): InlineOverflow {
+  return {
+    x: style.getPropertyValue('overflow-x'),
+    y: style.getPropertyValue('overflow-y'),
+    xPriority: style.getPropertyPriority('overflow-x'),
+    yPriority: style.getPropertyPriority('overflow-y'),
+  }
+}
+
+function writeInlineOverflow(style: CSSStyleDeclaration, value: InlineOverflow) {
+  const declarations = [
+    ['overflow-x', value.x, value.xPriority],
+    ['overflow-y', value.y, value.yPriority],
+  ] as const
+  for (const [property, text, priority] of declarations) {
+    if (text)
+      style.setProperty(property, text, priority)
+    else
+      style.removeProperty(property)
+  }
+}
+
 const useBodyLockStackCount = createSharedComposable(() => {
   const map = ref<Map<string, boolean>>(new Map())
   const initialOverflow = ref<string | undefined>()
   // The `<html>` inline overflow the lock overwrites, put back as it was on release.
-  const initialDocumentOverflow = ref<string | undefined>()
+  const initialDocumentOverflow = ref<InlineOverflow | undefined>()
   // The inline values the lock overwrites, put back as they were on release.
   let initialInlineStyle: { paddingRight: string, marginRight: string } | undefined
 
@@ -43,7 +70,8 @@ const useBodyLockStackCount = createSharedComposable(() => {
     releaseBodyPointerEvents(document, pointerEventsOwner)
     document.documentElement.style.removeProperty('--scrollbar-width')
     document.body.style.overflow = initialOverflow.value ?? ''
-    document.documentElement.style.overflow = initialDocumentOverflow.value ?? ''
+    if (initialDocumentOverflow.value)
+      writeInlineOverflow(document.documentElement.style, initialDocumentOverflow.value)
     isIOS && stopTouchListeners?.()
 
     initialOverflow.value = undefined
@@ -64,7 +92,7 @@ const useBodyLockStackCount = createSharedComposable(() => {
       initialOverflow.value = document.body.style.overflow
 
     if (initialDocumentOverflow.value === undefined)
-      initialDocumentOverflow.value = document.documentElement.style.overflow
+      initialDocumentOverflow.value = readInlineOverflow(document.documentElement.style)
 
     const verticalScrollbarWidth = window.innerWidth - document.documentElement.clientWidth
 
