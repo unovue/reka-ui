@@ -43,6 +43,7 @@ const tHeap = Number(opts.heap)
 // metric -> [class, label]
 const MOUNT = {
   mountMs: ['time', 'mount ms'],
+  mountPaintMs: ['time', 'mount → painted ms'],
   heapKB: ['heap', 'heap KB/inst'],
   leakKB: ['leak', 'after-unmount KB/inst'],
   leakNodes: ['count', 'leaked nodes/inst'],
@@ -50,6 +51,7 @@ const MOUNT = {
   components: ['count', 'components/inst'],
   listeners: ['count', 'listeners/inst'],
   actMs: ['time', 'interaction ms'],
+  actPaintMs: ['time', 'interaction → painted ms'],
   resetMs: ['time', 'close ms'],
 }
 const COLLECTION = {
@@ -57,6 +59,7 @@ const COLLECTION = {
   heapKB: ['heap', 'heap KB/item'],
   heapOpenKB: ['heap', 'heap open KB/item'],
   openMs: ['time', 'open ms'],
+  openPaintMs: ['time', 'open → painted ms'],
   keyMs: ['time', 'ms/key'],
   typeMs: ['time', 'type ms'],
   selectMs: ['time', 'select ms'],

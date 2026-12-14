@@ -108,8 +108,8 @@ const color = computed({
 const inputValue = ref('')
 const isEditing = ref(false)
 
-// Update input value when color changes (unless user is editing)
-watch(() => color.value, (newColor) => {
+// Update the text when the color or displayed channel changes.
+watch([color, channel], ([newColor]) => {
   if (!isEditing.value) {
     inputValue.value = formatValue(newColor)
   }
