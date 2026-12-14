@@ -1,6 +1,18 @@
 import sdk from '@stackblitz/sdk'
-import { getParameters } from 'codesandbox/lib/api/define'
+import LZString from 'lz-string'
 import { version } from '../../package.json'
+
+// The format CodeSandbox's define API expects: LZ-compressed JSON as URL-safe base64.
+const PLUS = /\+/g
+const SLASH = /\//g
+const TRAILING_PADDING = /=+$/
+
+function getParameters(parameters: { files: Record<string, any>, template: string }) {
+  return LZString.compressToBase64(JSON.stringify(parameters))
+    .replace(PLUS, '-')
+    .replace(SLASH, '_')
+    .replace(TRAILING_PADDING, '')
+}
 
 export function makeCodeSandboxParams(componentName: string, sources: Record<string, string>) {
   let files: Record<string, any> = {}
