@@ -20,6 +20,7 @@ export type FieldControlEmits = {
 import { computed, onBeforeUnmount, onMounted, useAttrs, watch } from 'vue'
 import { Primitive } from '@/Primitive'
 import { useForwardExpose } from '@/shared'
+import { provideFieldControlContext } from './fieldControlContext'
 import { injectFieldRootContext } from './FieldRoot.vue'
 
 defineOptions({
@@ -34,6 +35,7 @@ const props = withDefaults(defineProps<FieldControlProps>(), {
 const emits = defineEmits<FieldControlEmits>()
 
 const fieldContext = injectFieldRootContext()
+provideFieldControlContext(true)
 const attrs = useAttrs()
 
 const { forwardRef, currentElement } = useForwardExpose()
