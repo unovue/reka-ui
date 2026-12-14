@@ -5,7 +5,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, h, nextTick, ref } from 'vue'
-import { FieldControl, FieldDescription, FieldLabel, FieldRoot } from '@/Field'
+import { FieldControl, FieldDescription, FieldError, FieldLabel, FieldRoot } from '@/Field'
 import { FormRoot } from '@/Form'
 import { useKbd } from '@/shared'
 import { handleSubmit } from '@/test'
@@ -1084,6 +1084,78 @@ it('submits under the FieldRoot name when the NumberField has none', async () =>
   await nextTick()
   expect([...new FormData(wrapper.get('form').element).entries()]).toEqual([['qty', '3']])
   wrapper.unmount()
+})
+
+describe('given a NumberFieldInput rendered through FieldControl', () => {
+  function mountWrapped(fieldAttrs = '') {
+    const onFormSubmit = vi.fn()
+    const wrapper = mount({
+      components: { FieldControl, FieldDescription, FieldError, FieldLabel, FieldRoot, FormRoot, NumberFieldInput, NumberFieldRoot },
+      setup: () => ({ onFormSubmit }),
+      template: `
+        <FormRoot @form-submit="onFormSubmit">
+          <FieldRoot name="qty" ${fieldAttrs}>
+            <FieldLabel id="label">Quantity</FieldLabel>
+            <NumberFieldRoot :default-value="1234">
+              <FieldControl as-child><NumberFieldInput /></FieldControl>
+            </NumberFieldRoot>
+            <FieldDescription id="help">Number of items</FieldDescription>
+            <FieldError id="error" />
+          </FieldRoot>
+        </FormRoot>
+      `,
+    }, { attachTo: document.body })
+    return { wrapper, onFormSubmit, form: wrapper.get('form'), input: wrapper.get<HTMLInputElement>('[role="spinbutton"]') }
+  }
+
+  it('leaves the Field wiring to the FieldControl', async () => {
+    const { wrapper, onFormSubmit, form, input } = mountWrapped()
+    await nextTick()
+
+    // One entry, from the visible input the FieldControl names: no hidden input from the field's name.
+    expect([...new FormData(form.element).entries()]).toEqual([['qty', '1,234']])
+    expect(form.element.querySelectorAll('input')).toHaveLength(1)
+    expect(input.attributes('aria-labelledby')).toBe('label')
+    expect(input.attributes('aria-describedby')).toBe('help')
+    expect(input.attributes('aria-required')).toBeUndefined()
+    expect(wrapper.get('label').element.control).toBe(input.element)
+
+    await form.trigger('submit')
+    expect(onFormSubmit.mock.calls[0]?.[0]).toEqual({ qty: '1,234' })
+    wrapper.unmount()
+  })
+
+  it('lists each id once after a failed required submit', async () => {
+    const { wrapper, onFormSubmit, form, input } = mountWrapped('required')
+    await input.setValue('')
+    await input.trigger('blur')
+    await form.trigger('submit')
+    await nextTick()
+
+    expect(onFormSubmit).not.toHaveBeenCalled()
+    expect(input.attributes('aria-describedby')).toBe('help error')
+    expect(input.attributes('aria-labelledby')).toBe('label')
+    expect([...new FormData(form.element).entries()]).toEqual([['qty', '']])
+    wrapper.unmount()
+  })
+
+  it('still wires a NumberField next to a FieldControl that renders something else', async () => {
+    const wrapper = mount({
+      components: { FieldControl, FieldLabel, FieldRoot, NumberFieldInput, NumberFieldRoot },
+      template: `
+        <FieldRoot name="qty">
+          <FieldLabel id="label">Quantity</FieldLabel>
+          <FieldControl data-testid="note" />
+          <NumberFieldRoot :default-value="3"><NumberFieldInput /></NumberFieldRoot>
+        </FieldRoot>
+      `,
+    }, { attachTo: document.body })
+    await nextTick()
+
+    expect(wrapper.get('[role="spinbutton"]').attributes('aria-labelledby')).toBe('label')
+    expect(wrapper.get('[data-testid="note"]').attributes('aria-labelledby')).toBe('label')
+    wrapper.unmount()
+  })
 })
 
 it('skips validation while the required NumberField itself is disabled', async () => {

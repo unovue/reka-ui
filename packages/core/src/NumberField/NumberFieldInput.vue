@@ -10,6 +10,7 @@ export interface NumberFieldInputProps extends PrimitiveProps {
 
 <script setup lang="ts">
 import { injectFieldRootContext } from '@/Field'
+import { injectFieldControlContext } from '@/Field/fieldControlContext'
 import { getFieldAriaAttrs } from '@/Field/getFieldAriaAttrs'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 
@@ -23,7 +24,12 @@ const t = useTranslations()
 
 const { primitiveElement, currentElement } = usePrimitiveElement()
 const rootContext = injectNumberFieldRootContext()
-const fieldContext = injectFieldRootContext(null)
+// Rendered through a `FieldControl` (`<FieldControl as-child>`), that control binds the Field's
+// attributes and registers with the Field, so this input and its root stay out of it.
+const wrappedByFieldControl = Boolean(injectFieldControlContext(null))
+const fieldContext = wrappedByFieldControl ? null : injectFieldRootContext(null)
+if (wrappedByFieldControl)
+  rootContext.wrappedByFieldControl.value = true
 const attrs = useAttrs()
 function getInputId() {
   return (attrs.id as string | undefined) ?? rootContext.id.value ?? fieldContext?.fieldId.value
@@ -127,7 +133,11 @@ onMounted(() => {
   rootContext.onInputElement(currentElement.value as HTMLInputElement)
 })
 
-onBeforeUnmount(() => unregisterControl?.())
+onBeforeUnmount(() => {
+  unregisterControl?.()
+  if (wrappedByFieldControl)
+    rootContext.wrappedByFieldControl.value = false
+})
 
 function handleBlur(event: FocusEvent) {
   const input = event.target as HTMLInputElement

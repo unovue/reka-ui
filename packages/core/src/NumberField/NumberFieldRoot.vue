@@ -57,6 +57,8 @@ interface NumberFieldRootContext {
   handleDecrease: (multiplier?: number) => void
   handleMinMaxValue: (type: 'min' | 'max') => void
   inputEl: Ref<HTMLInputElement | undefined>
+  /** Set by an input rendered through a `FieldControl`, which then owns the Field wiring. */
+  wrappedByFieldControl: Ref<boolean>
   onInputElement: (el: HTMLInputElement) => void
   inputMode: Ref<HTMLAttributes['inputmode']>
   textValue: Ref<string>
@@ -98,11 +100,15 @@ const props = withDefaults(defineProps<NumberFieldRootProps>(), {
 const emits = defineEmits<NumberFieldRootEmits>()
 const { readonly, disableWheelChange, invertWheelChange, min, max, step, stepSnapping, allowInvalid, keepValueOnUnparsableInput, formatOptions, id, locale: propLocale, startingValue } = toRefs(props)
 
-const fieldContext = injectFieldRootContext(null)
-const disabled = computed(() => props.disabled || Boolean(fieldContext?.disabled.value))
-const required = computed(() => props.required || Boolean(fieldContext?.required.value))
+// An input rendered through a `FieldControl` is wired by that control: the NumberField then
+// takes nothing from the Field and reports nothing to it.
+const wrappedByFieldControl = ref(false)
+const injectedFieldContext = injectFieldRootContext(null)
+const fieldContext = computed(() => wrappedByFieldControl.value ? null : injectedFieldContext)
+const disabled = computed(() => props.disabled || Boolean(fieldContext.value?.disabled.value))
+const required = computed(() => props.required || Boolean(fieldContext.value?.required.value))
 // The control's own name wins, as for Checkbox, Select and DateField.
-const name = computed(() => props.name ?? fieldContext?.name.value)
+const name = computed(() => props.name ?? fieldContext.value?.name.value)
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: props.defaultValue,
@@ -111,14 +117,15 @@ const modelValue = useVModel(props, 'modelValue', emits, {
 
 const inputEl = ref<HTMLInputElement>()
 
-if (fieldContext) {
+if (injectedFieldContext) {
   watch(modelValue, (value) => {
-    if (!inputEl.value || fieldContext.getControlElement() !== inputEl.value)
+    const field = fieldContext.value
+    if (!field || !inputEl.value || field.getControlElement() !== inputEl.value)
       return
-    fieldContext.reportControlState({
+    field.reportControlState({
       filled: !isNullish(value) && !Number.isNaN(value),
       // Restoring the initial value clears dirty. Only user edits can set it.
-      dirty: isEqual(value ?? '', fieldContext.initialValue.value ?? '') ? false : undefined,
+      dirty: isEqual(value ?? '', field.initialValue.value ?? '') ? false : undefined,
     })
   })
 }
@@ -127,11 +134,12 @@ function setValue(value: number | undefined) {
   const previous = modelValue.value
   const input = inputEl.value
   modelValue.value = value
-  if (fieldContext && input && previous !== value) {
+  const field = fieldContext.value
+  if (field && input && previous !== value) {
     // A controlled update can be rejected or transformed by the parent.
     nextTick(() => {
-      if (previous !== modelValue.value && fieldContext.getControlElement() === input)
-        fieldContext.handleControlInput({ value: modelValue.value })
+      if (previous !== modelValue.value && field.getControlElement() === input)
+        field.handleControlInput({ value: modelValue.value })
     })
   }
 }
@@ -309,6 +317,7 @@ const agentContext = provideNumberFieldRootContext({
   handleMinMaxValue,
   inputMode,
   inputEl,
+  wrappedByFieldControl,
   onInputElement: el => inputEl.value = el,
   textValue,
   readonly,
