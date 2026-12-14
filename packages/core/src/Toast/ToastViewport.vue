@@ -257,14 +257,17 @@ watchEffect((cleanupFn) => {
       const isWindowBlur = providerContext.disableWindowBlurPause.value && viewport.contains(getActiveElement())
       if (isFocusMovingOutside && !isWindowBlur) {
         providerContext.focused.value = false
-        handleResume()
+        if (!shouldPause())
+          handleResume()
       }
     }
 
     const handlePointerLeaveResume = () => {
       pendingPointerLeave.value = true
       const isFocusInside = viewport.contains(getActiveElement())
-      if (!isFocusInside && !isPressed)
+      // A blurred window keeps its pause until it is focused again.
+      const isWindowBlurPause = !providerContext.disableWindowBlurPause.value && windowBlurred.value
+      if (!isFocusInside && !isPressed && !isWindowBlurPause)
         handleResume()
     }
 
