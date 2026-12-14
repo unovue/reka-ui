@@ -159,8 +159,6 @@ const inferredGranularity = computed(() => {
   return hasTime(placeholder.value) ? 'minute' : 'day'
 })
 
-const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, inferredGranularity, getSegmentElements)
-
 const isStartInvalid = computed(() => {
   if (!modelValue.value?.start)
     return false
@@ -245,6 +243,8 @@ const segmentContents = computed(() => ({
   start: startSegmentContent.value.arr,
   end: endSegmentContent.value.arr,
 }))
+
+const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, () => [...segmentContents.value.start, ...segmentContents.value.end], getSegmentElements)
 
 const editableSegmentContents = computed(() => ({ start: segmentContents.value.start.filter(({ part }) => part !== 'literal'), end: segmentContents.value.end.filter(({ part }) => part !== 'literal') }))
 

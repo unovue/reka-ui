@@ -301,8 +301,6 @@ const inferredGranularity = computed(() => {
   return 'minute'
 })
 
-const { syncRoot, segmentElements } = useFieldSegmentElements(locale, inferredGranularity, getTimeFieldSegmentElements)
-
 const initialSegments = initializeTimeSegmentValues(inferredGranularity.value)
 
 const startSegmentValues = ref<SegmentValueObj>(convertedStartValue.value ? { ...syncTimeSegmentValues({ value: convertedStartValue.value, formatter }) } : { ...initialSegments })
@@ -334,6 +332,8 @@ const segmentContents = computed(() => ({
   start: startSegmentContent.value.arr,
   end: endSegmentContent.value.arr,
 }))
+
+const { syncRoot, segmentElements } = useFieldSegmentElements(locale, () => [...segmentContents.value.start, ...segmentContents.value.end], getTimeFieldSegmentElements)
 
 const editableSegmentContents = computed(() => ({ start: segmentContents.value.start.filter(({ part }) => part !== 'literal'), end: segmentContents.value.end.filter(({ part }) => part !== 'literal') }))
 

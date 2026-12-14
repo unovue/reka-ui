@@ -1,5 +1,4 @@
 import type { Ref, VNode } from 'vue'
-import type { Granularity } from './comparators'
 import { shallowRef, watch } from 'vue'
 import { useKbd } from '@/shared'
 import { resolveElement } from '@/shared/resolveElement'
@@ -47,8 +46,8 @@ export function getTimeFieldSegmentElements(parentElement: HTMLElement | undefin
   return Array.from(parentElement?.querySelectorAll<HTMLElement>('[data-reka-time-field-segment]') ?? []).filter(item => item.getAttribute('data-reka-time-field-segment') !== 'literal')
 }
 
-/** Keep the focusable segments in DOM order after the root, locale or granularity changes. */
-export function useFieldSegmentElements(locale: Ref<string>, granularity: Ref<Granularity>, getSegments: (element: HTMLElement | undefined) => HTMLElement[]) {
+/** Keep the focusable segments in DOM order after the root, the locale or the rendered parts change. */
+export function useFieldSegmentElements(locale: Ref<string>, getParts: () => { part: string }[], getSegments: (element: HTMLElement | undefined) => HTMLElement[]) {
   const parentElement = shallowRef<HTMLElement>()
   const segmentElements = shallowRef(new Set<HTMLElement>())
 
@@ -67,8 +66,10 @@ export function useFieldSegmentElements(locale: Ref<string>, granularity: Ref<Gr
     collect()
   }
 
-  // Locale and granularity changes reorder, add or remove segments during the next render.
-  watch([locale, granularity], collect, { flush: 'post' })
+  // The granularity, the hour cycle, a hidden time zone and the type of the value all add or remove
+  // segments, and a locale reorders them. The parts the field hands to its slot cover every one of
+  // these, and the segments are only in place once the field has rendered again.
+  watch([locale, () => getParts().map(({ part }) => part).join()], collect, { flush: 'post' })
 
   return { syncRoot, parentElement, segmentElements }
 }

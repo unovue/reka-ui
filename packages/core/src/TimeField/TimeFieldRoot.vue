@@ -197,8 +197,6 @@ const inferredGranularity = computed(() => {
   return 'minute'
 })
 
-const { syncRoot, segmentElements } = useFieldSegmentElements(locale, inferredGranularity, getTimeFieldSegmentElements)
-
 const isInvalid = computed(() => {
   if (!modelValue.value)
     return false
@@ -248,6 +246,8 @@ const segmentContents = computed(() => {
 })
 
 const editableSegmentContents = computed(() => segmentContents.value.filter(({ part }) => part !== 'literal'))
+
+const { syncRoot, segmentElements } = useFieldSegmentElements(locale, () => segmentContents.value, getTimeFieldSegmentElements)
 
 watch(locale, (value) => {
   if (formatter.getLocale() !== value)
