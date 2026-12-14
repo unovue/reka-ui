@@ -74,6 +74,21 @@ describe('given default ColorField (hex mode)', () => {
 })
 
 describe('given ColorField in channel mode', () => {
+  it('shows the new channel value and preserves the color on blur', async () => {
+    const wrapper = mount(ColorField, {
+      props: { defaultValue: '#ff0000', channel: 'red' },
+    })
+    const input = wrapper.get('input')
+    expect(input.element.value).toBe('255')
+
+    await wrapper.setProps({ channel: 'green' })
+    expect(input.element.value).toBe('0')
+    await input.trigger('blur')
+
+    await wrapper.setProps({ channel: undefined })
+    expect(input.element.value).toBe('#ff0000')
+  })
+
   it('should render hue value', () => {
     const wrapper = mount(ColorField, {
       props: {

@@ -198,7 +198,7 @@
   {
     'name': 'update:modelValue',
     'description': '<p>Event handler called whenever the model value changes</p>\n',
-    'type': '[date: DateValue]'
+    'type': '[date: DateValue | undefined]'
   },
   {
     'name': 'update:open',
@@ -254,7 +254,7 @@
 
 | Name | Description | Type |
 | --- | --- | --- |
-| `update:modelValue` | Event handler called whenever the model value changes | `[date: DateValue]` |
+| `update:modelValue` | Event handler called whenever the model value changes | `[date: DateValue \| undefined]` |
 | `update:open` | Event handler called when the open state of the submenu changes. | `[value: boolean]` |
 | `update:placeholder` | Event handler called whenever the placeholder value changes | `[date: DateValue]` |
 
