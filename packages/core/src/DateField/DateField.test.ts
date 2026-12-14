@@ -143,14 +143,30 @@ describe('dateField', async () => {
     expect(thirdSeg).toHaveTextContent('yyyy')
   })
 
-  it('pads the day segment to two digits when the locale pads the month', async () => {
-    const { day, month, year } = setup({
-      dateFieldProps: { modelValue: new CalendarDate(2016, 5, 1), locale: 'pl-PL' },
-    })
+  describe('forceLeadingZeros', () => {
+    const date = new CalendarDate(2016, 5, 1)
 
-    expect(month).toHaveTextContent('05')
-    expect(day).toHaveTextContent('01')
-    expect(year).toHaveTextContent('2016')
+    it.each([
+      { locale: 'en-US', off: ['5', '1'], on: ['05', '01'] },
+      { locale: 'en-GB', off: ['05', '01'], on: ['05', '01'] },
+      { locale: 'pl-PL', off: ['05', '1'], on: ['05', '01'] },
+    ])('pads the day and month in $locale only when the prop is set', ({ locale, off, on }) => {
+      const withoutProp = setup({
+        dateFieldProps: { modelValue: date, locale },
+      })
+
+      expect(withoutProp.month.textContent?.trim()).toBe(off[0])
+      expect(withoutProp.day.textContent?.trim()).toBe(off[1])
+
+      withoutProp.unmount()
+
+      const withProp = setup({
+        dateFieldProps: { modelValue: date, locale, forceLeadingZeros: true },
+      })
+
+      expect(withProp.month.textContent?.trim()).toBe(on[0])
+      expect(withProp.day.textContent?.trim()).toBe(on[1])
+    })
   })
 
   it('doesnt show the day period for locales that don\'t use them', async () => {
