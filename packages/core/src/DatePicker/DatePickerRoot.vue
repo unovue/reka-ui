@@ -84,6 +84,7 @@ const props = withDefaults(defineProps<DatePickerRootProps>(), {
   placeholder: undefined,
   isDateDisabled: undefined,
   isDateUnavailable: undefined,
+  forceLeadingZeros: false,
   closeOnSelect: false,
 })
 const emits = defineEmits<DatePickerRootEmits>()
