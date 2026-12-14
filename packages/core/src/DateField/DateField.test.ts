@@ -1843,18 +1843,18 @@ describe('mobile virtual keyboard input (#3622)', () => {
     expect(monthEvent.keydown.defaultPrevented).toBe(false)
     expect(monthEvent.beforeInput.defaultPrevented).toBe(true)
     await nextTick()
-    expect(month).toHaveTextContent('5')
+    expect(month.textContent?.trim()).toBe('5')
     expect(day).toHaveFocus()
 
     // Day: "15" auto-advances focus to year.
     dispatchMobileKey(day, { inputType: 'insertText', data: '1' })
     await nextTick()
-    expect(day).toHaveTextContent('1')
+    expect(day.textContent?.trim()).toBe('1')
     expect(day).toHaveFocus()
 
     dispatchMobileKey(day, { inputType: 'insertText', data: '5' })
     await nextTick()
-    expect(day).toHaveTextContent('15')
+    expect(day.textContent?.trim()).toBe('15')
     expect(year).toHaveFocus()
 
     // Year: "2026" commits the completed date.
@@ -1863,7 +1863,7 @@ describe('mobile virtual keyboard input (#3622)', () => {
       await nextTick()
     }
 
-    expect(year).toHaveTextContent('2026')
+    expect(year.textContent?.trim()).toBe('2026')
     expect(emitted.at(-1)?.toString()).toBe('2026-05-15')
   })
 
@@ -1873,19 +1873,19 @@ describe('mobile virtual keyboard input (#3622)', () => {
     })
 
     await user.click(year)
-    expect(year).toHaveTextContent('1980')
+    expect(year.textContent?.trim()).toBe('1980')
 
     const delEvent = dispatchMobileKey(year, { inputType: 'deleteContentBackward' })
     expect(delEvent.keydown.defaultPrevented).toBe(false)
     expect(delEvent.beforeInput.defaultPrevented).toBe(true)
     await nextTick()
-    expect(year).toHaveTextContent('198')
+    expect(year.textContent?.trim()).toBe('198')
 
     await user.click(day)
-    expect(day).toHaveTextContent('20')
+    expect(day.textContent?.trim()).toBe('20')
     dispatchMobileKey(day, { inputType: 'deleteWordBackward' })
     await nextTick()
-    expect(day).toHaveTextContent('2')
+    expect(day.textContent?.trim()).toBe('2')
   })
 
   it('handles insertReplacementText and multi-digit beforeinput, ignoring non-digits', async () => {
@@ -1894,12 +1894,12 @@ describe('mobile virtual keyboard input (#3622)', () => {
     await user.click(month)
     dispatchBeforeInput(month, { inputType: 'insertReplacementText', data: '45' })
     await nextTick()
-    expect(month).toHaveTextContent('4')
-    expect(day).toHaveTextContent('5')
+    expect(month.textContent?.trim()).toBe('4')
+    expect(day.textContent?.trim()).toBe('5')
 
     dispatchBeforeInput(day, { inputType: 'insertText', data: 'x' })
     await nextTick()
-    expect(day).toHaveTextContent('5')
+    expect(day.textContent?.trim()).toBe('5')
   })
 
   it('does not double-apply a digit when Safari CJK IME fires beforeinput before keydown (keyCode 229)', async () => {
@@ -1913,7 +1913,7 @@ describe('mobile virtual keyboard input (#3622)', () => {
     day.dispatchEvent(followUpKeydown)
     expect(followUpKeydown.defaultPrevented).toBe(true)
     await nextTick()
-    expect(day).toHaveTextContent('1')
+    expect(day.textContent?.trim()).toBe('1')
 
     // Also verify when the digit auto-advances focus from month -> day before the follow-up keydown arrives.
     await user.click(month)
@@ -1921,8 +1921,8 @@ describe('mobile virtual keyboard input (#3622)', () => {
     expect(day).toHaveFocus()
     day.dispatchEvent(new KeyboardEvent('keydown', { key: '5', keyCode: 229, bubbles: true, cancelable: true }))
     await nextTick()
-    expect(month).toHaveTextContent('5')
-    expect(day).toHaveTextContent('1')
+    expect(month.textContent?.trim()).toBe('5')
+    expect(day.textContent?.trim()).toBe('1')
   })
 
   it('ignores paste and cut in beforeinput', async () => {
@@ -1931,14 +1931,14 @@ describe('mobile virtual keyboard input (#3622)', () => {
     })
 
     await user.click(day)
-    expect(day).toHaveTextContent('20')
+    expect(day.textContent?.trim()).toBe('20')
 
     const paste = dispatchBeforeInput(day, { inputType: 'insertFromPaste', data: '15' })
     expect(paste.defaultPrevented).toBe(true)
     const cut = dispatchBeforeInput(day, { inputType: 'deleteByCut' })
     expect(cut.defaultPrevented).toBe(true)
     await nextTick()
-    expect(day).toHaveTextContent('20')
+    expect(day.textContent?.trim()).toBe('20')
   })
 
   it('ignores mobile beforeinput when segment is readonly', async () => {
@@ -1948,6 +1948,6 @@ describe('mobile virtual keyboard input (#3622)', () => {
     await user.click(day)
     dispatchMobileKey(day, { inputType: 'insertText', data: '5' })
     await nextTick()
-    expect(day).toHaveTextContent('20')
+    expect(day.textContent?.trim()).toBe('20')
   })
 })
