@@ -57,6 +57,22 @@ it('should pass axe accessibility tests', async () => {
 })
 
 describe('timeField', async () => {
+  it('pads the hour only when the forceLeadingZeros prop is set', () => {
+    const withoutProp = setup({
+      timeFieldProps: { modelValue: new Time(9, 15), hourCycle: 12, locale: 'en-US' },
+    })
+
+    expect(withoutProp.hour.textContent?.trim()).toBe('9')
+
+    withoutProp.unmount()
+
+    const withProp = setup({
+      timeFieldProps: { modelValue: new Time(9, 15), hourCycle: 12, locale: 'en-US', forceLeadingZeros: true },
+    })
+
+    expect(withProp.hour.textContent?.trim()).toBe('09')
+  })
+
   it('advances focus through segments in DOM order when typing in RTL', async () => {
     const { user, hour, getByTestId } = setup({
       timeFieldProps: {
