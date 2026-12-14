@@ -94,6 +94,7 @@ const props = withDefaults(defineProps<DateRangePickerRootProps>(), {
   isDateHighlightable: undefined,
   allowNonContiguousRanges: false,
   maximumDays: undefined,
+  forceLeadingZeros: false,
   closeOnSelect: false,
 })
 const emits = defineEmits<DateRangePickerRootEmits>()
