@@ -27,6 +27,11 @@ jobs:
       - name: Setup (Install node & pnpm)
         uses: ./.github/actions/setup
 
+      # The Nuxt playground has its own workspace and lockfile.
+      - name: Check Nuxt playground lockfile
+        working-directory: playground/nuxt
+        run: pnpm install --lockfile-only --frozen-lockfile --ignore-scripts
+
       - name: Lint
         run: pnpm lint
 
