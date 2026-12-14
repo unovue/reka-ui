@@ -111,7 +111,12 @@ const blockingLayers = computed(() => [...context.layersWithOutsidePointerEvents
 const isPointerEventsEnabled = computed(() => {
   // A leaving layer still blocks the page but is out of the stack. A layer
   // reopened during its exit goes back on top of the stack.
-  const highestBlockingIndex = layers.value.findLastIndex(layer => blockingLayers.value.includes(layer))
+  // Not `findLastIndex`, which older browsers that have the rest of the library's syntax lack.
+  let highestBlockingIndex = -1
+  layers.value.forEach((layer, layerIndex) => {
+    if (blockingLayers.value.includes(layer))
+      highestBlockingIndex = layerIndex
+  })
   return !!layerElement.value && layers.value.indexOf(layerElement.value) >= highestBlockingIndex
 })
 
