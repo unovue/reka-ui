@@ -38,6 +38,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          # Include the base parent of the PR merge commit for the docs build check.
+          fetch-depth: 2
 
       - name: Setup (Install node & pnpm)
         uses: ./.github/actions/setup
@@ -61,3 +64,15 @@ jobs:
             echo "::error::docs/content/meta is out of date. Run 'pnpm --filter reka-ui build && pnpm docs:gen' and commit the result."
             exit 1
           fi
+
+      - name: Build documentation site for affected pull requests
+        if: github.event_name == 'pull_request'
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- docs/ packages/core/ patches/ \
+              package.json pnpm-lock.yaml pnpm-workspace.yaml \
+              .github/actions/setup/ .github/workflows/lint.yaml .github/workflows/publish.yaml; then
+            exit 0
+          fi
+          pnpm docs:build
