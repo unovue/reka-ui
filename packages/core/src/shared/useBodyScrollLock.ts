@@ -18,6 +18,9 @@ const useBodyLockStackCount = createSharedComposable(() => {
   let initialInlineStyle: { paddingRight: string, marginRight: string } | undefined
   // The root's inline overflow, kept only while the lock has to hide the root too.
   let initialRootOverflow: InlineDeclaration[] | undefined
+  // Counts lock and release transitions, so a `nextTick` callback from one that was already
+  // released does nothing.
+  let transition = 0
 
   const locked = computed(() => {
     for (const value of map.value.values()) {
@@ -72,11 +75,13 @@ const useBodyLockStackCount = createSharedComposable(() => {
     if (!isClient)
       return
 
+    transition++
     if (!val) {
       if (oldVal)
         resetBodyStyle()
       return
     }
+    const current = transition
 
     if (initialOverflow.value === undefined)
       initialOverflow.value = document.body.style.overflow
@@ -154,7 +159,8 @@ const useBodyLockStackCount = createSharedComposable(() => {
     }
 
     nextTick(() => {
-      if (!locked.value)
+      // A later transition owns the styles now: its own callback, if any, applies them.
+      if (!locked.value || current !== transition)
         return
       acquireBodyPointerEvents(document, pointerEventsOwner)
       hideOverflow(hideRoot)

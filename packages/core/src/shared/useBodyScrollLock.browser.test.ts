@@ -304,6 +304,21 @@ describe('useBodyScrollLock, with containment on the root or the body', () => {
     expect(root.style.cssText).toBe(before)
   })
 
+  it('leaves the root alone when a lock is released, the containment removed and a lock taken again in one tick', async () => {
+    styleBody({ css: ':root { contain: layout }' })
+    const setLocked = mountLockers()
+
+    // Each call sets the lock at once and only then waits, so all three land before the first `nextTick`.
+    const pending = [setLocked(0, true), setLocked(0, false)]
+    styleBody({ css: '' })
+    pending.push(setLocked(0, true))
+    await Promise.all(pending)
+    expect(document.documentElement.style.overflow).toBe('')
+    expect(document.body.style.overflow).toBe('hidden')
+
+    await setLocked(0, false)
+  })
+
   it('keeps the root hidden until the last lock is released', async () => {
     styleBody({ css: ':root { contain: layout }' })
     const setLocked = mountLockers()
