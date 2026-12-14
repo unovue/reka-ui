@@ -1,21 +1,22 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cdp, server, userEvent } from 'vitest/browser'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from '.'
 
 type ActivationMode = 'automatic' | 'manual'
 
 /** Controlled Tabs: every request to change the tab is an `update:modelValue`, so `updates` counts them. */
-function mountTabs(activationMode: ActivationMode, trigger: Record<string, unknown> = {}, accept = true) {
+function mountTabs(initialMode: ActivationMode, trigger: Record<string, unknown> = {}, accept = true) {
   document.body.innerHTML = ''
   const value = ref('one')
+  const activationMode = ref(initialMode)
   const updates: string[] = []
   mount(defineComponent({
     setup: () => () => [
       h('label', { 'for': 'tab-two', 'data-testid': 'label' }, 'Label of two'),
       h(TabsRoot, {
-        activationMode,
+        'activationMode': activationMode.value,
         'modelValue': value.value,
         'onUpdate:modelValue': (v: string) => {
           updates.push(v)
@@ -33,7 +34,7 @@ function mountTabs(activationMode: ActivationMode, trigger: Record<string, unkno
     ],
   }), { attachTo: document.body })
   const get = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!
-  return { get, updates, value }
+  return { get, updates, value, activationMode }
 }
 
 /** A real touch tap, through CDP: Chromium follows it with the compatibility mouse events and a click. */
@@ -54,6 +55,22 @@ async function tap(element: HTMLElement) {
 
 afterEach(() => {
   document.body.innerHTML = ''
+})
+
+it('uses the current activation mode when focus moves after mount', async () => {
+  const { get, updates, activationMode } = mountTabs('automatic')
+  activationMode.value = 'manual'
+  await nextTick()
+  get('two').focus()
+  expect(updates).toEqual([])
+  expect(get('one').getAttribute('aria-selected')).toBe('true')
+
+  get('one').focus()
+  activationMode.value = 'automatic'
+  await nextTick()
+  get('two').focus()
+  expect(updates).toEqual(['two'])
+  await expect.poll(() => get('two').getAttribute('aria-selected')).toBe('true')
 })
 
 describe.each(['automatic', 'manual'] as const)('given a TabsTrigger in a real browser (activationMode: %s)', (activationMode) => {
