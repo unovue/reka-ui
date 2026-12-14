@@ -1873,3 +1873,262 @@ describe('autocomplete', () => {
     expect(container.querySelector('input')).not.toHaveAttribute('autocomplete')
   })
 })
+
+describe('mobile virtual keyboard input (#3622)', () => {
+  function dispatchBeforeInput(target: HTMLElement, init: InputEventInit, isComposing = false) {
+    const event = new InputEvent('beforeinput', { cancelable: true, bubbles: true, ...init })
+    Object.defineProperty(event, 'isComposing', { value: isComposing })
+    target.dispatchEvent(event)
+    return event
+  }
+
+  function dispatchMobileKey(target: HTMLElement, init: InputEventInit) {
+    const keydown = new KeyboardEvent('keydown', { key: 'Unidentified', keyCode: 229, bubbles: true, cancelable: true })
+    target.dispatchEvent(keydown)
+    const beforeInput = dispatchBeforeInput(target, init)
+    return { keydown, beforeInput }
+  }
+
+  it('accepts digits from a mobile virtual keyboard (Unidentified keydown + insertText beforeinput) and advances segments', async () => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, month, day, year } = setup({
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(month)
+    expect(month).toHaveFocus()
+
+    // Month: "5" auto-advances focus to day.
+    const monthEvent = dispatchMobileKey(month, { inputType: 'insertText', data: '5' })
+    expect(monthEvent.keydown.defaultPrevented).toBe(false)
+    expect(monthEvent.beforeInput.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(month.textContent?.trim()).toBe('5')
+    expect(day).toHaveFocus()
+
+    // Day: "15" auto-advances focus to year.
+    dispatchMobileKey(day, { inputType: 'insertText', data: '1' })
+    await nextTick()
+    expect(day.textContent?.trim()).toBe('1')
+    expect(day).toHaveFocus()
+
+    dispatchMobileKey(day, { inputType: 'insertText', data: '5' })
+    await nextTick()
+    expect(day.textContent?.trim()).toBe('15')
+    expect(year).toHaveFocus()
+
+    // Year: "2026" commits the completed date.
+    for (const digit of '2026') {
+      dispatchMobileKey(year, { inputType: 'insertText', data: digit })
+      await nextTick()
+    }
+
+    expect(year.textContent?.trim()).toBe('2026')
+    expect(emitted.at(-1)?.toString()).toBe('2026-05-15')
+  })
+
+  it('handles Backspace from a mobile virtual keyboard (deleteContentBackward / deleteWordBackward)', async () => {
+    const { user, year, day } = setup({
+      dateFieldProps: { defaultValue: calendarDate },
+    })
+
+    await user.click(year)
+    expect(year.textContent?.trim()).toBe('1980')
+
+    const delEvent = dispatchMobileKey(year, { inputType: 'deleteContentBackward' })
+    expect(delEvent.keydown.defaultPrevented).toBe(false)
+    expect(delEvent.beforeInput.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(year.textContent?.trim()).toBe('198')
+
+    await user.click(day)
+    expect(day.textContent?.trim()).toBe('20')
+    dispatchMobileKey(day, { inputType: 'deleteWordBackward' })
+    await nextTick()
+    expect(day.textContent?.trim()).toBe('2')
+  })
+
+  it('handles insertReplacementText and multi-digit beforeinput, ignoring non-digits', async () => {
+    const { user, month, day } = setup()
+
+    await user.click(month)
+    dispatchBeforeInput(month, { inputType: 'insertReplacementText', data: '45' })
+    await nextTick()
+    expect(month.textContent?.trim()).toBe('4')
+    expect(day.textContent?.trim()).toBe('5')
+
+    dispatchBeforeInput(day, { inputType: 'insertText', data: 'x' })
+    await nextTick()
+    expect(day.textContent?.trim()).toBe('5')
+  })
+
+  it('does not double-apply a digit when Safari CJK IME fires beforeinput before keydown (keyCode 229)', async () => {
+    const { user, month, day } = setup()
+
+    await user.click(day)
+    const beforeInput = dispatchBeforeInput(day, { inputType: 'insertText', data: '1' })
+    expect(beforeInput.defaultPrevented).toBe(true)
+
+    const followUpKeydown = new KeyboardEvent('keydown', { key: '1', keyCode: 229, bubbles: true, cancelable: true })
+    day.dispatchEvent(followUpKeydown)
+    expect(followUpKeydown.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(day.textContent?.trim()).toBe('1')
+
+    // Also verify when the digit auto-advances focus from month -> day before the follow-up keydown arrives.
+    await user.click(month)
+    dispatchBeforeInput(month, { inputType: 'insertText', data: '5' })
+    expect(day).toHaveFocus()
+    day.dispatchEvent(new KeyboardEvent('keydown', { key: '5', keyCode: 229, bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(month.textContent?.trim()).toBe('5')
+    expect(day.textContent?.trim()).toBe('1')
+  })
+
+  it('does not double-apply when keydown (keyCode 229) with a concrete key precedes beforeinput', async () => {
+    const { user, month, day } = setup()
+
+    await user.click(day)
+    const firstKeydown = new KeyboardEvent('keydown', { key: '1', keyCode: 229, bubbles: true, cancelable: true })
+    day.dispatchEvent(firstKeydown)
+    const firstBeforeInput = dispatchBeforeInput(day, { inputType: 'insertText', data: '1' })
+    day.dispatchEvent(new KeyboardEvent('keyup', { key: '1', keyCode: 229, bubbles: true }))
+    expect(firstKeydown.defaultPrevented).toBe(true)
+    expect(firstBeforeInput.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(day.textContent?.trim()).toBe('1')
+
+    // A second identical digit in the same sequence still applies once -> "11".
+    day.dispatchEvent(new KeyboardEvent('keydown', { key: '1', keyCode: 229, bubbles: true, cancelable: true }))
+    dispatchBeforeInput(day, { inputType: 'insertText', data: '1' })
+    day.dispatchEvent(new KeyboardEvent('keyup', { key: '1', keyCode: 229, bubbles: true }))
+    await nextTick()
+    expect(day.textContent?.trim()).toBe('11')
+
+    // Backspace in keydown(229) -> deleteContentBackward order deletes once ("11" -> "1").
+    await user.click(day)
+    day.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', keyCode: 229, bubbles: true, cancelable: true }))
+    const deleteBeforeInput = dispatchBeforeInput(day, { inputType: 'deleteContentBackward' })
+    day.dispatchEvent(new KeyboardEvent('keyup', { key: 'Backspace', keyCode: 229, bubbles: true }))
+    expect(deleteBeforeInput.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(day.textContent?.trim()).toBe('1')
+
+    // Digit that auto-advances focus from month -> day before insertText fires does not leak into day.
+    await user.click(month)
+    month.dispatchEvent(new KeyboardEvent('keydown', { key: '5', keyCode: 229, bubbles: true, cancelable: true }))
+    expect(day).toHaveFocus()
+    dispatchBeforeInput(day, { inputType: 'insertText', data: '5' })
+    day.dispatchEvent(new KeyboardEvent('keyup', { key: '5', keyCode: 229, bubbles: true }))
+    await nextTick()
+    expect(month.textContent?.trim()).toBe('5')
+    expect(day.textContent?.trim()).toBe('1')
+  })
+
+  it('ignores paste and cut in beforeinput', async () => {
+    const { user, day } = setup({
+      dateFieldProps: { defaultValue: calendarDate },
+    })
+
+    await user.click(day)
+    expect(day.textContent?.trim()).toBe('20')
+
+    const paste = dispatchBeforeInput(day, { inputType: 'insertFromPaste', data: '15' })
+    expect(paste.defaultPrevented).toBe(true)
+    const cut = dispatchBeforeInput(day, { inputType: 'deleteByCut' })
+    expect(cut.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(day.textContent?.trim()).toBe('20')
+  })
+
+  it('ignores mobile beforeinput when segment is readonly', async () => {
+    const { day, user } = setup({
+      dateFieldProps: { defaultValue: calendarDate, readonly: true },
+    })
+    await user.click(day)
+    dispatchMobileKey(day, { inputType: 'insertText', data: '5' })
+    await nextTick()
+    expect(day.textContent?.trim()).toBe('20')
+  })
+
+  it('isolates pending IME deduplication state per field instance', async () => {
+    const user = userEvent.setup()
+    const { getAllByTestId } = render({
+      components: { DateField },
+      template: '<div><DateField /><DateField /></div>',
+    })
+    const [firstDay, secondDay] = getAllByTestId('day')
+
+    await user.click(firstDay)
+    firstDay.dispatchEvent(new KeyboardEvent('keydown', { key: '1', keyCode: 229, bubbles: true, cancelable: true }))
+    await nextTick()
+    expect(firstDay.textContent?.trim()).toBe('1')
+
+    // A pending keydown(229) on the first field must not suppress beforeinput on a separate field.
+    await user.click(secondDay)
+    dispatchBeforeInput(secondDay, { inputType: 'insertText', data: '1' })
+    await nextTick()
+    expect(secondDay.textContent?.trim()).toBe('1')
+  })
+
+  it('removes a pending document keyup listener when the field unmounts without keyup', async () => {
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    try {
+      const { user, day, unmount } = setup()
+      await user.click(day)
+      dispatchBeforeInput(day, { inputType: 'insertText', data: '1' })
+
+      const keyupCall = addSpy.mock.calls.find(([type]) => type === 'keyup')
+      expect(keyupCall).toBeDefined()
+
+      unmount()
+      expect(removeSpy).toHaveBeenCalledWith('keyup', keyupCall![1], true)
+    }
+    finally {
+      addSpy.mockRestore()
+      removeSpy.mockRestore()
+    }
+  })
+
+  it('keeps pending IME deduplication intact when an unrelated segment unmounts', async () => {
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    try {
+      const { user, getByTestId, queryByTestId, rerender, unmount } = setup({
+        dateFieldProps: { placeholder: zonedDateTime, hideTimeZone: false },
+      })
+      const minute = getByTestId('minute')
+      expect(queryByTestId('timeZoneName')).not.toBeNull()
+
+      await user.click(minute)
+      minute.dispatchEvent(new KeyboardEvent('keydown', { key: '1', keyCode: 229, bubbles: true, cancelable: true }))
+      await nextTick()
+      expect(minute.textContent?.trim()).toBe('01')
+
+      // Unmounting an unrelated segment (e.g. hiding the timezone) must not wipe the
+      // shared root's pending key before the paired beforeinput arrives.
+      await rerender({ dateFieldProps: { placeholder: zonedDateTime, hideTimeZone: true } })
+      await nextTick()
+      expect(queryByTestId('timeZoneName')).toBeNull()
+
+      dispatchBeforeInput(minute, { inputType: 'insertText', data: '1' })
+      await nextTick()
+      expect(minute.textContent?.trim()).toBe('01')
+
+      // Full field unmount must still clean up any pending keyup listener after earlier segment removals.
+      addSpy.mockClear()
+      removeSpy.mockClear()
+      minute.dispatchEvent(new KeyboardEvent('keydown', { key: '2', keyCode: 229, bubbles: true, cancelable: true }))
+      const keyupCall = addSpy.mock.calls.find(([type]) => type === 'keyup')
+      expect(keyupCall).toBeDefined()
+
+      unmount()
+      expect(removeSpy).toHaveBeenCalledWith('keyup', keyupCall![1], true)
+    }
+    finally {
+      addSpy.mockRestore()
+      removeSpy.mockRestore()
+    }
+  })
+})
