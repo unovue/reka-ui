@@ -2090,4 +2090,45 @@ describe('mobile virtual keyboard input (#3622)', () => {
       removeSpy.mockRestore()
     }
   })
+
+  it('keeps pending IME deduplication intact when an unrelated segment unmounts', async () => {
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    try {
+      const { user, getByTestId, queryByTestId, rerender, unmount } = setup({
+        dateFieldProps: { placeholder: zonedDateTime, hideTimeZone: false },
+      })
+      const minute = getByTestId('minute')
+      expect(queryByTestId('timeZoneName')).not.toBeNull()
+
+      await user.click(minute)
+      minute.dispatchEvent(new KeyboardEvent('keydown', { key: '1', keyCode: 229, bubbles: true, cancelable: true }))
+      await nextTick()
+      expect(minute.textContent?.trim()).toBe('01')
+
+      // Unmounting an unrelated segment (e.g. hiding the timezone) must not wipe the
+      // shared root's pending key before the paired beforeinput arrives.
+      await rerender({ dateFieldProps: { placeholder: zonedDateTime, hideTimeZone: true } })
+      await nextTick()
+      expect(queryByTestId('timeZoneName')).toBeNull()
+
+      dispatchBeforeInput(minute, { inputType: 'insertText', data: '1' })
+      await nextTick()
+      expect(minute.textContent?.trim()).toBe('01')
+
+      // Full field unmount must still clean up any pending keyup listener after earlier segment removals.
+      addSpy.mockClear()
+      removeSpy.mockClear()
+      minute.dispatchEvent(new KeyboardEvent('keydown', { key: '2', keyCode: 229, bubbles: true, cancelable: true }))
+      const keyupCall = addSpy.mock.calls.find(([type]) => type === 'keyup')
+      expect(keyupCall).toBeDefined()
+
+      unmount()
+      expect(removeSpy).toHaveBeenCalledWith('keyup', keyupCall![1], true)
+    }
+    finally {
+      addSpy.mockRestore()
+      removeSpy.mockRestore()
+    }
+  })
 })

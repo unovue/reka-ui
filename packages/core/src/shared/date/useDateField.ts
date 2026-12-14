@@ -5,7 +5,7 @@ import type { Formatter, Translate } from '@/shared'
 import {
   DateFormatter,
 } from '@internationalized/date'
-import { computed, onScopeDispose } from 'vue'
+import { computed, getCurrentScope, onScopeDispose } from 'vue'
 import { getDaysInMonth, toDate } from '@/date'
 import { getActiveElement, snapValueToStep, useKbd, useTranslations } from '@/shared'
 import { isSegmentDayValid } from './parser'
@@ -31,6 +31,7 @@ interface PendingInputKey {
 // Clearing on `keyup`, consumption, or the next keydown avoids fixed timeouts
 // across async input delivery.
 const pendingInputKeys = new WeakMap<() => void, PendingInputKey>()
+const pendingInputScopeCounts = new WeakMap<() => void, number>()
 
 // Distinguishes synthetic `keydown` events dispatched by `beforeinput` /
 // `compositionend` replay from browser-originated `keydown` events.
@@ -48,6 +49,22 @@ function clearPendingInputKey(scope: () => void) {
     return
   existing.doc?.removeEventListener('keyup', existing.onKeyUp, true)
   pendingInputKeys.delete(scope)
+}
+
+function registerPendingInputScope(scope: () => void) {
+  if (!getCurrentScope())
+    return
+  pendingInputScopeCounts.set(scope, (pendingInputScopeCounts.get(scope) ?? 0) + 1)
+  onScopeDispose(() => {
+    const remaining = (pendingInputScopeCounts.get(scope) ?? 0) - 1
+    if (remaining > 0) {
+      pendingInputScopeCounts.set(scope, remaining)
+    }
+    else {
+      pendingInputScopeCounts.delete(scope)
+      clearPendingInputKey(scope)
+    }
+  })
 }
 
 function recordPendingInputKey(scope: () => void, fromKeydown: boolean, key: string, doc?: Document | null) {
@@ -717,9 +734,7 @@ export function useDateField(props: UseDateFieldProps) {
 
   const readonly = computed(() => props.readonly.value || (props.part !== 'literal' && !isSegmentPart(props.part)))
 
-  onScopeDispose(() => {
-    clearPendingInputKey(props.focusNext)
-  }, true)
+  registerPendingInputScope(props.focusNext)
 
   const attributes = computed(() => segmentBuilders[props.part]?.attrs({
     disabled: props.disabled.value,
