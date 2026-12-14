@@ -57,6 +57,29 @@ function setup(props: { calendarProps?: RangeCalendarRootProps, emits?: { 'onUpd
 }
 
 describe('rangeCalendar', () => {
+  it('follows date matchers that are replaced after mount', async () => {
+    const props = { placeholder: calendarDateRange.start }
+    const { getByTestId, rerender, user } = setup({ calendarProps: props })
+    const disabledDay = getByTestId('date-1-3')
+    const unavailableDay = getByTestId('date-1-4')
+
+    await rerender({ calendarProps: {
+      ...props,
+      isDateDisabled: (date: DateValue) => date.day === 3,
+      isDateUnavailable: (date: DateValue) => date.day === 4 || date.day === 6,
+      isDateHighlightable: (date: DateValue) => date.day === 6,
+    } })
+    expect(disabledDay).toHaveAttribute('data-disabled')
+    expect(unavailableDay).toHaveAttribute('data-unavailable')
+    await user.click(getByTestId('date-1-5'))
+    await user.hover(getByTestId('date-1-7'))
+    expect(getByTestId('date-1-7')).toHaveAttribute('data-highlighted-end')
+
+    await rerender({ calendarProps: props })
+    expect(disabledDay).not.toHaveAttribute('data-disabled')
+    expect(unavailableDay).not.toHaveAttribute('data-unavailable')
+  })
+
   it('respects a default value if provided - `CalendarDate`', async () => {
     const { calendar, getByTestId } = setup({ calendarProps: { modelValue: calendarDateRange } })
 
