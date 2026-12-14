@@ -5,14 +5,17 @@
 //   never `latest`: npm 11 refuses a prerelease without `--tag`, and before
 //   that it would have replaced the stable release for every install.
 // - A stable version can advance `latest`. A release from an older major uses
-//   `v<major>-latest` (for example `v2-latest` after 3.0.0 ships). An older
-//   minor or patch of the current major uses `backport`.
-// - If npm's `latest` can't be read for a stable version, the script exits
-//   with an error instead of guessing: an explicit `--tag latest` would skip
-//   npm's own check against moving `latest` backwards.
+//   `v<major>-latest` (for example `v2-latest` after 3.0.0 ships).
+// - A stable version lower than the tag it would take (`latest`, or
+//   `v<major>-latest` on an older major) uses `backport`, so neither tag moves
+//   backwards.
+// - If npm's `latest` (or, on an older major, `v<major>-latest`) can't be read
+//   for a stable version, the script exits with an error instead of guessing:
+//   an explicit `--tag` skips npm's own check against moving a tag backwards.
 //
-//   node scripts/npm-dist-tag.mjs                  # version from package.json, latest from npm
-//   node scripts/npm-dist-tag.mjs 2.12.0 3.0.0     # explicit version and current `latest`
+//   node scripts/npm-dist-tag.mjs                     # version from package.json, tags from npm
+//   node scripts/npm-dist-tag.mjs 2.12.0 3.0.0        # explicit version and current `latest`
+//   node scripts/npm-dist-tag.mjs 2.11.9 3.0.0 2.12.3 # ... and current `v2-latest`
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import process from 'node:process'
@@ -33,12 +36,25 @@ function releaseNumbers(version) {
 }
 
 /**
+ * @param {number[]} a major, minor and patch numbers
+ * @param {number[]} b major, minor and patch numbers
+ * @returns {boolean} whether `a` is a lower version than `b`
+ */
+function isLower([major, minor, patch], [otherMajor, otherMinor, otherPatch]) {
+  if (major !== otherMajor)
+    return major < otherMajor
+  return minor < otherMinor || (minor === otherMinor && patch < otherPatch)
+}
+
+/**
  * The npm dist-tag `version` publishes under.
  * @param {string} version a semver version, e.g. `2.12.0` or `2.12.0-beta.1`
  * @param {string} [currentLatest] the version npm's `latest` points at, if known
+ * @param {string} [currentMaintenance] the version npm's `v<major>-latest` points at
+ *   for the major of `version`, if that tag exists
  * @returns {string} the prerelease id, `latest`, `v<major>-latest`, `backport`, or `next`
  */
-export function distTag(version, currentLatest) {
+export function distTag(version, currentLatest, currentMaintenance) {
   // Build metadata (`+build-1`) is not part of the prerelease.
   const release = version.split('+')[0]
   const dash = release.indexOf('-')
@@ -49,44 +65,58 @@ export function distTag(version, currentLatest) {
     return 'next'
   }
   if (currentLatest) {
-    const [major, minor, patch] = releaseNumbers(release)
-    const [latestMajor, latestMinor, latestPatch] = releaseNumbers(currentLatest)
-    if (major < latestMajor)
-      return `v${major}-latest`
-    if (major === latestMajor && (minor < latestMinor || (minor === latestMinor && patch < latestPatch)))
+    const numbers = releaseNumbers(release)
+    const latest = releaseNumbers(currentLatest)
+    if (numbers[0] < latest[0]) {
+      // An older major: its own maintenance tag must not move backwards either.
+      if (currentMaintenance && isLower(numbers, releaseNumbers(currentMaintenance)))
+        return 'backport'
+      return `v${numbers[0]}-latest`
+    }
+    if (isLower(numbers, latest))
       return 'backport'
   }
   return 'latest'
 }
 
 /**
- * The version npm's `latest` dist-tag points at.
+ * The version one of the package's npm dist-tags points at.
  * @param {string} name the package name
- * @returns {string} the version
+ * @param {string} tag the dist-tag, e.g. `latest` or `v2-latest`
+ * @returns {string} the version, or an empty string if the tag does not exist
  */
-function npmLatest(name) {
-  return execFileSync('npm', ['view', name, 'dist-tags.latest'], { encoding: 'utf8' }).trim()
+function npmDistTag(name, tag) {
+  return execFileSync('npm', ['view', name, `dist-tags.${tag}`], { encoding: 'utf8' }).trim()
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const version = process.argv[2] ?? pkg.version
   let currentLatest = process.argv[3]
-  // A stable release needs npm's current `latest` to pick its tag. Publishing
-  // with an explicit `--tag latest` skips npm's check against moving `latest`
-  // backwards, so if the lookup fails, stop rather than guess.
+  let currentMaintenance = process.argv[4]
+  // A stable release needs npm's current tags to pick its own. Publishing with
+  // an explicit `--tag` skips npm's check against moving a tag backwards, so
+  // if a lookup fails, stop rather than guess.
   if (currentLatest === undefined && !version.split('+')[0].includes('-')) {
-    try {
-      currentLatest = npmLatest(pkg.name)
+    const read = (tag) => {
+      try {
+        return npmDistTag(pkg.name, tag)
+      }
+      catch (error) {
+        process.stderr.write(`Could not read the \`${tag}\` dist-tag of ${pkg.name} from npm, refusing to pick a tag: ${error.message}\n`)
+        process.exit(1)
+      }
     }
-    catch (error) {
-      process.stderr.write(`Could not read the \`latest\` dist-tag of ${pkg.name} from npm, refusing to pick a tag: ${error.message}\n`)
-      process.exit(1)
-    }
+    currentLatest = read('latest')
     if (!currentLatest) {
       process.stderr.write(`npm returned no \`latest\` dist-tag for ${pkg.name}, refusing to pick a tag\n`)
       process.exit(1)
     }
+    // On an older major the release takes `v<major>-latest`, which does not
+    // exist until the first such release: an empty answer is expected then.
+    const major = releaseNumbers(version)[0]
+    if (major < releaseNumbers(currentLatest)[0])
+      currentMaintenance = read(`v${major}-latest`)
   }
-  process.stdout.write(`${distTag(version, currentLatest)}\n`)
+  process.stdout.write(`${distTag(version, currentLatest, currentMaintenance)}\n`)
 }
