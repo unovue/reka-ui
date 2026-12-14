@@ -245,6 +245,137 @@ describe('scroll area scrollbar in a real browser', () => {
     }
   })
 
+  it.each(['thumb', 'viewport'] as const)('keeps a type="scroll" scrollbar mounted during a drag that pauses over the %s', async (destination) => {
+    // Issue #3612: a drag that pauses for longer than scrollHideDelay used to
+    // unmount the scrollbar, so the pending pointerup never restored
+    // document.body.style.webkitUserSelect and the page stayed unselectable.
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { type: 'scroll', scrollHideDelay: 800, style: 'width: 200px; height: 200px; margin: 20px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h('div', { style: 'width: 2000px; height: 2000px;' })),
+        h(ScrollAreaScrollbar, { 'orientation': 'vertical', 'data-testid': 'scrollbar', 'style': 'width: 10px; height: 200px;' }, () => h(ScrollAreaThumb, { 'data-testid': 'thumb' })),
+      ]),
+    }), { attachTo: document.body })
+    const viewport = wrapper.get('[data-reka-scroll-area-viewport]').element as HTMLElement
+    const previousUserSelect = document.body.style.webkitUserSelect
+    try {
+      // A type="scroll" scrollbar only mounts once the viewport scrolls.
+      await userEvent.wheel(viewport, { delta: { y: 100 }, times: 3 })
+      await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0)
+      const scrollbar = () => wrapper.find('[data-testid=scrollbar]')
+      const thumb = () => wrapper.find('[data-testid=thumb]')
+      await expect.poll(() => scrollbar().exists()).toBe(true)
+
+      const thumbBox = thumb().element.getBoundingClientRect()
+      const thumbX = thumbBox.left + thumbBox.width / 2
+      const thumbY = thumbBox.top + thumbBox.height / 2
+      const viewportBox = viewport.getBoundingClientRect()
+      const outsideScrollbar = destination === 'viewport'
+      const releaseX = outsideScrollbar ? viewportBox.left + viewportBox.width / 2 : thumbX
+      const releaseY = outsideScrollbar ? viewportBox.top + viewportBox.height / 2 : thumbY
+      if (outsideScrollbar)
+        expect(scrollbar().element.contains(document.elementFromPoint(releaseX, releaseY))).toBe(false)
+
+      // Releasing over the viewport requires native pointer capture to route pointerup.
+      const drag = commands.mouseDrag(thumbX, thumbY, releaseX, releaseY, 1, 2000)
+      try {
+        await expect.poll(() => document.body.style.webkitUserSelect).toBe('none')
+        await wait(1000)
+        expect(scrollbar().exists()).toBe(true)
+        expect(scrollbar().attributes('data-state')).toBe('visible')
+        expect(thumb().exists()).toBe(true)
+      }
+      finally {
+        await drag
+      }
+      expect(document.body.style.webkitUserSelect).toBe(previousUserSelect)
+
+      if (!outsideScrollbar) {
+        expect(scrollbar().exists()).toBe(true)
+        expect(scrollbar().attributes('data-state')).toBe('visible')
+        expect(thumb().exists()).toBe(true)
+        await userEvent.hover(viewport)
+      }
+      await expect.poll(() => scrollbar().exists(), { timeout: 3000 }).toBe(false)
+    }
+    finally {
+      wrapper.unmount()
+      document.body.style.webkitUserSelect = previousUserSelect
+    }
+  })
+
+  it('keeps a force-mounted type="scroll" scrollbar visible during a drag that starts where the pointer already rested', async () => {
+    // The pointer enters the scrollbar while it is hidden, where the state
+    // machine ignores POINTER_ENTER, so a paused drag used to hide it again.
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { type: 'scroll', scrollHideDelay: 800, style: 'width: 200px; height: 200px; margin: 20px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h('div', { style: 'width: 2000px; height: 2000px;' })),
+        h(ScrollAreaScrollbar, { 'orientation': 'vertical', 'forceMount': true, 'data-testid': 'scrollbar', 'style': 'width: 10px; height: 200px; top: 0; right: 0;' }, () => h(ScrollAreaThumb, { 'data-testid': 'thumb' })),
+      ]),
+    }), { attachTo: document.body })
+    const viewport = wrapper.get('[data-reka-scroll-area-viewport]').element as HTMLElement
+    const scrollbar = wrapper.get('[data-testid=scrollbar]')
+    const previousUserSelect = document.body.style.webkitUserSelect
+    try {
+      expect(scrollbar.attributes('data-state')).toBe('hidden')
+      const box = scrollbar.element.getBoundingClientRect()
+      const x = box.left + box.width / 2
+      const y = box.top + 5
+      await commands.wheelAt(x, y, 300)
+      await expect.poll(() => scrollbar.attributes('data-state')).toBe('visible')
+
+      // Press the track without moving the pointer first.
+      const drag = commands.mouseDrag(x, y, x, y, 1, 2000)
+      try {
+        await expect.poll(() => document.body.style.webkitUserSelect).toBe('none')
+        await wait(1400)
+        expect(scrollbar.attributes('data-state')).toBe('visible')
+      }
+      finally {
+        await drag
+      }
+      expect(document.body.style.webkitUserSelect).toBe(previousUserSelect)
+
+      await userEvent.hover(viewport)
+      await expect.poll(() => scrollbar.attributes('data-state'), { timeout: 3000 }).toBe('hidden')
+    }
+    finally {
+      wrapper.unmount()
+      document.body.style.webkitUserSelect = previousUserSelect
+    }
+  })
+
+  it('hides a type="scroll" scrollbar again after it unmounted under the pointer', async () => {
+    // An element removed under the pointer gets no pointerleave. The pointer
+    // must not count as still resting on the scrollbar the next time it mounts.
+    const style = document.createElement('style')
+    style.textContent = '@keyframes scrollbar-exit { from { opacity: 1 } to { opacity: 0 } } [data-testid=scrollbar][data-state=hidden] { animation: scrollbar-exit 1500ms linear }'
+    document.head.append(style)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { type: 'scroll', scrollHideDelay: 300, style: 'width: 200px; height: 200px; margin: 20px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h('div', { style: 'width: 2000px; height: 2000px;' })),
+        h(ScrollAreaScrollbar, { 'orientation': 'vertical', 'data-testid': 'scrollbar', 'style': 'width: 10px; height: 200px; top: 0; right: 0;' }, () => h(ScrollAreaThumb)),
+      ]),
+    }), { attachTo: document.body })
+    const viewport = wrapper.get('[data-reka-scroll-area-viewport]').element as HTMLElement
+    const scrollbar = () => wrapper.find('[data-testid=scrollbar]')
+    try {
+      const box = viewport.getBoundingClientRect()
+      await commands.wheelAt(box.left + 50, box.top + 50, 300)
+      // Enter the scrollbar while it plays its exit animation, then let it unmount.
+      await expect.poll(() => scrollbar().exists() && scrollbar().attributes('data-state')).toBe('hidden')
+      await userEvent.hover(scrollbar().element)
+      await expect.poll(() => scrollbar().exists(), { timeout: 4000 }).toBe(false)
+
+      await commands.wheelAt(box.left + 50, box.top + 50, 300)
+      await expect.poll(() => scrollbar().exists()).toBe(true)
+      await expect.poll(() => scrollbar().attributes('data-state'), { timeout: 2000 }).toBe('hidden')
+    }
+    finally {
+      wrapper.unmount()
+      style.remove()
+    }
+  })
+
   it('scrolls the viewport on a horizontal swipe over the horizontal scrollbar', async () => {
     const wrapper = mount(defineComponent({
       setup: () => () => h(ScrollAreaRoot, { type: 'always', style: 'width: 200px; height: 200px;' }, () => [
