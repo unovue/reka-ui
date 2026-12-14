@@ -62,6 +62,8 @@ export interface DateRangeFieldRootProps extends PrimitiveProps, FormFieldProps 
   modelValue?: DateRange | null
   /** The hour cycle used for formatting times. Defaults to the local preference */
   hourCycle?: HourCycle
+  /** Whether to pad the day, month and hour segments with a leading zero. Defaults to `false`. */
+  forceLeadingZeros?: boolean
   /** The stepping interval for the time fields. Defaults to `1`. */
   step?: DateStep
   /** The granularity to use for formatting times. Defaults to day if a CalendarDate is provided, otherwise defaults to minute. The field will render segments for each part of the date up to and including the specified granularity */
@@ -113,6 +115,7 @@ const props = withDefaults(defineProps<DateRangeFieldRootProps>(), {
   readonly: false,
   placeholder: undefined,
   isDateUnavailable: undefined,
+  forceLeadingZeros: false,
 })
 const emits = defineEmits<DateRangeFieldRootEmits>()
 defineSlots<{
@@ -226,6 +229,7 @@ const startSegmentContent = computed(() => createContent({
   formatter,
   hideTimeZone: props.hideTimeZone,
   hourCycle: props.hourCycle,
+  forceLeadingZeros: props.forceLeadingZeros,
   segmentValues: startSegmentValues.value,
   locale,
 }))
@@ -236,6 +240,7 @@ const endSegmentContent = computed(() => createContent({
   formatter,
   hideTimeZone: props.hideTimeZone,
   hourCycle: props.hourCycle,
+  forceLeadingZeros: props.forceLeadingZeros,
   segmentValues: endSegmentValues.value,
   locale,
 }))
