@@ -19,7 +19,7 @@ interface PendingInputKey {
   fromKeydown: boolean
   key: string
   doc?: Document | null
-  onKeyUp: () => void
+  onKeyUp: (e: KeyboardEvent) => void
 }
 
 // Track a single in-flight IME keystroke per field root (keyed by `focusNext`,
@@ -51,7 +51,12 @@ function clearPendingInputKey(scope: () => void) {
 
 function recordPendingInputKey(scope: () => void, fromKeydown: boolean, key: string, doc?: Document | null) {
   clearPendingInputKey(scope)
-  const onKeyUp = () => clearPendingInputKey(scope)
+  // The release of another key (the previous digit, when two are rolled) says nothing about this one.
+  const onKeyUp = (e: KeyboardEvent) => {
+    const released = getDedupKey(e.key)
+    if (!released || released === key)
+      clearPendingInputKey(scope)
+  }
   doc?.addEventListener('keyup', onKeyUp, true)
   pendingInputKeys.set(scope, { fromKeydown, key, doc, onKeyUp })
 }

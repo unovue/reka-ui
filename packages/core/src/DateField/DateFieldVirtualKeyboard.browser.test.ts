@@ -121,6 +121,21 @@ describe.runIf(server.browser === 'chromium')('segments typed into from a virtua
     expect(text('year')).toBe('yyyy')
   })
 
+  it('applies each digit once when the previous key is released between a keydown(229) and its insertText', async () => {
+    mountFields()
+    await nextTick()
+    await userEvent.click(get('year'))
+    const key = (type: 'rawKeyDown' | 'keyUp', char: string) => cdp().send('Input.dispatchKeyEvent', { type, key: char, windowsVirtualKeyCode: 229, nativeVirtualKeyCode: 229 })
+    await key('rawKeyDown', '1')
+    await cdp().send('Input.insertText', { text: '1' })
+    await key('rawKeyDown', '2')
+    await key('keyUp', '1')
+    await cdp().send('Input.insertText', { text: '2' })
+    await key('keyUp', '2')
+    await nextTick()
+    expect(text('year')).toBe('12')
+  })
+
   it('keeps IME composition working without double-applying committed digits', async () => {
     mountFields()
     await nextTick()
