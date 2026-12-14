@@ -56,6 +56,8 @@ export interface DateFieldRootProps extends PrimitiveProps, FormFieldProps {
   modelValue?: DateValue | null
   /** The hour cycle used for formatting times. Defaults to the local preference */
   hourCycle?: HourCycle
+  /** Whether to pad the day, month and hour segments with a leading zero. Defaults to `false`. */
+  forceLeadingZeros?: boolean
   /** The stepping interval for the time fields. Defaults to `1`. */
   step?: DateStep
   /** Whether to enforce snapping the time value to the nearest step increment after input. Defaults to `false`. */
@@ -112,6 +114,7 @@ const props = withDefaults(defineProps<DateFieldRootProps>(), {
   placeholder: undefined,
   isDateUnavailable: undefined,
   stepSnapping: false,
+  forceLeadingZeros: false,
 })
 const emits = defineEmits<DateFieldRootEmits>()
 defineSlots<{
@@ -207,6 +210,7 @@ const allSegmentContent = computed(() => createContent({
   formatter,
   hideTimeZone: props.hideTimeZone,
   hourCycle: props.hourCycle,
+  forceLeadingZeros: props.forceLeadingZeros,
   segmentValues: segmentValues.value,
   locale,
 }))

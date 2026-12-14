@@ -19,6 +19,7 @@ type DatePickerRootContext = {
   minValue: Ref<DateValue | undefined>
   maxValue: Ref<DateValue | undefined>
   hourCycle: Ref<HourCycle | undefined>
+  forceLeadingZeros: Ref<boolean>
   granularity: Ref<Granularity | undefined>
   hideTimeZone: Ref<boolean>
   required: Ref<boolean>
@@ -83,6 +84,7 @@ const props = withDefaults(defineProps<DatePickerRootProps>(), {
   placeholder: undefined,
   isDateDisabled: undefined,
   isDateUnavailable: undefined,
+  forceLeadingZeros: false,
   closeOnSelect: false,
 })
 const emits = defineEmits<DatePickerRootEmits>()
@@ -105,6 +107,7 @@ const {
   granularity,
   hideTimeZone,
   hourCycle,
+  forceLeadingZeros,
   defaultValue,
   dir: propDir,
   step,
@@ -204,6 +207,7 @@ provideDatePickerRootContext({
   granularity,
   hideTimeZone,
   hourCycle,
+  forceLeadingZeros,
   dateFieldRef,
   dir,
   step,
