@@ -490,6 +490,52 @@ describe('given a Tooltip with an accessible description', () => {
     expect(label()?.textContent).toBe('Copied')
   })
 
+  it('should keep the trigger description in sync when the slot text itself changes', async () => {
+    const text = ref('Copy')
+    wrapper = mount(defineComponent({
+      components: { TooltipProvider, TooltipRoot, TooltipTrigger, TooltipPortal, TooltipContent },
+      setup: () => ({ text }),
+      template: `
+        <TooltipProvider>
+          <TooltipRoot>
+            <TooltipTrigger>trigger</TooltipTrigger>
+            <TooltipPortal><TooltipContent>{{ text }}</TooltipContent></TooltipPortal>
+          </TooltipRoot>
+        </TooltipProvider>
+      `,
+    }), { attachTo: document.body })
+
+    const trigger = wrapper.get('button')
+    await trigger.trigger('focus')
+    const label = () => document.getElementById(trigger.attributes('aria-describedby'))
+    await vi.waitFor(() => expect(label()?.textContent).toBe('Copy'))
+
+    text.value = 'Copied'
+    await flushPromises()
+    expect(label()?.textContent).toBe('Copied')
+  })
+
+  it('should not follow the slot text while an ariaLabel is set, and pick up the latest text once it is removed', async () => {
+    const text = ref('Copy')
+    const ariaLabel = ref<string | undefined>('a')
+    const Child = defineComponent({ setup: () => () => h('span', text.value) })
+    wrapper = mount(() => h(TooltipProvider, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, () => 'trigger'),
+      h(TooltipPortal, () => h(TooltipContent, { ariaLabel: ariaLabel.value }, () => h(Child))),
+    ])), { attachTo: document.body })
+    await wrapper.find('button').trigger('focus')
+    const label = () => document.querySelector('[role="tooltip"]')
+    await vi.waitFor(() => expect(label()?.textContent).toBe('a'))
+
+    text.value = 'Copied'
+    await flushPromises()
+    expect(label()?.textContent).toBe('a')
+
+    ariaLabel.value = undefined
+    await flushPromises()
+    expect(label()?.textContent).toBe('Copied')
+  })
+
   it('should take the ariaLabel prop again after it was removed', async () => {
     const ariaLabel = ref<string | undefined>('a')
     wrapper = mount(() => h(TooltipProvider, () => h(TooltipRoot, null, () => [
