@@ -2070,4 +2070,24 @@ describe('mobile virtual keyboard input (#3622)', () => {
     await nextTick()
     expect(secondDay.textContent?.trim()).toBe('1')
   })
+
+  it('removes a pending document keyup listener when the field unmounts without keyup', async () => {
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    try {
+      const { user, day, unmount } = setup()
+      await user.click(day)
+      dispatchBeforeInput(day, { inputType: 'insertText', data: '1' })
+
+      const keyupCall = addSpy.mock.calls.find(([type]) => type === 'keyup')
+      expect(keyupCall).toBeDefined()
+
+      unmount()
+      expect(removeSpy).toHaveBeenCalledWith('keyup', keyupCall![1], true)
+    }
+    finally {
+      addSpy.mockRestore()
+      removeSpy.mockRestore()
+    }
+  })
 })

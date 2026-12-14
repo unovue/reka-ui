@@ -5,7 +5,7 @@ import type { Formatter, Translate } from '@/shared'
 import {
   DateFormatter,
 } from '@internationalized/date'
-import { computed } from 'vue'
+import { computed, onScopeDispose } from 'vue'
 import { getDaysInMonth, toDate } from '@/date'
 import { getActiveElement, snapValueToStep, useKbd, useTranslations } from '@/shared'
 import { isSegmentDayValid } from './parser'
@@ -717,6 +717,10 @@ export function useDateField(props: UseDateFieldProps) {
 
   const readonly = computed(() => props.readonly.value || (props.part !== 'literal' && !isSegmentPart(props.part)))
 
+  onScopeDispose(() => {
+    clearPendingInputKey(props.focusNext)
+  }, true)
+
   const attributes = computed(() => segmentBuilders[props.part]?.attrs({
     disabled: props.disabled.value,
     placeholder: props.placeholder.value,
@@ -1089,7 +1093,7 @@ export function useDateField(props: UseDateFieldProps) {
     // Vue render), so the contenteditable must never be edited directly.
     e.preventDefault()
 
-    if (props.disabled.value || props.readonly.value)
+    if (props.disabled.value || readonly.value)
       return
 
     const doc = (e.target as Node | null)?.ownerDocument
