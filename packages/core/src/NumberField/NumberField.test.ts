@@ -1002,6 +1002,31 @@ describe('numberField', () => {
   })
 })
 
+it('runs a consumer listener on the input after the NumberField has handled the event', async () => {
+  const model = ref<number | undefined>(1)
+  const seen: unknown[] = []
+  const wrapper = mount({
+    components: { NumberFieldInput, NumberFieldRoot },
+    setup: () => ({
+      model,
+      onBlur: () => seen.push(['blur', model.value]),
+      onKeydown: (event: KeyboardEvent) => seen.push(['keydown', model.value, event.defaultPrevented]),
+    }),
+    template: `
+      <NumberFieldRoot v-model="model">
+        <NumberFieldInput @blur="onBlur" @keydown="onKeydown" />
+      </NumberFieldRoot>
+    `,
+  }, { attachTo: document.body })
+
+  const input = wrapper.get<HTMLInputElement>('[role="spinbutton"]')
+  await input.setValue('42')
+  await input.trigger('blur')
+  await input.trigger('keydown', { key: 'ArrowUp' })
+  expect(seen).toEqual([['blur', 42], ['keydown', 43, true]])
+  wrapper.unmount()
+})
+
 it('submits the NumberField value under its FieldRoot name and focuses the empty required control', async () => {
   const onFormSubmit = vi.fn()
   const wrapper = mount({

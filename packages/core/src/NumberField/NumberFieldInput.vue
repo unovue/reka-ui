@@ -153,6 +153,8 @@ function handleChange() {
 </script>
 
 <template>
+  <!-- The attrs go last: a consumer's listener runs after the input's own, so its `blur` reads the committed value. -->
+  <!-- eslint-disable vue/attributes-order -->
   <Primitive
     :id="getInputId()"
     ref="primitiveElement"
@@ -174,7 +176,6 @@ function handleChange() {
     :aria-valuenow="rootContext.modelValue.value"
     :aria-valuemin="rootContext.min.value"
     :aria-valuemax="rootContext.max.value"
-    v-bind="getFieldAttrs()"
     @focus="fieldContext?.handleControlFocus()"
     @keydown="handleKeydown"
     @wheel="handleWheelEvent"
@@ -201,7 +202,9 @@ function handleChange() {
     @blur="handleBlur"
     @compositionstart="handleCompositionStart"
     @compositionend="handleCompositionEnd"
+    v-bind="getFieldAttrs()"
   >
+    <!-- eslint-enable vue/attributes-order -->
     <slot />
   </Primitive>
 </template>
