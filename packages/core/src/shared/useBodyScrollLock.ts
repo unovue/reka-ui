@@ -17,7 +17,7 @@ const useBodyLockStackCount = createSharedComposable(() => {
   // The inline values the lock overwrites, put back as they were on release.
   let initialInlineStyle: { paddingRight: string, marginRight: string } | undefined
   // The root's inline overflow, kept only while the lock has to hide the root too.
-  let initialRootOverflow: { overflowX: string, overflowY: string } | undefined
+  let initialRootOverflow: InlineDeclaration[] | undefined
 
   const locked = computed(() => {
     for (const value of map.value.values()) {
@@ -44,7 +44,10 @@ const useBodyLockStackCount = createSharedComposable(() => {
     document.documentElement.style.removeProperty('--scrollbar-width')
     document.body.style.overflow = initialOverflow.value ?? ''
     if (initialRootOverflow !== undefined) {
-      Object.assign(document.documentElement.style, initialRootOverflow)
+      const { style } = document.documentElement
+      style.removeProperty('overflow')
+      for (const { property, value, priority } of initialRootOverflow)
+        style.setProperty(property, value, priority)
       initialRootOverflow = undefined
     }
     isIOS && stopTouchListeners?.()
@@ -52,17 +55,16 @@ const useBodyLockStackCount = createSharedComposable(() => {
     initialOverflow.value = undefined
   }
 
-  const hideOverflow = () => {
+  // The body's `overflow` only reaches the viewport when neither the root nor the body is contained.
+  // Otherwise the root has to be hidden as well, or the page keeps scrolling (#3616). It is left
+  // alone in every other case: a hidden root makes the body a scroll container, which moves
+  // `position: sticky` content.
+  const hideOverflow = (hideRoot: boolean) => {
     document.body.style.overflow = 'hidden'
-    // The body's `overflow` only reaches the viewport when neither the root nor the body is contained.
-    // Otherwise the root has to be hidden as well, or the page keeps scrolling (#3616). It is left
-    // alone in every other case: a hidden root makes the body a scroll container, which moves
-    // `position: sticky` content.
-    if (initialRootOverflow === undefined
-      && (hasContainment(document.documentElement) || hasContainment(document.body))) {
-      const { overflowX, overflowY } = document.documentElement.style
-      initialRootOverflow = { overflowX, overflowY }
-      document.documentElement.style.overflow = 'hidden'
+    if (hideRoot && initialRootOverflow === undefined) {
+      const { style } = document.documentElement
+      initialRootOverflow = readInlineOverflow(style)
+      style.overflow = 'hidden'
     }
   }
 
@@ -80,6 +82,9 @@ const useBodyLockStackCount = createSharedComposable(() => {
       initialOverflow.value = document.body.style.overflow
 
     const verticalScrollbarWidth = window.innerWidth - document.documentElement.clientWidth
+    // Read once, before the lock writes anything: a computed style read between the writes below
+    // and the ones in `nextTick` leaves WebKit with a stale layout, the body's new padding unapplied.
+    const hideRoot = hasContainment(document.documentElement) || hasContainment(document.body)
 
     if (verticalScrollbarWidth > 0) {
       const { style } = document.body
@@ -105,7 +110,7 @@ const useBodyLockStackCount = createSharedComposable(() => {
           style.marginRight = marginRight
       }
       document.documentElement.style.setProperty('--scrollbar-width', `${verticalScrollbarWidth}px`)
-      hideOverflow()
+      hideOverflow(hideRoot)
     }
 
     if (isIOS) {
@@ -152,7 +157,7 @@ const useBodyLockStackCount = createSharedComposable(() => {
       if (!locked.value)
         return
       acquireBodyPointerEvents(document, pointerEventsOwner)
-      hideOverflow()
+      hideOverflow(hideRoot)
     })
   }, { immediate: true, flush: 'sync' })
 
@@ -175,6 +180,22 @@ export function useBodyScrollLock(initialState?: boolean | undefined) {
   })
 
   return locked
+}
+
+type InlineDeclaration = { property: string, value: string, priority: string }
+
+// The inline `overflow` declarations of an element, to put back as they were written. A shorthand
+// holding `var()` has no longhand values to read, so it is kept as the shorthand.
+function readInlineOverflow(style: CSSStyleDeclaration): InlineDeclaration[] {
+  const read = (property: string) => ({
+    property,
+    value: style.getPropertyValue(property),
+    priority: style.getPropertyPriority(property),
+  })
+  const longhands = [read('overflow-x'), read('overflow-y')].filter(({ value }) => value)
+  if (longhands.length)
+    return longhands
+  return [read('overflow')].filter(({ value }) => value)
 }
 
 // Matches `size` and `inline-size`, alone or with other container types.

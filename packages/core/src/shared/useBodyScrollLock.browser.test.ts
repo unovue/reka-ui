@@ -230,14 +230,18 @@ describe('useBodyScrollLock, with containment on the root or the body', () => {
   }
 
   afterEach(() => {
-    document.documentElement.style.removeProperty('overflow-x')
+    // Also what a failed assertion leaves behind while locked, so it cannot fail the tests after it.
+    document.documentElement.style.removeProperty('overflow')
+    document.documentElement.style.removeProperty('--page-overflow')
     window.scrollTo(0, 0)
   })
 
   it.each([
     ':root { container-type: inline-size }',
     ':root { contain: layout }',
+    ':root { content-visibility: auto }',
     'body { contain: paint }',
+    'body { contain: style }',
   ])('stops the page from scrolling with %s, and lets it scroll again on release', async (css) => {
     styleBody({ css })
     const setLocked = mountLockers()
@@ -257,6 +261,9 @@ describe('useBodyScrollLock, with containment on the root or the body', () => {
   ])('leaves the root overflow alone when the body overflow reaches the viewport (%s)', async (css) => {
     // Hiding the root overflow as well would make the body a scroll container, which moves sticky content.
     styleBody({ css })
+    // An engine without scroll-state containers drops the rule, which would repeat the plain case.
+    if (css && getComputedStyle(document.documentElement).containerType !== 'scroll-state')
+      return
     const setLocked = mountLockers()
 
     await setLocked(0, true)
@@ -277,5 +284,37 @@ describe('useBodyScrollLock, with containment on the root or the body', () => {
     await setLocked(0, false)
     expect(document.documentElement.style.overflowX).toBe('clip')
     expect(document.documentElement.style.overflowY).toBe('')
+  })
+
+  it.each([
+    'overflow-x: clip !important;',
+    'overflow: var(--page-overflow);',
+  ])('puts back an inline root "%s" as it was written', async (declaration) => {
+    styleBody({ css: ':root { contain: layout }' })
+    const root = document.documentElement
+    root.style.setProperty('--page-overflow', 'visible')
+    root.style.cssText += declaration
+    const before = root.style.cssText
+    const setLocked = mountLockers()
+
+    await setLocked(0, true)
+    expect(getComputedStyle(root).overflowY).toBe('hidden')
+
+    await setLocked(0, false)
+    expect(root.style.cssText).toBe(before)
+  })
+
+  it('keeps the root hidden until the last lock is released', async () => {
+    styleBody({ css: ':root { contain: layout }' })
+    const setLocked = mountLockers()
+
+    await setLocked(0, true)
+    await setLocked(1, true)
+    await setLocked(0, false)
+    expect(document.documentElement.style.overflow).toBe('hidden')
+    expect(await wheel()).toBe(0)
+
+    await setLocked(1, false)
+    expect(document.documentElement.style.overflow).toBe('')
   })
 })
