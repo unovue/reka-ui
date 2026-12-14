@@ -168,6 +168,63 @@ describe('scroll area scrollbar in a real browser', () => {
     }
   })
 
+  it('restores text selection when the scroll area unmounts while its thumb is held', async () => {
+    const wrapper = mount(ScrollAreaRoot, {
+      props: { type: 'always', style: 'width: 200px; height: 200px' },
+      attachTo: document.body,
+      slots: { default: () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%' }, () => h('div', { style: 'height: 2000px' })),
+        h(ScrollAreaScrollbar, { style: 'width: 10px; height: 200px' }, () => h(ScrollAreaThumb, { 'data-testid': 'thumb' })),
+      ] },
+    })
+    const previousSelect = document.body.style.webkitUserSelect
+    let unmounted = false
+    try {
+      const thumb = wrapper.get<HTMLElement>('[data-testid=thumb]').element
+      await expect.poll(() => thumb.offsetHeight).toBe(20)
+      const { x, y } = thumb.getBoundingClientRect()
+      // A real press, so the scrollbar holds the browser's pointer capture.
+      const drag = commands.mouseDrag(x + 2, y + 2, x + 2, y + 12, 2, 500)
+      try {
+        await expect.poll(() => document.body.style.webkitUserSelect).toBe('none')
+        wrapper.unmount()
+        unmounted = true
+        expect(document.body.style.webkitUserSelect).toBe(previousSelect)
+      }
+      finally {
+        await drag
+      }
+      expect(document.body.style.webkitUserSelect).toBe(previousSelect)
+    }
+    finally {
+      if (!unmounted)
+        wrapper.unmount()
+      document.body.style.webkitUserSelect = previousSelect
+    }
+  })
+
+  it('positions a thumb that mounts after the viewport has scrolled', async () => {
+    const wrapper = mount(defineComponent({
+      props: { hasThumb: Boolean },
+      setup: props => () => h(ScrollAreaRoot, { type: 'always', style: 'width: 200px; height: 200px' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%' }, () => h('div', { style: 'height: 2000px' })),
+        h(ScrollAreaScrollbar, { style: 'width: 10px; height: 200px' }, () => props.hasThumb ? h(ScrollAreaThumb, { 'data-testid': 'thumb' }) : undefined),
+      ]),
+    }), { attachTo: document.body })
+    try {
+      const viewport = wrapper.get<HTMLElement>('[data-reka-scroll-area-viewport]').element
+      await expect.poll(() => viewport.scrollHeight).toBe(2000)
+      await wait(100)
+      viewport.scrollTop = 900
+      await wait(100)
+      await wrapper.setProps({ hasThumb: true })
+      await expect.poll(() => wrapper.find<HTMLElement>('[data-testid=thumb]').element?.style.transform).toBe('translate3d(0px, 90px, 0px)')
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
+
   it.each(['vertical', 'horizontal'] as const)('scrolls the viewport when the wheel is used over the %s scrollbar', async (orientation) => {
     const wrapper = mount(defineComponent({
       setup: () => () => h(ScrollAreaRoot, { type: 'always', style: 'width: 200px; height: 200px;' }, () => [

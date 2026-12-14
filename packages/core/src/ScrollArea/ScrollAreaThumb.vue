@@ -32,8 +32,11 @@ watch(viewport, (element, _, onCleanup) => {
 }, { immediate: true, flush: 'post' })
 
 watch(thumbElement, (thumb) => {
-  if (thumb)
+  if (thumb) {
     scrollbarContextVisible.onThumbChange(thumb)
+    // The sizes are already known when a thumb mounts late.
+    scrollbarContextVisible.onThumbPositionChange()
+  }
 }, { flush: 'post' })
 
 watchOnce(scrollbarContextVisible.sizes, scrollbarContextVisible.onThumbPositionChange)
