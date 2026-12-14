@@ -42,9 +42,11 @@ export function useToastStore(): ToastStore {
   function add(options: ToastAddOptions, promiseKey?: symbol): string {
     const id = options.id ?? generateToastId()
     const existing = find(id)
+    // A plain `add` that updates the open toast in place leaves its promise in charge,
+    // or the toast would stay `loading` for good.
     if (promiseKey)
       pendingPromises.set(id, promiseKey)
-    else
+    else if (!existing?.open)
       pendingPromises.delete(id)
 
     if (existing?.open) {

@@ -275,6 +275,24 @@ describe('useToastManager', () => {
     expect(api.toasts.value[0]).toMatchObject({ title: 'Saving another file', status: 'loading', updateKey: 0 })
   })
 
+  it('still settles a promise toast that was updated in place by adding the same id', async () => {
+    const { api } = mountToaster()
+    let resolve!: (value: number) => void
+    const result = api.promise(new Promise<number>((_resolve) => {
+      resolve = _resolve
+    }), {
+      loading: { id: 'upload', title: 'Uploading' },
+      success: 'Uploaded',
+      error: 'Failed',
+    })
+    api.add({ id: 'upload', title: 'Uploading 50%' })
+    expect(api.toasts.value[0]).toMatchObject({ title: 'Uploading 50%', status: 'loading' })
+
+    resolve(1)
+    await expect(result).resolves.toBe(1)
+    expect(api.toasts.value[0]).toMatchObject({ title: 'Uploading 50%', status: 'success', description: 'Uploaded' })
+  })
+
   it('shows an error toast and rejects when the promise rejects', async () => {
     const { api } = mountToaster()
     const error = new Error('offline')
