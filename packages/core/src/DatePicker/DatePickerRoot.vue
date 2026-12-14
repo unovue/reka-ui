@@ -96,8 +96,6 @@ const {
   fixedWeeks,
   numberOfMonths,
   preventDeselect,
-  isDateDisabled: propsIsDateDisabled,
-  isDateUnavailable: propsIsDateUnavailable,
   defaultOpen,
   modal,
   id,
@@ -184,8 +182,8 @@ watch(modelValue, (value, previous) => {
 })
 
 provideDatePickerRootContext({
-  isDateUnavailable: propsIsDateUnavailable.value,
-  isDateDisabled: propsIsDateDisabled.value,
+  get isDateUnavailable() { return props.isDateUnavailable },
+  get isDateDisabled() { return props.isDateDisabled },
   locale,
   disabled,
   pagedNavigation,

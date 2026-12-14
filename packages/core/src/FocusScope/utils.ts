@@ -109,6 +109,9 @@ export function getTabbableCandidates(container: HTMLElement) {
   const nodes: HTMLElement[] = []
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT, {
     acceptNode: (node: any) => {
+      // Inert descendants can still report a nonnegative tabIndex.
+      if (node.hasAttribute('inert'))
+        return NodeFilter.FILTER_REJECT
       const isHiddenInput = node.tagName === 'INPUT' && node.type === 'hidden'
       if (isDisabled(node) || node.hidden || isHiddenInput)
         return NodeFilter.FILTER_SKIP

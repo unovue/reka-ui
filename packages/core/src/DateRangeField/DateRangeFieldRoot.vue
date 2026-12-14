@@ -132,7 +132,6 @@ const dir = useDirection(propDir)
 const formatter = useDateFormatter(locale.value, {
   hourCycle: normalizeHourCycle(props.hourCycle),
 })
-const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, getSegmentElements)
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: props.defaultValue ?? { start: undefined, end: undefined },
@@ -244,6 +243,8 @@ const segmentContents = computed(() => ({
   start: startSegmentContent.value.arr,
   end: endSegmentContent.value.arr,
 }))
+
+const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, () => [...segmentContents.value.start, ...segmentContents.value.end], getSegmentElements)
 
 const editableSegmentContents = computed(() => ({ start: segmentContents.value.start.filter(({ part }) => part !== 'literal'), end: segmentContents.value.end.filter(({ part }) => part !== 'literal') }))
 

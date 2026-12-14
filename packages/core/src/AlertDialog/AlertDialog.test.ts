@@ -54,6 +54,26 @@ describe('given a default Dialog', async () => {
   })
 })
 
+it('keeps focus on the chosen control when openAutoFocus is canceled', async () => {
+  const chosen = ref<HTMLButtonElement>()
+  const wrapper = mount(() => h(AlertDialogRoot, { defaultOpen: true }, () =>
+    h(AlertDialogContent, {
+      onOpenAutoFocus: (event: Event) => {
+        event.preventDefault()
+        chosen.value?.focus()
+      },
+    }, () => [
+      h(AlertDialogTitle, () => 'Title'),
+      h(AlertDialogDescription, () => 'Description'),
+      h(AlertDialogCancel, () => 'Cancel'),
+      h('button', { ref: chosen }, 'Details'),
+    ])), { attachTo: document.body })
+  await flushPromises()
+
+  expect(document.activeElement).toBe(chosen.value)
+  wrapper.unmount()
+})
+
 describe('given an AlertDialog root that stays mounted', () => {
   it('should release the cancel element when the content closes', async () => {
     const open = ref(false)

@@ -1,10 +1,10 @@
 import type { DateFields, DateValue, TimeFields } from '@internationalized/date'
 
 import type { DateFieldRootProps } from './DateFieldRoot.vue'
-import { CalendarDate, CalendarDateTime, getLocalTimeZone, IslamicCivilCalendar, now, parseAbsoluteToLocal, toTimeZone, toZoned } from '@internationalized/date'
+import { CalendarDate, CalendarDateTime, getLocalTimeZone, IslamicCivilCalendar, JapaneseCalendar, now, parseAbsoluteToLocal, toCalendar, toTimeZone, toZoned } from '@internationalized/date'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { nextTick, ref } from 'vue'
 import { DialogContent, DialogDescription, DialogRoot, DialogTitle } from '@/Dialog'
@@ -100,6 +100,42 @@ describe('dateField', async () => {
     expect(month).toHaveTextContent(String(calendarDate.month))
     expect(day).toHaveTextContent(String(calendarDate.day))
     expect(year).toHaveTextContent(String(calendarDate.year))
+  })
+
+  it('keeps the Japanese era read-only and allows keyboard navigation through it', async () => {
+    const date = toCalendar(new CalendarDate(2024, 11, 15), new JapaneseCalendar())
+    const updates: DateValue[] = []
+    const { getByTestId, user, year } = setup({
+      dateFieldProps: { modelValue: date, locale: 'ja-JP-u-ca-japanese' },
+      emits: { 'onUpdate:modelValue': value => updates.push(value) },
+    })
+    const era = getByTestId('era')
+    expect(era).toHaveAttribute('role', 'textbox')
+
+    era.focus()
+    await user.keyboard('2{ArrowUp}{ArrowRight}')
+    expect(year).toHaveFocus()
+    await user.keyboard('{ArrowLeft}')
+    expect(era).toHaveFocus()
+    await user.tab()
+    expect(year).toHaveFocus()
+    expect(era).toHaveAttribute('contenteditable', 'false')
+    expect(era).toHaveAttribute('aria-readonly', 'true')
+    expect(updates).toEqual([])
+  })
+
+  it('does not throw when a key is pressed on the era segment', async () => {
+    const date = toCalendar(new CalendarDate(2024, 11, 15), new JapaneseCalendar())
+    const errorHandler = vi.fn()
+    const user = userEvent.setup()
+    const { getByTestId } = render(DateField, {
+      props: { dateFieldProps: { modelValue: date, locale: 'ja-JP-u-ca-japanese' } },
+      global: { config: { errorHandler } },
+    })
+
+    getByTestId('era').focus()
+    await user.keyboard('2{ArrowUp}')
+    expect(errorHandler).not.toHaveBeenCalled()
   })
 
   it('populates segment with value - `CalendarDateTime`', async () => {

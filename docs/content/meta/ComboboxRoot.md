@@ -155,7 +155,7 @@
   {
     'name': 'highlight',
     'description': '<p>Event handler when highlighted element changes.</p>\n',
-    'type': '[payload: { ref: HTMLElement; value: T; }]'
+    'type': '[payload: { ref: HTMLElement; value: T; } | undefined]'
   },
   {
     'name': 'invalid',
@@ -222,7 +222,7 @@
 
 | Name | Description | Type |
 | --- | --- | --- |
-| `highlight` | Event handler when highlighted element changes. | `[payload: { ref: HTMLElement; value: T; }]` |
+| `highlight` | Event handler when highlighted element changes. | `[payload: { ref: HTMLElement; value: T; } \| undefined]` |
 | `invalid` | Event handler called when a selection is blocked because it would go over max. The payload is the first value over the limit. | `[payload: T]` |
 | `update:modelValue` | Event handler called when the value changes. | `[value: T \| ClearValue]` |
 | `update:open` | Event handler called when the open state of the combobox changes. | `[value: boolean]` |

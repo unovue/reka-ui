@@ -51,6 +51,7 @@ export type TooltipRootEmits = {
 }
 
 export interface TooltipContext {
+  openEventId: symbol
   contentId: string
   open: Ref<boolean>
   stateAttribute: Ref<'closed' | 'delayed-open' | 'instant-open'>
@@ -111,6 +112,8 @@ const open = useVModel(props, 'open', emit, {
   passive: (props.open === undefined) as false,
 }) as Ref<boolean>
 
+const openEventId = Symbol(TOOLTIP_OPEN)
+
 watch(open, (isOpen) => {
   if (!providerContext.onClose)
     return
@@ -118,7 +121,7 @@ watch(open, (isOpen) => {
     providerContext.onOpen()
     // as `onChange` is called within a lifecycle method we
     // avoid dispatching via `dispatchDiscreteCustomEvent`.
-    document.dispatchEvent(new CustomEvent(TOOLTIP_OPEN))
+    document.dispatchEvent(new CustomEvent(TOOLTIP_OPEN, { detail: openEventId }))
   }
   else {
     providerContext.onClose()
@@ -156,6 +159,7 @@ function handleDelayedOpen() {
 onDeactivated(clearTimer)
 
 provideTooltipRootContext(defineReactiveIds({
+  openEventId,
   contentId: '',
   open,
   stateAttribute,
