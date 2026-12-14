@@ -932,7 +932,7 @@ Apart from the `forceMount` timing in the last bullet below, skip this section w
 | `isCalendarDateTime(value)` from `reka-ui/date` | `isPlainDateTime(value)` (`isCalendarDateTime` is removed) |
 | `new DateFormatter(locale, options).format(value.toDate(tz))` | `useDateFormatter(locale).custom(value, options)`, or `value.toLocaleString(locale, options)` |
 
-- Install a Temporal polyfill if the project runs anywhere without native Temporal (most browsers today, Node before Temporal ships): add `temporal-polyfill-lite` to `dependencies` and load it first in the app entry (`main.ts`, a Nuxt client plugin, the test setup file):
+- Install a Temporal polyfill if the project runs anywhere without native Temporal (most browsers today, Node.js before 26): add `temporal-polyfill-lite` to `dependencies` and load it first in the app entry (`main.ts`, a Nuxt client plugin, the test setup file):
   ```ts
   import { install } from 'temporal-polyfill-lite/shim'
 
