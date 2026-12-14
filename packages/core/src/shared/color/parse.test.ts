@@ -21,6 +21,13 @@ describe('parseColor', () => {
     expect(isValidColor('hsl(-30, 100%, 50%)')).toBe(true)
   })
 
+  it('parses hsv() and hsva() like hsb() and hsba()', () => {
+    expect(parseColor('hsv(120, 50%, 50%)')).toEqual({ space: 'hsb', h: 120, s: 50, b: 50, alpha: 1 })
+    expect(parseColor('hsva(120, 50%, 50%, 0.5)')).toEqual({ space: 'hsb', h: 120, s: 50, b: 50, alpha: 0.5 })
+    expect(parseColor('HSV(120, 50%, 50%)')).toEqual(parseColor('hsb(120, 50%, 50%)'))
+    expect(isValidColor('hsv(120, 50%, 50%)')).toBe(true)
+  })
+
   it('keeps accepting whitespace, uppercase and text after functional notation', () => {
     expect(isValidColor('rgb(1, 2, 3)')).toBe(true)
     expect(isValidColor('  RGB(1,2,3)  ')).toBe(true)
