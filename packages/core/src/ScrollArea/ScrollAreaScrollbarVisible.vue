@@ -51,11 +51,18 @@ const pointerOffset = ref(0)
 
 function handleWheelScroll(event: WheelEvent, payload: number) {
   if (isShowingScrollbarX.value) {
-    const scrollPos = rootContext.viewport.value!.scrollLeft + event.deltaY
+    // A horizontal swipe reports its movement on `deltaX`, so prefer the
+    // dominant axis and fall back to `deltaY` for a plain vertical wheel.
+    const delta
+      = Math.abs(event.deltaX) > Math.abs(event.deltaY)
+        ? event.deltaX
+        : event.deltaY
+    const scrollPos = rootContext.viewport.value!.scrollLeft + delta
 
     rootContext.viewport.value!.scrollLeft = scrollPos
     // prevent window scroll when wheeling on scrollbar
-    if (isScrollingWithinScrollbarBounds(scrollPos, payload))
+    // (in RTL `scrollLeft` runs from 0 down to -max)
+    if (isScrollingWithinScrollbarBounds(rootContext.dir.value === 'rtl' ? -scrollPos : scrollPos, payload))
       event.preventDefault()
   }
   else {
