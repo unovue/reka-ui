@@ -140,7 +140,6 @@ const resolvedRequired = computed(() => (fieldContext ? (props.required || field
 const formatter = useDateFormatter(locale.value, {
   hourCycle: normalizeHourCycle(props.hourCycle),
 })
-const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, getSegmentElements)
 
 const isPassive = props.modelValue === undefined
 
@@ -212,6 +211,8 @@ const allSegmentContent = computed(() => createContent({
 }))
 
 const segmentContents = computed(() => allSegmentContent.value.arr)
+
+const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, () => segmentContents.value, getSegmentElements)
 
 const editableSegmentContents = computed(() => segmentContents.value.filter(({ part }) => part !== 'literal'))
 
