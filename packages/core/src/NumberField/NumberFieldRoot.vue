@@ -101,7 +101,8 @@ const { readonly, disableWheelChange, invertWheelChange, min, max, step, stepSna
 const fieldContext = injectFieldRootContext(null)
 const disabled = computed(() => props.disabled || Boolean(fieldContext?.disabled.value))
 const required = computed(() => props.required || Boolean(fieldContext?.required.value))
-const name = computed(() => fieldContext?.name.value ?? props.name)
+// The control's own name wins, as for Checkbox, Select and DateField.
+const name = computed(() => props.name ?? fieldContext?.name.value)
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: props.defaultValue,

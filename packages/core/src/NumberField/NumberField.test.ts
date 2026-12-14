@@ -1050,7 +1050,8 @@ it('submits the NumberField value under its FieldRoot name and focuses the empty
   expect(input.element.value).toBe('3')
   await form.trigger('submit')
   expect(onFormSubmit.mock.calls[0]?.[0]).toEqual({ qty: 3 })
-  expect(new FormData(form.element).get('qty')).toBe('3')
+  // The hidden input keeps the NumberField's own name, as for Checkbox, Select and DateField.
+  expect([...new FormData(form.element).entries()]).toEqual([['quantity', '3']])
   expect(wrapper.get('label').element.control).toBe(input.element)
   expect(input.attributes('aria-describedby')).toBe('units qty-help')
 
@@ -1066,6 +1067,22 @@ it('submits the NumberField value under its FieldRoot name and focuses the empty
   expect(onFormSubmit).toHaveBeenCalledTimes(2)
   expect(input.element).toHaveFocus()
   expect(input.attributes('aria-invalid')).toBe('true')
+  wrapper.unmount()
+})
+
+it('submits under the FieldRoot name when the NumberField has none', async () => {
+  const wrapper = mount({
+    components: { FieldRoot, FormRoot, NumberFieldInput, NumberFieldRoot },
+    template: `
+      <FormRoot>
+        <FieldRoot name="qty">
+          <NumberFieldRoot :default-value="3"><NumberFieldInput /></NumberFieldRoot>
+        </FieldRoot>
+      </FormRoot>
+    `,
+  }, { attachTo: document.body })
+  await nextTick()
+  expect([...new FormData(wrapper.get('form').element).entries()]).toEqual([['qty', '3']])
   wrapper.unmount()
 })
 
