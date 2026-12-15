@@ -195,11 +195,17 @@ describe('a horizontal virtualized Listbox', () => {
 })
 
 describe('bulk selection in a virtualized multiple Listbox', () => {
-  function mountMultiple(values: string[], max: number, isOptionDisabled?: (option: string) => boolean) {
+  function mountMultiple(values: string[], config: {
+    max?: number
+    disabled?: boolean
+    isOptionDisabled?: (option: string) => boolean
+  }) {
+    const { max, disabled, isOptionDisabled } = config
     const selected = ref<string[]>([])
     const invalid = ref(0)
     mount(() => h(ListboxRoot, {
       'multiple': true,
+      'disabled': disabled,
       'selectionBehavior': 'replace',
       'modelValue': selected.value,
       'max': max,
@@ -216,8 +222,19 @@ describe('bulk selection in a virtualized multiple Listbox', () => {
     return { selected, invalid }
   }
 
+  it('ignores Ctrl+A when the root is disabled, including for unmounted rows', async () => {
+    const { selected, invalid } = mountMultiple(options, { disabled: true })
+    await expect.poll(renderedIndexes).toContain(0)
+    expect(renderedIndexes()).not.toContain(100)
+    await userEvent.tab()
+    expect(document.activeElement?.getAttribute('role')).toBe('listbox')
+    await userEvent.keyboard('{Control>}a{/Control}')
+    expect(selected.value).toHaveLength(0)
+    expect(invalid.value).toBe(0)
+  })
+
   it.each([0, 2])('selects only enabled rows when the slot disables a row (max=%s)', async (max) => {
-    const { selected, invalid } = mountMultiple(['A', 'B', 'C'], max)
+    const { selected, invalid } = mountMultiple(['A', 'B', 'C'], { max })
     await expect.poll(renderedIndexes).toContain(2)
     await userEvent.tab()
     await userEvent.keyboard('{Control>}a{/Control}')
@@ -231,7 +248,7 @@ describe('bulk selection in a virtualized multiple Listbox', () => {
   ])('excludes disabled options outside the viewport from %s', async (_, keys) => {
     const disabled = (option: string) => option === 'Option 100'
     const enabled = options.filter(option => !disabled(option))
-    const { selected, invalid } = mountMultiple(options, enabled.length, disabled)
+    const { selected, invalid } = mountMultiple(options, { max: enabled.length, isOptionDisabled: disabled })
     await expect.poll(renderedIndexes).toContain(0)
     expect(renderedIndexes()).not.toContain(100)
     await userEvent.tab()
@@ -241,7 +258,7 @@ describe('bulk selection in a virtualized multiple Listbox', () => {
   })
 
   it('still reports a selection that exceeds max after filtering disabled rows', async () => {
-    const { selected, invalid } = mountMultiple(['A', 'B', 'C'], 1)
+    const { selected, invalid } = mountMultiple(['A', 'B', 'C'], { max: 1 })
     await expect.poll(renderedIndexes).toContain(2)
     await userEvent.tab()
     await userEvent.keyboard('{Control>}a{/Control}')
