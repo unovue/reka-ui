@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 
-// Remove `sourceContents` from the sourcemaps, as the source files are part of the package.
+// The tarball ships the original sources, so the maps can omit their duplicate sourcesContent.
 function removeContentsFromSourceMaps(path = new URL('../dist/', import.meta.url)) {
   for (const file of readdirSync(path)) {
     const url = new URL(file, path)

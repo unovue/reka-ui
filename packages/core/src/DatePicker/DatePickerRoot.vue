@@ -16,6 +16,7 @@ import { PopoverRoot } from '..'
 type DatePickerRootContext = {
   id: Ref<string | undefined>
   name: Ref<string | undefined>
+  autocomplete: Ref<string | undefined>
   minValue: Ref<DateValue | undefined>
   maxValue: Ref<DateValue | undefined>
   hourCycle: Ref<HourCycle | undefined>
@@ -95,12 +96,11 @@ const {
   fixedWeeks,
   numberOfMonths,
   preventDeselect,
-  isDateDisabled: propsIsDateDisabled,
-  isDateUnavailable: propsIsDateUnavailable,
   defaultOpen,
   modal,
   id,
   name,
+  autocomplete,
   required,
   minValue,
   maxValue,
@@ -182,8 +182,8 @@ watch(modelValue, (value, previous) => {
 })
 
 provideDatePickerRootContext({
-  isDateUnavailable: propsIsDateUnavailable.value,
-  isDateDisabled: propsIsDateDisabled.value,
+  get isDateUnavailable() { return props.isDateUnavailable },
+  get isDateDisabled() { return props.isDateDisabled },
   locale,
   disabled,
   pagedNavigation,
@@ -200,6 +200,7 @@ provideDatePickerRootContext({
   open,
   id,
   name,
+  autocomplete,
   required,
   minValue,
   maxValue,

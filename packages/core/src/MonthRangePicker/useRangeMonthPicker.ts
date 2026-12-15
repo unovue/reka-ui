@@ -15,6 +15,15 @@ export type UseRangeMonthPickerProps = {
   maximumMonths?: Ref<number | undefined>
 }
 
+function getProposedRange(start: DateValue, end: DateValue | undefined, fixed: 'start' | 'end' | undefined, month: DateValue) {
+  if (end && fixed) {
+    // Crossing a fixed endpoint extends the range on that side, keeping the opposite endpoint.
+    const changesStart = fixed === 'start' ? compareYearMonth(month, start) < 0 : compareYearMonth(month, end) <= 0
+    return changesStart ? { start: month, end } : { start, end: month }
+  }
+  return compareYearMonth(start, month) < 0 ? { start, end: month } : { start: month, end: start }
+}
+
 export function useRangeMonthPickerState(props: UseRangeMonthPickerProps) {
   const isStartInvalid = computed(() => {
     if (!props.start.value)
@@ -103,13 +112,13 @@ export function useRangeMonthPickerState(props: UseRangeMonthPickerProps) {
     if (!props.start.value || !props.focusedValue.value)
       return null
 
-    const isStartBeforeFocused = compareYearMonth(props.start.value, props.focusedValue.value) < 0
-    const start = isStartBeforeFocused ? props.start.value : props.focusedValue.value
-    const end = isStartBeforeFocused ? props.focusedValue.value : props.start.value
+    const { start, end } = getProposedRange(props.start.value, props.end.value, props.fixedDate.value, props.focusedValue.value)
 
     if (isSameYearMonth(start, end)) {
       return { start, end }
     }
+
+    let range = { start, end }
 
     if (props.maximumMonths?.value && !props.end.value) {
       const maximumMonths = props.maximumMonths.value
@@ -119,23 +128,24 @@ export function useRangeMonthPickerState(props: UseRangeMonthPickerProps) {
       if (compareYearMonth(focused, anchor) >= 0) {
         const maxEnd = anchor.add({ months: maximumMonths - 1 })
         const cappedEnd = compareYearMonth(focused, maxEnd) > 0 ? maxEnd : focused
-        return { start: anchor, end: cappedEnd }
+        range = { start: anchor, end: cappedEnd }
       }
       else {
         const minStart = anchor.subtract({ months: maximumMonths - 1 })
         const cappedStart = compareYearMonth(focused, minStart) < 0 ? minStart : focused
-        return { start: cappedStart, end: anchor }
+        range = { start: cappedStart, end: anchor }
       }
     }
 
+    // A capped range is validated like any other, so it cannot span an unavailable month.
     const isValid = areAllMonthsBetweenValid(
-      start,
-      end,
+      range.start,
+      range.end,
       props.allowNonContiguousRanges.value ? () => false : props.isMonthUnavailable,
       rangeIsMonthDisabled,
     )
     if (isValid)
-      return { start, end }
+      return range
 
     return null
   })
