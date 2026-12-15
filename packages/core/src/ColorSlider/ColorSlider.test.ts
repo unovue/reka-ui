@@ -104,6 +104,40 @@ describe('given default ColorSlider', () => {
 })
 
 describe('given a controlled ColorSlider', () => {
+  it('keeps hue and saturation steady when a sibling changes lightness through a shared hex model', async () => {
+    const wrapper = mount({
+      components: { ColorSliderRoot, ColorSliderThumb },
+      data: () => ({ color: '#3aa663' }),
+      template: `
+        <ColorSliderRoot v-for="channel in ['hue', 'saturation', 'lightness']" :key="channel" v-model="color" :channel="channel">
+          <ColorSliderThumb />
+        </ColorSliderRoot>
+      `,
+    })
+    await wrapper.vm.$nextTick()
+    const [hue, saturation, lightness] = wrapper.findAll('[role="slider"]')
+    const initialHue = hue.attributes('aria-valuenow')
+    const initialSaturation = saturation.attributes('aria-valuenow')
+
+    for (const key of ['ArrowLeft', 'ArrowRight']) {
+      const previousColor = wrapper.vm.color
+      for (let i = 0; i < 30; i++) {
+        await lightness.trigger('keydown', { key })
+        expect(hue.attributes('aria-valuenow')).toBe(initialHue)
+        expect(saturation.attributes('aria-valuenow')).toBe(initialSaturation)
+      }
+      expect(wrapper.vm.color).not.toBe(previousColor)
+    }
+
+    // At black, saturation is lost but the hue thumb should still stay put.
+    for (let i = 0; i < 48; i++) {
+      await lightness.trigger('keydown', { key: 'ArrowLeft' })
+      expect(hue.attributes('aria-valuenow')).toBe(initialHue)
+    }
+    expect(wrapper.vm.color).toBe('#000000')
+    wrapper.unmount()
+  })
+
   it('reflects a one-step parent update in the thumb and form value', async () => {
     const form = document.createElement('form')
     const wrapper = mount(ColorSliderRoot, {
@@ -115,6 +149,17 @@ describe('given a controlled ColorSlider', () => {
     await wrapper.setProps({ modelValue: '#410000' })
     expect(wrapper.get('[role="slider"]').attributes('aria-valuenow')).toBe('65')
     expect(new FormData(form).get('color')).toBe('#410000')
+    wrapper.unmount()
+  })
+
+  it('accepts a small alpha change even when both values round to the same hex', async () => {
+    const wrapper = mount(ColorSliderRoot, {
+      props: { modelValue: '#00000080', channel: 'alpha' },
+      slots: { default: ColorSliderThumb },
+    })
+
+    await wrapper.setProps({ modelValue: 'rgba(0, 0, 0, 0.5)' })
+    expect(wrapper.get('[role="slider"]').attributes('aria-valuenow')).toBe('50')
     wrapper.unmount()
   })
 
@@ -131,6 +176,10 @@ describe('given a controlled ColorSlider', () => {
     expect(thumb.attributes('aria-valuenow')).toBe('180')
     await wrapper.setProps({ modelValue: { space: 'hsb', h: 200, s: 0, b: 50, alpha: 1 } })
     expect(thumb.attributes('aria-valuenow')).toBe('200')
+    await wrapper.setProps({ modelValue: 'hsl(201, 0%, 50%)' })
+    expect(thumb.attributes('aria-valuenow')).toBe('201')
+    await wrapper.setProps({ modelValue: 'hsb(202, 0%, 50%)' })
+    expect(thumb.attributes('aria-valuenow')).toBe('202')
     wrapper.unmount()
   })
 })
