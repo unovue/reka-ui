@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { useFilter } from './useFilter'
 
@@ -77,9 +77,48 @@ describe('useFilter', () => {
       expect(useFilter({ sensitivity: 'variant' }).contains('Alte Straße Nord', 'STRASSE')).toBe(false)
     })
 
+    it('handles ligatures and ignored characters in either string', () => {
+      const base = useFilter({ sensitivity: 'base' })
+      for (const [label, query] of [['oﬃce', 'office'], ['cœur', 'coeur'], ['co\u00ADop', 'coop'], ['a\u0338b', 'ab']]) {
+        expect(base.contains(`an ${label} here`, query)).toBe(true)
+        expect(base.contains(`an ${query} here`, label)).toBe(true)
+      }
+    })
+
+    it('requires a nonempty span for a nonempty ignorable query', () => {
+      const base = useFilter({ sensitivity: 'base' })
+      for (const match of [base.startsWith, base.endsWith, base.contains]) {
+        expect(match('hello', '\u00AD')).toBe(false)
+        expect(match('', '\u00AD')).toBe(false)
+        expect(match('\u00AD', '\u00AD')).toBe(true)
+      }
+      expect(useFilter({ ignorePunctuation: true }).contains('hello', '-')).toBe(false)
+    })
+
+    it('limits comparisons on long labels when the query is absent', () => {
+      const compare = vi.fn(new Intl.Collator('en', { usage: 'search', sensitivity: 'base' }).compare)
+      const getter = vi.spyOn(Intl.Collator.prototype, 'compare', 'get').mockReturnValue(compare)
+      try {
+        const base = useFilter({ sensitivity: 'base' })
+        const label = 'München São Paulo '.repeat(5)
+        expect(base.contains(label, 'zurich')).toBe(false)
+        expect(compare.mock.calls.length).toBeLessThanOrEqual(label.length)
+
+        compare.mockClear()
+        expect(base.contains(label, 'Straße')).toBe(false)
+        expect(compare.mock.calls.length).toBeLessThanOrEqual(5 * label.length)
+      }
+      finally {
+        getter.mockRestore()
+      }
+    })
+
     it('respects options that allow different-length ASCII matches', () => {
       expect(useFilter({ ignorePunctuation: true }).contains('a b-c d', 'bc')).toBe(true)
-      expect(useFilter({ numeric: true }).startsWith('001 cat', '1')).toBe(true)
+      const numeric = useFilter({ numeric: true })
+      expect(numeric.startsWith('001 cat', '1')).toBe(true)
+      expect(numeric.startsWith('1', '0001')).toBe(true)
+      expect(numeric.endsWith('1', '0001')).toBe(true)
     })
 
     it('ignores case and accents at base sensitivity', () => {

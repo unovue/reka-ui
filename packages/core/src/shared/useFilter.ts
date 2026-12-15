@@ -1,7 +1,24 @@
 import type { MaybeRef } from 'vue'
 import { computed, unref } from 'vue'
 
+const MAX_LENGTH_DELTA = 2
 const PRINTABLE_ASCII = /^[\x20-\x7E]*$/
+const PUNCTUATION_OR_SPACE = /[\p{P}\s]/u
+const CONSECUTIVE_DIGITS = /\p{Nd}{2}/u
+const VARIABLE_LENGTH_CHAR = /[ßẞÆæǢǣǼǽŒœ\p{M}\p{Default_Ignorable_Code_Point}\p{Cc}]/u
+
+function canChangeLength(text: string, options?: Intl.CollatorOptions) {
+  if (options?.ignorePunctuation && PUNCTUATION_OR_SPACE.test(text))
+    return true
+  if (options?.numeric && CONSECUTIVE_DIGITS.test(text))
+    return true
+  if (PRINTABLE_ASCII.test(text))
+    return false
+
+  // NFKC detects compatibility expansions (e.g. ﬃ → ffi). Only the collator
+  // decides equality, including for letters like ß that NFKC leaves intact.
+  return VARIABLE_LENGTH_CHAR.test(text) || text.normalize('NFKC').length !== text.length
+}
 
 /**
  * Provides locale-aware string filtering functions.
@@ -34,6 +51,11 @@ export function useFilter(options?: MaybeRef<Intl.CollatorOptions>) {
     if (string[method](substring))
       return true
 
+    // When the entire label is shorter than the search window, preserve the
+    // prefix/suffix comparison against the full label (e.g. '1' and '0001').
+    if (string.length < substring.length - MAX_LENGTH_DELTA)
+      return method !== 'includes' && string.length > 0 && compare(string, substring) === 0
+
     function matchesLength(length: number) {
       const last = string.length - length
       if (last < 0)
@@ -50,17 +72,15 @@ export function useFilter(options?: MaybeRef<Intl.CollatorOptions>) {
     if (matchesLength(substring.length))
       return true
 
-    // Printable ASCII matches have equal lengths unless punctuation is ignored
-    // or numbers with different numbers of leading zeroes compare equal.
     const options = computedOptions.value
-    if (!options?.ignorePunctuation && !options?.numeric && PRINTABLE_ASCII.test(string) && PRINTABLE_ASCII.test(substring))
+    if (!canChangeLength(string, options) && !canChangeLength(substring, options))
       return false
 
-    // Collation can expand one character into several (e.g. ß and ss), or
-    // ignore characters. The matching span can be shorter or longer than the query.
-    if (compare('', substring) === 0)
-      return true
-    for (let length = 1; length <= string.length; length++) {
+    // Keep misses linear in the label length, even for long lists. A nonempty
+    // query must match a nonempty span, even if the collator ignores it.
+    const min = Math.max(1, substring.length - MAX_LENGTH_DELTA)
+    const max = Math.min(string.length, substring.length + MAX_LENGTH_DELTA)
+    for (let length = min; length <= max; length++) {
       if (length !== substring.length && matchesLength(length))
         return true
     }
