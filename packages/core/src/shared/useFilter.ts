@@ -4,7 +4,7 @@ import { computed, unref } from 'vue'
 const MAX_LENGTH_DELTA = 2
 const PRINTABLE_ASCII = /^[\x20-\x7E]*$/
 const PUNCTUATION_OR_SPACE = /[\p{P}\s]/u
-const CONSECUTIVE_DIGITS = /\p{Nd}{2}/u
+const CONSECUTIVE_DIGITS = /\p{Decimal_Number}{2}/u
 const VARIABLE_LENGTH_CHAR = /[ßẞÆæǢǣǼǽŒœ\p{M}\p{Default_Ignorable_Code_Point}\p{Cc}]/u
 
 function canChangeLength(text: string, options?: Intl.CollatorOptions) {
