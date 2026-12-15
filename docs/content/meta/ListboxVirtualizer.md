@@ -9,6 +9,12 @@
     'required': false
   },
   {
+    'name': 'isOptionDisabled',
+    'description': '<p>Identifies disabled options for bulk keyboard selection, including rows outside the viewport. Use the same predicate for the item\'s disabled prop.</p>\n',
+    'type': '((option: T) =&gt; boolean)',
+    'required': false
+  },
+  {
     'name': 'options',
     'description': '<p>List of items</p>\n',
     'type': 'T',
@@ -54,6 +60,7 @@
 | Name | Description | Type | Required | Default |
 | --- | --- | --- | --- | --- |
 | `estimateSize` | Estimated size (in px) of each item | `number \| ((index: number) => number)` | No | - |
+| `isOptionDisabled` | Identifies disabled options for bulk keyboard selection, including rows outside the viewport. Use the same predicate for the item's disabled prop. | `((option: T) => boolean)` | No | - |
 | `options` | List of items | `T` | Yes | - |
 | `overscan` | Number of items rendered outside the visible area | `number` | No | - |
 | `textContent` | Text content for each item to achieve type-ahead feature | `((option: T) => string)` | No | - |
