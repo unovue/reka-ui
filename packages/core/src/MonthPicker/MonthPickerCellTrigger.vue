@@ -5,6 +5,7 @@ import { endOfMonth, getLocalTimeZone, toCalendar, today } from '@internationali
 import { computed, nextTick } from 'vue'
 import { isSameYearMonth, toDate } from '@/date'
 import { getCalendarCellTabindex, getCalendarKey, getRowBoundaryCell, useKbd } from '@/shared'
+import { getMonthCellLabel } from '@/shared/date'
 
 export interface MonthPickerCellTriggerProps extends PrimitiveProps {
   /** The date value provided to the cell trigger */
@@ -47,10 +48,10 @@ const shortMonthValue = computed(() => {
 
 const labelText = computed(() => {
   rootContext.locale.value
-  return rootContext.formatter.custom(toDate(props.month), {
-    month: 'long',
-    year: 'numeric',
-  })
+  return getMonthCellLabel(
+    rootContext.formatter.toParts(props.month, { month: 'long', year: 'numeric' }),
+    shortMonthValue.value,
+  )
 })
 
 const isUnavailable = computed(() => rootContext.isMonthUnavailable?.(props.month) ?? false)

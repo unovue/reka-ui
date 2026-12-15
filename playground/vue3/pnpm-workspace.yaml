@@ -1,0 +1,3 @@
+# Settings for this standalone playground (it is not part of the root workspace).
+allowBuilds:
+  esbuild: true

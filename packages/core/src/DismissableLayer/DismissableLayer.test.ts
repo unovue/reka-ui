@@ -543,6 +543,13 @@ describe('given a default DismissableLayer', () => {
         expect(layer.emitted('dismiss')?.length).toBe(1)
       })
 
+      it('should prevent the default of the Escape it dismisses on', async () => {
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+        document.body.dispatchEvent(event)
+        await nextTick()
+        expect(event.defaultPrevented).toBe(true)
+      })
+
       it('should not close layer when prevented', async () => {
         await wrapper.setProps({ preventEscapeKeyDownEvent: true })
         const layer = wrapper.findComponent('#layer') as VueWrapper
@@ -934,7 +941,7 @@ describe('given a not-present DismissableLayer (e.g. unmountOnHide hidden)', () 
 })
 
 describe('given a DismissableLayer rendered inside an iframe (#2949)', () => {
-  function mountInIframe() {
+  function mountInIframe(disableOutsidePointerEvents = false) {
     const iframe = document.createElement('iframe')
     document.body.appendChild(iframe)
     const iframeDocument = iframe.contentDocument!
@@ -945,6 +952,7 @@ describe('given a DismissableLayer rendered inside an iframe (#2949)', () => {
 
     const wrapper = mount(DismissableLayerPrimitive, {
       attachTo: container,
+      props: { disableOutsidePointerEvents },
       slots: { default: () => h('button', { id: 'inside' }, 'Inside') },
     })
     onTestFinished(() => {
@@ -957,6 +965,35 @@ describe('given a DismissableLayer rendered inside an iframe (#2949)', () => {
 
   beforeEach(() => {
     document.body.innerHTML = ''
+  })
+
+  it('dismisses the top layer of the window that received Escape', async () => {
+    const main = mount(DismissableLayerPrimitive, { attachTo: document.body })
+    onTestFinished(() => main.unmount())
+    const { wrapper, iframeDocument } = mountInIframe()
+    await nextTick()
+
+    await fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(main.emitted('dismiss')).toHaveLength(1)
+    expect(wrapper.emitted('dismiss')).toBeUndefined()
+
+    await fireEvent.keyDown(iframeDocument.body, { key: 'Escape' })
+    expect(wrapper.emitted('dismiss')).toHaveLength(1)
+    expect(main.emitted('dismiss')).toHaveLength(1)
+  })
+
+  it('keeps the main document interactive when the iframe blocks outside pointers', async () => {
+    const main = mount(DismissableLayerPrimitive, { attachTo: document.body })
+    onTestFinished(() => main.unmount())
+    const { iframeDocument } = mountInIframe(true)
+    await sleep(1)
+
+    expect(iframeDocument.body.style.pointerEvents).toBe('none')
+    expect(document.body.style.pointerEvents).toBe('')
+    expect((main.element as HTMLElement).style.pointerEvents).toBe('')
+    await fireEvent.pointerDown(document.body)
+    await nextTick()
+    expect(main.emitted('dismiss')).toHaveLength(1)
   })
 
   it('should dismiss on pointerdown outside within the iframe', async () => {

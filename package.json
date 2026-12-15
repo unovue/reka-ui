@@ -1,14 +1,11 @@
 {
-  "name": "reka-ui",
+  "name": "reka-ui-monorepo",
   "type": "module",
   "version": "2.12.0",
   "private": true,
-  "packageManager": "pnpm@10.13.1",
+  "packageManager": "pnpm@12.26.0",
   "license": "MIT",
   "repository": "unovue/reka-ui",
-  "workspaces": [
-    "packages/*"
-  ],
   "scripts": {
     "story:dev": "pnpm --filter histoire story:dev --open",
     "build": "pnpm run --filter reka-ui build && pnpm run --filter plugins build",

@@ -46,8 +46,8 @@ export function getTimeFieldSegmentElements(parentElement: HTMLElement | undefin
   return Array.from(parentElement?.querySelectorAll<HTMLElement>('[data-reka-time-field-segment]') ?? []).filter(item => item.getAttribute('data-reka-time-field-segment') !== 'literal')
 }
 
-/** Keep the focusable segments in DOM order after the root or locale changes. */
-export function useFieldSegmentElements(locale: Ref<string>, getSegments: (element: HTMLElement | undefined) => HTMLElement[]) {
+/** Keep the focusable segments in DOM order after the root, the locale or the rendered parts change. */
+export function useFieldSegmentElements(locale: Ref<string>, getParts: () => { part: string }[], getSegments: (element: HTMLElement | undefined) => HTMLElement[]) {
   const parentElement = shallowRef<HTMLElement>()
   const segmentElements = shallowRef(new Set<HTMLElement>())
 
@@ -66,8 +66,10 @@ export function useFieldSegmentElements(locale: Ref<string>, getSegments: (eleme
     collect()
   }
 
-  // A new locale reorders the segments, which are only in place once the field has rendered again.
-  watch(locale, collect, { flush: 'post' })
+  // The granularity, the hour cycle, a hidden time zone and the type of the value all add or remove
+  // segments, and a locale reorders them. The parts the field hands to its slot cover every one of
+  // these, and the segments are only in place once the field has rendered again.
+  watch([locale, () => getParts().map(({ part }) => part).join()], collect, { flush: 'post' })
 
   return { syncRoot, parentElement, segmentElements }
 }
