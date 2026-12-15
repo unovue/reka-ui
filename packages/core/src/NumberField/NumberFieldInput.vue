@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { PrimitiveProps } from '@/Primitive'
-import { onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, useAttrs, watch } from 'vue'
 import { getActiveElement, useComposing, useKbd, useTranslations } from '@/shared'
 import { injectNumberFieldRootContext } from './NumberFieldRoot.vue'
 
@@ -9,7 +9,12 @@ export interface NumberFieldInputProps extends PrimitiveProps {
 </script>
 
 <script setup lang="ts">
+import { injectFieldRootContext } from '@/Field'
+import { injectFieldControlContext } from '@/Field/fieldControlContext'
+import { getFieldAriaAttrs } from '@/Field/getFieldAriaAttrs'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
+
+defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<NumberFieldInputProps>(), {
   as: 'input',
@@ -19,6 +24,30 @@ const t = useTranslations()
 
 const { primitiveElement, currentElement } = usePrimitiveElement()
 const rootContext = injectNumberFieldRootContext()
+// Rendered through a `FieldControl` (`<FieldControl as-child>`), that control binds the Field's
+// attributes and registers with the Field, so this input and its root stay out of it.
+const wrappedByFieldControl = Boolean(injectFieldControlContext(null))
+const fieldContext = wrappedByFieldControl ? null : injectFieldRootContext(null)
+if (wrappedByFieldControl)
+  rootContext.wrappedByFieldControl.value = true
+const attrs = useAttrs()
+function getInputId() {
+  return (attrs.id as string | undefined) ?? rootContext.id.value ?? fieldContext?.fieldId.value
+}
+
+function getFieldAttrs() {
+  if (!fieldContext)
+    return attrs
+
+  return {
+    ...fieldContext.dataAttributes.value,
+    ...attrs,
+    'data-disabled': rootContext.disabled.value ? '' : attrs['data-disabled'],
+    ...getFieldAriaAttrs(fieldContext, attrs),
+    'aria-required': attrs['aria-required'] ?? (rootContext.required.value || undefined),
+  }
+}
+
 const kbd = useKbd()
 const { isComposing, handleCompositionStart, handleCompositionEnd } = useComposing()
 
@@ -90,14 +119,41 @@ function handleWheelEvent(event: WheelEvent) {
     rootContext.invertWheelChange.value ? rootContext.handleIncrease() : rootContext.handleDecrease()
 }
 
+let unregisterControl: (() => void) | undefined
 onMounted(() => {
+  unregisterControl = fieldContext?.registerControl({
+    id: getInputId,
+    element: () => currentElement.value,
+    getValue: () => rootContext.modelValue.value,
+    disabled: () => rootContext.disabled.value,
+    readonly: () => rootContext.readonly.value,
+    required: () => rootContext.required.value,
+    isFilled: value => value != null && !Number.isNaN(value),
+  })
   rootContext.onInputElement(currentElement.value as HTMLInputElement)
 })
 
+onBeforeUnmount(() => {
+  unregisterControl?.()
+  if (wrappedByFieldControl)
+    rootContext.wrappedByFieldControl.value = false
+})
+
+function handleBlur(event: FocusEvent) {
+  const input = event.target as HTMLInputElement
+  commit(input.value)
+  if (fieldContext) {
+    nextTick(() => {
+      if (fieldContext.getControlElement() === input && !input.matches(':focus'))
+        fieldContext.handleControlBlur()
+    })
+  }
+}
+
 const inputValue = ref(rootContext.textValue.value)
-watch(() => rootContext.textValue.value, () => {
-  inputValue.value = rootContext.textValue.value
-}, { immediate: true, deep: true })
+watch(rootContext.textValue, (value) => {
+  inputValue.value = value
+})
 
 function handleChange() {
   requestAnimationFrame(() => {
@@ -107,10 +163,13 @@ function handleChange() {
 </script>
 
 <template>
+  <!-- The attrs go last: a consumer's listener runs after the input's own, so its `blur` reads the committed value. -->
+  <!-- eslint-disable vue/attributes-order -->
   <Primitive
-    v-bind="props"
-    :id="rootContext.id.value"
+    :id="getInputId()"
     ref="primitiveElement"
+    :as="props.as"
+    :as-child="props.asChild"
     :value="inputValue"
     role="spinbutton"
     type="text"
@@ -127,6 +186,7 @@ function handleChange() {
     :aria-valuenow="rootContext.modelValue.value"
     :aria-valuemin="rootContext.min.value"
     :aria-valuemax="rootContext.max.value"
+    @focus="fieldContext?.handleControlFocus()"
     @keydown="handleKeydown"
     @wheel="handleWheelEvent"
     @beforeinput="(event: InputEvent) => {
@@ -149,10 +209,12 @@ function handleChange() {
       inputValue = target.value
     }"
     @change="handleChange"
-    @blur="commit($event.target?.value)"
+    @blur="handleBlur"
     @compositionstart="handleCompositionStart"
     @compositionend="handleCompositionEnd"
+    v-bind="getFieldAttrs()"
   >
+    <!-- eslint-enable vue/attributes-order -->
     <slot />
   </Primitive>
 </template>

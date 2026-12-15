@@ -7,11 +7,7 @@ export interface ScrollAreaScrollbarVisibleContext {
   sizes: Ref<Sizes>
   hasThumb: Ref<boolean>
   handleWheelScroll: (event: WheelEvent, payload: number) => void
-  handleThumbDown: (
-    event: MouseEvent,
-    payload: { x: number, y: number },
-  ) => void
-  handleThumbUp: (event: MouseEvent) => void
+  setThumbPointerOffset: (event: PointerEvent) => void
   handleSizeChange: (payload: Sizes) => void
   onThumbPositionChange: () => void
   onDragScroll: (payload: number) => void
@@ -55,11 +51,18 @@ const pointerOffset = ref(0)
 
 function handleWheelScroll(event: WheelEvent, payload: number) {
   if (isShowingScrollbarX.value) {
-    const scrollPos = rootContext.viewport.value!.scrollLeft + event.deltaY
+    // A horizontal swipe reports its movement on `deltaX`, so prefer the
+    // dominant axis and fall back to `deltaY` for a plain vertical wheel.
+    const delta
+      = Math.abs(event.deltaX) > Math.abs(event.deltaY)
+        ? event.deltaX
+        : event.deltaY
+    const scrollPos = rootContext.viewport.value!.scrollLeft + delta
 
     rootContext.viewport.value!.scrollLeft = scrollPos
     // prevent window scroll when wheeling on scrollbar
-    if (isScrollingWithinScrollbarBounds(scrollPos, payload))
+    // (in RTL `scrollLeft` runs from 0 down to -max)
+    if (isScrollingWithinScrollbarBounds(rootContext.dir.value === 'rtl' ? -scrollPos : scrollPos, payload))
       event.preventDefault()
   }
   else {
@@ -72,13 +75,15 @@ function handleWheelScroll(event: WheelEvent, payload: number) {
   }
 }
 
-function handleThumbDown(event: MouseEvent, payload: { x: number, y: number }) {
-  if (isShowingScrollbarX.value)
-    pointerOffset.value = payload.x
-  else pointerOffset.value = payload.y
-}
-function handleThumbUp(event: MouseEvent) {
-  pointerOffset.value = 0
+function setThumbPointerOffset(event: PointerEvent) {
+  const thumb = thumbRef.value
+  if (thumb?.contains(event.target as Node)) {
+    const rect = thumb.getBoundingClientRect()
+    pointerOffset.value = isShowingScrollbarX.value ? event.clientX - rect.left : event.clientY - rect.top
+  }
+  else {
+    pointerOffset.value = 0
+  }
 }
 
 function handleSizeChange(payload: Sizes) {
@@ -111,6 +116,8 @@ function onDragScroll(payload: number) {
 }
 
 function onThumbPositionChange() {
+  if (!hasThumb.value)
+    return
   if (isShowingScrollbarX.value) {
     if (rootContext.viewport.value && thumbRef.value) {
       const scrollPos = rootContext.viewport.value.scrollLeft
@@ -138,8 +145,7 @@ provideScrollAreaScrollbarVisibleContext({
   sizes,
   hasThumb,
   handleWheelScroll,
-  handleThumbDown,
-  handleThumbUp,
+  setThumbPointerOffset,
   handleSizeChange,
   onThumbPositionChange,
   onThumbChange,

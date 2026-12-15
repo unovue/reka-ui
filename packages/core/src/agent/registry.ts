@@ -82,6 +82,10 @@ export function retire(entry: Entry) {
   entry.stop?.()
   if (entries.get(entry.ref) === entry)
     entries.delete(entry.ref)
+  // A field that changed type is still on the page. Its new state does not belong to an off-page control.
+  const { native, radios, kind } = entry.source
+  if ((native?.isConnected && nativeKind(native) !== kind) || radios?.some(radio => radio.isConnected && radio.type !== 'radio'))
+    return
   // Marks the app wrote since the last scan count too, so nothing private is kept.
   const elements = markedBy(entry)
   const connected = partsOf(entry).length > 0
@@ -353,19 +357,22 @@ function nativeKind(el: HTMLElement) {
   return 'input'
 }
 
-// Radios group by their form element and name, as browsers group them, so each form gets its own key.
-const formKeys = new WeakMap<object, number>()
-let formCount = 0
-function formKey(owner: object | null) {
-  if (!owner)
-    return 'page'
-  let key = formKeys.get(owner)
-  if (key === undefined)
-    formKeys.set(owner, key = ++formCount)
-  return String(key)
+// Native radio groups share a tree, form owner and nonempty name.
+const radioNodeIds = new WeakMap<Node, number>()
+let radioNodeCount = 0
+function radioNodeId(node: Node) {
+  let id = radioNodeIds.get(node)
+  if (id === undefined)
+    radioNodeIds.set(node, id = ++radioNodeCount)
+  return id
 }
 
-const radioKey = (radio: HTMLInputElement) => (radio.name ? `${formKey(radio.form)}|${radio.name}` : `radio:${formKey(radio)}`)
+function radioKey(radio: HTMLInputElement) {
+  if (!radio.name)
+    return `radio:${radioNodeId(radio)}`
+  const formId = radio.form ? radioNodeId(radio.form) : ''
+  return `${radioNodeId(radio.getRootNode())}|${formId}|${radio.name}`
+}
 
 /** Brings the native entries up to date with the page and retires the ones that left. */
 export function scanNative(live: Entry[]) {
@@ -407,8 +414,15 @@ export function scanNative(live: Entry[]) {
       groups.set(name, [...(groups.get(name) ?? []), radio])
       continue
     }
-    const known = bySource.get(el)
-    const entry = known?.alive ? known : add({ kind, ctx: el, props: {}, items: new Set(), native: el }, native[kind]!, el)
+    let entry = bySource.get(el)
+    if (!entry?.alive || entry.source.native !== el) {
+      entry = add({ kind, ctx: el, props: {}, items: new Set(), native: el }, native[kind]!, el)
+    }
+    else if (entry.source.kind !== kind) {
+      entry.source.kind = kind
+      entry.adapter = native[kind]!
+      entry.seen = undefined
+    }
     found.add(entry)
   }
   for (const [name, radios] of groups) {
@@ -518,19 +532,20 @@ function observe(entry: Entry) {
 }
 
 // What each native field held before its next change, so the first change it reports has its `previous`.
-const baselines = new WeakMap<Element, unknown>()
+const baselines = new WeakMap<Element, { kind: string, value: unknown }>()
 
 function baseline(el: Element) {
   const kind = nativeKind(el as HTMLElement)
   if (!kind || kind === 'button')
     return
   if (kind === 'radio') {
-    baselines.set(el, (el as HTMLInputElement).checked)
+    baselines.set(el, { kind, value: (el as HTMLInputElement).checked })
     return
   }
   try {
     const adapter = native[kind]!
-    baselines.set(el, adapter.state({ kind, ctx: el, props: {}, items: new Set(), native: el as HTMLElement })[adapter.keys[0]!])
+    const value = adapter.state({ kind, ctx: el, props: {}, items: new Set(), native: el as HTMLElement })[adapter.keys[0]!]
+    baselines.set(el, { kind, value })
   }
   catch {}
 }
@@ -548,13 +563,14 @@ function observeNative() {
     const key = entry.adapter.keys[0]
     return key ? { key, value: state[key] } : undefined
   }
-  // A radio belongs to the group of its form and name now, which can differ from when it was scanned.
+  // A radio may have moved to a different tree or form, or changed its name, since the scan.
   const lookup = (target: HTMLElement) => {
     if ((target as HTMLInputElement).type === 'radio' && target.localName === 'input') {
       const group = radioGroups.get(radioKey(target as HTMLInputElement))
       return group?.source.radios?.includes(target as HTMLInputElement) ? group : undefined
     }
-    return bySource.get(target)
+    const entry = bySource.get(target)
+    return entry?.source.kind === nativeKind(target) ? entry : undefined
   }
   const onInput = (event: Event) => {
     // Inside a shadow root the event reads as its host's, so the field is the first on its path.
@@ -571,14 +587,20 @@ function observeNative() {
     if (!now)
       return
     const radios = entry.source.radios
+    const kind = entry.source.kind
+    const previousBaseline = (el: Element) => {
+      const prior = baselines.get(el)
+      return prior?.kind === kind ? prior : undefined
+    }
+    const prior = previousBaseline(target)
     const before = radios
-      ? radios.find(radio => baselines.get(radio) === true)?.value ?? null
-      : baselines.has(target) ? baselines.get(target) : null
-    if (JSON.stringify(now.value) !== JSON.stringify(before)) {
+      ? radios.find(radio => previousBaseline(radio)?.value === true)?.value ?? null
+      : prior?.value
+    if (!prior || JSON.stringify(now.value) !== JSON.stringify(before)) {
       if (radios)
-        radios.forEach(radio => baselines.set(radio, radio.checked))
+        radios.forEach(radio => baselines.set(radio, { kind, value: radio.checked }))
       else
-        baselines.set(target, now.value)
+        baselines.set(target, { kind, value: now.value })
       emit(entry, now.key, now.value, before ?? null)
     }
   }

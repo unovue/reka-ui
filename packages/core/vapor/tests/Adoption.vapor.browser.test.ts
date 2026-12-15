@@ -7,6 +7,7 @@ import { byId, exposed, mount, text, until } from './utils'
 declare const __VAPOR__: boolean
 
 interface State {
+  editable: boolean | undefined
   inputValue: string | null
   decorated: boolean
   nestedSwapped: boolean
@@ -75,6 +76,24 @@ describe('asChild adoption (Vapor)', () => {
     expect(el.dataset.outer).toBe('yes')
   })
 
+  it('preserves an explicit false on enumerated attributes until the value is removed', async () => {
+    await mount(Fixture)
+    const el = byId('editable-child')
+    expect(el.isContentEditable).toBe(false)
+    expect(el.getAttribute('draggable')).toBe('false')
+
+    state().editable = true
+    await nextTick()
+    expect(el.isContentEditable).toBe(true)
+    expect(el.draggable).toBe(true)
+
+    state().editable = undefined
+    await nextTick()
+    expect(el.hasAttribute('contenteditable')).toBe(false)
+    expect(el.isContentEditable).toBe(true)
+    expect(el.hasAttribute('draggable')).toBe(false)
+  })
+
   it('resets a live boolean property, not only its attribute', async () => {
     await mount(Fixture)
     const input = byId<HTMLInputElement>('checkbox')
@@ -95,6 +114,24 @@ describe('asChild adoption (Vapor)', () => {
   it('applies a string style', async () => {
     await mount(Fixture)
     expect(byId('string-style').style.display).toBe('none')
+  })
+
+  it('sets and clears the priority of an adopted inline style', async () => {
+    await mount(Fixture)
+    const { style } = byId('decorated')
+    state().color = 'red !important'
+    await nextTick()
+    expect(style.color).toBe('red')
+    expect(style.getPropertyPriority('color')).toBe('important')
+
+    state().color = 'green'
+    await nextTick()
+    expect(style.color).toBe('green')
+    expect(style.getPropertyPriority('color')).toBe('')
+
+    state().decorated = false
+    await nextTick()
+    expect(style.color).toBe('')
   })
 
   it('keeps a style the child owns, also after the adopted style changes', async () => {
