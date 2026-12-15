@@ -821,6 +821,33 @@ describe('given a Listbox whose highlighted item leaves the document', () => {
   })
 })
 
+describe('given a Listbox unmounted by a click handler inside an item', () => {
+  it('should ignore the click once it reaches the unmounted item', async () => {
+    const visible = ref(true)
+    const Fixture = defineComponent({
+      setup() {
+        return () => visible.value
+          ? h(ListboxRoot, null, () => h(ListboxContent, null, () => h(ListboxItem, { value: 'a' }, () => h('button', { onClick: () => visible.value = false }, 'Remove'))))
+          : null
+      },
+    })
+    const wrapper = mount(Fixture, { attachTo: document.body })
+    const button = wrapper.find('button').element
+    const onRejection = vi.fn()
+    process.on('unhandledRejection', onRejection)
+
+    button.dispatchEvent(new MouseEvent('click', { bubbles: false }))
+    await nextTick()
+    expect(wrapper.find('[role="option"]').exists()).toBe(false)
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await new Promise(resolve => setTimeout(resolve))
+
+    process.off('unhandledRejection', onRejection)
+    expect(onRejection).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
+
 describe('given Listbox in a form', async () => {
   let items: DOMWrapper<Element>[]
 
