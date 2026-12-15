@@ -65,6 +65,21 @@ describe('useFilter', () => {
   })
 
   describe('collator options', () => {
+    it.each([
+      ['ꜳ', 'aa'],
+      ['\u05F0', '\u05D5\u05D5'], // Hebrew double vav and two separate vavs
+    ])('matches %s against the longer query %s for both prefix and suffix searches', (label, query) => {
+      const base = useFilter({ sensitivity: 'base' })
+      expect(base.startsWith(label, query)).toBe(true)
+      expect(base.endsWith(label, query)).toBe(true)
+    })
+
+    it('still checks shorter spans when the whole label does not match', () => {
+      const base = useFilter({ sensitivity: 'base' })
+      expect(base.startsWith('ﬃx', 'ffi')).toBe(true)
+      expect(base.endsWith('xﬃ', 'ffi')).toBe(true)
+    })
+
     it('matches expansions in both directions at each substring position', () => {
       const base = useFilter({ sensitivity: 'base' })
       for (const [label, query] of [['Straße', 'STRASSE'], ['STRASSE', 'Straße']]) {

@@ -51,11 +51,6 @@ export function useFilter(options?: MaybeRef<Intl.CollatorOptions>) {
     if (string[method](substring))
       return true
 
-    // When the entire label is shorter than the search window, preserve the
-    // prefix/suffix comparison against the full label (e.g. '1' and '0001').
-    if (string.length < substring.length - MAX_LENGTH_DELTA)
-      return method !== 'includes' && string.length > 0 && compare(string, substring) === 0
-
     function matchesLength(length: number) {
       const last = string.length - length
       if (last < 0)
@@ -69,8 +64,14 @@ export function useFilter(options?: MaybeRef<Intl.CollatorOptions>) {
       return false
     }
 
-    if (matchesLength(substring.length))
+    // Prefix and suffix searches compare the whole label when it's shorter
+    // than the query, even for expansions the heuristic below doesn't detect.
+    const initialLength = method === 'includes' ? substring.length : Math.min(string.length, substring.length)
+    if (initialLength > 0 && matchesLength(initialLength))
       return true
+
+    if (string.length < substring.length - MAX_LENGTH_DELTA)
+      return false
 
     const options = computedOptions.value
     if (!canChangeLength(string, options) && !canChangeLength(substring, options))
@@ -81,7 +82,7 @@ export function useFilter(options?: MaybeRef<Intl.CollatorOptions>) {
     const min = Math.max(1, substring.length - MAX_LENGTH_DELTA)
     const max = Math.min(string.length, substring.length + MAX_LENGTH_DELTA)
     for (let length = min; length <= max; length++) {
-      if (length !== substring.length && matchesLength(length))
+      if (length !== initialLength && matchesLength(length))
         return true
     }
     return false
