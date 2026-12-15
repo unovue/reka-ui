@@ -359,7 +359,7 @@ However, you may also provide your own custom filtering logic together with sett
 ```vue line=15,16,22,28
 <script setup lang="ts">
 import { ComboboxContent, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxRoot, useFilter } from 'reka-ui'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 const people = [
   { id: 1, name: 'Durward Reynolds' },
@@ -394,6 +394,14 @@ const filteredPeople = computed(() => people.filter(p => startsWith(p.name, sear
     </ComboboxPortal>
   </ComboboxRoot>
 </template>
+```
+
+In a single-select combobox with string values, `resetSearchTermOnSelect` and `resetSearchTermOnBlur` restore the selected string in the input by default.
+If you filter by the input's `v-model`, this can leave only the selected item visible when you reopen the list.
+To clear the search term while keeping the selection, return an empty string from `displayValue`.
+
+```vue
+<ComboboxInput v-model="searchTerm" :display-value="() => ''" />
 ```
 
 ### Custom label
