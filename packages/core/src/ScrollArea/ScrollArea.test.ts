@@ -376,6 +376,28 @@ describe('given prop:type="scroll" ScrollArea', () => {
       expect(wrapper.html()).toMatchSnapshot()
     })
   })
+
+  describe('when the pointer rests on the scrollbar', () => {
+    it('keeps it mounted past scrollHideDelay until the pointer leaves', async () => {
+      Object.defineProperty(HTMLElement.prototype, 'scrollTop', { configurable: true, value: 40 })
+      await wrapper.find('[data-reka-scroll-area-viewport]').trigger('scroll')
+      await sleep(10)
+      expect(wrapper.find('[data-orientation="vertical"]').exists()).toBe(true)
+
+      // A thumb drag can pause for longer than scrollHideDelay. Holding the
+      // pointer over the scrollbar must keep it mounted: once it unmounts, the
+      // pending pointerup is lost and document.body.style.webkitUserSelect
+      // stays "none", leaving the page unselectable (issue #3612).
+      await wrapper.find('[data-orientation="vertical"]').trigger('pointerenter')
+      await sleep(900)
+      expect(wrapper.find('[data-orientation="vertical"]').attributes('data-state'))
+        .toBe('visible')
+
+      await wrapper.find('[data-orientation="vertical"]').trigger('pointerleave')
+      await sleep(900)
+      expect(wrapper.find('[data-orientation="vertical"]').exists()).toBe(false)
+    })
+  })
 })
 
 describe('given prop:type="hover" ScrollArea with both scrollbars and a corner', () => {

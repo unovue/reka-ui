@@ -16,6 +16,11 @@ const useBodyLockStackCount = createSharedComposable(() => {
   const initialOverflow = ref<string | undefined>()
   // The inline values the lock overwrites, put back as they were on release.
   let initialInlineStyle: { paddingRight: string, marginRight: string } | undefined
+  // The root's inline overflow, kept only while the lock has to hide the root too.
+  let initialRootOverflow: InlineDeclaration[] | undefined
+  // Counts lock and release transitions, so a `nextTick` callback from one that was already
+  // released does nothing.
+  let transition = 0
 
   const locked = computed(() => {
     for (const value of map.value.values()) {
@@ -41,25 +46,50 @@ const useBodyLockStackCount = createSharedComposable(() => {
     releaseBodyPointerEvents(document, pointerEventsOwner)
     document.documentElement.style.removeProperty('--scrollbar-width')
     document.body.style.overflow = initialOverflow.value ?? ''
+    if (initialRootOverflow !== undefined) {
+      const { style } = document.documentElement
+      style.removeProperty('overflow')
+      for (const { property, value, priority } of initialRootOverflow)
+        style.setProperty(property, value, priority)
+      initialRootOverflow = undefined
+    }
     isIOS && stopTouchListeners?.()
 
     initialOverflow.value = undefined
+  }
+
+  // The body's `overflow` only reaches the viewport when neither the root nor the body is contained.
+  // Otherwise the root has to be hidden as well, or the page keeps scrolling (#3616). It is left
+  // alone in every other case: a hidden root makes the body a scroll container, which moves
+  // `position: sticky` content.
+  const hideOverflow = (hideRoot: boolean) => {
+    document.body.style.overflow = 'hidden'
+    if (hideRoot && initialRootOverflow === undefined) {
+      const { style } = document.documentElement
+      initialRootOverflow = readInlineOverflow(style)
+      style.overflow = 'hidden'
+    }
   }
 
   watch(locked, (val, oldVal) => {
     if (!isClient)
       return
 
+    transition++
     if (!val) {
       if (oldVal)
         resetBodyStyle()
       return
     }
+    const current = transition
 
     if (initialOverflow.value === undefined)
       initialOverflow.value = document.body.style.overflow
 
     const verticalScrollbarWidth = window.innerWidth - document.documentElement.clientWidth
+    // Read once, before the lock writes anything: a computed style read between the writes below
+    // and the ones in `nextTick` leaves WebKit with a stale layout, the body's new padding unapplied.
+    const hideRoot = hasContainment(document.documentElement) || hasContainment(document.body)
 
     if (verticalScrollbarWidth > 0) {
       const { style } = document.body
@@ -85,7 +115,7 @@ const useBodyLockStackCount = createSharedComposable(() => {
           style.marginRight = marginRight
       }
       document.documentElement.style.setProperty('--scrollbar-width', `${verticalScrollbarWidth}px`)
-      document.body.style.overflow = 'hidden'
+      hideOverflow(hideRoot)
     }
 
     if (isIOS) {
@@ -129,10 +159,11 @@ const useBodyLockStackCount = createSharedComposable(() => {
     }
 
     nextTick(() => {
-      if (!locked.value)
+      // A later transition owns the styles now: its own callback, if any, applies them.
+      if (!locked.value || current !== transition)
         return
       acquireBodyPointerEvents(document, pointerEventsOwner)
-      document.body.style.overflow = 'hidden'
+      hideOverflow(hideRoot)
     })
   }, { immediate: true, flush: 'sync' })
 
@@ -155,6 +186,34 @@ export function useBodyScrollLock(initialState?: boolean | undefined) {
   })
 
   return locked
+}
+
+type InlineDeclaration = { property: string, value: string, priority: string }
+
+// The inline `overflow` declarations of an element, to put back as they were written. A shorthand
+// holding `var()` has no longhand values to read, so it is kept as the shorthand.
+function readInlineOverflow(style: CSSStyleDeclaration): InlineDeclaration[] {
+  const read = (property: string) => ({
+    property,
+    value: style.getPropertyValue(property),
+    priority: style.getPropertyPriority(property),
+  })
+  const longhands = [read('overflow-x'), read('overflow-y')].filter(({ value }) => value)
+  if (longhands.length)
+    return longhands
+  return [read('overflow')].filter(({ value }) => value)
+}
+
+// Matches `size` and `inline-size`, alone or with other container types.
+const SIZE_CONTAINER = /\bsize\b/
+
+// Any `contain` value, a size container (`container-type: size | inline-size`) and `content-visibility`
+// all apply containment. Other container types, such as `scroll-state`, do not.
+function hasContainment(element: Element): boolean {
+  const { contain, containerType, contentVisibility } = getComputedStyle(element)
+  return (!!contain && contain !== 'none')
+    || SIZE_CONTAINER.test(containerType ?? '')
+    || (!!contentVisibility && contentVisibility !== 'visible')
 }
 
 // Adapt from https://github.com/vueuse/vueuse/blob/main/packages/core/useScrollLock/index.ts#L28C10-L28C24
