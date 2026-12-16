@@ -1570,6 +1570,25 @@ describe('calendar - week selection', () => {
     expect(february1).toHaveAttribute('data-selected')
   })
 
+  it('preserves the page after removing a week and moves to a newly selected week', async () => {
+    const firstWeek = { start: new CalendarDate(2025, 1, 6), end: new CalendarDate(2025, 1, 12) }
+    const secondWeek = { start: new CalendarDate(2025, 1, 13), end: new CalendarDate(2025, 1, 19) }
+    const marchWeek = { start: new CalendarDate(2025, 3, 3), end: new CalendarDate(2025, 3, 9) }
+    const calendarProps = { selectionMode: 'week', multiple: true, weekStartsOn: 1 } as const
+    const { calendar, user, getByTestId, rerender } = setup({
+      calendarProps: { ...calendarProps, modelValue: [firstWeek, secondWeek] },
+    })
+
+    await user.click(getByTestId('next-button'))
+    await rerender({ calendarProps: { ...calendarProps, modelValue: [secondWeek] } })
+    expect(getByTestId('heading')).toHaveTextContent('February 2025')
+
+    await rerender({ calendarProps: { ...calendarProps, modelValue: [firstWeek, secondWeek] } })
+    await rerender({ calendarProps: { ...calendarProps, modelValue: [marchWeek] } })
+    expect(getByTestId('heading')).toHaveTextContent('March 2025')
+    expect(getInMonthDay(calendar, '2025-03-03')).toHaveAttribute('data-selected')
+  })
+
   it('keeps the selection valid and the calendar tabbable when paging away', async () => {
     const { calendar, user, getByTestId } = setup({
       calendarProps: {

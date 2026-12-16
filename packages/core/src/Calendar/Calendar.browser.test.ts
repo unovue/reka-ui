@@ -41,6 +41,37 @@ describe('given a Calendar, in a real browser', () => {
     }
   })
 
+  it('restores week selection focus when the arrow search reaches its retry limit after paging', async () => {
+    const january12 = new CalendarDate(2025, 1, 12)
+    const firstDisabled = january12.add({ days: 1 })
+    const lastDisabled = new CalendarDate(2025, 2, 9)
+    const wrapper = mount(Calendar<'week'>, {
+      attachTo: document.body,
+      props: {
+        calendarProps: {
+          selectionMode: 'week',
+          defaultPlaceholder: january12,
+          weekStartsOn: 1,
+          disableDaysOutsideCurrentView: true,
+          isDateDisabled: date => date.compare(firstDisabled) >= 0 && date.compare(lastDisabled) <= 0,
+        },
+      },
+    })
+    try {
+      wrapper.get<HTMLElement>('[data-value="2025-01-12"]:not([data-outside-view])').element.focus()
+
+      await userEvent.keyboard('{ArrowRight}')
+
+      expect(wrapper.get('[data-testid="heading"]').text()).toBe('February 2025')
+      const fallback = wrapper.get<HTMLElement>('[data-value="2025-02-10"]:not([data-outside-view])')
+      expect(document.activeElement).toBe(fallback.element)
+      expect(fallback.attributes('tabindex')).toBe('0')
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
+
   it('moves focus by a month with PageUp / PageDown and by a week with arrow keys', async () => {
     mount(Calendar, {
       attachTo: document.body,

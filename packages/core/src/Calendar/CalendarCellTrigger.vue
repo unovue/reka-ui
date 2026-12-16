@@ -118,6 +118,7 @@ function handleArrowKey(e: KeyboardEvent) {
   e.preventDefault()
   e.stopPropagation()
   const parentElement = rootContext.parentElement.value!
+  const initialGrid = rootContext.grid.value
   const indexIncrementation = 7
   const sign = rootContext.dir.value === 'rtl' ? -1 : 1
   switch (key) {
@@ -194,16 +195,34 @@ function handleArrowKey(e: KeyboardEvent) {
       changeDate(props.day)
   }
 
+  function getInMonthCell(date: DateValue) {
+    return parentElement.querySelector<HTMLElement>(`[data-value='${date.toString()}']:not([data-outside-view])`)
+  }
+
   function shiftFocus(day: DateValue, add: number, attempts = 0) {
-    if (rootContext.isWeekSelection.value && attempts >= MAX_FOCUS_RETRIES)
+    if (rootContext.isWeekSelection.value && attempts >= MAX_FOCUS_RETRIES) {
+      // Paging can unmount the active cell before the bounded search finishes.
+      if (rootContext.grid.value === initialGrid)
+        return
+
+      const fallback = rootContext.firstFocusableDate.value
+      const cell = fallback && getInMonthCell(fallback)
+      if (fallback && cell) {
+        rootContext.onPlaceholderChange(fallback)
+        cell.focus()
+      }
+      else {
+        parentElement.querySelector<HTMLElement>('[role="application"]')?.focus()
+      }
       return
+    }
 
     const candidateDayValue = day.add({ days: add })
 
     if ((rootContext.minValue.value && candidateDayValue.compare(rootContext.minValue.value) < 0) || (rootContext.maxValue.value && candidateDayValue.compare(rootContext.maxValue.value) > 0))
       return
 
-    const candidateDay = parentElement.querySelector<HTMLElement>(`[data-value='${candidateDayValue.toString()}']:not([data-outside-view])`)
+    const candidateDay = getInMonthCell(candidateDayValue)
     // If the date is not found it means we must change the page
     if (!candidateDay) {
       if (add > 0) {

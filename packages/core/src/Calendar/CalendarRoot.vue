@@ -14,6 +14,7 @@ import { getDefaultDate, handleCalendarInitialFocus } from '@/shared/date'
 import { getWeekDates, useCalendar, useCalendarState } from './useCalendar'
 
 type CalendarSelectionMode = 'day' | 'week'
+type CompleteWeek = { start: DateValue, end: DateValue }
 type CalendarWeekValue<M extends boolean> = M extends true ? DateRange[] : DateRange | null
 type CalendarModelValue<S extends CalendarSelectionMode, M extends boolean> = S extends 'week' ? CalendarWeekValue<M> : DateValue | DateValue[]
 
@@ -195,11 +196,15 @@ function isDateRange(value: DateValue | DateRange | null | undefined): value is 
   return !!value && 'start' in value
 }
 
-function isCompleteWeek(value: DateValue | DateRange | null | undefined): value is { start: DateValue, end: DateValue } {
+function isCompleteWeek(value: DateValue | DateRange | null | undefined): value is CompleteWeek {
   return isDateRange(value)
     && !!value.start
     && !!value.end
     && isSameDay(value.start.add({ days: 6 }), value.end)
+}
+
+function isSameWeek(a: CompleteWeek, b: CompleteWeek) {
+  return isSameDay(a.start, b.start) && isSameDay(a.end, b.end)
 }
 
 const modelValue = useVModel(props, 'modelValue', emits, {
@@ -288,17 +293,21 @@ const {
 })
 
 // An equivalent selection must not undo month paging.
-watch(selection, (value, previous) => {
+watch([selection, selectedWeeks], ([value, weeks], [previous, previousWeeks]) => {
   if (isSameDateSelection(previous, value, isEqualDay))
     return
 
+  let nextFocused: DateValue | null | undefined
   if (isWeekSelection.value) {
-    const removedWeek = Array.isArray(previous) && Array.isArray(value) && value.length < previous.length
-    if (isDateSelected(placeholder.value) || removedWeek)
+    const addedWeek = weeks.findLast(week => !previousWeeks.some(previousWeek => isSameWeek(week, previousWeek)))
+    if (!addedWeek || getWeekDates(addedWeek.start).some(day => isSameDay(day, placeholder.value)))
       return
+    nextFocused = addedWeek.start
+  }
+  else {
+    nextFocused = focusedDateValue(value)
   }
 
-  const nextFocused = isWeekSelection.value ? selectedWeeks.value.at(-1)?.start : focusedDateValue(value)
   if (nextFocused && !isEqualDay(placeholder.value, nextFocused))
     onPlaceholderChange(nextFocused)
 })
@@ -307,7 +316,7 @@ function onDateChange(value: DateValue) {
   if (isWeekSelection.value) {
     const week = getWeekRange(value)
     const weeks = selectedWeeks.value
-    const index = weeks.findIndex(selected => isSameDay(selected.start, week.start) && isSameDay(selected.end, week.end))
+    const index = weeks.findIndex(selected => isSameWeek(selected, week))
     if (index !== -1 && preventDeselect.value)
       return
 
