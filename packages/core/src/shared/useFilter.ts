@@ -1,11 +1,10 @@
 import type { MaybeRef } from 'vue'
 import { computed, unref } from 'vue'
 
-const MAX_LENGTH_DELTA = 2
 const PRINTABLE_ASCII = /^[\x20-\x7E]*$/
+const MARKS = /\p{M}/gu
 const PUNCTUATION_OR_SPACE = /[\p{P}\s]/u
 const CONSECUTIVE_DIGITS = /\p{Decimal_Number}{2}/u
-const VARIABLE_LENGTH_CHAR = /[ßẞÆæǢǣǼǽŒœ\p{M}\p{Default_Ignorable_Code_Point}\p{Cc}]/u
 
 function canChangeLength(text: string, options?: Intl.CollatorOptions) {
   if (options?.ignorePunctuation && PUNCTUATION_OR_SPACE.test(text))
@@ -15,9 +14,10 @@ function canChangeLength(text: string, options?: Intl.CollatorOptions) {
   if (PRINTABLE_ASCII.test(text))
     return false
 
-  // NFKC detects compatibility expansions (e.g. ﬃ → ffi). Only the collator
-  // decides equality, including for letters like ß that NFKC leaves intact.
-  return VARIABLE_LENGTH_CHAR.test(text) || text.normalize('NFKC').length !== text.length
+  // Only rule out expansions when every NFC character is a single printable
+  // ASCII character with optional accents. Compare the original text below.
+  const bases = text.normalize('NFD').replace(MARKS, '')
+  return bases.length !== text.length || !PRINTABLE_ASCII.test(bases)
 }
 
 /**
@@ -38,6 +38,19 @@ function canChangeLength(text: string, options?: Intl.CollatorOptions) {
 export function useFilter(options?: MaybeRef<Intl.CollatorOptions>) {
   const computedOptions = computed(() => unref(options))
   const collator = computed(() => new Intl.Collator('en', { usage: 'search', ...computedOptions.value }))
+  const prefixCompare = computed(() => {
+    const compare = collator.value.compare
+    if (computedOptions.value?.usage !== 'sort')
+      return compare
+
+    // Sort collation can reorder a prefix when the next character is added
+    // (e.g. Thai vowels). Use search order for navigation, never for equality.
+    const search = new Intl.Collator('en', { ...computedOptions.value, usage: 'search' }).compare
+    return (a: string, b: string) => {
+      const result = compare(a, b)
+      return result === 0 ? 0 : search(a, b) || result
+    }
+  })
 
   function matches(string: string, substring: string, method: 'startsWith' | 'endsWith' | 'includes') {
     if (substring.length === 0)
@@ -51,39 +64,66 @@ export function useFilter(options?: MaybeRef<Intl.CollatorOptions>) {
     if (string[method](substring))
       return true
 
-    function matchesLength(length: number) {
-      const last = string.length - length
-      if (last < 0)
-        return false
-      const first = method === 'endsWith' ? last : 0
-      const stop = method === 'startsWith' ? 0 : last
-      for (let start = first; start <= stop; start++) {
-        if (compare(string.slice(start, start + length), substring) === 0)
-          return true
-      }
+    if (!string.length)
       return false
+
+    // Try the query length first, or the whole label if it's shorter.
+    const length = Math.min(string.length, substring.length)
+    const last = string.length - length
+    const first = method === 'endsWith' ? last : 0
+    const stop = method === 'startsWith' ? 0 : last
+    for (let start = first; start <= stop; start++) {
+      if (compare(string.slice(start, start + length), substring) === 0)
+        return true
     }
-
-    // Prefix and suffix searches compare the whole label when it's shorter
-    // than the query, even for expansions the heuristic below doesn't detect.
-    const initialLength = method === 'includes' ? substring.length : Math.min(string.length, substring.length)
-    if (initialLength > 0 && matchesLength(initialLength))
-      return true
-
-    if (string.length < substring.length - MAX_LENGTH_DELTA)
-      return false
 
     const options = computedOptions.value
     if (!canChangeLength(string, options) && !canChangeLength(substring, options))
       return false
 
-    // Keep misses linear in the label length, even for long lists. A nonempty
-    // query must match a nonempty span, even if the collator ignores it.
-    const min = Math.max(1, substring.length - MAX_LENGTH_DELTA)
-    const max = Math.min(string.length, substring.length + MAX_LENGTH_DELTA)
-    for (let length = min; length <= max; length++) {
-      if (length !== initialLength && matchesLength(length))
+    // Search nonempty prefixes at each possible start. Keep surrogate pairs
+    // together, since a lone surrogate can sort after the complete character.
+    const offsets = [0]
+    for (const char of string)
+      offsets.push(offsets.at(-1)! + char.length)
+
+    const probe = prefixCompare.value
+    const starts = method === 'startsWith' ? 1 : offsets.length - 1
+    for (let i = 0; i < starts; i++) {
+      const start = offsets[i]
+      const char = string.slice(start, offsets[i + 1])
+      // Avoid rescanning runs of ignored characters at the start of each suffix.
+      if (method !== 'startsWith' && i + 1 < starts && compare(char, '') === 0) {
+        if (method === 'includes' && compare(char, substring) === 0)
+          return true
+        continue
+      }
+
+      const longest = probe(string.slice(start), substring)
+      if (longest === 0)
         return true
+      if (method === 'endsWith' || longest < 0 || i + 2 === offsets.length)
+        continue
+
+      // Narrow the end position by collation order instead of testing every
+      // length. Ignored characters can make several adjacent ends match.
+      const shortest = probe(char, substring)
+      if (shortest === 0)
+        return true
+      if (shortest > 0)
+        continue
+      let low = i + 2
+      let high = offsets.length - 2
+      while (low <= high) {
+        const mid = Math.floor((low + high) / 2)
+        const result = probe(string.slice(start, offsets[mid]), substring)
+        if (result === 0)
+          return true
+        if (result < 0)
+          low = mid + 1
+        else
+          high = mid - 1
+      }
     }
     return false
   }

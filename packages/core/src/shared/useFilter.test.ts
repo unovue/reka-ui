@@ -68,16 +68,31 @@ describe('useFilter', () => {
     it.each([
       ['ꜳ', 'aa'],
       ['\u05F0', '\u05D5\u05D5'], // Hebrew double vav and two separate vavs
-    ])('matches %s against the longer query %s for both prefix and suffix searches', (label, query) => {
+      ['ﬃﬃ', 'ffiffi'],
+      ['ﬃ🍎', 'ffi🍎'],
+    ])('matches %s and %s in both directions across a label', (short, long) => {
       const base = useFilter({ sensitivity: 'base' })
-      expect(base.startsWith(label, query)).toBe(true)
-      expect(base.endsWith(label, query)).toBe(true)
+      for (const [label, query] of [[short, long], [long, short]]) {
+        expect(base.startsWith(label, query)).toBe(true)
+        expect(base.endsWith(label, query)).toBe(true)
+        expect(base.contains(label, query)).toBe(true)
+        expect(base.startsWith(`${label}x`, query)).toBe(true)
+        expect(base.endsWith(`x${label}`, query)).toBe(true)
+        expect(base.contains(`x${label}y`, query)).toBe(true)
+      }
     })
 
     it('still checks shorter spans when the whole label does not match', () => {
       const base = useFilter({ sensitivity: 'base' })
       expect(base.startsWith('ﬃx', 'ffi')).toBe(true)
       expect(base.endsWith('xﬃ', 'ffi')).toBe(true)
+      expect(base.contains('ﬃ', 'ff')).toBe(false)
+    })
+
+    it('can match a span before a Thai consonant changes the sort order of its preceding vowel', () => {
+      const sort = useFilter({ usage: 'sort', sensitivity: 'base' })
+      expect(sort.startsWith('ꜳเก', 'aaเ')).toBe(true)
+      expect(sort.contains('xꜳเก', 'aaเ')).toBe(true)
     })
 
     it('matches expansions in both directions at each substring position', () => {
@@ -129,8 +144,13 @@ describe('useFilter', () => {
     })
 
     it('respects options that allow different-length ASCII matches', () => {
-      expect(useFilter({ ignorePunctuation: true }).contains('a b-c d', 'bc')).toBe(true)
+      const noPunctuation = useFilter({ ignorePunctuation: true })
+      expect(noPunctuation.contains('a b-c d', 'bc')).toBe(true)
+      expect(noPunctuation.contains('xa---by', 'ab')).toBe(true)
+      expect(noPunctuation.contains('xaby', 'a---b')).toBe(true)
+      expect(noPunctuation.contains('a---c', 'ab')).toBe(false)
       const numeric = useFilter({ numeric: true })
+      expect(numeric.contains('x00001y', 'x1y')).toBe(true)
       expect(numeric.startsWith('001 cat', '1')).toBe(true)
       expect(numeric.startsWith('1', '0001')).toBe(true)
       expect(numeric.endsWith('1', '0001')).toBe(true)
