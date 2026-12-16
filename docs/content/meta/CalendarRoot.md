@@ -29,8 +29,8 @@
   },
   {
     'name': 'defaultValue',
-    'description': '<p>The default value for the calendar</p>\n',
-    'type': 'DateValue',
+    'description': '<p>The initial selection when uncontrolled. In week mode, provide a range or an array of ranges according to <code>multiple</code>.</p>\n',
+    'type': 'NoInfer&lt;S extends \'week\' ? NonNullable&lt;CalendarWeekValue&lt;M&gt;&gt; : DateValue&gt;',
     'required': false
   },
   {
@@ -99,16 +99,15 @@
   },
   {
     'name': 'modelValue',
-    'description': '<p>The controlled selected date value of the calendar. Can be bound as <code>v-model</code>.</p>\n',
-    'type': 'DateValue | DateValue[] | null',
+    'description': '<p>The controlled selection. In week mode, bind a DateRange or null, or a DateRange array with <code>multiple</code>.</p>\n',
+    'type': 'null | NoInfer&lt;CalendarModelValue&lt;S, M&gt;&gt;',
     'required': false
   },
   {
     'name': 'multiple',
-    'description': '<p>Whether multiple dates can be selected</p>\n',
-    'type': 'boolean',
-    'required': false,
-    'default': 'false'
+    'description': '<p>Whether multiple days or weeks can be selected.</p>\n',
+    'type': 'M',
+    'required': false
   },
   {
     'name': 'nextPage',
@@ -157,6 +156,12 @@
     'default': 'false'
   },
   {
+    'name': 'selectionMode',
+    'description': '<p>Select individual dates with <code>day</code> (default), or one whole week with <code>week</code>.</p>\n',
+    'type': 'S',
+    'required': false
+  },
+  {
     'name': 'weekdayFormat',
     'description': '<p>The format to use for the weekday strings provided via the weekdays slot prop</p>\n',
     'type': '\'narrow\' | \'short\' | \'long\'',
@@ -174,8 +179,8 @@
 <EmitsTable :data="[
   {
     'name': 'update:modelValue',
-    'description': '<p>Event handler called whenever the model value changes</p>\n',
-    'type': '[date: DateValue | undefined]'
+    'description': '<p>Event handler called whenever the selection changes. Clearing the week selection emits null, or an empty array with <code>multiple</code>.</p>\n',
+    'type': '[date: NoInfer&lt;S extends \'week\' ? CalendarWeekValue&lt;M&gt; : DateValue | undefined&gt;]'
   },
   {
     'name': 'update:placeholder',
@@ -217,8 +222,8 @@
   },
   {
     'name': 'modelValue',
-    'description': '<p>The current date of the calendar</p>\n',
-    'type': 'DateValue | DateValue[] | undefined'
+    'description': '<p>The current selection of the calendar</p>\n',
+    'type': 'NoInfer&lt;CalendarModelValue&lt;S, M&gt;&gt;'
   }
 ]" />
 </llm-exclude>
@@ -233,7 +238,7 @@
 | `asChild` | Change the default rendered element for the one passed as a child, merging their props and behavior. Read our Composition guide for more details. | `boolean` | No | - |
 | `calendarLabel` | The accessible label for the calendar | `string` | No | - |
 | `defaultPlaceholder` | The default placeholder date | `DateValue` | No | - |
-| `defaultValue` | The default value for the calendar | `DateValue` | No | - |
+| `defaultValue` | The initial selection when uncontrolled. In week mode, provide a range or an array of ranges according to multiple. | `NoInfer<S extends "week" ? NonNullable<CalendarWeekValue<M>> : DateValue>` | No | - |
 | `dir` | The reading direction of the calendar when applicable. <br> If omitted, inherits globally from ConfigProvider or assumes LTR (left-to-right) reading mode. | `"ltr" \| "rtl"` | No | - |
 | `disabled` | Whether the calendar is disabled | `boolean` | No | `false` |
 | `disableDaysOutsideCurrentView` | Whether or not to disable days outside the current view. | `boolean` | No | `false` |
@@ -244,8 +249,8 @@
 | `locale` | The locale to use for formatting dates | `string` | No | - |
 | `maxValue` | The maximum date that can be selected | `DateValue` | No | - |
 | `minValue` | The minimum date that can be selected | `DateValue` | No | - |
-| `modelValue` | The controlled selected date value of the calendar. Can be bound as v-model. | `DateValue \| DateValue[] \| null` | No | - |
-| `multiple` | Whether multiple dates can be selected | `boolean` | No | `false` |
+| `modelValue` | The controlled selection. In week mode, bind a DateRange or null, or a DateRange array with multiple. | `null \| NoInfer<CalendarModelValue<S, M>>` | No | - |
+| `multiple` | Whether multiple days or weeks can be selected. | `M` | No | - |
 | `nextPage` | A function that returns the next page of the calendar. It receives the current placeholder as an argument inside the component. | `((placeholder: DateValue) => DateValue)` | No | - |
 | `numberOfMonths` | The number of months to display at once | `number` | No | `1` |
 | `pagedNavigation` | This property causes the previous and next buttons to navigate by the number of months displayed at once, rather than one month | `boolean` | No | `false` |
@@ -253,6 +258,7 @@
 | `preventDeselect` | Whether or not to prevent the user from deselecting a date without selecting another date first | `boolean` | No | `false` |
 | `prevPage` | A function that returns the previous page of the calendar. It receives the current placeholder as an argument inside the component. | `((placeholder: DateValue) => DateValue)` | No | - |
 | `readonly` | Whether the calendar is readonly | `boolean` | No | `false` |
+| `selectionMode` | Select individual dates with day (default), or one whole week with week. | `S` | No | - |
 | `weekdayFormat` | The format to use for the weekday strings provided via the weekdays slot prop | `"narrow" \| "short" \| "long"` | No | `"narrow"` |
 | `weekStartsOn` | The day of the week to start the calendar on | `0 \| 1 \| 2 \| 3 \| 4 \| 5 \| 6` | No | - |
 
@@ -260,7 +266,7 @@
 
 | Name | Description | Type |
 | --- | --- | --- |
-| `update:modelValue` | Event handler called whenever the model value changes | `[date: DateValue \| undefined]` |
+| `update:modelValue` | Event handler called whenever the selection changes. Clearing the week selection emits null, or an empty array with multiple. | `[date: NoInfer<S extends "week" ? CalendarWeekValue<M> : DateValue \| undefined>]` |
 | `update:placeholder` | Event handler called whenever the placeholder value changes | `[date: DateValue]` |
 
 **Slots**
@@ -273,6 +279,6 @@
 | `weekStartsOn` | The start of the week | `0 \| 1 \| 2 \| 3 \| 4 \| 5 \| 6` |
 | `locale` | The calendar locale | `string` |
 | `fixedWeeks` | Whether or not to always display 6 weeks in the calendar | `boolean` |
-| `modelValue` | The current date of the calendar | `DateValue \| DateValue[] \| undefined` |
+| `modelValue` | The current selection of the calendar | `NoInfer<CalendarModelValue<S, M>>` |
 
 </llm-only>

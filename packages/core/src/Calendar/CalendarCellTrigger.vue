@@ -10,6 +10,7 @@ import {
 import { computed, nextTick } from 'vue'
 import { toDate } from '@/date'
 import { focusPagination, focusWeekBoundary, getCalendarCellTabindex, getCalendarKey, useKbd } from '@/shared'
+import { MAX_FOCUS_RETRIES } from '@/shared/useCalendarKeyboardNavigation'
 
 export interface CalendarCellTriggerProps extends PrimitiveProps {
   /** The date value provided to the cell trigger */
@@ -84,7 +85,7 @@ const isFocusedDate = computed(() => {
     return false
   if (!rootContext.disabled.value && rootContext.isPlaceholderFocusable.value && isSameDay(props.day, rootContext.placeholder.value))
     return true
-  if ((!rootContext.hasSelectedDate.value || rootContext.isSelectedDateDisabled.value) && !rootContext.isPlaceholderFocusable.value)
+  if ((rootContext.isWeekSelection.value || !rootContext.hasSelectedDate.value || rootContext.isSelectedDateDisabled.value) && !rootContext.isPlaceholderFocusable.value)
     return rootContext.firstFocusableDate.value && isSameDay(props.day, rootContext.firstFocusableDate.value)
   return false
 })
@@ -117,6 +118,7 @@ function handleArrowKey(e: KeyboardEvent) {
   e.preventDefault()
   e.stopPropagation()
   const parentElement = rootContext.parentElement.value!
+  const initialGrid = rootContext.grid.value
   const indexIncrementation = 7
   const sign = rootContext.dir.value === 'rtl' ? -1 : 1
   switch (key) {
@@ -193,13 +195,34 @@ function handleArrowKey(e: KeyboardEvent) {
       changeDate(props.day)
   }
 
-  function shiftFocus(day: DateValue, add: number) {
+  function getInMonthCell(date: DateValue) {
+    return parentElement.querySelector<HTMLElement>(`[data-value='${date.toString()}']:not([data-outside-view])`)
+  }
+
+  function shiftFocus(day: DateValue, add: number, attempts = 0) {
+    if (rootContext.isWeekSelection.value && attempts >= MAX_FOCUS_RETRIES) {
+      // Paging can unmount the active cell before the bounded search finishes.
+      if (rootContext.grid.value === initialGrid)
+        return
+
+      const fallback = rootContext.firstFocusableDate.value
+      const cell = fallback && getInMonthCell(fallback)
+      if (fallback && cell) {
+        rootContext.onPlaceholderChange(fallback)
+        cell.focus()
+      }
+      else {
+        parentElement.querySelector<HTMLElement>('[role="application"]')?.focus()
+      }
+      return
+    }
+
     const candidateDayValue = day.add({ days: add })
 
     if ((rootContext.minValue.value && candidateDayValue.compare(rootContext.minValue.value) < 0) || (rootContext.maxValue.value && candidateDayValue.compare(rootContext.maxValue.value) > 0))
       return
 
-    const candidateDay = parentElement.querySelector<HTMLElement>(`[data-value='${candidateDayValue.toString()}']:not([data-outside-view])`)
+    const candidateDay = getInMonthCell(candidateDayValue)
     // If the date is not found it means we must change the page
     if (!candidateDay) {
       if (add > 0) {
@@ -213,13 +236,13 @@ function handleArrowKey(e: KeyboardEvent) {
         rootContext.prevPage()
       }
       nextTick(() => {
-        shiftFocus(day, add)
+        shiftFocus(day, add, attempts + 1)
       })
       return
     }
 
     if (candidateDay && candidateDay.hasAttribute('data-disabled')) {
-      return shiftFocus(candidateDayValue, add)
+      return shiftFocus(candidateDayValue, add, attempts + 1)
     }
     rootContext.onPlaceholderChange(candidateDayValue)
     candidateDay?.focus()
