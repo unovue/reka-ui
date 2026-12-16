@@ -52,7 +52,7 @@ export const [injectColorSliderRootContext, provideColorSliderRootContext]
 
 <script setup lang="ts">
 import { useVModel } from '@vueuse/core'
-import { computed, ref, toRefs, watch } from 'vue'
+import { computed, nextTick, ref, toRefs, watch } from 'vue'
 import { colorToString, convertToHsb, convertToHsl, convertToRgb, getChannelRange, getChannelValue, normalizeColor, setChannelValue } from '@/shared/color'
 import { SliderRoot } from '@/Slider'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
@@ -88,6 +88,7 @@ const modelValue = useVModel(props, 'modelValue', emits, {
 function toNativeSpace(color: Color, ch: ColorChannelType, space: ColorSpace): Color {
   switch (ch) {
     case 'hue':
+      return color.space === 'hsb' ? { ...convertToHsl(color), h: color.h } : convertToHsl(color)
     case 'lightness':
       return convertToHsl(color)
     case 'saturation':
@@ -115,17 +116,28 @@ function isAchromatic(color: Color): boolean {
   return hsl.s === 0 || hsl.l === 0 || hsl.l >= 100
 }
 
-// Sync internal color from external modelValue changes (e.g. parent updates)
+// A v-model echo of our rounded hex would lose the exact alpha or fractional RGB step.
+let pendingHex: string | undefined
 watch(() => modelValue.value, (newVal) => {
-  if (newVal == null)
+  const isEcho = newVal === pendingHex
+  pendingHex = undefined
+  if (newVal == null || isEcho)
     return
   const parsed = normalizeColor(newVal)
+  const nativeColor = toNativeSpace(parsed, channel.value, colorSpace.value)
+
+  // Only RGB → HSL/HSB can introduce rounding drift from a shared hex model.
+  // Always accept explicit HSL/HSB values and updates to RGB or alpha channels.
+  if (parsed.space !== 'rgb' || nativeColor.space === 'rgb') {
+    internalColor.value = nativeColor
+    return
+  }
+
   const currentHex = colorToString(internalColor.value, 'hex')
   const newHex = colorToString(parsed, 'hex')
   // Only update if the external value actually changed (avoid overwriting
   // precision during our own drag updates)
   if (currentHex !== newHex) {
-    const nativeColor = toNativeSpace(parsed, channel.value, colorSpace.value)
     const currentChannelVal = getChannelValue(internalColor.value, channel.value)
     const newChannelVal = getChannelValue(nativeColor, channel.value)
 
@@ -134,7 +146,7 @@ watch(() => modelValue.value, (newVal) => {
     // 2. Channel value diff is within 2% of range (8-bit RGB quantization drift)
     // We still update the rest of the color so the track gradient stays correct.
     const range = channelRange.value.max - channelRange.value.min
-    const shouldPreserve = (channel.value === 'hue' && isAchromatic(parsed))
+    const shouldPreserve = (channel.value === 'hue' && isAchromatic(nativeColor))
       || Math.abs(currentChannelVal - newChannelVal) < range * 0.02
 
     if (shouldPreserve) {
@@ -151,7 +163,13 @@ const color = computed({
   set: (newColor: Color) => {
     internalColor.value = newColor
     const hexString = colorToString(newColor, 'hex')
+    pendingHex = hexString
     modelValue.value = hexString
+    // If the parent ignored the update, the same hex can still arrive independently later.
+    nextTick(() => {
+      if (pendingHex === hexString)
+        pendingHex = undefined
+    })
     emits('update:color', newColor)
   },
 })
