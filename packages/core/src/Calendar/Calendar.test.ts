@@ -1,6 +1,7 @@
 import type { DateValue } from '@internationalized/date'
 import type { Component } from 'vue'
-import type { CalendarRootProps } from './CalendarRoot.vue'
+import type { CalendarRootEmits, CalendarRootProps } from './CalendarRoot.vue'
+import type { DateRange } from '@/shared'
 import { CalendarDate, CalendarDateTime, toZoned } from '@internationalized/date'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render } from '@testing-library/vue'
@@ -25,9 +26,9 @@ const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 
 const kbd = useTestKbd()
 
-function setup(props: { calendarProps?: CalendarRootProps, emits?: { 'onUpdate:modelValue'?: (data: DateValue) => void }, triggerAs?: string | Component, triggerAsChild?: boolean } = {}) {
+function setup<S extends 'day' | 'week' = 'day', M extends boolean = S extends 'week' ? false : boolean>(props: { calendarProps?: CalendarRootProps<S, M>, emits?: { 'onUpdate:modelValue'?: (...args: CalendarRootEmits<S, M>['update:modelValue']) => void }, triggerAs?: string | Component, triggerAsChild?: boolean } = {}) {
   const user = userEvent.setup()
-  const returned = render(Calendar, { props })
+  const returned = render(Calendar<S, M>, { props })
   const calendar = returned.getByTestId('calendar')
   expect(calendar).toBeVisible()
   return { ...returned, user, calendar }
@@ -176,7 +177,7 @@ describe('calendar', async () => {
   })
 
   it('allows dates to be deselected by clicking the selected date', async () => {
-    const { user, calendar, rerender } = setup({ calendarProps: { modelValue: calendarDate }, emits: { 'onUpdate:modelValue': (data: DateValue) => rerender({ modelValue: data }) } })
+    const { user, calendar, rerender } = setup({ calendarProps: { modelValue: calendarDate }, emits: { 'onUpdate:modelValue': data => rerender({ modelValue: data }) } })
 
     const selectedDay = getSelectedDay(calendar)
 
@@ -192,7 +193,7 @@ describe('calendar', async () => {
   it.each([kbd.ENTER, kbd.SPACE])('allows deselection with %s key', async (key) => {
     const { user, calendar, rerender } = setup({
       calendarProps: { modelValue: calendarDate },
-      emits: { 'onUpdate:modelValue': (data: DateValue) => rerender({ modelValue: data }) },
+      emits: { 'onUpdate:modelValue': data => rerender({ modelValue: data }) },
     })
 
     const selectedDay = getSelectedDay(calendar)
@@ -1324,6 +1325,266 @@ describe('numberOfMonths > 1', () => {
     getByTestId('date-0-9-30').focus()
     await user.keyboard(kbd.END)
     expect(getByTestId('date-1-10-4')).toHaveFocus()
+  })
+})
+
+describe('calendar - week selection', () => {
+  function getInMonthDay(calendar: HTMLElement, date: string) {
+    return calendar.querySelector<HTMLElement>(`[data-value="${date}"]:not([data-outside-view])`)!
+  }
+
+  const crossMonthWeek = { start: new CalendarDate(2025, 1, 27), end: new CalendarDate(2025, 2, 2) }
+
+  it.each(['click', kbd.ENTER, kbd.SPACE])('selects the same week from either displayed month with %s', async (action) => {
+    const update = vi.fn()
+    const { calendar, getByTestId, user } = setup({
+      calendarProps: {
+        selectionMode: 'week',
+        defaultPlaceholder: edgeCaseCalendarDate,
+        locale: 'en-US',
+        weekStartsOn: 1,
+        numberOfMonths: 2,
+        disableDaysOutsideCurrentView: true,
+      },
+      emits: { 'onUpdate:modelValue': update },
+    })
+
+    if (action === 'click') {
+      await user.click(getInMonthDay(calendar, '2025-01-31'))
+    }
+    else {
+      const februaryDay = getInMonthDay(calendar, '2025-02-01')
+      februaryDay.focus()
+      await user.keyboard(action)
+      expect(februaryDay).toHaveFocus()
+    }
+
+    expect(update).toHaveBeenCalledExactlyOnceWith(crossMonthWeek)
+    expect(getByTestId('heading')).toHaveTextContent('January - February 2025')
+    const selectedDays = getSelectedDays(calendar).filter(day => !day.hasAttribute('data-outside-view'))
+    expect(selectedDays.map(day => day.getAttribute('data-value'))).toEqual([
+      '2025-01-27',
+      '2025-01-28',
+      '2025-01-29',
+      '2025-01-30',
+      '2025-01-31',
+      '2025-02-01',
+      '2025-02-02',
+    ])
+    expect(getInMonthDay(calendar, '2025-02-01').closest('[role="gridcell"]')).toHaveAttribute('aria-selected', 'true')
+    expect(getInMonthDay(calendar, '2025-02-01').closest('[role="gridcell"]')).toHaveAttribute('aria-disabled', 'false')
+  })
+
+  it('disables a partial week at the edge of the displayed months', async () => {
+    const update = vi.fn()
+    const { calendar, user } = setup({
+      calendarProps: {
+        selectionMode: 'week',
+        defaultPlaceholder: edgeCaseCalendarDate,
+        locale: 'en-GB',
+        disableDaysOutsideCurrentView: true,
+      },
+      emits: { 'onUpdate:modelValue': update },
+    })
+
+    const blockedDay = getInMonthDay(calendar, '2025-01-02')
+    expect(blockedDay).toHaveAttribute('aria-disabled', 'true')
+    expect(getInMonthDay(calendar, '2025-01-06')).toHaveAttribute('tabindex', '0')
+    await user.click(blockedDay)
+    await user.click(getInMonthDay(calendar, '2025-01-31'))
+    expect(update).not.toHaveBeenCalled()
+
+    await user.click(getInMonthDay(calendar, '2025-01-09'))
+    expect(update).toHaveBeenCalledExactlyOnceWith({
+      start: new CalendarDate(2025, 1, 6),
+      end: new CalendarDate(2025, 1, 12),
+    })
+  })
+
+  const blockedWeekOptions: CalendarRootProps<'week'>[] = [
+    { minValue: new CalendarDate(2025, 1, 7) },
+    { maxValue: new CalendarDate(2025, 1, 11) },
+    { isDateDisabled: date => date.day === 7 },
+    { isDateUnavailable: date => date.day === 7 },
+  ]
+
+  it.each(blockedWeekOptions)('blocks the whole week when one day is restricted by %o', async (options) => {
+    const update = vi.fn()
+    const { calendar, user } = setup({
+      calendarProps: {
+        selectionMode: 'week',
+        defaultPlaceholder: edgeCaseCalendarDate,
+        locale: 'en-GB',
+        ...options,
+      },
+      emits: { 'onUpdate:modelValue': update },
+    })
+
+    const day = getInMonthDay(calendar, '2025-01-09')
+    expect(day).toHaveAttribute('aria-disabled', 'true')
+    await user.click(day)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('gives the first complete week a tab stop when a minimum date falls midweek', async () => {
+    const { calendar, user } = setup({
+      calendarProps: {
+        selectionMode: 'week',
+        defaultPlaceholder: edgeCaseCalendarDate,
+        minValue: new CalendarDate(2025, 1, 7),
+        locale: 'en-GB',
+      },
+    })
+
+    const firstEligibleDay = getInMonthDay(calendar, '2025-01-13')
+    expect(firstEligibleDay).toHaveAttribute('tabindex', '0')
+    firstEligibleDay.focus()
+    await user.keyboard(kbd.ENTER)
+    expect(getSelectedDays(calendar)).toHaveLength(7)
+  })
+
+  it('selects a week across the edge of the view when outside days are enabled', async () => {
+    const update = vi.fn()
+    const { calendar, user, getByTestId } = setup({
+      calendarProps: { selectionMode: 'week', defaultPlaceholder: edgeCaseCalendarDate, locale: 'en-GB' },
+      emits: { 'onUpdate:modelValue': update },
+    })
+
+    await user.click(getInMonthDay(calendar, '2025-01-02'))
+
+    expect(update).toHaveBeenCalledExactlyOnceWith({
+      start: new CalendarDate(2024, 12, 30),
+      end: new CalendarDate(2025, 1, 5),
+    })
+    expect(getByTestId('heading')).toHaveTextContent('January 2025')
+  })
+
+  it.each([false, true])('handles activating the selected week with preventDeselect=%s', async (preventDeselect) => {
+    const update = vi.fn()
+    const { calendar, user } = setup({
+      calendarProps: {
+        selectionMode: 'week',
+        defaultValue: crossMonthWeek,
+        weekStartsOn: 1,
+        preventDeselect,
+      },
+      emits: { 'onUpdate:modelValue': update },
+    })
+
+    const day = getInMonthDay(calendar, '2025-01-30')
+    expect(day).toHaveAttribute('data-selected')
+    await user.click(day)
+
+    if (preventDeselect) {
+      expect(day).toHaveAttribute('data-selected')
+      expect(update).not.toHaveBeenCalled()
+    }
+    else {
+      expect(day).not.toHaveAttribute('data-selected')
+      expect(update).toHaveBeenCalledExactlyOnceWith(null)
+    }
+  })
+
+  it('allows replacing and clearing a controlled week', async () => {
+    const calendarProps = { selectionMode: 'week', defaultPlaceholder: edgeCaseCalendarDate, locale: 'en-GB' } as const
+    const update = vi.fn<(value: DateRange | null) => void>()
+    const { calendar, rerender, user } = setup({
+      calendarProps: { ...calendarProps, modelValue: null },
+      emits: { 'onUpdate:modelValue': update },
+    })
+    update.mockImplementation((value) => {
+      void rerender({ calendarProps: { ...calendarProps, modelValue: value } })
+    })
+    const firstWeek = getInMonthDay(calendar, '2025-01-08')
+    const secondWeek = getInMonthDay(calendar, '2025-01-15')
+
+    await user.click(firstWeek)
+    expect(firstWeek).toHaveAttribute('data-selected')
+    await user.click(secondWeek)
+    expect(firstWeek).not.toHaveAttribute('data-selected')
+    expect(secondWeek).toHaveAttribute('data-selected')
+    await user.click(getInMonthDay(calendar, '2025-01-17'))
+    expect(getSelectedDays(calendar)).toHaveLength(0)
+    expect(update).toHaveBeenLastCalledWith(null)
+  })
+
+  it('adds and removes weeks independently with multiple selection', async () => {
+    const update = vi.fn<(value: DateRange[]) => void>()
+    const { calendar, user } = setup({
+      calendarProps: {
+        selectionMode: 'week',
+        multiple: true,
+        defaultPlaceholder: edgeCaseCalendarDate,
+        weekStartsOn: 1,
+        numberOfMonths: 2,
+        disableDaysOutsideCurrentView: true,
+      },
+      emits: { 'onUpdate:modelValue': update },
+    })
+    const january15 = getInMonthDay(calendar, '2025-01-15')
+    const january31 = getInMonthDay(calendar, '2025-01-31')
+    const february1 = getInMonthDay(calendar, '2025-02-01')
+    const middleWeek = { start: new CalendarDate(2025, 1, 13), end: new CalendarDate(2025, 1, 19) }
+
+    await user.click(january31)
+    await user.click(january15)
+    expect(update).toHaveBeenLastCalledWith([crossMonthWeek, middleWeek])
+    expect(getSelectedDays(calendar).filter(day => !day.hasAttribute('data-outside-view'))).toHaveLength(14)
+
+    february1.focus()
+    await user.keyboard(kbd.SPACE)
+    expect(update).toHaveBeenLastCalledWith([middleWeek])
+    expect(january31).not.toHaveAttribute('data-selected')
+    expect(january15).toHaveAttribute('data-selected')
+    expect(february1).toHaveFocus()
+    expect(february1).toHaveAttribute('tabindex', '0')
+
+    await user.click(january15)
+    expect(update).toHaveBeenLastCalledWith([])
+    expect(getSelectedDays(calendar)).toHaveLength(0)
+  })
+
+  it('renders controlled weeks and prevents removing them with preventDeselect', async () => {
+    const update = vi.fn<(value: DateRange[]) => void>()
+    const middleWeek = { start: new CalendarDate(2025, 1, 13), end: new CalendarDate(2025, 1, 19) }
+    const { calendar, user } = setup({
+      calendarProps: {
+        selectionMode: 'week',
+        multiple: true,
+        preventDeselect: true,
+        modelValue: [middleWeek, crossMonthWeek],
+        defaultPlaceholder: edgeCaseCalendarDate,
+        weekStartsOn: 1,
+        numberOfMonths: 2,
+      },
+      emits: { 'onUpdate:modelValue': update },
+    })
+    const january15 = getInMonthDay(calendar, '2025-01-15')
+    const february1 = getInMonthDay(calendar, '2025-02-01')
+    expect(january15).toHaveAttribute('data-selected')
+    expect(february1).toHaveAttribute('data-selected')
+
+    await user.click(february1)
+    expect(update).not.toHaveBeenCalled()
+    expect(january15).toHaveAttribute('data-selected')
+    expect(february1).toHaveAttribute('data-selected')
+  })
+
+  it('keeps the selection valid and the calendar tabbable when paging away', async () => {
+    const { calendar, user, getByTestId } = setup({
+      calendarProps: {
+        selectionMode: 'week',
+        modelValue: crossMonthWeek,
+        weekStartsOn: 1,
+        numberOfMonths: 2,
+        disableDaysOutsideCurrentView: true,
+        pagedNavigation: true,
+      },
+    })
+
+    await user.click(getByTestId('next-button'))
+    expect(calendar).not.toHaveAttribute('data-invalid')
+    expect(getInMonthDay(calendar, '2025-03-03')).toHaveAttribute('tabindex', '0')
   })
 })
 

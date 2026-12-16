@@ -269,6 +269,30 @@ Interactable container for displaying the cell dates. Clicking it selects the da
 
 ## Examples
 
+### Select a whole week
+
+Set `selection-mode="week"` on `CalendarRoot` to select a whole week by clicking a day or pressing Enter or Space on it. The calendar emits a `DateRange` with the first and last days of the week. The first day follows the locale unless you set `week-starts-on`. Selecting the same week again clears the value to `null` unless `prevent-deselect` is set.
+
+```vue
+<script setup lang="ts">
+import type { DateRange } from 'reka-ui'
+import { CalendarRoot } from 'reka-ui'
+import { shallowRef } from 'vue'
+
+const week = shallowRef<DateRange | null>(null)
+</script>
+
+<template>
+  <CalendarRoot v-model="week" selection-mode="week">
+    <!-- Use the same calendar grid as above. -->
+  </CalendarRoot>
+</template>
+```
+
+Add `multiple` to select several weeks independently. In this mode, `v-model` and `default-value` use a `DateRange[]`. Select an existing week again to remove it, or set `prevent-deselect` to keep selected weeks. Clearing the last week emits an empty array.
+
+A week can be selected when all seven dates are available and within any configured date limits. When `disable-days-outside-current-view` is set, every date must also belong to one of the displayed months.
+
 ### Calendar with Year Incrementation
 
 This example showcases a calendar which allows incrementing the year.

@@ -5,17 +5,21 @@ import type { Ref } from 'vue'
 import type { Grid, Matcher, WeekDayFormat, WeekStartsOn } from '@/date'
 import type { PrimitiveProps } from '@/Primitive'
 
-import type { Formatter } from '@/shared'
+import type { DateRange, Formatter } from '@/shared'
 import type { Direction } from '@/shared/types'
 import { isEqualDay, isSameDay } from '@internationalized/date'
 import { focusedDateValue, getWeekStartsOn, isSameDateSelection } from '@/date'
 import { createRekaContext, useDirection, useLocale } from '@/shared'
 import { getDefaultDate, handleCalendarInitialFocus } from '@/shared/date'
-import { useCalendar, useCalendarState } from './useCalendar'
+import { getWeekDates, useCalendar, useCalendarState } from './useCalendar'
+
+type CalendarSelectionMode = 'day' | 'week'
+type CalendarWeekValue<M extends boolean> = M extends true ? DateRange[] : DateRange | null
+type CalendarModelValue<S extends CalendarSelectionMode, M extends boolean> = S extends 'week' ? CalendarWeekValue<M> : DateValue | DateValue[]
 
 type CalendarRootContext = {
   locale: Ref<string>
-  modelValue: Ref<DateValue | DateValue[] | undefined>
+  modelValue: Ref<CalendarModelValue<CalendarSelectionMode, boolean> | undefined>
   placeholder: Ref<DateValue>
   pagedNavigation: Ref<boolean>
   preventDeselect: Ref<boolean>
@@ -25,6 +29,7 @@ type CalendarRootContext = {
   weekdayFormat: Ref<WeekDayFormat>
   fixedWeeks: Ref<boolean>
   multiple: Ref<boolean>
+  isWeekSelection: Ref<boolean>
   numberOfMonths: Ref<number>
   disabled: Ref<boolean>
   readonly: Ref<boolean>
@@ -54,9 +59,9 @@ type CalendarRootContext = {
   isSelectedDateDisabled: Ref<boolean>
 }
 
-export interface CalendarRootProps extends PrimitiveProps {
-  /** The default value for the calendar */
-  defaultValue?: DateValue
+export interface CalendarRootProps<S extends CalendarSelectionMode = 'day', M extends boolean = S extends 'week' ? false : boolean> extends PrimitiveProps {
+  /** The initial selection when uncontrolled. In week mode, provide a range or an array of ranges according to `multiple`. */
+  defaultValue?: NoInfer<S extends 'week' ? NonNullable<CalendarWeekValue<M>> : DateValue>
   /** The default placeholder date */
   defaultPlaceholder?: DateValue
   /** The placeholder date, which is used to determine what month to display when no date is selected */
@@ -97,17 +102,19 @@ export interface CalendarRootProps extends PrimitiveProps {
   nextPage?: (placeholder: DateValue) => DateValue
   /** A function that returns the previous page of the calendar. It receives the current placeholder as an argument inside the component. */
   prevPage?: (placeholder: DateValue) => DateValue
-  /** The controlled selected date value of the calendar. Can be bound as `v-model`. */
-  modelValue?: DateValue | DateValue[] | null
-  /** Whether multiple dates can be selected */
-  multiple?: boolean
+  /** The controlled selection. In week mode, bind a DateRange or null, or a DateRange array with `multiple`. */
+  modelValue?: NoInfer<CalendarModelValue<S, M>> | null
+  /** Select individual dates with `day` (default), or one whole week with `week`. */
+  selectionMode?: S
+  /** Whether multiple days or weeks can be selected. */
+  multiple?: boolean & M
   /** Whether or not to disable days outside the current view. */
   disableDaysOutsideCurrentView?: boolean
 }
 
-export type CalendarRootEmits = {
-  /** Event handler called whenever the model value changes */
-  'update:modelValue': [date: DateValue | undefined]
+export type CalendarRootEmits<S extends CalendarSelectionMode = 'day', M extends boolean = false> = {
+  /** Event handler called whenever the selection changes. Clearing the week selection emits null, or an empty array with `multiple`. */
+  'update:modelValue': [date: NoInfer<S extends 'week' ? CalendarWeekValue<M> : DateValue | undefined>]
   /** Event handler called whenever the placeholder value changes */
   'update:placeholder': [date: DateValue]
 }
@@ -116,19 +123,17 @@ export const [injectCalendarRootContext, provideCalendarRootContext]
   = createRekaContext<CalendarRootContext>('CalendarRoot')
 </script>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="S extends CalendarSelectionMode = 'day', M extends boolean = S extends 'week' ? false : boolean">
 import { useVModel } from '@vueuse/core'
 import { computed, onMounted, toRefs, watch } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 
-const props = withDefaults(defineProps<CalendarRootProps>(), {
-  defaultValue: undefined,
+const props = withDefaults(defineProps<CalendarRootProps<S, M>>(), {
   as: 'div',
   pagedNavigation: false,
   preventDeselect: false,
   weekdayFormat: 'narrow',
   fixedWeeks: false,
-  multiple: false,
   numberOfMonths: 1,
   disabled: false,
   readonly: false,
@@ -138,7 +143,7 @@ const props = withDefaults(defineProps<CalendarRootProps>(), {
   isDateUnavailable: undefined,
   disableDaysOutsideCurrentView: false,
 })
-const emits = defineEmits<CalendarRootEmits>()
+const emits = defineEmits<CalendarRootEmits<S, M>>()
 defineSlots<{
   default?: (props: {
     /** The current date of the placeholder */
@@ -153,8 +158,8 @@ defineSlots<{
     locale: string
     /** Whether or not to always display 6 weeks in the calendar */
     fixedWeeks: boolean
-    /** The current date of the calendar */
-    modelValue: DateValue | DateValue[] | undefined
+    /** The current selection of the calendar */
+    modelValue: NoInfer<CalendarModelValue<S, M>> | undefined
   }) => any
 }>()
 
@@ -165,7 +170,6 @@ const {
   pagedNavigation,
   weekdayFormat,
   fixedWeeks,
-  multiple,
   minValue,
   maxValue,
   numberOfMonths,
@@ -184,19 +188,49 @@ const { primitiveElement, currentElement: parentElement }
 const locale = useLocale(propLocale)
 const dir = useDirection(propDir)
 const weekStartsOn = computed(() => props.weekStartsOn ?? getWeekStartsOn(locale.value))
+const isWeekSelection = computed(() => props.selectionMode === 'week')
+const multiple = computed(() => !!props.multiple)
+
+function isDateRange(value: DateValue | DateRange | null | undefined): value is DateRange {
+  return !!value && 'start' in value
+}
+
+function isCompleteWeek(value: DateValue | DateRange | null | undefined): value is { start: DateValue, end: DateValue } {
+  return isDateRange(value)
+    && !!value.start
+    && !!value.end
+    && isSameDay(value.start.add({ days: 6 }), value.end)
+}
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: defaultValue.value,
   passive: (props.modelValue === undefined) as false,
-}) as Ref<DateValue | DateValue[] | undefined>
+}) as Ref<CalendarModelValue<CalendarSelectionMode, boolean> | undefined>
+const slotModelValue = modelValue as Ref<CalendarModelValue<S, M> | undefined>
+
+const selectedWeeks = computed(() => {
+  const value = modelValue.value
+  const weeks = (Array.isArray(value) ? value : [value]).filter(isCompleteWeek)
+  return multiple.value ? weeks : weeks.slice(-1)
+})
+
+const selection = computed(() => {
+  if (isWeekSelection.value)
+    return selectedWeeks.value.flatMap(week => getWeekDates(week.start))
+
+  const value = modelValue.value
+  if (Array.isArray(value))
+    return value.filter((date): date is DateValue => !isDateRange(date))
+  return isDateRange(value) ? undefined : value ?? undefined
+})
 
 const defaultDate = getDefaultDate({
   defaultPlaceholder: props.placeholder,
-  defaultValue: modelValue.value,
+  defaultValue: isWeekSelection.value ? selectedWeeks.value.at(-1)?.start : selection.value,
   locale: props.locale,
 })
 
-const placeholder = useVModel(props, 'placeholder', emits, {
+const placeholder = useVModel(props as Pick<CalendarRootProps, 'placeholder'>, 'placeholder', emits, {
   defaultValue: props.defaultPlaceholder ?? defaultDate.copy(),
   passive: (props.placeholder === undefined) as false,
 }) as Ref<DateValue>
@@ -208,8 +242,10 @@ function onPlaceholderChange(value: DateValue) {
 const {
   fullCalendarLabel,
   headingValue,
+  isDayDisabled,
   isDateDisabled,
   isDateUnavailable,
+  getWeekRange,
   isNextButtonDisabled,
   isPrevButtonDisabled,
   weekdays,
@@ -231,6 +267,8 @@ const {
   disabled,
   weekdayFormat,
   pagedNavigation,
+  isWeekSelection,
+  disableDaysOutsideCurrentView,
   get isDateDisabled() { return props.isDateDisabled },
   get isDateUnavailable() { return props.isDateUnavailable },
   calendarLabel,
@@ -244,44 +282,65 @@ const {
   hasSelectedDate,
   isSelectedDateDisabled,
 } = useCalendarState({
-  date: modelValue,
-  isDateDisabled,
+  date: selection,
+  isDateDisabled: isDayDisabled,
   isDateUnavailable,
 })
 
-// A new DateValue for the same day must not undo month paging.
-watch(modelValue, (value, previous) => {
+// An equivalent selection must not undo month paging.
+watch(selection, (value, previous) => {
   if (isSameDateSelection(previous, value, isEqualDay))
     return
 
-  const nextFocused = focusedDateValue(value)
+  if (isWeekSelection.value) {
+    const removedWeek = Array.isArray(previous) && Array.isArray(value) && value.length < previous.length
+    if (isDateSelected(placeholder.value) || removedWeek)
+      return
+  }
+
+  const nextFocused = isWeekSelection.value ? selectedWeeks.value.at(-1)?.start : focusedDateValue(value)
   if (nextFocused && !isEqualDay(placeholder.value, nextFocused))
     onPlaceholderChange(nextFocused)
 })
 
 function onDateChange(value: DateValue) {
-  if (!multiple.value) {
-    if (!modelValue.value) {
-      modelValue.value = value.copy()
+  if (isWeekSelection.value) {
+    const week = getWeekRange(value)
+    const weeks = selectedWeeks.value
+    const index = weeks.findIndex(selected => isSameDay(selected.start, week.start) && isSameDay(selected.end, week.end))
+    if (index !== -1 && preventDeselect.value)
       return
-    }
 
-    if (!preventDeselect.value && isEqualDay(modelValue.value as DateValue, value)) {
+    if (!isEqualDay(placeholder.value, value))
+      onPlaceholderChange(value)
+
+    if (multiple.value)
+      modelValue.value = index === -1 ? [...weeks, week] : weeks.filter((_, i) => i !== index)
+    else
+      modelValue.value = index === -1 ? week : null
+    return
+  }
+
+  const selected = selection.value
+  if (!multiple.value) {
+    if (selected && !preventDeselect.value && isEqualDay(selected as DateValue, value)) {
       placeholder.value = value.copy()
       modelValue.value = undefined
     }
-    else { modelValue.value = value.copy() }
+    else {
+      modelValue.value = value.copy()
+    }
   }
-  else if (!modelValue.value) {
+  else if (!selected) {
     modelValue.value = [value.copy()]
   }
-  else if (Array.isArray(modelValue.value)) {
-    const index = modelValue.value.findIndex(date => isSameDay(date, value))
+  else if (Array.isArray(selected)) {
+    const index = selected.findIndex(date => isSameDay(date, value))
     if (index === -1) {
-      modelValue.value = [...modelValue.value, value]
+      modelValue.value = [...selected, value]
     }
     else if (!preventDeselect.value) {
-      const next = modelValue.value.filter(date => !isSameDay(date, value))
+      const next = selected.filter(date => !isSameDay(date, value))
       if (!next.length) {
         placeholder.value = value.copy()
         modelValue.value = undefined
@@ -314,6 +373,7 @@ provideCalendarRootContext({
   weekdayFormat,
   fixedWeeks,
   multiple,
+  isWeekSelection,
   numberOfMonths,
   readonly,
   preventDeselect,
@@ -357,7 +417,7 @@ provideCalendarRootContext({
       :week-starts-on="weekStartsOn"
       :locale="locale"
       :fixed-weeks="fixedWeeks"
-      :model-value="modelValue"
+      :model-value="slotModelValue"
     />
     <div
       style="border: 0px; clip: rect(0px, 0px, 0px, 0px); clip-path: inset(50%); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; white-space: nowrap; width: 1px;"

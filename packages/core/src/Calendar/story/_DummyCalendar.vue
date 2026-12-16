@@ -1,16 +1,18 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="S extends 'day' | 'week' = 'day', M extends boolean = S extends 'week' ? false : boolean">
 import type { CalendarRootEmits, CalendarRootProps } from '..'
 import { Icon } from '@iconify/vue'
 import { useForwardPropsEmits } from '@/shared'
-import { CalendarCell, CalendarCellTrigger, CalendarGrid, CalendarGridBody, CalendarGridHead, CalendarGridRow, CalendarHeadCell, CalendarHeader, CalendarHeading, CalendarNext, CalendarPrev, CalendarRoot } from '..'
+import { CalendarCell, CalendarCellTrigger, CalendarGrid, CalendarGridBody, CalendarGridHead, CalendarGridRow, CalendarHeadCell, CalendarHeader, CalendarHeading, CalendarNext, CalendarPrev } from '..'
+import CalendarRoot from '../CalendarRoot.vue'
 
-const props = defineProps<CalendarRootProps>()
-const emits = defineEmits<CalendarRootEmits>()
+const props = defineProps<CalendarRootProps<S, M>>()
+const emits = defineEmits<CalendarRootEmits<S, M>>()
 
-const forwarded = useForwardPropsEmits(props, emits)
+const forwarded = useForwardPropsEmits(props as CalendarRootProps<S, M>, emits)
 </script>
 
 <template>
+  <!-- @vue-generic {S, M} -->
   <CalendarRoot
     v-slot="{ weekDays, grid }"
     v-bind="forwarded"

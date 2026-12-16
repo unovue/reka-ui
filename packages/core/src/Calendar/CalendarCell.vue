@@ -9,11 +9,16 @@ export interface CalendarCellProps extends PrimitiveProps {
 </script>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { Primitive } from '@/Primitive'
 import { injectCalendarRootContext } from './CalendarRoot.vue'
 
-withDefaults(defineProps<CalendarCellProps>(), { as: 'td' })
+const props = withDefaults(defineProps<CalendarCellProps>(), { as: 'td' })
 const rootContext = injectCalendarRootContext()
+const isDisabled = computed(() =>
+  rootContext.isDateDisabled(props.date)
+  || (rootContext.disableDaysOutsideCurrentView.value && rootContext.isOutsideVisibleView(props.date)),
+)
 </script>
 
 <template>
@@ -22,8 +27,8 @@ const rootContext = injectCalendarRootContext()
     :as-child="asChild"
     role="gridcell"
     :aria-selected="rootContext.isDateSelected(date) ? true : undefined"
-    :aria-disabled="rootContext.isDateDisabled(date) || rootContext.isDateUnavailable?.(date) || rootContext.disableDaysOutsideCurrentView.value"
-    :data-disabled="rootContext.isDateDisabled(date) || rootContext.disableDaysOutsideCurrentView.value ? '' : undefined"
+    :aria-disabled="isDisabled || rootContext.isDateUnavailable?.(date)"
+    :data-disabled="isDisabled ? '' : undefined"
   >
     <slot />
   </Primitive>

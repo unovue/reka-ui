@@ -11,6 +11,36 @@ function activeTestId() {
 }
 
 describe('given a Calendar, in a real browser', () => {
+  it('keeps keyboard focus on the activated day when selecting a week across two months', async () => {
+    const wrapper = mount(Calendar<'week'>, {
+      attachTo: document.body,
+      props: {
+        calendarProps: {
+          selectionMode: 'week',
+          defaultPlaceholder: new CalendarDate(2025, 1, 31),
+          weekStartsOn: 1,
+          numberOfMonths: 2,
+          disableDaysOutsideCurrentView: true,
+        },
+      },
+    })
+    try {
+      const januaryDay = wrapper.get<HTMLElement>('[data-value="2025-01-31"]:not([data-outside-view])')
+      const februaryDay = wrapper.get<HTMLElement>('[data-value="2025-02-01"]:not([data-outside-view])')
+      januaryDay.element.focus()
+
+      await userEvent.keyboard('{ArrowRight}{Enter}')
+
+      expect(document.activeElement).toBe(februaryDay.element)
+      expect(januaryDay.attributes('data-selected')).toBe('true')
+      expect(februaryDay.attributes('data-selected')).toBe('true')
+      expect(wrapper.findAll('[data-selected]:not([data-outside-view])')).toHaveLength(7)
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
+
   it('moves focus by a month with PageUp / PageDown and by a week with arrow keys', async () => {
     mount(Calendar, {
       attachTo: document.body,
