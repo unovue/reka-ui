@@ -125,6 +125,19 @@ describe('useFilter', () => {
       expect(useFilter({ ignorePunctuation: true }).contains('hello', '-')).toBe(false)
     })
 
+    it('checks ignored punctuation together with the combining marks in a suffix', () => {
+      const { endsWith } = useFilter({ ignorePunctuation: true })
+      expect(endsWith('-\u0301', '-')).toBe(true)
+      expect(endsWith('x--\u00AD\u0301', '-')).toBe(true)
+      expect(endsWith('x\u0301', '-')).toBe(false)
+      expect(endsWith('', '-')).toBe(false)
+    })
+
+    it('checks the shortest span when the query includes ignored punctuation and marks', () => {
+      const { contains } = useFilter({ ignorePunctuation: true })
+      expect(contains('xa-', 'a-\u00AD\u0301')).toBe(true)
+    })
+
     it('limits comparisons on long labels when the query is absent', () => {
       const compare = vi.fn(new Intl.Collator('en', { usage: 'search', sensitivity: 'base' }).compare)
       const getter = vi.spyOn(Intl.Collator.prototype, 'compare', 'get').mockReturnValue(compare)

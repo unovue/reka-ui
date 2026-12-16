@@ -89,11 +89,13 @@ export function useFilter(options?: MaybeRef<Intl.CollatorOptions>) {
 
     const probe = prefixCompare.value
     const starts = method === 'startsWith' ? 1 : offsets.length - 1
+    // Ignored punctuation can change how a following mark collates. In that
+    // case compare the full suffix, even if its first character is ignored.
+    const skipIgnored = method !== 'startsWith' && string.search(MARKS) < 0 && substring.search(MARKS) < 0
     for (let i = 0; i < starts; i++) {
       const start = offsets[i]
       const char = string.slice(start, offsets[i + 1])
-      // Avoid rescanning runs of ignored characters at the start of each suffix.
-      if (method !== 'startsWith' && i + 1 < starts && compare(char, '') === 0) {
+      if (skipIgnored && i + 1 < starts && compare(char, '') === 0) {
         if (method === 'includes' && compare(char, substring) === 0)
           return true
         continue
@@ -102,7 +104,7 @@ export function useFilter(options?: MaybeRef<Intl.CollatorOptions>) {
       const longest = probe(string.slice(start), substring)
       if (longest === 0)
         return true
-      if (method === 'endsWith' || longest < 0 || i + 2 === offsets.length)
+      if (method === 'endsWith' || i + 2 === offsets.length)
         continue
 
       // Narrow the end position by collation order instead of testing every
@@ -110,7 +112,7 @@ export function useFilter(options?: MaybeRef<Intl.CollatorOptions>) {
       const shortest = probe(char, substring)
       if (shortest === 0)
         return true
-      if (shortest > 0)
+      if (shortest > 0 || longest < 0)
         continue
       let low = i + 2
       let high = offsets.length - 2
