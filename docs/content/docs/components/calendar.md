@@ -291,6 +291,8 @@ const week = shallowRef<DateRange | null>(null)
 
 Add `multiple` to select several weeks independently. In this mode, `v-model` and `default-value` use a `DateRange[]`. Select an existing week again to remove it, or set `prevent-deselect` to keep selected weeks. Clearing the last week emits an empty array.
 
+If changing `week-starts-on` or the locale changes the first day of the week, clear the selection or update `v-model` with ranges aligned to the new week boundaries. The calendar displays the stored ranges and uses the current week boundaries when a day is activated.
+
 A week can be selected when all seven dates are available and within any configured date limits. When `disable-days-outside-current-view` is set, every date must also belong to one of the displayed months.
 
 ### Calendar with Year Incrementation

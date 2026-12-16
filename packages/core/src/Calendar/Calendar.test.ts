@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { fireEvent, render } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick, shallowReactive } from 'vue'
 import { useTestKbd } from '@/shared'
 import { handleCalendarInitialFocus } from '@/shared/date'
 import Calendar from './story/_Calendar.vue'
@@ -1585,6 +1585,30 @@ describe('calendar - week selection', () => {
 
     await rerender({ calendarProps: { ...calendarProps, modelValue: [firstWeek, secondWeek] } })
     await rerender({ calendarProps: { ...calendarProps, modelValue: [marchWeek] } })
+    expect(getByTestId('heading')).toHaveTextContent('March 2025')
+    expect(getInMonthDay(calendar, '2025-03-03')).toHaveAttribute('data-selected')
+  })
+
+  it.each([false, true])('follows a reactive week when its bounds change with multiple=%s', async (multiple) => {
+    const week = shallowReactive({
+      start: new CalendarDate(2025, 1, 6),
+      end: new CalendarDate(2025, 1, 12),
+    })
+    const { calendar, getByTestId } = setup({
+      calendarProps: {
+        selectionMode: 'week',
+        multiple,
+        weekStartsOn: 1,
+        modelValue: multiple ? [week] : week,
+      },
+    })
+    expect(getByTestId('heading')).toHaveTextContent('January 2025')
+    expect(getInMonthDay(calendar, '2025-01-06')).toHaveAttribute('data-selected')
+
+    week.start = new CalendarDate(2025, 3, 3)
+    week.end = new CalendarDate(2025, 3, 9)
+    await nextTick()
+
     expect(getByTestId('heading')).toHaveTextContent('March 2025')
     expect(getInMonthDay(calendar, '2025-03-03')).toHaveAttribute('data-selected')
   })

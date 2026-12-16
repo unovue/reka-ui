@@ -292,8 +292,11 @@ const {
   isDateUnavailable,
 })
 
+// Controlled ranges can be updated in place, so snapshot their boundaries for comparison.
+const selectedWeekBounds = computed(() => selectedWeeks.value.map(({ start, end }) => ({ start, end })))
+
 // An equivalent selection must not undo month paging.
-watch([selection, selectedWeeks], ([value, weeks], [previous, previousWeeks]) => {
+watch([selection, selectedWeekBounds], ([value, weeks], [previous, previousWeeks]) => {
   if (isSameDateSelection(previous, value, isEqualDay))
     return
 
