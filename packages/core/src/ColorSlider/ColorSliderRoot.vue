@@ -52,7 +52,7 @@ export const [injectColorSliderRootContext, provideColorSliderRootContext]
 
 <script setup lang="ts">
 import { useVModel } from '@vueuse/core'
-import { computed, ref, toRefs, watch } from 'vue'
+import { computed, nextTick, ref, toRefs, watch } from 'vue'
 import { colorToString, convertToHsb, convertToHsl, convertToRgb, getChannelRange, getChannelValue, normalizeColor, setChannelValue } from '@/shared/color'
 import { SliderRoot } from '@/Slider'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
@@ -116,9 +116,12 @@ function isAchromatic(color: Color): boolean {
   return hsl.s === 0 || hsl.l === 0 || hsl.l >= 100
 }
 
-// Sync internal color from external modelValue changes (e.g. parent updates)
+// A v-model echo of our rounded hex would lose the exact alpha or fractional RGB step.
+let pendingHex: string | undefined
 watch(() => modelValue.value, (newVal) => {
-  if (newVal == null)
+  const isEcho = newVal === pendingHex
+  pendingHex = undefined
+  if (newVal == null || isEcho)
     return
   const parsed = normalizeColor(newVal)
   const nativeColor = toNativeSpace(parsed, channel.value, colorSpace.value)
@@ -160,7 +163,13 @@ const color = computed({
   set: (newColor: Color) => {
     internalColor.value = newColor
     const hexString = colorToString(newColor, 'hex')
+    pendingHex = hexString
     modelValue.value = hexString
+    // If the parent ignored the update, the same hex can still arrive independently later.
+    nextTick(() => {
+      if (pendingHex === hexString)
+        pendingHex = undefined
+    })
     emits('update:color', newColor)
   },
 })
