@@ -43,6 +43,7 @@ const { state, dispatch } = useStateMachine('hidden', {
 })
 
 const visible = computed(() => state.value !== 'hidden')
+const shouldShow = computed(() => visible.value || rootContext.focused.value)
 
 // Keep the scrollbar mounted while the pointer is over it: a thumb drag that
 // pauses for longer than scrollHideDelay would otherwise hide the scrollbar
@@ -109,11 +110,11 @@ watchEffect((onCleanup) => {
 </script>
 
 <template>
-  <Presence :present="forceMount || visible">
+  <Presence :present="forceMount || shouldShow">
     <ScrollAreaScrollbarVisible
       v-bind="$attrs"
       :ref="forwardRef"
-      :data-state="visible ? 'visible' : 'hidden'"
+      :data-state="shouldShow ? 'visible' : 'hidden'"
       @pointerenter="handlePointerEnter"
       @pointerdown="handlePointerEnter"
       @pointerleave="handlePointerLeave"

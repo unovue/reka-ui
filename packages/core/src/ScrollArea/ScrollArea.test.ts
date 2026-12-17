@@ -319,6 +319,84 @@ describe('given prop:type="always" ScrollArea', () => {
   })
 })
 
+describe('when ScrollArea receives and loses focus', () => {
+  it.each([
+    { type: 'hover', staysVisibleAfterBlur: false },
+    { type: 'scroll', staysVisibleAfterBlur: false },
+    { type: 'glimpse', staysVisibleAfterBlur: false },
+    { type: 'auto', staysVisibleAfterBlur: true },
+  ] as const)(
+    'keeps $type scrollbars visible while focused',
+    async ({ type, staysVisibleAfterBlur }) => {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 500 })
+      Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, value: 500 })
+      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, value: 2000 })
+      Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, value: 2000 })
+
+      const wrapper = mount(ScrollArea, {
+        attachTo: document.body,
+        props: { type },
+      })
+      await sleep(20)
+      const viewport = wrapper.find('[data-reka-scroll-area-viewport]').element as HTMLElement
+
+      viewport.focus()
+      await nextTick()
+      expect(wrapper.find('[data-orientation="vertical"]').exists()).toBe(true)
+      expect(wrapper.find('[data-orientation="vertical"]').attributes('data-state')).toBe('visible')
+
+      const outside = document.createElement('button')
+      document.body.appendChild(outside)
+      outside.focus()
+      await nextTick()
+      await sleep(700)
+      expect(wrapper.find('[data-orientation="vertical"]').exists()).toBe(staysVisibleAfterBlur)
+
+      outside.remove()
+      wrapper.unmount()
+    },
+  )
+
+  it('preserves focus when focus moves to another descendant', async () => {
+    const wrapper = mount(ScrollAreaRoot, {
+      attachTo: document.body,
+      props: { type: 'hover' },
+      slots: {
+        default: () => [
+          h(ScrollAreaViewport, null, {
+            default: () => h('button', { 'data-testid': 'inside' }, 'Inside'),
+          }),
+          h(ScrollAreaScrollbar, { orientation: 'vertical' }, () => h(ScrollAreaThumb)),
+        ],
+      },
+    })
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 500 })
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, value: 500 })
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, value: 2000 })
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, value: 2000 })
+
+    const viewport = wrapper.find('[data-reka-scroll-area-viewport]').element as HTMLElement
+    const inside = wrapper.find('[data-testid="inside"]').element as HTMLButtonElement
+
+    viewport.focus()
+    await nextTick()
+    inside.focus()
+    await nextTick()
+    expect(wrapper.find('[data-orientation="vertical"]').exists()).toBe(true)
+    expect(wrapper.find('[data-orientation="vertical"]').attributes('data-state')).toBe('visible')
+
+    const outside = document.createElement('button')
+    document.body.appendChild(outside)
+    outside.focus()
+    await nextTick()
+    await sleep(700)
+    expect(wrapper.find('[data-orientation="vertical"]').exists()).toBe(false)
+
+    outside.remove()
+    wrapper.unmount()
+  })
+})
+
 describe('given a visible scrollbar', () => {
   // A non-passive wheel listener on the document makes WebKit wait for the main thread
   // before scrolling anything on the page, so the scrollbar listens on itself.
