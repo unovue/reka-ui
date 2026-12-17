@@ -2,9 +2,37 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { defineComponent, h } from 'vue'
-import { NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuRoot, NavigationMenuTrigger } from '.'
+import { NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuRoot, NavigationMenuTrigger, NavigationMenuViewport } from '.'
 
 describe('given an open NavigationMenu, in a real browser', () => {
+  it('keeps the clicked link in the viewport until its exit animation ends', async () => {
+    const wrapper = mount(NavigationMenuRoot, {
+      attachTo: document.body,
+      props: { defaultValue: 'one', delayDuration: 0 },
+      slots: {
+        default: () => [
+          h('style', `
+            @keyframes fadeOut { to { opacity: 0 } }
+            .viewport[data-state="closed"] { animation: fadeOut 1s paused }
+          `),
+          h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'one' }, () => [
+            h(NavigationMenuTrigger, () => 'One'),
+            h(NavigationMenuContent, () => h(NavigationMenuLink, { href: '#link' }, () => 'Link')),
+          ])),
+          h(NavigationMenuViewport, { class: 'viewport' }),
+        ],
+      },
+    })
+    const viewport = wrapper.get('.viewport').element
+    await userEvent.click(wrapper.get('a').element)
+    await userEvent.unhover(viewport)
+
+    expect(viewport.getAttribute('data-state')).toBe('closed')
+    expect(viewport.textContent).toBe('Link')
+    viewport.getAnimations()[0].finish()
+    await expect.poll(() => viewport.isConnected).toBe(false)
+  })
+
   // A native radio group is one tab stop, so Tab leaves it for the next element.
   it.each([
     { checked: null, from: 'a' },
