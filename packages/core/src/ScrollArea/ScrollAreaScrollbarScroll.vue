@@ -5,8 +5,8 @@ export interface ScrollAreaScrollbarScrollProps {
 </script>
 
 <script setup lang="ts">
-import { useDebounceFn } from '@vueuse/core'
-import { computed, watch, watchEffect } from 'vue'
+import { useDebounceFn, useResizeObserver } from '@vueuse/core'
+import { computed, onMounted, ref, watch, watchEffect } from 'vue'
 import { Presence } from '@/Presence'
 import { useForwardExpose } from '@/shared'
 import { useStateMachine } from '../shared/useStateMachine'
@@ -43,7 +43,27 @@ const { state, dispatch } = useStateMachine('hidden', {
 })
 
 const visible = computed(() => state.value !== 'hidden')
-const shouldShow = computed(() => visible.value || rootContext.focused.value)
+const hasOverflow = ref(false)
+const isPointerPressed = ref(false)
+
+const handleResize = useDebounceFn(() => {
+  if (rootContext.viewport.value) {
+    hasOverflow.value = scrollbarContext.isHorizontal.value
+      ? rootContext.viewport.value.offsetWidth < rootContext.viewport.value.scrollWidth
+      : rootContext.viewport.value.offsetHeight < rootContext.viewport.value.scrollHeight
+  }
+}, 10)
+
+const shouldShow = computed(() =>
+  visible.value
+  || isPointerPressed.value
+  || (rootContext.focused.value && hasOverflow.value),
+)
+
+onMounted(() => handleResize())
+
+useResizeObserver(rootContext.viewport, handleResize)
+useResizeObserver(rootContext.content, handleResize)
 
 // Keep the scrollbar mounted while the pointer is over it: a thumb drag that
 // pauses for longer than scrollHideDelay would otherwise hide the scrollbar
@@ -56,6 +76,17 @@ let isPointerInside = false
 function handlePointerEnter() {
   isPointerInside = true
   dispatch('POINTER_ENTER')
+}
+
+function handlePointerDown(event: PointerEvent) {
+  if (event.button !== 0)
+    return
+  isPointerPressed.value = true
+  handlePointerEnter()
+}
+
+function handlePointerUp() {
+  isPointerPressed.value = false
 }
 
 function handlePointerLeave() {
@@ -116,7 +147,10 @@ watchEffect((onCleanup) => {
       :ref="forwardRef"
       :data-state="shouldShow ? 'visible' : 'hidden'"
       @pointerenter="handlePointerEnter"
-      @pointerdown="handlePointerEnter"
+      @pointerdown="handlePointerDown"
+      @pointerup="handlePointerUp"
+      @pointercancel="handlePointerUp"
+      @lostpointercapture="handlePointerUp"
       @pointerleave="handlePointerLeave"
     >
       <slot />

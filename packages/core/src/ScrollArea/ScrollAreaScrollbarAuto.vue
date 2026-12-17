@@ -37,7 +37,7 @@ const handleResize = useDebounceFn(() => {
   }
 }, 10)
 
-const shouldShow = computed(() => visible.value || rootContext.focused.value)
+const shouldShow = computed(() => visible.value)
 
 onMounted(() => handleResize())
 
