@@ -355,6 +355,56 @@ describe('given stacked tooltips whose content covers another trigger', () => {
   })
 })
 
+describe('given two tooltips in a row', () => {
+  // The pointer travels straight from the first trigger to the second, as when
+  // sweeping across a toolbar; no tooltip content is crossed on the way.
+  const RowTooltips = defineComponent({
+    components: { TooltipProvider, TooltipRoot, TooltipTrigger, TooltipPortal, TooltipContent },
+    template: `
+      <TooltipProvider :delay-duration="0">
+        <TooltipRoot>
+          <TooltipTrigger data-testid="trigger-1">First</TooltipTrigger>
+          <TooltipPortal>
+            <TooltipContent data-testid="content-1">First tooltip</TooltipContent>
+          </TooltipPortal>
+        </TooltipRoot>
+        <TooltipRoot>
+          <TooltipTrigger data-testid="trigger-2">Second</TooltipTrigger>
+          <TooltipPortal>
+            <TooltipContent data-testid="content-2">Second tooltip</TooltipContent>
+          </TooltipPortal>
+        </TooltipRoot>
+      </TooltipProvider>
+    `,
+  })
+
+  let wrapper: VueWrapper<InstanceType<typeof RowTooltips>>
+
+  const getContent = (id: number) => document.querySelector(`[data-testid="content-${id}"]`)
+
+  beforeEach(async () => {
+    document.body.innerHTML = ''
+    wrapper = mount(RowTooltips, { attachTo: document.body })
+    await wrapper.find('[data-testid="trigger-1"]').trigger('pointermove', { pointerType: 'mouse' })
+    await vi.waitFor(() => expect(getContent(1)).not.toBeNull())
+  })
+
+  afterEach(async () => {
+    wrapper.unmount()
+    await flushPromises()
+  })
+
+  it('should open the next tooltip when the pointer moves straight from one trigger to another', async () => {
+    wrapper.find('[data-testid="trigger-1"]').element.dispatchEvent(pointerEvent('pointerleave', { clientX: 10, clientY: 10 }))
+    await flushPromises()
+
+    wrapper.find('[data-testid="trigger-2"]').element.dispatchEvent(pointerEvent('pointermove', { clientX: 10, clientY: 10 }))
+
+    await vi.waitFor(() => expect(getContent(2)).not.toBeNull())
+    expect(getContent(1)).toBeNull()
+  })
+})
+
 describe('given a controlled tooltip whose trigger is pressed', () => {
   function mountControlled(open: boolean) {
     const onUpdateOpen = vi.fn()
