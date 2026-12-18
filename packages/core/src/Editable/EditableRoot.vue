@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { Ref } from 'vue'
 import type { PrimitiveProps } from '@/Primitive'
 import type { Direction, FormFieldProps } from '@/shared/types'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
@@ -28,7 +29,7 @@ type EditableRootContext = {
   readonly: Ref<boolean>
   autoResize: Ref<boolean>
   editTriggerRef: Ref<(() => HTMLElement | undefined) | undefined>
-  previewRef: Ref<HTMLElement | undefined>
+  previewRef: Ref<(() => HTMLElement | undefined) | undefined>
   isRestoringFocus: Ref<boolean>
 }
 
@@ -153,8 +154,13 @@ watch(() => modelValue.value, () => {
   inputValue.value = modelValue.value
 }, { immediate: true, deep: true })
 
-function getDeepActiveElement(ownerDocument: Document) {
-  let activeElement = ownerDocument.activeElement
+function getDeepActiveElement(rootElement: HTMLElement) {
+  const rootNode = rootElement.getRootNode()
+  let activeElement = rootNode instanceof ShadowRoot
+    ? rootNode.activeElement
+    : rootElement.ownerDocument.activeElement
+
+  const ownerDocument = rootElement.ownerDocument
   while (activeElement?.shadowRoot?.activeElement)
     activeElement = activeElement.shadowRoot.activeElement
   return activeElement
@@ -178,7 +184,7 @@ function restoreFocusAfterEdit() {
 
   nextTick(() => {
     const ownerDocument = rootElement.ownerDocument
-    const activeElement = getDeepActiveElement(ownerDocument)
+    const activeElement = getDeepActiveElement(rootElement)
     if (
       activeElement
       && (
@@ -193,16 +199,17 @@ function restoreFocusAfterEdit() {
     const editTriggerDisabled = disabled.value
       || !editTrigger
       || contextDisabled(editTrigger)
-    const target = editTriggerDisabled ? previewRef.value : editTrigger
+    const preview = previewRef.value?.()
+    const target = editTriggerDisabled ? preview : editTrigger
     if (!target)
       return
 
-    if (target === previewRef.value)
+    if (target === preview)
       isRestoringFocus.value = true
 
     target.focus({ preventScroll: true })
 
-    if (target === previewRef.value)
+    if (target === preview)
       isRestoringFocus.value = false
   })
 }
@@ -214,18 +221,19 @@ function contextDisabled(element: HTMLElement) {
 }
 
 function cancel(restoreFocus = true) {
-  const ownerDocument = currentElement.value?.ownerDocument
-  const activeElement = ownerDocument ? getDeepActiveElement(ownerDocument) : null
+  const rootElement = currentElement.value
+  const ownerDocument = rootElement?.ownerDocument
+  const activeElement = rootElement ? getDeepActiveElement(rootElement) : null
   const shouldRestoreFocus = restoreFocus
     && !!ownerDocument
-    && !!currentElement.value
+    && !!rootElement
     && !!activeElement
     && (
       (
         (activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement)
         && ownerDocument.hasFocus()
       )
-      || containsComposed(currentElement.value, activeElement)
+      || containsComposed(rootElement, activeElement)
     )
 
   isEditing.value = false
@@ -245,18 +253,19 @@ function edit() {
 }
 
 function submit(restoreFocus = true) {
-  const ownerDocument = currentElement.value?.ownerDocument
-  const activeElement = ownerDocument ? getDeepActiveElement(ownerDocument) : null
+  const rootElement = currentElement.value
+  const ownerDocument = rootElement?.ownerDocument
+  const activeElement = rootElement ? getDeepActiveElement(rootElement) : null
   const shouldRestoreFocus = restoreFocus
     && !!ownerDocument
-    && !!currentElement.value
+    && !!rootElement
     && !!activeElement
     && (
       (
         (activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement)
         && ownerDocument.hasFocus()
       )
-      || containsComposed(currentElement.value, activeElement)
+      || containsComposed(rootElement, activeElement)
     )
 
   modelValue.value = inputValue.value
@@ -283,7 +292,7 @@ const focusOutside = useFocusOutside(() => handleDismiss(), currentElement, isEd
 
 const isEmpty = computed(() => modelValue.value === '')
 const editTriggerRef = ref<(() => HTMLElement | undefined)>()
-const previewRef = ref<HTMLElement>()
+const previewRef = ref<(() => HTMLElement | undefined)>()
 const isRestoringFocus = ref(false)
 
 defineExpose({
