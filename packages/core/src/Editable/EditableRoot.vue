@@ -155,10 +155,8 @@ watch(() => modelValue.value, () => {
 }, { immediate: true, deep: true })
 
 function getDeepActiveElement(rootElement: HTMLElement) {
-  const rootNode = rootElement.getRootNode()
-  let activeElement = rootNode instanceof ShadowRoot
-    ? rootNode.activeElement
-    : rootElement.ownerDocument.activeElement
+  const rootNode = rootElement.getRootNode() as Document | ShadowRoot
+  let activeElement = rootNode.activeElement
 
   const ownerDocument = rootElement.ownerDocument
   while (activeElement?.shadowRoot?.activeElement)
@@ -185,6 +183,9 @@ function restoreFocusAfterEdit() {
   nextTick(() => {
     const ownerDocument = rootElement.ownerDocument
     const activeElement = getDeepActiveElement(rootElement)
+    const documentActive = ownerDocument.activeElement
+    if (!activeElement && documentActive && documentActive !== ownerDocument.body && !containsComposed(rootElement, documentActive))
+      return
     if (
       activeElement
       && (
