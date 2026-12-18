@@ -146,6 +146,24 @@ describe('editable', () => {
     await vi.waitFor(() => expect(edit).toHaveFocus())
   })
 
+  it('restores focus when cancel or submit runs with body active', async () => {
+    const { input, edit, cancel, submit } = setup({
+      editableProps: { defaultValue: 'Hello', activationMode: 'none' },
+    })
+
+    await userEvent.click(edit)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+    input.blur()
+    await fireEvent.click(cancel)
+    await vi.waitFor(() => expect(edit).toHaveFocus())
+
+    await userEvent.click(edit)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+    input.blur()
+    await fireEvent.click(submit)
+    await vi.waitFor(() => expect(edit).toHaveFocus())
+  })
+
   it('does not move focus after a blur-triggered submit', async () => {
     const { getByTestId, getByText } = render(defineComponent({
       components: { EditableRoot, EditableArea, EditablePreview, EditableInput, EditableEditTrigger },
@@ -187,6 +205,9 @@ describe('editable', () => {
 
     await vi.waitFor(() => expect(getByTestId('preview')).toHaveFocus())
     expect(getByTestId('input')).not.toBeVisible()
+
+    await userEvent.click(getByTestId('preview'))
+    await vi.waitFor(() => expect(getByTestId('input')).toHaveFocus())
   })
 
   it('submits the value on blur', async () => {

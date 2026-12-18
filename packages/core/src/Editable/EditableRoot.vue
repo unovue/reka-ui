@@ -27,7 +27,7 @@ type EditableRootContext = {
   isEmpty: Ref<boolean>
   readonly: Ref<boolean>
   autoResize: Ref<boolean>
-  editTriggerRef: Ref<HTMLElement | undefined>
+  editTriggerRef: Ref<(() => HTMLElement | undefined) | undefined>
   previewRef: Ref<HTMLElement | undefined>
   isRestoringFocus: Ref<boolean>
 }
@@ -75,7 +75,6 @@ export const [injectEditableRootContext, provideEditableRootContext]
 </script>
 
 <script setup lang="ts">
-import type { Ref } from 'vue'
 import { useVModel } from '@vueuse/core'
 import { computed, nextTick, ref, toRefs, watch } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
@@ -154,6 +153,24 @@ watch(() => modelValue.value, () => {
   inputValue.value = modelValue.value
 }, { immediate: true, deep: true })
 
+function getDeepActiveElement(ownerDocument: Document) {
+  let activeElement = ownerDocument.activeElement
+  while (activeElement?.shadowRoot?.activeElement)
+    activeElement = activeElement.shadowRoot.activeElement
+  return activeElement
+}
+
+function containsComposed(container: HTMLElement, element: Element | null) {
+  if (!element)
+    return false
+
+  for (let node: Element | null = element; node; node = node.parentElement ?? ((node.getRootNode() as ShadowRoot).host as Element | undefined) ?? null) {
+    if (node === container)
+      return true
+  }
+  return false
+}
+
 function restoreFocusAfterEdit() {
   const rootElement = currentElement.value
   if (!rootElement)
@@ -161,11 +178,22 @@ function restoreFocusAfterEdit() {
 
   nextTick(() => {
     const ownerDocument = rootElement.ownerDocument
-    const activeElement = ownerDocument.activeElement
-    if (activeElement && activeElement !== ownerDocument.body && !rootElement.contains(activeElement))
+    const activeElement = getDeepActiveElement(ownerDocument)
+    if (
+      activeElement
+      && (
+        (activeElement !== ownerDocument.body && activeElement !== ownerDocument.documentElement && !containsComposed(rootElement, activeElement))
+        || ((activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement) && !ownerDocument.hasFocus())
+      )
+    ) {
       return
+    }
 
-    const target = editTriggerRef.value ?? previewRef.value
+    const editTrigger = editTriggerRef.value?.()
+    const editTriggerDisabled = disabled.value
+      || !editTrigger
+      || contextDisabled(editTrigger)
+    const target = editTriggerDisabled ? previewRef.value : editTrigger
     if (!target)
       return
 
@@ -179,11 +207,26 @@ function restoreFocusAfterEdit() {
   })
 }
 
+function contextDisabled(element: HTMLElement) {
+  return element.matches(':disabled')
+    || element.hasAttribute('disabled')
+    || element.getAttribute('aria-disabled') === 'true'
+}
+
 function cancel(restoreFocus = true) {
   const ownerDocument = currentElement.value?.ownerDocument
+  const activeElement = ownerDocument ? getDeepActiveElement(ownerDocument) : null
   const shouldRestoreFocus = restoreFocus
     && !!ownerDocument
-    && !!currentElement.value?.contains(ownerDocument.activeElement)
+    && !!currentElement.value
+    && !!activeElement
+    && (
+      (
+        (activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement)
+        && ownerDocument.hasFocus()
+      )
+      || containsComposed(currentElement.value, activeElement)
+    )
 
   isEditing.value = false
   emits('update:state', 'cancel')
@@ -203,9 +246,18 @@ function edit() {
 
 function submit(restoreFocus = true) {
   const ownerDocument = currentElement.value?.ownerDocument
+  const activeElement = ownerDocument ? getDeepActiveElement(ownerDocument) : null
   const shouldRestoreFocus = restoreFocus
     && !!ownerDocument
-    && !!currentElement.value?.contains(ownerDocument.activeElement)
+    && !!currentElement.value
+    && !!activeElement
+    && (
+      (
+        (activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement)
+        && ownerDocument.hasFocus()
+      )
+      || containsComposed(currentElement.value, activeElement)
+    )
 
   modelValue.value = inputValue.value
   isEditing.value = false
@@ -230,7 +282,7 @@ const pointerDownOutside = usePointerDownOutside(() => handleDismiss(), currentE
 const focusOutside = useFocusOutside(() => handleDismiss(), currentElement, isEditing)
 
 const isEmpty = computed(() => modelValue.value === '')
-const editTriggerRef = ref<HTMLElement>()
+const editTriggerRef = ref<(() => HTMLElement | undefined)>()
 const previewRef = ref<HTMLElement>()
 const isRestoringFocus = ref(false)
 

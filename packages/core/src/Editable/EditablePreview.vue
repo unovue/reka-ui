@@ -33,6 +33,10 @@ function handleFocus() {
   if (context.activationMode.value === 'focus' && !context.isRestoringFocus.value)
     context.edit()
 }
+function handleClick() {
+  if (context.activationMode.value === 'focus' && !context.isRestoringFocus.value)
+    context.edit()
+}
 function handleDoubleClick() {
   if (context.activationMode.value === 'dblclick')
     context.edit()
@@ -55,6 +59,7 @@ function handleDoubleClick() {
       textOverflow: 'ellipsis',
     } : undefined"
     @focusin="handleFocus"
+    @click="handleClick"
     @dblclick="handleDoubleClick"
   >
     <slot>

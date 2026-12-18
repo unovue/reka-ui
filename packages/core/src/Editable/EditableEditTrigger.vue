@@ -5,9 +5,10 @@ export interface EditableEditTriggerProps extends PrimitiveProps {}
 </script>
 
 <script setup lang="ts">
-import { onUnmounted, watch } from 'vue'
+import { onMounted, onUnmounted } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { disabledAttr, useTranslations } from '@/shared'
+import { resolveElement } from '@/shared/resolveElement'
 import { injectEditableRootContext } from './EditableRoot.vue'
 
 const props = withDefaults(defineProps<EditableEditTriggerProps>(), { as: 'button' })
@@ -15,18 +16,15 @@ const props = withDefaults(defineProps<EditableEditTriggerProps>(), { as: 'butto
 const t = useTranslations()
 
 const context = injectEditableRootContext()
-const { primitiveElement, currentElement } = usePrimitiveElement()
-let registeredElement: HTMLElement | undefined
+const { primitiveElement } = usePrimitiveElement()
+const registeredResolver = () => resolveElement(primitiveElement.value)
 
-watch(currentElement, (element) => {
-  if (element) {
-    registeredElement = element
-    context.editTriggerRef.value = element
-  }
-}, { immediate: true })
+onMounted(() => {
+  context.editTriggerRef.value = registeredResolver
+})
 
 onUnmounted(() => {
-  if (context.editTriggerRef.value === registeredElement)
+  if (context.editTriggerRef.value === registeredResolver)
     context.editTriggerRef.value = undefined
 })
 </script>
