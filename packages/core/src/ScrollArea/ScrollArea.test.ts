@@ -452,6 +452,69 @@ describe('when ScrollArea receives and loses focus', () => {
     }
   })
 
+  it('resets a scroll-type press state when the scrollbar orientation changes', async () => {
+    const OrientationScrollArea = defineComponent({
+      props: {
+        orientation: {
+          type: String as PropType<'vertical' | 'horizontal'>,
+          required: true,
+        },
+      },
+      setup(props) {
+        return () => h(ScrollAreaRoot, { type: 'scroll' }, () => [
+          h(ScrollAreaViewport, { style: 'width: 500px; height: 500px;' }, () =>
+            h('div', { style: 'width: 500px; height: 2000px;' })),
+          h(ScrollAreaScrollbar, { orientation: props.orientation }, () => h(ScrollAreaThumb)),
+        ])
+      },
+    })
+
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 500 })
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, value: 500 })
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, value: 2000 })
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, value: 500 })
+
+    const wrapper = mount(OrientationScrollArea, {
+      attachTo: document.body,
+      props: { orientation: 'vertical' },
+    })
+    await sleep(20)
+
+    Object.defineProperty(HTMLElement.prototype, 'scrollTop', { configurable: true, writable: true, value: 40 })
+    await wrapper.find('[data-reka-scroll-area-viewport]').trigger('scroll')
+    await sleep(20)
+    expect(wrapper.find('[data-orientation="vertical"]').exists()).toBe(true)
+
+    const originalSetPointerCapture = HTMLElement.prototype.setPointerCapture
+    const originalReleasePointerCapture = HTMLElement.prototype.releasePointerCapture
+    const originalHasPointerCapture = HTMLElement.prototype.hasPointerCapture
+    HTMLElement.prototype.setPointerCapture = vi.fn()
+    HTMLElement.prototype.releasePointerCapture = vi.fn()
+    HTMLElement.prototype.hasPointerCapture = vi.fn(() => false)
+
+    try {
+      await wrapper.find('[data-orientation="vertical"]').trigger('pointerdown', { button: 0, pointerId: 1 })
+      await wrapper.setProps({ orientation: 'horizontal' })
+      await nextTick()
+      await wrapper.setProps({ orientation: 'vertical' })
+      await nextTick()
+
+      await wrapper.find('[data-orientation="vertical"]').trigger('pointerdown', { button: 0, pointerId: 2 })
+      await wrapper.find('[data-orientation="vertical"]').trigger('pointerup', { button: 0, pointerId: 2 })
+      await wrapper.find('[data-orientation="vertical"]').trigger('pointerleave')
+      await nextTick()
+      await sleep(700)
+
+      expect(wrapper.find('[data-orientation="vertical"]').exists()).toBe(false)
+    }
+    finally {
+      wrapper.unmount()
+      HTMLElement.prototype.setPointerCapture = originalSetPointerCapture
+      HTMLElement.prototype.releasePointerCapture = originalReleasePointerCapture
+      HTMLElement.prototype.hasPointerCapture = originalHasPointerCapture
+    }
+  })
+
   it('rechecks overflow when the scrollbar orientation changes', async () => {
     const OrientationScrollArea = defineComponent({
       props: {

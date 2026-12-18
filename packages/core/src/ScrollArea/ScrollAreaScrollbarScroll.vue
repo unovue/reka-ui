@@ -63,7 +63,11 @@ const shouldShow = computed(() =>
 
 onMounted(() => handleResize())
 
-watch(scrollbarContext.isHorizontal, () => handleResize())
+watch(scrollbarContext.isHorizontal, () => {
+  activePointerId = undefined
+  isPointerPressed.value = false
+  handleResize()
+})
 
 useResizeObserver(rootContext.viewport, handleResize)
 useResizeObserver(rootContext.content, handleResize)
