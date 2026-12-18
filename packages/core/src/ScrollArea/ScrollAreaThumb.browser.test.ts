@@ -75,7 +75,7 @@ describe('scroll area scrollbar in a real browser', () => {
     const OrientationScrollArea = defineComponent({
       props: {
         orientation: {
-          type: String as const,
+          type: String,
           required: true,
         },
       },
@@ -93,7 +93,10 @@ describe('scroll area scrollbar in a real browser', () => {
       props: { orientation: 'vertical' },
       attachTo: document.body,
     })
+    const viewport = wrapper.get('[data-reka-scroll-area-viewport]').element as HTMLElement
     try {
+      await userEvent.wheel(viewport, { delta: { y: 100 }, times: 3 })
+      await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0)
       await expect.poll(() => wrapper.find('[data-orientation="vertical"]').exists()).toBe(true)
       const scrollbar = () => wrapper.find<HTMLElement>('[data-orientation="vertical"]').element
       const pointer = (type: 'pointerdown' | 'pointerup', pointerId: number, pointerType: 'touch' | 'pen') => {
