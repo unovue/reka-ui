@@ -214,6 +214,17 @@ describe('given a default Toast', () => {
         expect(document.body.innerHTML).not.toContain(closeButton.innerHTML)
       })
     })
+
+    describe('when pressing escape on the focused toast', () => {
+      beforeEach(() => {
+        closeButton.focus()
+        fireEvent.keyDown(closeButton, { key: 'Escape' })
+      })
+
+      it('should move focus to the viewport', () => {
+        expect(document.activeElement).toBe(document.querySelector('ol[tabindex="-1"]'))
+      })
+    })
   })
 })
 
