@@ -29,6 +29,7 @@ type EditableRootContext = {
   autoResize: Ref<boolean>
   editTriggerRef: Ref<HTMLElement | undefined>
   previewRef: Ref<HTMLElement | undefined>
+  isRestoringFocus: Ref<boolean>
 }
 
 export interface EditableRootProps extends PrimitiveProps, FormFieldProps {
@@ -154,16 +155,35 @@ watch(() => modelValue.value, () => {
 }, { immediate: true, deep: true })
 
 function restoreFocusAfterEdit() {
+  const rootElement = currentElement.value
+  if (!rootElement)
+    return
+
   nextTick(() => {
+    const ownerDocument = rootElement.ownerDocument
+    const activeElement = ownerDocument.activeElement
+    if (activeElement && activeElement !== ownerDocument.body && !rootElement.contains(activeElement))
+      return
+
     const target = editTriggerRef.value ?? previewRef.value
-    target?.focus({ preventScroll: true })
+    if (!target)
+      return
+
+    if (target === previewRef.value)
+      isRestoringFocus.value = true
+
+    target.focus({ preventScroll: true })
+
+    if (target === previewRef.value)
+      isRestoringFocus.value = false
   })
 }
 
 function cancel(restoreFocus = true) {
+  const ownerDocument = currentElement.value?.ownerDocument
   const shouldRestoreFocus = restoreFocus
-    && typeof document !== 'undefined'
-    && !!currentElement.value?.contains(document.activeElement)
+    && !!ownerDocument
+    && !!currentElement.value?.contains(ownerDocument.activeElement)
 
   isEditing.value = false
   emits('update:state', 'cancel')
@@ -182,9 +202,10 @@ function edit() {
 }
 
 function submit(restoreFocus = true) {
+  const ownerDocument = currentElement.value?.ownerDocument
   const shouldRestoreFocus = restoreFocus
-    && typeof document !== 'undefined'
-    && !!currentElement.value?.contains(document.activeElement)
+    && !!ownerDocument
+    && !!currentElement.value?.contains(ownerDocument.activeElement)
 
   modelValue.value = inputValue.value
   isEditing.value = false
@@ -211,6 +232,7 @@ const focusOutside = useFocusOutside(() => handleDismiss(), currentElement, isEd
 const isEmpty = computed(() => modelValue.value === '')
 const editTriggerRef = ref<HTMLElement>()
 const previewRef = ref<HTMLElement>()
+const isRestoringFocus = ref(false)
 
 defineExpose({
   /** Function to submit the value of the editable */
@@ -243,6 +265,7 @@ provideEditableRootContext({
   autoResize,
   editTriggerRef,
   previewRef,
+  isRestoringFocus,
 })
 </script>
 

@@ -5,7 +5,7 @@ export interface EditableEditTriggerProps extends PrimitiveProps {}
 </script>
 
 <script setup lang="ts">
-import { watch } from 'vue'
+import { onUnmounted, watch } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { disabledAttr, useTranslations } from '@/shared'
 import { injectEditableRootContext } from './EditableRoot.vue'
@@ -16,10 +16,19 @@ const t = useTranslations()
 
 const context = injectEditableRootContext()
 const { primitiveElement, currentElement } = usePrimitiveElement()
+let registeredElement: HTMLElement | undefined
 
 watch(currentElement, (element) => {
-  context.editTriggerRef.value = element
+  if (element) {
+    registeredElement = element
+    context.editTriggerRef.value = element
+  }
 }, { immediate: true })
+
+onUnmounted(() => {
+  if (context.editTriggerRef.value === registeredElement)
+    context.editTriggerRef.value = undefined
+})
 </script>
 
 <template>

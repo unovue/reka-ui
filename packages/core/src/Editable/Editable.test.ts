@@ -172,7 +172,7 @@ describe('editable', () => {
     const { getByTestId } = render(defineComponent({
       components: { EditableRoot, EditableArea, EditablePreview, EditableInput },
       template: `
-        <EditableRoot activation-mode="dblclick" default-value="Hello">
+        <EditableRoot default-value="Hello">
           <EditableArea>
             <EditablePreview data-testid="preview" />
             <EditableInput data-testid="input" />
@@ -181,11 +181,12 @@ describe('editable', () => {
       `,
     }))
 
-    await userEvent.dblClick(getByTestId('preview'))
+    await userEvent.click(getByTestId('preview'))
     await vi.waitFor(() => expect(getByTestId('input')).toHaveFocus())
     await userEvent.keyboard(kbd.ESCAPE)
 
     await vi.waitFor(() => expect(getByTestId('preview')).toHaveFocus())
+    expect(getByTestId('input')).not.toBeVisible()
   })
 
   it('submits the value on blur', async () => {

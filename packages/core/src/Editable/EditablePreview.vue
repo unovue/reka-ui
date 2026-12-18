@@ -5,7 +5,7 @@ export interface EditablePreviewProps extends PrimitiveProps {}
 </script>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, onUnmounted, watch } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { injectEditableRootContext } from './EditableRoot.vue'
 
@@ -13,15 +13,24 @@ const props = withDefaults(defineProps<EditablePreviewProps>(), { as: 'span' })
 
 const context = injectEditableRootContext()
 const { primitiveElement, currentElement } = usePrimitiveElement()
+let registeredElement: HTMLElement | undefined
 
 watch(currentElement, (element) => {
-  context.previewRef.value = element
+  if (element) {
+    registeredElement = element
+    context.previewRef.value = element
+  }
 }, { immediate: true })
+
+onUnmounted(() => {
+  if (context.previewRef.value === registeredElement)
+    context.previewRef.value = undefined
+})
 
 const placeholder = computed(() => context.placeholder.value?.preview)
 
 function handleFocus() {
-  if (context.activationMode.value === 'focus')
+  if (context.activationMode.value === 'focus' && !context.isRestoringFocus.value)
     context.edit()
 }
 function handleDoubleClick() {
