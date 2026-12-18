@@ -212,8 +212,9 @@ rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
     event?.preventDefault()
 
     // Bringing the checked item into the (internal) scroll viewport is safe — it
-    // only scrolls the listbox container, never the page.
-    virtualizer.value.scrollToIndex(index, { align: 'start' })
+    // only scrolls the listbox container, never the page. `'auto'` scrolls only as far as needed,
+    // like the `scrollIntoView({ block: 'nearest' })` of a non-virtual list.
+    virtualizer.value.scrollToIndex(index, { align: 'auto' })
     requestAnimationFrame(() => {
       // A later value change under `keepFocusOnValueChange` has queued its own highlight.
       if (isStale?.())
