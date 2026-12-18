@@ -45,6 +45,7 @@ const { state, dispatch } = useStateMachine('hidden', {
 const visible = computed(() => state.value !== 'hidden')
 const hasOverflow = ref(false)
 const isPointerPressed = ref(false)
+let activePointerId: number | undefined
 
 const handleResize = useDebounceFn(() => {
   if (rootContext.viewport.value) {
@@ -61,6 +62,8 @@ const shouldShow = computed(() =>
 )
 
 onMounted(() => handleResize())
+
+watch(scrollbarContext.isHorizontal, () => handleResize())
 
 useResizeObserver(rootContext.viewport, handleResize)
 useResizeObserver(rootContext.content, handleResize)
@@ -79,13 +82,17 @@ function handlePointerEnter() {
 }
 
 function handlePointerDown(event: PointerEvent) {
-  if (event.button !== 0)
+  if (event.button !== 0 || activePointerId !== undefined)
     return
+  activePointerId = event.pointerId
   isPointerPressed.value = true
   handlePointerEnter()
 }
 
-function handlePointerUp() {
+function handlePointerUp(event: PointerEvent) {
+  if (activePointerId !== event.pointerId)
+    return
+  activePointerId = undefined
   isPointerPressed.value = false
 }
 

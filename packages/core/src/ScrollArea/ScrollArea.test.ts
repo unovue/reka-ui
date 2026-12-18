@@ -419,6 +419,14 @@ describe('when ScrollArea receives and loses focus', () => {
       expect(scrollbar.exists()).toBe(true)
 
       await scrollbar.trigger('pointerdown', { button: 0, pointerId: 1 })
+      await scrollbar.trigger('pointerdown', { button: 0, pointerId: 2 })
+
+      await wrapper.find('[data-orientation="vertical"]').trigger('pointerup', {
+        button: 0,
+        pointerId: 2,
+      })
+      await nextTick()
+      expect(wrapper.find('[data-orientation="vertical"]').exists()).toBe(true)
 
       outside = document.createElement('button')
       document.body.appendChild(outside)
@@ -442,6 +450,46 @@ describe('when ScrollArea receives and loses focus', () => {
       HTMLElement.prototype.releasePointerCapture = originalReleasePointerCapture
       HTMLElement.prototype.hasPointerCapture = originalHasPointerCapture
     }
+  })
+
+  it('rechecks overflow when the scrollbar orientation changes', async () => {
+    const OrientationScrollArea = defineComponent({
+      props: {
+        orientation: {
+          type: String as PropType<'vertical' | 'horizontal'>,
+          required: true,
+        },
+      },
+      setup(props) {
+        return () => h(ScrollAreaRoot, { type: 'scroll' }, () => [
+          h(ScrollAreaViewport, { style: 'width: 500px; height: 500px;' }, () =>
+            h('div', { style: 'width: 500px; height: 2000px;' })),
+          h(ScrollAreaScrollbar, { orientation: props.orientation }, () => h(ScrollAreaThumb)),
+        ])
+      },
+    })
+
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 500 })
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, value: 500 })
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, value: 2000 })
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, value: 500 })
+
+    const wrapper = mount(OrientationScrollArea, {
+      attachTo: document.body,
+      props: { orientation: 'vertical' },
+    })
+    await sleep(20)
+
+    const viewport = wrapper.find('[data-reka-scroll-area-viewport]').element as HTMLElement
+    viewport.focus()
+    await sleep(20)
+    expect(wrapper.find('[data-orientation="vertical"]').exists()).toBe(true)
+
+    await wrapper.setProps({ orientation: 'horizontal' })
+    await sleep(20)
+    expect(wrapper.find('[data-orientation="horizontal"]').exists()).toBe(false)
+
+    wrapper.unmount()
   })
 
   it('preserves focus when focus moves to another descendant', async () => {
