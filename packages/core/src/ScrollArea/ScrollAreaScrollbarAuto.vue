@@ -6,7 +6,7 @@ export interface ScrollAreaScrollbarAutoProps {
 
 <script setup lang="ts">
 import { useDebounceFn, useResizeObserver } from '@vueuse/core'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Presence } from '@/Presence'
 import { useForwardExpose } from '@/shared'
 import { injectScrollAreaRootContext } from './ScrollAreaRoot.vue'
@@ -37,6 +37,8 @@ const handleResize = useDebounceFn(() => {
   }
 }, 10)
 
+const shouldShow = computed(() => visible.value)
+
 onMounted(() => handleResize())
 
 useResizeObserver(rootContext.viewport, handleResize)
@@ -44,11 +46,11 @@ useResizeObserver(rootContext.content, handleResize)
 </script>
 
 <template>
-  <Presence :present="forceMount || visible">
+  <Presence :present="forceMount || shouldShow">
     <ScrollAreaScrollbarVisible
       v-bind="$attrs"
       :ref="forwardRef"
-      :data-state="visible ? 'visible' : 'hidden'"
+      :data-state="shouldShow ? 'visible' : 'hidden'"
     >
       <slot />
     </ScrollAreaScrollbarVisible>

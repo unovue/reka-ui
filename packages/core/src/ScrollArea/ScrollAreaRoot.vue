@@ -23,6 +23,7 @@ export interface ScrollAreaRootContext {
   onScrollbarYEnabledChange: (rendered: boolean) => void
   onCornerWidthChange: (width: number) => void
   onCornerHeightChange: (height: number) => void
+  focused: Ref<boolean>
 }
 
 export const [injectScrollAreaRootContext, provideScrollAreaRootContext]
@@ -63,9 +64,29 @@ const scrollbarX = ref<HTMLElement>()
 const scrollbarY = ref<HTMLElement>()
 const scrollbarXEnabled = ref(false)
 const scrollbarYEnabled = ref(false)
+const focused = ref(false)
 
 const { type, dir: propDir, scrollHideDelay } = toRefs(props)
 const dir = useDirection(propDir)
+
+function handleFocusIn() {
+  focused.value = true
+}
+
+function handleFocusOut(event: FocusEvent) {
+  const root = event.currentTarget as HTMLElement | null
+  const relatedTarget = event.relatedTarget as Node | null
+  const activeElement = document.activeElement
+
+  if (
+    (relatedTarget && root?.contains(relatedTarget))
+    || (!relatedTarget && activeElement && root?.contains(activeElement))
+  ) {
+    return
+  }
+
+  focused.value = false
+}
 
 function scrollTop() {
   viewport.value?.scrollTo({
@@ -125,6 +146,7 @@ provideScrollAreaRootContext({
   onCornerHeightChange: (height) => {
     cornerHeight.value = height
   },
+  focused,
 })
 </script>
 
@@ -140,6 +162,8 @@ provideScrollAreaRootContext({
       ['--reka-scroll-area-corner-width' as any]: `${cornerWidth}px`,
       ['--reka-scroll-area-corner-height' as any]: `${cornerHeight}px`,
     }"
+    @focusin="handleFocusIn"
+    @focusout="handleFocusOut"
   >
     <slot />
   </Primitive>
