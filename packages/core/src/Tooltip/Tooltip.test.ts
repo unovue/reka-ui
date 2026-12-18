@@ -396,8 +396,6 @@ describe('given two tooltips in a row', () => {
 
   it('should open the next tooltip when the pointer moves straight from one trigger to another', async () => {
     wrapper.find('[data-testid="trigger-1"]').element.dispatchEvent(pointerEvent('pointerleave', { clientX: 10, clientY: 10 }))
-    await flushPromises()
-
     wrapper.find('[data-testid="trigger-2"]').element.dispatchEvent(pointerEvent('pointermove', { clientX: 10, clientY: 10 }))
 
     await vi.waitFor(() => expect(getContent(2)).not.toBeNull())
