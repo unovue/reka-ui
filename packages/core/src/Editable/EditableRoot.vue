@@ -20,13 +20,15 @@ type EditableRootContext = {
   activationMode: Ref<ActivationMode>
   selectOnFocus: Ref<boolean>
   edit: () => void
-  cancel: () => void
-  submit: () => void
+  cancel: (restoreFocus?: boolean) => void
+  submit: (restoreFocus?: boolean) => void
   inputRef: Ref<HTMLInputElement | undefined>
   startWithEditMode: Ref<boolean>
   isEmpty: Ref<boolean>
   readonly: Ref<boolean>
   autoResize: Ref<boolean>
+  editTriggerRef: Ref<HTMLElement | undefined>
+  previewRef: Ref<HTMLElement | undefined>
 }
 
 export interface EditableRootProps extends PrimitiveProps, FormFieldProps {
@@ -74,7 +76,7 @@ export const [injectEditableRootContext, provideEditableRootContext]
 <script setup lang="ts">
 import type { Ref } from 'vue'
 import { useVModel } from '@vueuse/core'
-import { computed, ref, toRefs, watch } from 'vue'
+import { computed, nextTick, ref, toRefs, watch } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 
@@ -151,9 +153,23 @@ watch(() => modelValue.value, () => {
   inputValue.value = modelValue.value
 }, { immediate: true, deep: true })
 
-function cancel() {
+function restoreFocusAfterEdit() {
+  nextTick(() => {
+    const target = editTriggerRef.value ?? previewRef.value
+    target?.focus({ preventScroll: true })
+  })
+}
+
+function cancel(restoreFocus = true) {
+  const shouldRestoreFocus = restoreFocus
+    && typeof document !== 'undefined'
+    && !!currentElement.value?.contains(document.activeElement)
+
   isEditing.value = false
   emits('update:state', 'cancel')
+
+  if (shouldRestoreFocus)
+    restoreFocusAfterEdit()
 }
 
 function edit() {
@@ -165,20 +181,27 @@ function edit() {
   emits('update:state', 'edit')
 }
 
-function submit() {
+function submit(restoreFocus = true) {
+  const shouldRestoreFocus = restoreFocus
+    && typeof document !== 'undefined'
+    && !!currentElement.value?.contains(document.activeElement)
+
   modelValue.value = inputValue.value
   isEditing.value = false
 
   emits('update:state', 'submit')
   emits('submit', inputValue.value)
+
+  if (shouldRestoreFocus)
+    restoreFocusAfterEdit()
 }
 
 function handleDismiss() {
   if (isEditing.value) {
     if (submitMode.value === 'blur' || submitMode.value === 'both')
-      submit()
+      submit(false)
     else
-      cancel()
+      cancel(false)
   }
 }
 
@@ -186,6 +209,8 @@ const pointerDownOutside = usePointerDownOutside(() => handleDismiss(), currentE
 const focusOutside = useFocusOutside(() => handleDismiss(), currentElement, isEditing)
 
 const isEmpty = computed(() => modelValue.value === '')
+const editTriggerRef = ref<HTMLElement>()
+const previewRef = ref<HTMLElement>()
 
 defineExpose({
   /** Function to submit the value of the editable */
@@ -216,6 +241,8 @@ provideEditableRootContext({
   isEmpty,
   readonly,
   autoResize,
+  editTriggerRef,
+  previewRef,
 })
 </script>
 
