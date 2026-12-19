@@ -104,6 +104,112 @@ describe('editable', () => {
     expect(submittedValue).toBe('New Value')
   })
 
+  it('returns focus to the edit trigger after pressing escape', async () => {
+    const { input, edit } = setup({
+      editableProps: { defaultValue: 'Hello', activationMode: 'none' },
+    })
+
+    await userEvent.click(edit)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+    await userEvent.keyboard(kbd.ESCAPE)
+
+    await vi.waitFor(() => expect(edit).toHaveFocus())
+  })
+
+  it('returns focus to the edit trigger after pressing enter', async () => {
+    const { input, edit, preview } = setup({
+      editableProps: { defaultValue: 'Hello', activationMode: 'none', submitMode: 'both' },
+    })
+
+    await userEvent.click(edit)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+    await userEvent.type(input, '!')
+    await userEvent.keyboard(kbd.ENTER)
+
+    await vi.waitFor(() => expect(edit).toHaveFocus())
+    expect(preview).toHaveTextContent('Hello!')
+  })
+
+  it('returns focus to the edit trigger after activating cancel or submit', async () => {
+    const { input, edit, cancel, submit } = setup({
+      editableProps: { defaultValue: 'Hello', activationMode: 'none' },
+    })
+
+    await userEvent.click(edit)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+    await userEvent.click(cancel)
+    await vi.waitFor(() => expect(edit).toHaveFocus())
+
+    await userEvent.click(edit)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+    await userEvent.click(submit)
+    await vi.waitFor(() => expect(edit).toHaveFocus())
+  })
+
+  it('restores focus when cancel or submit runs with body active', async () => {
+    const { input, edit, cancel, submit } = setup({
+      editableProps: { defaultValue: 'Hello', activationMode: 'none' },
+    })
+
+    await userEvent.click(edit)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+    input.blur()
+    await fireEvent.click(cancel)
+    await vi.waitFor(() => expect(edit).toHaveFocus())
+
+    await userEvent.click(edit)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+    input.blur()
+    await fireEvent.click(submit)
+    await vi.waitFor(() => expect(edit).toHaveFocus())
+  })
+
+  it('does not move focus after a blur-triggered submit', async () => {
+    const { getByTestId, getByText } = render(defineComponent({
+      components: { EditableRoot, EditableArea, EditablePreview, EditableInput, EditableEditTrigger },
+      template: `
+        <button data-testid="outside">Outside</button>
+        <EditableRoot submit-mode="blur" activation-mode="none" default-value="Hello">
+          <EditableArea>
+            <EditablePreview />
+            <EditableInput data-testid="input" />
+          </EditableArea>
+          <EditableEditTrigger data-testid="edit">Edit</EditableEditTrigger>
+        </EditableRoot>
+      `,
+    }))
+
+    await userEvent.click(getByTestId('edit'))
+    await vi.waitFor(() => expect(getByTestId('input')).toHaveFocus())
+    await userEvent.click(getByText('Outside'))
+
+    expect(getByTestId('outside')).toHaveFocus()
+  })
+
+  it('returns focus to the preview when there is no edit trigger', async () => {
+    const { getByTestId } = render(defineComponent({
+      components: { EditableRoot, EditableArea, EditablePreview, EditableInput },
+      template: `
+        <EditableRoot default-value="Hello">
+          <EditableArea>
+            <EditablePreview data-testid="preview" />
+            <EditableInput data-testid="input" />
+          </EditableArea>
+        </EditableRoot>
+      `,
+    }))
+
+    await userEvent.click(getByTestId('preview'))
+    await vi.waitFor(() => expect(getByTestId('input')).toHaveFocus())
+    await userEvent.keyboard(kbd.ESCAPE)
+
+    await vi.waitFor(() => expect(getByTestId('preview')).toHaveFocus())
+    expect(getByTestId('input')).not.toBeVisible()
+
+    await userEvent.click(getByTestId('preview'))
+    await vi.waitFor(() => expect(getByTestId('input')).toHaveFocus())
+  })
+
   it('submits the value on blur', async () => {
     const { input, preview, rerender } = setup({ editableProps: { modelValue: '', submitMode: 'blur' }, emits: { 'onUpdate:modelValue': (data: string) => rerender({ modelValue: data, submitMode: 'blur' }) } })
 

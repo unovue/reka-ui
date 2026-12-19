@@ -1,22 +1,38 @@
 <script lang="ts">
 import type { PrimitiveProps } from '@/Primitive'
-import { computed } from 'vue'
-import { injectEditableRootContext } from './EditableRoot.vue'
 
 export interface EditablePreviewProps extends PrimitiveProps {}
 </script>
 
 <script setup lang="ts">
-import { Primitive } from '@/Primitive'
+import { computed, onMounted, onUnmounted } from 'vue'
+import { Primitive, usePrimitiveElement } from '@/Primitive'
+import { resolveElement } from '@/shared/resolveElement'
+import { injectEditableRootContext } from './EditableRoot.vue'
 
 const props = withDefaults(defineProps<EditablePreviewProps>(), { as: 'span' })
 
 const context = injectEditableRootContext()
+const { primitiveElement } = usePrimitiveElement()
+const registeredResolver = () => resolveElement(primitiveElement.value)
+
+onMounted(() => {
+  context.previewRef.value = registeredResolver
+})
+
+onUnmounted(() => {
+  if (context.previewRef.value === registeredResolver)
+    context.previewRef.value = undefined
+})
 
 const placeholder = computed(() => context.placeholder.value?.preview)
 
 function handleFocus() {
-  if (context.activationMode.value === 'focus')
+  if (context.activationMode.value === 'focus' && !context.isRestoringFocus.value)
+    context.edit()
+}
+function handleClick() {
+  if (context.activationMode.value === 'focus' && !context.isRestoringFocus.value)
     context.edit()
 }
 function handleDoubleClick() {
@@ -28,6 +44,7 @@ function handleDoubleClick() {
 <template>
   <Primitive
     v-bind="props"
+    ref="primitiveElement"
     :tabindex="context.disabled.value ? -1 : 0"
     :data-placeholder-shown="context.isEditing.value ? undefined : ''"
     :hidden="context.autoResize.value ? undefined : context.isEditing.value"
@@ -40,6 +57,7 @@ function handleDoubleClick() {
       textOverflow: 'ellipsis',
     } : undefined"
     @focusin="handleFocus"
+    @click="handleClick"
     @dblclick="handleDoubleClick"
   >
     <slot>

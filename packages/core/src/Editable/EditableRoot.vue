@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { Ref } from 'vue'
 import type { PrimitiveProps } from '@/Primitive'
 import type { Direction, FormFieldProps } from '@/shared/types'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
@@ -20,13 +21,16 @@ type EditableRootContext = {
   activationMode: Ref<ActivationMode>
   selectOnFocus: Ref<boolean>
   edit: () => void
-  cancel: () => void
-  submit: () => void
+  cancel: (restoreFocus?: boolean) => void
+  submit: (restoreFocus?: boolean) => void
   inputRef: Ref<HTMLInputElement | undefined>
   startWithEditMode: Ref<boolean>
   isEmpty: Ref<boolean>
   readonly: Ref<boolean>
   autoResize: Ref<boolean>
+  editTriggerRef: Ref<(() => HTMLElement | undefined) | undefined>
+  previewRef: Ref<(() => HTMLElement | undefined) | undefined>
+  isRestoringFocus: Ref<boolean>
 }
 
 export interface EditableRootProps extends PrimitiveProps, FormFieldProps {
@@ -72,9 +76,8 @@ export const [injectEditableRootContext, provideEditableRootContext]
 </script>
 
 <script setup lang="ts">
-import type { Ref } from 'vue'
 import { useVModel } from '@vueuse/core'
-import { computed, ref, toRefs, watch } from 'vue'
+import { computed, nextTick, ref, toRefs, watch } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 
@@ -151,9 +154,106 @@ watch(() => modelValue.value, () => {
   inputValue.value = modelValue.value
 }, { immediate: true, deep: true })
 
-function cancel() {
+function getDeepActiveElement(rootElement: HTMLElement) {
+  const rootNode = rootElement.getRootNode() as Document | ShadowRoot
+  let activeElement = rootNode.activeElement
+  const isShadowRoot = rootNode.nodeType === 11 && 'host' in rootNode
+  if (!activeElement && isShadowRoot)
+    activeElement = rootElement.ownerDocument.activeElement
+
+  const ownerDocument = rootElement.ownerDocument
+  while (activeElement?.shadowRoot?.activeElement)
+    activeElement = activeElement.shadowRoot.activeElement
+  return activeElement
+}
+
+function containsComposed(container: HTMLElement, element: Element | null) {
+  if (!element)
+    return false
+
+  for (let node: Element | null = element; node; node = node.parentElement ?? ((node.getRootNode() as ShadowRoot).host as Element | undefined) ?? null) {
+    if (node === container)
+      return true
+  }
+  return false
+}
+
+function restoreFocusAfterEdit() {
+  const rootElement = currentElement.value
+  if (!rootElement)
+    return
+
+  nextTick(() => {
+    const ownerDocument = rootElement.ownerDocument
+    const activeElement = getDeepActiveElement(rootElement) ?? ownerDocument.activeElement
+    if (
+      activeElement
+      && (
+        (activeElement !== ownerDocument.body && activeElement !== ownerDocument.documentElement && !containsComposed(rootElement, activeElement))
+        || ((activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement) && !ownerDocument.hasFocus())
+      )
+    ) {
+      return
+    }
+
+    const editTrigger = editTriggerRef.value?.()
+    const editTriggerDisabled = disabled.value
+      || !editTrigger
+      || contextDisabled(editTrigger)
+    const preview = previewRef.value?.()
+    const target = editTriggerDisabled ? preview : editTrigger
+    if (!target)
+      return
+
+    if (target === preview)
+      isRestoringFocus.value = true
+
+    target.focus({ preventScroll: true })
+
+    if (target === preview)
+      isRestoringFocus.value = false
+  })
+}
+
+function contextDisabled(element: HTMLElement) {
+  return element.matches(':disabled')
+    || element.hasAttribute('disabled')
+    || element.getAttribute('aria-disabled') === 'true'
+}
+
+function cancel(restoreFocus = true) {
+  const rootElement = currentElement.value
+  const ownerDocument = rootElement?.ownerDocument
+  const deepActiveElement = rootElement ? getDeepActiveElement(rootElement) : null
+  const documentActiveElement = ownerDocument?.activeElement
+  const activeElement = deepActiveElement
+    ?? (
+      documentActiveElement === ownerDocument?.body
+      || documentActiveElement === ownerDocument?.documentElement
+        ? documentActiveElement
+        : null
+    )
+  const shouldRestoreFocus = restoreFocus
+    && !!ownerDocument
+    && !!rootElement
+    && (
+      !!activeElement
+      || ownerDocument.activeElement === ownerDocument.body
+      || ownerDocument.activeElement === ownerDocument.documentElement
+    )
+    && (
+      (
+        (activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement)
+        && ownerDocument.hasFocus()
+      )
+      || containsComposed(rootElement, activeElement)
+    )
+
   isEditing.value = false
   emits('update:state', 'cancel')
+
+  if (shouldRestoreFocus)
+    restoreFocusAfterEdit()
 }
 
 function edit() {
@@ -165,20 +265,50 @@ function edit() {
   emits('update:state', 'edit')
 }
 
-function submit() {
+function submit(restoreFocus = true) {
+  const rootElement = currentElement.value
+  const ownerDocument = rootElement?.ownerDocument
+  const deepActiveElement = rootElement ? getDeepActiveElement(rootElement) : null
+  const documentActiveElement = ownerDocument?.activeElement
+  const activeElement = deepActiveElement
+    ?? (
+      documentActiveElement === ownerDocument?.body
+      || documentActiveElement === ownerDocument?.documentElement
+        ? documentActiveElement
+        : null
+    )
+  const shouldRestoreFocus = restoreFocus
+    && !!ownerDocument
+    && !!rootElement
+    && (
+      !!activeElement
+      || ownerDocument.activeElement === ownerDocument.body
+      || ownerDocument.activeElement === ownerDocument.documentElement
+    )
+    && (
+      (
+        (activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement)
+        && ownerDocument.hasFocus()
+      )
+      || containsComposed(rootElement, activeElement)
+    )
+
   modelValue.value = inputValue.value
   isEditing.value = false
 
   emits('update:state', 'submit')
   emits('submit', inputValue.value)
+
+  if (shouldRestoreFocus)
+    restoreFocusAfterEdit()
 }
 
 function handleDismiss() {
   if (isEditing.value) {
     if (submitMode.value === 'blur' || submitMode.value === 'both')
-      submit()
+      submit(false)
     else
-      cancel()
+      cancel(false)
   }
 }
 
@@ -186,6 +316,9 @@ const pointerDownOutside = usePointerDownOutside(() => handleDismiss(), currentE
 const focusOutside = useFocusOutside(() => handleDismiss(), currentElement, isEditing)
 
 const isEmpty = computed(() => modelValue.value === '')
+const editTriggerRef = ref<(() => HTMLElement | undefined)>()
+const previewRef = ref<(() => HTMLElement | undefined)>()
+const isRestoringFocus = ref(false)
 
 defineExpose({
   /** Function to submit the value of the editable */
@@ -216,6 +349,9 @@ provideEditableRootContext({
   isEmpty,
   readonly,
   autoResize,
+  editTriggerRef,
+  previewRef,
+  isRestoringFocus,
 })
 </script>
 
