@@ -579,7 +579,7 @@ function handleMultipleReplace(event: KeyboardEvent, targetEl: HTMLElement) {
     else if (event.key === kbd.HOME)
       lastValue = collection[0]?.value
 
-    if (!lastValue || !firstValue.value)
+    if (lastValue === undefined || firstValue.value === undefined)
       return
 
     const values = findValuesBetween(collection.map(i => i.value), firstValue.value, lastValue)
