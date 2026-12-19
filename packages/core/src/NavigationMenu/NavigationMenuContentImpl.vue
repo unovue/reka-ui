@@ -172,7 +172,7 @@ function handleKeydown(ev: KeyboardEvent) {
     ev,
     getActiveElement() as HTMLElement,
     undefined,
-    { itemsArray: candidates, loop: false, enableIgnoredElement: true },
+    { itemsArray: candidates, loop: false, dir: menuContext.dir.value, enableIgnoredElement: true },
   )
   newSelectedElement?.focus()
 }
