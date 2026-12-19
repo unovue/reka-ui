@@ -157,6 +157,9 @@ watch(() => modelValue.value, () => {
 function getDeepActiveElement(rootElement: HTMLElement) {
   const rootNode = rootElement.getRootNode() as Document | ShadowRoot
   let activeElement = rootNode.activeElement
+  const isShadowRoot = rootNode.nodeType === 11 && 'host' in rootNode
+  if (!activeElement && isShadowRoot)
+    activeElement = rootElement.ownerDocument.activeElement
 
   const ownerDocument = rootElement.ownerDocument
   while (activeElement?.shadowRoot?.activeElement)
@@ -182,10 +185,7 @@ function restoreFocusAfterEdit() {
 
   nextTick(() => {
     const ownerDocument = rootElement.ownerDocument
-    const activeElement = getDeepActiveElement(rootElement)
-    const documentActive = ownerDocument.activeElement
-    if (!activeElement && documentActive && documentActive !== ownerDocument.body && !containsComposed(rootElement, documentActive))
-      return
+    const activeElement = getDeepActiveElement(rootElement) ?? ownerDocument.activeElement
     if (
       activeElement
       && (
@@ -224,11 +224,23 @@ function contextDisabled(element: HTMLElement) {
 function cancel(restoreFocus = true) {
   const rootElement = currentElement.value
   const ownerDocument = rootElement?.ownerDocument
-  const activeElement = rootElement ? getDeepActiveElement(rootElement) : null
+  const deepActiveElement = rootElement ? getDeepActiveElement(rootElement) : null
+  const documentActiveElement = ownerDocument?.activeElement
+  const activeElement = deepActiveElement
+    ?? (
+      documentActiveElement === ownerDocument?.body
+      || documentActiveElement === ownerDocument?.documentElement
+        ? documentActiveElement
+        : null
+    )
   const shouldRestoreFocus = restoreFocus
     && !!ownerDocument
     && !!rootElement
-    && !!activeElement
+    && (
+      !!activeElement
+      || ownerDocument.activeElement === ownerDocument.body
+      || ownerDocument.activeElement === ownerDocument.documentElement
+    )
     && (
       (
         (activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement)
@@ -256,11 +268,23 @@ function edit() {
 function submit(restoreFocus = true) {
   const rootElement = currentElement.value
   const ownerDocument = rootElement?.ownerDocument
-  const activeElement = rootElement ? getDeepActiveElement(rootElement) : null
+  const deepActiveElement = rootElement ? getDeepActiveElement(rootElement) : null
+  const documentActiveElement = ownerDocument?.activeElement
+  const activeElement = deepActiveElement
+    ?? (
+      documentActiveElement === ownerDocument?.body
+      || documentActiveElement === ownerDocument?.documentElement
+        ? documentActiveElement
+        : null
+    )
   const shouldRestoreFocus = restoreFocus
     && !!ownerDocument
     && !!rootElement
-    && !!activeElement
+    && (
+      !!activeElement
+      || ownerDocument.activeElement === ownerDocument.body
+      || ownerDocument.activeElement === ownerDocument.documentElement
+    )
     && (
       (
         (activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement)
