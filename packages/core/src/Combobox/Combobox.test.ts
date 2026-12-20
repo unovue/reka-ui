@@ -986,6 +986,60 @@ it.each([0, 0n])('displays a selected numeric zero (%s) in the single-select inp
   wrapper.unmount()
 })
 
+it('updates the displayed label when it loads after the selection', async () => {
+  const items = ref<{ value: number, label: string }[]>([])
+  const displayValue = (value: number) => items.value.find(item => item.value === value)?.label ?? String(value)
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 5073 }, () => h(ComboboxInput, { displayValue })))
+  const input = wrapper.get('input')
+  expect(input.element.value).toBe('5073')
+
+  items.value = [{ value: 5073, label: 'Saint Petersburg' }]
+  await nextTick()
+  expect(input.element.value).toBe('Saint Petersburg')
+
+  await input.setValue('Lon')
+  items.value = [{ value: 5073, label: 'Updated label' }]
+  await nextTick()
+  expect(input.element.value).toBe('Lon')
+  wrapper.unmount()
+})
+
+it('preserves a search matching the old label when the label changes after blur', async () => {
+  const label = ref('Paris')
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 1, resetSearchTermOnBlur: false }, () => h(ComboboxInput, { displayValue: () => label.value })))
+  const input = wrapper.get('input')
+  await input.setValue('Par')
+  await input.setValue('Paris')
+  expect(input.attributes('aria-expanded')).toBe('true')
+  await input.trigger('blur', { relatedTarget: document.body })
+  await vi.waitFor(() => expect(input.attributes('aria-expanded')).toBe('false'))
+
+  label.value = 'Paris, France'
+  await nextTick()
+  expect(input.element.value).toBe('Paris')
+  wrapper.unmount()
+})
+
+it('does not replace uncommitted IME text with a late label', async () => {
+  const label = ref('1')
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 1 }, () => h(ComboboxInput, { displayValue: () => label.value })))
+  const input = wrapper.get('input')
+  await input.trigger('compositionstart')
+  input.element.value = '中'
+  await input.trigger('input')
+  label.value = 'Beijing'
+  await nextTick()
+  expect(input.element.value).toBe('中')
+  wrapper.unmount()
+})
+
+it('does not evaluate displayValue when reset on select is disabled', () => {
+  const displayValue = vi.fn(() => 'Paris')
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 1, resetSearchTermOnSelect: false }, () => h(ComboboxInput, { displayValue })))
+  expect(displayValue).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
 describe('given a Combobox with object', async () => {
   let wrapper: VueWrapper<InstanceType<typeof ComboboxObject>>
   let valueBox: DOMWrapper<HTMLInputElement>
