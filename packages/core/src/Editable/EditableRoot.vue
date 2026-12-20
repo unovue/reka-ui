@@ -154,17 +154,21 @@ watch(() => modelValue.value, () => {
   inputValue.value = modelValue.value
 }, { immediate: true, deep: true })
 
-// Whether the focus is inside the editable, or on nothing at all: the focused input or trigger was
-// just hidden, or the browser did not focus the clicked trigger (Safari). The active element of the
-// root's own document or shadow root is used, so focus inside a nested shadow root counts as inside.
-function isFocusInside(rootElement: HTMLElement) {
+// The focused element in the root's own document or shadow root, so focus inside a nested shadow
+// root reads as its host. `null` when nothing there has focus.
+function getFocusedElement(rootElement: HTMLElement) {
   const ownerDocument = rootElement.ownerDocument
   const activeElement = (rootElement.getRootNode() as Document | ShadowRoot).activeElement
-  if (activeElement && activeElement !== ownerDocument.body && activeElement !== ownerDocument.documentElement)
-    return rootElement.contains(activeElement)
+  return activeElement && activeElement !== ownerDocument.body && activeElement !== ownerDocument.documentElement
+    ? activeElement
+    : null
+}
 
-  const documentActiveElement = ownerDocument.activeElement
-  return (!documentActiveElement || documentActiveElement === ownerDocument.body || documentActiveElement === ownerDocument.documentElement)
+// Nothing in the page has focus: the focused input or trigger was just hidden, or the browser did not
+// focus the clicked trigger (Safari).
+function isFocusLost(ownerDocument: Document) {
+  const activeElement = ownerDocument.activeElement
+  return (!activeElement || activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement)
     && ownerDocument.hasFocus()
 }
 
@@ -174,14 +178,21 @@ function isDisabledElement(element: HTMLElement) {
 
 // Once an edit ends, the input and the cancel/submit triggers are hidden: move the focus to the edit
 // trigger, or to the preview when there is no enabled edit trigger, so a keyboard user keeps their place.
-// Checked after the DOM update, so a focus that a `submit` or `update:state` listener moved elsewhere is kept.
+// Called before the `update:state` and `submit` emits: a control that a listener focuses, inside the
+// editable or outside, keeps the focus.
 function restoreFocusAfterEdit() {
   const rootElement = currentElement.value
   if (!rootElement)
     return
 
+  const focusedOnEnd = getFocusedElement(rootElement)
   nextTick(() => {
-    if (!isFocusInside(rootElement))
+    const focused = getFocusedElement(rootElement)
+    // Still on the element focused when the edit ended (the input or trigger now hidden), or on nothing.
+    const shouldRestore = focused
+      ? focused === focusedOnEnd && rootElement.contains(focused)
+      : isFocusLost(rootElement.ownerDocument)
+    if (!shouldRestore)
       return
 
     const editTrigger = editTriggerRef.value?.()
@@ -205,12 +216,12 @@ function endEdit(state: 'submit' | 'cancel', restoreFocus: boolean) {
     modelValue.value = inputValue.value
   isEditing.value = false
 
+  if (restoreFocus && wasEditing)
+    restoreFocusAfterEdit()
+
   emits('update:state', state)
   if (state === 'submit')
     emits('submit', inputValue.value)
-
-  if (restoreFocus && wasEditing)
-    restoreFocusAfterEdit()
 }
 
 function cancel() {

@@ -241,6 +241,34 @@ describe('editable', () => {
     expect(getByTestId('next')).toHaveFocus()
   })
 
+  it('keeps the focus where a listener moved it inside the root', async () => {
+    const { getByTestId } = render(defineComponent({
+      components: { EditableRoot, EditableArea, EditablePreview, EditableInput, EditableEditTrigger },
+      setup() {
+        const focusInside = () => (document.querySelector('[data-testid="inside"]') as HTMLElement).focus()
+        return { focusInside }
+      },
+      template: `
+        <EditableRoot submit-mode="enter" activation-mode="none" default-value="Hello" @update:state="state => state === 'submit' && focusInside()">
+          <EditableArea>
+            <EditablePreview />
+            <EditableInput data-testid="input" />
+          </EditableArea>
+          <EditableEditTrigger data-testid="edit">Edit</EditableEditTrigger>
+          <button data-testid="inside">Inside</button>
+        </EditableRoot>
+      `,
+    }))
+
+    await userEvent.click(getByTestId('edit'))
+    await vi.waitFor(() => expect(getByTestId('input')).toHaveFocus())
+    await userEvent.keyboard(kbd.ENTER)
+    await nextTick()
+    await nextTick()
+
+    expect(getByTestId('inside')).toHaveFocus()
+  })
+
   it('does not move focus when submit is called while not editing', async () => {
     const { getByTestId } = render(defineComponent({
       components: { EditableRoot, EditablePreview, EditableEditTrigger },
