@@ -1033,6 +1033,42 @@ it('does not replace uncommitted IME text with a late label', async () => {
   wrapper.unmount()
 })
 
+it('refreshes a label loaded while open if no search was entered', async () => {
+  const label = ref('5073')
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 5073, resetSearchTermOnBlur: false }, () => h(ComboboxInput, { displayValue: () => label.value })))
+  const input = wrapper.get('input')
+  await input.trigger('keydown', { key: 'ArrowDown' })
+  await nextTick()
+  expect(input.attributes('aria-expanded')).toBe('true')
+
+  label.value = 'Saint Petersburg'
+  await input.trigger('blur', { relatedTarget: document.body })
+  await vi.waitFor(() => expect(input.attributes('aria-expanded')).toBe('false'))
+  expect(input.element.value).toBe('Saint Petersburg')
+  wrapper.unmount()
+})
+
+it.each(['', '5073'])('distinguishes cancelled composition from a search matching the label (data: "%s")', async (data) => {
+  const label = ref('5073')
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 5073, resetSearchTermOnBlur: false }, () => h(ComboboxInput, { displayValue: () => label.value })))
+  const input = wrapper.get('input')
+  await input.trigger('compositionstart')
+  input.element.value = '中'
+  await input.trigger('input')
+  label.value = 'Saint Petersburg'
+  await nextTick()
+  expect(input.element.value).toBe('中')
+
+  input.element.value = '5073'
+  input.element.dispatchEvent(new CompositionEvent('compositionend', { data, bubbles: true }))
+  await nextTick()
+  await nextTick()
+  await input.trigger('blur', { relatedTarget: document.body })
+  await vi.waitFor(() => expect(input.attributes('aria-expanded')).toBe('false'))
+  expect(input.element.value).toBe(data || 'Saint Petersburg')
+  wrapper.unmount()
+})
+
 it('does not evaluate displayValue when reset on select is disabled', () => {
   const displayValue = vi.fn(() => 'Paris')
   const wrapper = mount(() => h(ComboboxRoot, { modelValue: 1, resetSearchTermOnSelect: false }, () => h(ComboboxInput, { displayValue })))

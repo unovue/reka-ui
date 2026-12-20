@@ -50,9 +50,12 @@ onMounted(() => {
     rootContext.onInputElementChange(currentElement.value as HTMLInputElement)
 })
 
+let displayedLabel: string | undefined
+
 const { isComposing, shouldDeferInput, handleCompositionStart, handleCompositionUpdate, handleCompositionEnd } = useComposing((event) => {
   const el = event.target as HTMLInputElement
-  if (el)
+  // Cancelling an unchanged composition leaves the displayed selection intact.
+  if (el && (event.data !== '' || el.value !== displayedLabel))
     processInputValue(el.value)
 })
 
@@ -64,8 +67,6 @@ function handleKeyDown(ev: KeyboardEvent) {
   if (!rootContext.open.value)
     rootContext.onOpenChange(true)
 }
-
-let displayedLabel: string | undefined
 
 function processInputValue(value: string) {
   displayedLabel = undefined
@@ -166,10 +167,10 @@ watch(rootContext.modelValue, () => {
 
 // A displayValue lookup can resolve after selection. Never replace a search,
 // even if it happens to match the previous label.
-watch(selectedLabel, (label, previous) => {
-  if (label === undefined || previous === undefined || isComposing.value)
+watch([selectedLabel, isComposing], ([label, composing]) => {
+  if (composing || label === undefined || displayedLabel === undefined)
     return
-  if (displayedLabel === previous && modelValue.value === previous)
+  if (label !== displayedLabel && modelValue.value === displayedLabel)
     resetSearchTerm(label)
 })
 
