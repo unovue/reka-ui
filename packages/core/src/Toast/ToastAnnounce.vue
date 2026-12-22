@@ -27,8 +27,10 @@ if (isClient) {
 </script>
 
 <template>
-  <VisuallyHidden v-if="isAnnounced || renderAnnounceText">
-    {{ providerContext.label.value }}
-    <slot />
+  <VisuallyHidden v-if="!isAnnounced">
+    <template v-if="renderAnnounceText">
+      {{ providerContext.label.value }}
+      <slot />
+    </template>
   </VisuallyHidden>
 </template>

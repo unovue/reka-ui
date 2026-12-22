@@ -320,9 +320,9 @@ describe('useToastManager', () => {
     // Announce text renders after two animation frames.
     await new Promise(resolve => setTimeout(resolve, 50))
     await flush()
-    const alert = document.querySelector('[role="alert"]')!
-    expect(alert.textContent).toContain('Saved')
-    expect(alert.textContent).not.toContain('Saving')
+    const liveRegion = document.querySelector('[role="status"]')!
+    expect(liveRegion.textContent).toContain('Saved')
+    expect(liveRegion.textContent).not.toContain('Saving')
   })
 
   it('renders actionProps and calls onClick', async () => {
@@ -362,7 +362,31 @@ describe('useToastManager', () => {
     api.add({ title: 'Background sync', type: 'background' })
     await flush()
     await new Promise(resolve => setTimeout(resolve, 50))
-    expect(document.querySelector('[role="alert"]')!.getAttribute('aria-live')).toBe('polite')
+    expect(document.querySelector('[role="status"]')!.getAttribute('aria-live')).toBe('polite')
+  })
+
+  it('announces through a status region drawn empty, filled a frame later and removed after a second', async () => {
+    vi.useFakeTimers()
+    const { api } = mountToaster({ duration: 5000 })
+    api.add({ title: 'Background sync', type: 'background' })
+    await flush()
+
+    // A live region announces changes, not the content it is added with.
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+    const liveRegion = document.querySelector('[role="status"]')!
+    expect(liveRegion.getAttribute('aria-live')).toBe('polite')
+    expect(liveRegion.textContent!.trim()).toBe('')
+
+    // Announce text renders after two animation frames.
+    vi.advanceTimersByTime(32)
+    await flush()
+    expect(liveRegion.isConnected).toBe(true)
+    expect(liveRegion.textContent).toContain('Background sync')
+
+    vi.advanceTimersByTime(1000)
+    await flush()
+    expect(api.toasts.value[0].open).toBe(true)
+    expect(document.querySelector('[role="status"]')).toBeNull()
   })
 })
 

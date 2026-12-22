@@ -137,7 +137,7 @@ describe('given a default Toast', () => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
     })
 
-    const liveRegion = document.querySelector('[role="alert"][aria-live]')
+    const liveRegion = document.querySelector('[role="status"][aria-live]')
     expect(liveRegion).toBeTruthy()
     const text = liveRegion!.textContent ?? ''
 
@@ -159,7 +159,7 @@ describe('given a default Toast', () => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
     })
 
-    const liveRegion = document.querySelector('[role="alert"][aria-live]')
+    const liveRegion = document.querySelector('[role="status"][aria-live]')
     expect(liveRegion).toBeTruthy()
 
     // A live region inside an aria-hidden subtree is ignored by screen readers,

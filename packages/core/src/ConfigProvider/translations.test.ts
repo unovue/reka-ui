@@ -518,7 +518,7 @@ export const fixtures: Record<string, Fixture> = {
       </ToastProvider>`,
     defaults: [
       ['[role="region"]', 'aria-label', 'Notifications (F8)'],
-      ['[role="alert"]', 'text', 'Notification Saved'],
+      ['[role="status"]', 'text', 'Notification Saved'],
     ],
     settle: 60,
     consumerTemplate: `
@@ -528,7 +528,7 @@ export const fixtures: Record<string, Fixture> = {
       </ToastProvider>`,
     consumer: [
       ['[role="region"]', 'aria-label', 'Alerts, press F8'],
-      ['[role="alert"]', 'text', 'Alert Saved'],
+      ['[role="status"]', 'text', 'Alert Saved'],
     ],
   },
 }
@@ -789,7 +789,7 @@ const translated: Record<string, { translations: Partial<Translations>, checks: 
     translations: { toastLabel: 'Hinweis', toastViewportLabel: 'Hinweise ({hotkey})' },
     checks: [
       ['[role="region"]', 'aria-label', 'Hinweise (F8)'],
-      ['[role="alert"]', 'text', 'Hinweis Saved'],
+      ['[role="status"]', 'text', 'Hinweis Saved'],
     ],
   },
 }
