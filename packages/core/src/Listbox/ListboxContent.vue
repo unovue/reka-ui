@@ -56,6 +56,10 @@ const tabindex = computed(() => rootContext.focusable.value && !rootContext.high
           return
         }
 
+        // A mounted filter owns Home / End: it has already handled them or left them to the input
+        if (!rootContext.focusable.value && (event.key === 'Home' || event.key === 'End'))
+          return
+
         event.preventDefault()
         rootContext.focusable.value ? rootContext.onKeydownNavigation(event) : undefined
       }"

@@ -1338,3 +1338,47 @@ describe('given a virtualized multiple Listbox with `max`', () => {
     expect(onInvalid).not.toHaveBeenCalled()
   })
 })
+
+describe('given Listbox with a ListboxFilter inside ListboxContent and Home / End keys', () => {
+  let wrapper: VueWrapper
+
+  window.HTMLElement.prototype.scrollIntoView = vi.fn()
+
+  function mountListbox(homeEndMovesCaret?: boolean) {
+    document.body.innerHTML = ''
+    wrapper = mount(defineComponent({
+      setup() {
+        return () => h(ListboxRoot, {}, {
+          default: () => h(ListboxContent, {}, {
+            default: () => [
+              h(ListboxFilter, { homeEndMovesCaret }),
+              ...['Apple', 'Banana'].map(i => h(ListboxItem, { value: i }, { default: () => i })),
+            ],
+          }),
+        })
+      },
+    }), { attachTo: document.body })
+  }
+
+  // `dispatchEvent` returns `false` when a listener called `preventDefault()`
+  function press(key: string) {
+    return !wrapper.find('input').element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  }
+
+  afterEach(() => wrapper.unmount())
+
+  it.each(['Home', 'End'])('should prevent the default of %s by default', (key) => {
+    mountListbox()
+    expect(press(key)).toBe(true)
+  })
+
+  it.each(['Home', 'End'])('should leave %s to the input with homeEndMovesCaret', (key) => {
+    mountListbox(true)
+    expect(press(key)).toBe(false)
+  })
+
+  it.each(['ArrowDown', 'ArrowUp'])('should still prevent the default of %s with homeEndMovesCaret', (key) => {
+    mountListbox(true)
+    expect(press(key)).toBe(true)
+  })
+})

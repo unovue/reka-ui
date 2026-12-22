@@ -28,6 +28,12 @@
     'required': false
   },
   {
+    'name': 'homeEndMovesCaret',
+    'description': '<p>When <code>true</code>, <code>Home</code> and <code>End</code> move the text cursor in the input (and <code>Shift+Home</code> / <code>Shift+End</code> select text)\ninstead of highlighting the first or last item.</p>\n',
+    'type': 'boolean',
+    'required': false
+  },
+  {
     'name': 'modelValue',
     'description': '<p>The controlled value of the filter. Can be binded with v-model.</p>\n',
     'type': 'string',
@@ -54,6 +60,7 @@
 | `asChild` | Change the default rendered element for the one passed as a child, merging their props and behavior. Read our Composition guide for more details. | `boolean` | No | - |
 | `autoFocus` | Focus on element when mounted. | `boolean` | No | - |
 | `disabled` | When true, prevents the user from interacting with item | `boolean` | No | - |
+| `homeEndMovesCaret` | When true, Home and End move the text cursor in the input (and Shift+Home / Shift+End select text) instead of highlighting the first or last item. | `boolean` | No | - |
 | `modelValue` | The controlled value of the filter. Can be binded with v-model. | `string` | No | - |
 
 **Events**

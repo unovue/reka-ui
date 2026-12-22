@@ -14,6 +14,13 @@ export interface ListboxFilterProps extends PrimitiveProps {
   autoFocus?: boolean
   /** When `true`, prevents the user from interacting with item */
   disabled?: boolean
+  /**
+   * When `true`, `Home` and `End` move the text cursor in the input (and `Shift+Home` / `Shift+End` select text)
+   * instead of highlighting the first or last item.
+   *
+   * @defaultValue false
+   */
+  homeEndMovesCaret?: boolean
 }
 
 export type ListboxFilterEmits = {
@@ -82,6 +89,9 @@ function handleInput(event: InputEvent) {
 function handleKeydownNavigation(event: KeyboardEvent) {
   // Don't navigate mid-composition, arrow keys are used for IME candidate navigation
   if (isComposing.value)
+    return
+  // Leave Home and End to the input so they move the text cursor
+  if (props.homeEndMovesCaret && (event.key === 'Home' || event.key === 'End'))
     return
   event.preventDefault()
   rootContext.onKeydownNavigation(event)
