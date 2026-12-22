@@ -1352,6 +1352,8 @@ describe('given Listbox with a ListboxFilter inside ListboxContent and Home / En
           default: () => h(ListboxContent, {}, {
             default: () => [
               h(ListboxFilter, { homeEndMovesCaret }),
+              h('input', { id: 'checkbox', type: 'checkbox' }),
+              h('input', { id: 'other-text', type: 'text' }),
               ...['Apple', 'Banana'].map(i => h(ListboxItem, { value: i }, { default: () => i })),
             ],
           }),
@@ -1361,8 +1363,8 @@ describe('given Listbox with a ListboxFilter inside ListboxContent and Home / En
   }
 
   // `dispatchEvent` returns `false` when a listener called `preventDefault()`
-  function press(key: string) {
-    return !wrapper.find('input').element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  function press(key: string, selector = 'input[type=text]:not(#other-text)') {
+    return !wrapper.find(selector).element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
   }
 
   afterEach(() => wrapper.unmount())
@@ -1375,6 +1377,34 @@ describe('given Listbox with a ListboxFilter inside ListboxContent and Home / En
   it.each(['Home', 'End'])('should leave %s to the input with homeEndMovesCaret', (key) => {
     mountListbox(true)
     expect(press(key)).toBe(false)
+  })
+
+  it.each([false, true])('should keep preventing Home and End from other elements in the content (homeEndMovesCaret: %s)', (homeEndMovesCaret) => {
+    mountListbox(homeEndMovesCaret)
+    for (const key of ['Home', 'End']) {
+      expect(press(key, '#checkbox')).toBe(true)
+      expect(press(key, '#other-text')).toBe(true)
+      expect(press(key, '[role=listbox]')).toBe(true)
+      expect(press(key, '[role=option]')).toBe(true)
+    }
+  })
+
+  it('should keep preventing Home and End on the content and its items without a filter', () => {
+    document.body.innerHTML = ''
+    wrapper.unmount()
+    wrapper = mount(defineComponent({
+      setup() {
+        return () => h(ListboxRoot, {}, {
+          default: () => h(ListboxContent, {}, {
+            default: () => ['Apple', 'Banana'].map(i => h(ListboxItem, { value: i }, { default: () => i })),
+          }),
+        })
+      },
+    }), { attachTo: document.body })
+    for (const key of ['Home', 'End']) {
+      expect(press(key, '[role=listbox]')).toBe(true)
+      expect(press(key, '[role=option]')).toBe(true)
+    }
   })
 
   it.each(['ArrowDown', 'ArrowUp'])('should still prevent the default of %s with homeEndMovesCaret', (key) => {

@@ -54,6 +54,11 @@ const disabled = computed(() => props.disabled || rootContext.disabled.value || 
 const activedescendant = ref<string | undefined>()
 watchSyncEffect(() => activedescendant.value = rootContext.highlightedElement.value?.id)
 
+// Tell ListboxContent which input keeps Home and End, so it does not prevent them on the way up
+watchSyncEffect(() => {
+  rootContext.homeEndElement.value = props.homeEndMovesCaret ? currentElement.value : undefined
+})
+
 onMounted(() => {
   rootContext.focusable.value = false
 
@@ -65,6 +70,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  rootContext.homeEndElement.value = undefined
   rootContext.focusable.value = true
 })
 
