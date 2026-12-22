@@ -18,6 +18,10 @@ const rootContext = injectListboxRootContext()
 
 const isClickFocus = refAutoReset(false, 10)
 
+function isTextEntry(target: EventTarget | null) {
+  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable)
+}
+
 // Cached, so the content only re-renders when the highlight is set or cleared. Read in the
 // template, `highlightedElement` re-renders the content on every highlight move, and every item
 // re-renders with it through the slot.
@@ -56,8 +60,8 @@ const tabindex = computed(() => rootContext.focusable.value && !rootContext.high
           return
         }
 
-        // A mounted filter owns Home / End: it has already handled them or left them to the input
-        if (!rootContext.focusable.value && (event.key === 'Home' || event.key === 'End'))
+        // A filter inside the content owns Home / End: it has already handled them or left them to the input
+        if (!rootContext.focusable.value && (event.key === 'Home' || event.key === 'End') && isTextEntry(event.target))
           return
 
         event.preventDefault()
