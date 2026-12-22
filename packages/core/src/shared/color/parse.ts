@@ -122,13 +122,19 @@ function parseHsb(hsb: string): HSBColor {
     throw new Error(`Invalid HSB color: ${hsb}`)
   }
 
-  return {
+  const color: HSBColor = {
     space: 'hsb',
     h: wrapHue(parseFloat(match[1])),
     s: clamp(parseFloat(match[2]), 0, 100),
     b: clamp(parseFloat(match[3]), 0, 100),
     alpha: match[4] ? clamp(parseFloat(match[4]), 0, 1) : 1,
   }
+  // The pattern also matches a channel without a digit, like `.`, which is not a number
+  if (![color.h, color.s, color.b, color.alpha].every(Number.isFinite)) {
+    throw new Error(`Invalid HSB color: ${hsb}`)
+  }
+
+  return color
 }
 
 /**

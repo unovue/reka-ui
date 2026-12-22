@@ -28,6 +28,18 @@ describe('parseColor', () => {
     expect(isValidColor('hsv(120, 50%, 50%)')).toBe(true)
   })
 
+  it.each([
+    'hsv(., 50%, 50%)',
+    'hsv(120, ., 50%)',
+    'hsv(120, 50%, .)',
+    'hsva(120, 50%, 50%, .)',
+    'hsb(120, ., 50%)',
+    'hsba(120, 50%, 50%, .)',
+  ])('rejects %s, as `.` is not a number', (color) => {
+    expect(() => parseColor(color)).toThrow('Invalid HSB color')
+    expect(isValidColor(color)).toBe(false)
+  })
+
   it('keeps accepting whitespace, uppercase and text after functional notation', () => {
     expect(isValidColor('rgb(1, 2, 3)')).toBe(true)
     expect(isValidColor('  RGB(1,2,3)  ')).toBe(true)
