@@ -34,8 +34,8 @@ type ListboxRootContext<T> = {
   selectionBehavior?: Ref<'toggle' | 'replace'>
 
   focusable: Ref<boolean>
-  /** The filter input that keeps Home and End for the text cursor (`homeEndMovesCaret`) */
-  homeEndElement: Ref<HTMLElement | undefined>
+  /** Home and End events that a filter keeps for its text cursor (`homeEndMovesCaret`) */
+  caretEvents: WeakSet<Event>
 
   onLeave: (event: Event) => void
   onEnter: (event: Event) => void
@@ -172,7 +172,7 @@ const isFormControl = useFormControl(currentElement)
 const firstValue = ref<T>()
 const isUserAction = ref(false)
 const focusable = ref(true)
-const homeEndElement = ref<HTMLElement>()
+const caretEvents = new WeakSet<Event>()
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: props.defaultValue ?? (multiple.value ? [] : undefined),
   passive: (props.modelValue === undefined) as false,
@@ -701,7 +701,7 @@ const agentContext = provideListboxRootContext({
   selectionBehavior,
 
   focusable,
-  homeEndElement,
+  caretEvents,
   onLeave,
   onEnter,
   changeHighlight,

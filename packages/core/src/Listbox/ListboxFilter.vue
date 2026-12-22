@@ -54,11 +54,6 @@ const disabled = computed(() => props.disabled || rootContext.disabled.value || 
 const activedescendant = ref<string | undefined>()
 watchSyncEffect(() => activedescendant.value = rootContext.highlightedElement.value?.id)
 
-// Tell ListboxContent which input keeps Home and End, so it does not prevent them on the way up
-watchSyncEffect(() => {
-  rootContext.homeEndElement.value = props.homeEndMovesCaret ? currentElement.value : undefined
-})
-
 onMounted(() => {
   rootContext.focusable.value = false
 
@@ -70,7 +65,6 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  rootContext.homeEndElement.value = undefined
   rootContext.focusable.value = true
 })
 
@@ -93,11 +87,13 @@ function handleInput(event: InputEvent) {
 }
 
 function handleKeydownNavigation(event: KeyboardEvent) {
+  // Leave Home and End to the input so they move the text cursor, and tell ListboxContent not to prevent them
+  if (props.homeEndMovesCaret && (event.key === 'Home' || event.key === 'End')) {
+    rootContext.caretEvents.add(event)
+    return
+  }
   // Don't navigate mid-composition, arrow keys are used for IME candidate navigation
   if (isComposing.value)
-    return
-  // Leave Home and End to the input so they move the text cursor
-  if (props.homeEndMovesCaret && (event.key === 'Home' || event.key === 'End'))
     return
   event.preventDefault()
   rootContext.onKeydownNavigation(event)

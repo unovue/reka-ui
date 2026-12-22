@@ -14,10 +14,12 @@ interface Options {
   forceClosed?: boolean
 }
 let selected: unknown
+let openRequests: boolean[] = []
 
 function mountCombobox({ homeEndMovesCaret, insideContent, forceClosed }: Options) {
   document.body.innerHTML = ''
   selected = undefined
+  openRequests = []
   const input = () => h(ComboboxInput, { 'data-testid': 'input', homeEndMovesCaret })
   const items = () => h(ComboboxViewport, null, () => ['Apple', 'Banana', 'Cherry'].map(value => h(ComboboxItem, { key: value, value }, () => value)))
   const Fixture = defineComponent({
@@ -25,6 +27,7 @@ function mountCombobox({ homeEndMovesCaret, insideContent, forceClosed }: Option
       'ignoreFilter': true,
       ...(forceClosed ? { open: false } : { defaultOpen: insideContent }),
       'onUpdate:modelValue': (value: unknown) => selected = value,
+      'onUpdate:open': (value: boolean) => openRequests.push(value),
     }, () => insideContent
       ? h(ComboboxContent, null, () => [input(), items()])
       : [h(ComboboxAnchor, null, () => input()), h(ComboboxContent, null, () => items())]),
@@ -105,11 +108,13 @@ describe('given a Combobox with homeEndMovesCaret', () => {
     expect(input().value).toBe('hello')
     expect(document.querySelector('[role="listbox"]')).toBeNull()
     input().setSelectionRange(3, 3)
+    // Typing asks to open the list, only Home and End matter from here
+    openRequests = []
 
     await userEvent.keyboard('{Home}')
     expect(caret()).toEqual([0, 0])
     await userEvent.keyboard('{End}')
     expect(caret()).toEqual([5, 5])
-    expect(document.querySelector('[role="listbox"]')).toBeNull()
+    expect(openRequests).toEqual([])
   })
 })

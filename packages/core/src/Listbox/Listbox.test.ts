@@ -1389,6 +1389,31 @@ describe('given Listbox with a ListboxFilter inside ListboxContent and Home / En
     }
   })
 
+  it('should leave Home and End to every filter with homeEndMovesCaret in the same root', async () => {
+    document.body.innerHTML = ''
+    const showSecond = ref(true)
+    wrapper = mount(defineComponent({
+      setup() {
+        return () => h(ListboxRoot, {}, {
+          default: () => h(ListboxContent, {}, {
+            default: () => [
+              h(ListboxFilter, { id: 'first', homeEndMovesCaret: true }),
+              showSecond.value ? h(ListboxFilter, { id: 'second', homeEndMovesCaret: true }) : null,
+            ],
+          }),
+        })
+      },
+    }), { attachTo: document.body })
+    for (const key of ['Home', 'End']) {
+      expect(press(key, '#first')).toBe(false)
+      expect(press(key, '#second')).toBe(false)
+    }
+
+    showSecond.value = false
+    await nextTick()
+    expect(press('Home', '#first')).toBe(false)
+  })
+
   it('should keep preventing Home and End on the content and its items without a filter', () => {
     document.body.innerHTML = ''
     wrapper = mount(defineComponent({

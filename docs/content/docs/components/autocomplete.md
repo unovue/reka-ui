@@ -390,11 +390,11 @@ Adheres to the [Combobox WAI-ARIA design pattern](https://www.w3.org/WAI/ARIA/ap
     },
     {
       keys: ['Home'],
-      description: '<span>When focus is on an item, or on <Code>AutocompleteInput</Code> without <Code>homeEndMovesCaret</Code>, highlights the first item. With <Code>homeEndMovesCaret</Code>, moves the text cursor to the start of the input.</span>',
+      description: '<span>When focus is on <Code>AutocompleteInput</Code> without <Code>homeEndMovesCaret</Code>, highlights the first item. With <Code>homeEndMovesCaret</Code>, moves the text cursor to the start of the input.</span>',
     },
     {
       keys: ['End'],
-      description: '<span>When focus is on an item, or on <Code>AutocompleteInput</Code> without <Code>homeEndMovesCaret</Code>, highlights the last item. With <Code>homeEndMovesCaret</Code>, moves the text cursor to the end of the input.</span>',
+      description: '<span>When focus is on <Code>AutocompleteInput</Code> without <Code>homeEndMovesCaret</Code>, highlights the last item. With <Code>homeEndMovesCaret</Code>, moves the text cursor to the end of the input.</span>',
     },
     {
       keys: ['Esc'],
