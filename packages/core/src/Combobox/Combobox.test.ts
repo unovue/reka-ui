@@ -1033,6 +1033,25 @@ it('does not replace uncommitted IME text with a late label', async () => {
   wrapper.unmount()
 })
 
+it.each(['', '国'])('keeps IME text when the selection changes during composition (data: "%s")', async (data) => {
+  const selected = ref(5073)
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: selected.value }, () => h(ComboboxInput)))
+  const input = wrapper.get('input')
+  await input.trigger('compositionstart')
+  input.element.value = '5073中'
+  await input.trigger('input')
+
+  selected.value = 6100
+  await nextTick()
+  expect(input.element.value).toBe('5073中')
+
+  input.element.value = `5073${data}`
+  input.element.dispatchEvent(new CompositionEvent('compositionend', { data, bubbles: true }))
+  await flushPromises()
+  expect(input.element.value).toBe(data ? '5073国' : '6100')
+  wrapper.unmount()
+})
+
 it('refreshes a label loaded while open if no search was entered', async () => {
   const label = ref('5073')
   const wrapper = mount(() => h(ComboboxRoot, { modelValue: 5073, resetSearchTermOnBlur: false }, () => h(ComboboxInput, { displayValue: () => label.value })))

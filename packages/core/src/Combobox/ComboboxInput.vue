@@ -161,7 +161,7 @@ rootContext.onResetSearchTerm(() => {
 })
 
 watch(rootContext.modelValue, () => {
-  if (selectedLabel.value !== undefined)
+  if (!isComposing.value && selectedLabel.value !== undefined)
     resetSearchTerm(selectedLabel.value)
 }, { immediate: true, deep: true })
 
