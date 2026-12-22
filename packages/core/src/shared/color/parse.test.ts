@@ -35,7 +35,9 @@ describe('parseColor', () => {
     'hsva(120, 50%, 50%, .)',
     'hsb(120, ., 50%)',
     'hsba(120, 50%, 50%, .)',
-  ])('rejects %s, as `.` is not a number', (color) => {
+    'hsv(120, 1.2.3, 50%)',
+    'hsba(0, 1.2.3%, 50%, 1)',
+  ])('rejects %s, as one of the channels is not a number', (color) => {
     expect(() => parseColor(color)).toThrow('Invalid HSB color')
     expect(isValidColor(color)).toBe(false)
   })
