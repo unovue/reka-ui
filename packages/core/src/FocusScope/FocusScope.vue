@@ -50,6 +50,7 @@ export interface FocusScopeProps extends PrimitiveProps {
 import { isClient } from '@vueuse/shared'
 import { inject, nextTick, provide, reactive, ref, watch, watchEffect } from 'vue'
 import { Primitive } from '@/Primitive'
+import { createFocusGuard } from '@/shared/useFocusGuards'
 import { createFocusScopesStack } from './stack'
 import {
   AUTOFOCUS_ON_MOUNT,
@@ -158,13 +159,51 @@ watchEffect((cleanupFn) => {
   const ownerDocument = container?.ownerDocument ?? document
   const root = container ? (container.getRootNode() as Document | ShadowRoot) : ownerDocument
 
+  // Tab pressed inside an iframe never reaches `handleKeyDown`, so focus could leave the scope
+  // from there. While focus is in an iframe of the scope, a guard on each side of the container
+  // catches it on its way out. They have their own attribute, as `useFocusGuards` moves and
+  // removes every guard that has the default one.
+  // -- related: https://github.com/unovue/reka-ui/issues/2128
+  let frameGuards: HTMLElement[] = []
+  let frameTimer: ReturnType<typeof setTimeout> | undefined
+
+  function removeFrameGuards() {
+    frameGuards.forEach(guard => guard.remove())
+    frameGuards = []
+  }
+
+  function addFrameGuards() {
+    const activeElement = getActiveElement()
+    if (focusScope.paused || !container || frameGuards.length || activeElement?.tagName !== 'IFRAME' || !containsComposed(container, activeElement))
+      return
+    frameGuards = [createFocusGuard('data-reka-focus-scope-guard'), createFocusGuard('data-reka-focus-scope-guard')]
+    container.before(frameGuards[0])
+    container.after(frameGuards[1])
+  }
+
+  // The window loses focus to the iframe. Firefox updates `activeElement` only after the event.
+  function handleWindowBlur() {
+    clearTimeout(frameTimer)
+    frameTimer = setTimeout(addFrameGuards, 0)
+  }
+
   function handleFocusIn(event: FocusEvent) {
+    const target = event.target as HTMLElement | null
+    const guardIndex = frameGuards.indexOf(target!)
+    removeFrameGuards()
     if (focusScope.paused || !container)
       return
-    const target = event.target as HTMLElement | null
-    if (container.contains(target))
+    if (guardIndex !== -1 && props.loop) {
+      const [first, last] = getTabbableEdges(container)
+      lastFocusedElementRef.value = (guardIndex === 0 ? last : first) ?? lastFocusedElementRef.value
+      focus(lastFocusedElementRef.value, { select: true })
+    }
+    else if (container.contains(target)) {
       lastFocusedElementRef.value = target
-    else focus(lastFocusedElementRef.value, { select: true })
+    }
+    else {
+      focus(lastFocusedElementRef.value, { select: true })
+    }
   }
 
   function handleFocusOut(event: FocusEvent) {
@@ -214,6 +253,7 @@ watchEffect((cleanupFn) => {
   root.addEventListener('focusout', handleFocusOut as EventListener)
   if (root !== ownerDocument)
     ownerDocument.addEventListener('focusin', handleDocumentFocusIn as EventListener)
+  ownerDocument.defaultView?.addEventListener('blur', handleWindowBlur)
   const mutationObserver = new MutationObserver(handleMutations)
   if (container)
     mutationObserver.observe(container, { childList: true, subtree: true })
@@ -223,6 +263,9 @@ watchEffect((cleanupFn) => {
     root.removeEventListener('focusout', handleFocusOut as EventListener)
     if (root !== ownerDocument)
       ownerDocument.removeEventListener('focusin', handleDocumentFocusIn as EventListener)
+    ownerDocument.defaultView?.removeEventListener('blur', handleWindowBlur)
+    clearTimeout(frameTimer)
+    removeFrameGuards()
     mutationObserver.disconnect()
   })
 })

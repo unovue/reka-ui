@@ -38,9 +38,9 @@ export function useFocusGuards(enabled: MaybeRefOrGetter<boolean> = true) {
   })
 }
 
-function createFocusGuard() {
+export function createFocusGuard(attribute = 'data-reka-focus-guard') {
   const element = document.createElement('span')
-  element.setAttribute('data-reka-focus-guard', '')
+  element.setAttribute(attribute, '')
   element.tabIndex = 0
   element.style.outline = 'none'
   element.style.opacity = '0'

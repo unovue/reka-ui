@@ -310,6 +310,80 @@ describe('given a trapped FocusScope with a disabled fieldset, in a real browser
   })
 })
 
+// Tab pressed inside an iframe never reaches the scope's own `keydown` handler (#2128).
+describe('given a trapped FocusScope with an iframe at its edge, in a real browser', () => {
+  function frame() {
+    return h('iframe', { 'srcdoc': '<input>', 'title': 'Frame', 'data-testid': 'frame' })
+  }
+
+  async function mountFrame(children: () => VNode[], after: VNode[] = []) {
+    const Fixture = defineComponent({
+      setup() {
+        return () => h('div', [button('before'), h(FocusScope, { loop: true, trapped: true }, children), ...after])
+      },
+    })
+    wrapper = mount(Fixture, { attachTo: document.body })
+    const get = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+    const input = () => (get('frame') as HTMLIFrameElement).contentDocument?.querySelector('input')
+    await expect.poll(input).toBeTruthy()
+    return { get, input }
+  }
+
+  async function expectFocusInFrame({ get, input }: Awaited<ReturnType<typeof mountFrame>>) {
+    await expect.poll(() => document.activeElement).toBe(get('frame'))
+    await expect.poll(() => input()!.ownerDocument.activeElement).toBe(input())
+  }
+
+  it.each([
+    ['nothing', []],
+    ['a button', [button('after')]],
+  ])('wraps Tab from an iframe that is last to the first element, with %s after the scope', async (_, after) => {
+    const fixture = await mountFrame(() => [button('first'), button('second'), frame()], after)
+    const { get } = fixture
+    await expect.poll(() => document.activeElement).toBe(get('first'))
+
+    // Twice, so that the second lap starts from what the first one left behind
+    for (let lap = 0; lap < 2; lap++) {
+      await userEvent.keyboard('{Tab}')
+      expect(document.activeElement).toBe(get('second'))
+      await userEvent.keyboard('{Tab}')
+      await expectFocusInFrame(fixture)
+      await userEvent.keyboard('{Tab}')
+      await expect.poll(() => document.activeElement).toBe(get('first'))
+    }
+  })
+
+  it('wraps Shift+Tab from an iframe that is first to the last element', async () => {
+    const fixture = await mountFrame(() => [frame(), button('second'), button('last')])
+    const { get } = fixture
+    get('second')!.focus()
+
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await expectFocusInFrame(fixture)
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await expect.poll(() => document.activeElement).toBe(get('last'))
+  })
+
+  it('leaves nothing in the document once focus is out of the iframe, or the scope unmounts', async () => {
+    const fixture = await mountFrame(() => [button('first'), frame(), button('last')])
+    const { get } = fixture
+    await expect.poll(() => document.activeElement).toBe(get('first'))
+    const count = document.querySelectorAll('*').length
+
+    await userEvent.keyboard('{Tab}')
+    await expectFocusInFrame(fixture)
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(() => document.activeElement).toBe(get('last'))
+    expect(document.querySelectorAll('*').length).toBe(count)
+
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await expectFocusInFrame(fixture)
+    wrapper!.unmount()
+    wrapper = undefined
+    expect(document.querySelectorAll('body span').length).toBe(0)
+  })
+})
+
 describe('getTabbableCandidates with native radio groups, in a real browser', () => {
   it('keeps the unchecked radios when the checked one is not tabbable', async () => {
     const get = mountChildren(() => [
