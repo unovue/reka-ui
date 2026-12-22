@@ -1391,7 +1391,6 @@ describe('given Listbox with a ListboxFilter inside ListboxContent and Home / En
 
   it('should keep preventing Home and End on the content and its items without a filter', () => {
     document.body.innerHTML = ''
-    wrapper.unmount()
     wrapper = mount(defineComponent({
       setup() {
         return () => h(ListboxRoot, {}, {
