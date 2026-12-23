@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { isClient, useTimeout } from '@vueuse/shared'
+import { isClient, useTimeoutFn } from '@vueuse/shared'
 import { onScopeDispose, ref } from 'vue'
 import { VisuallyHidden } from '@/VisuallyHidden'
 import { injectToastProviderContext } from './ToastProvider.vue'
 
 const providerContext = injectToastProviderContext()
 
-const isAnnounced = useTimeout(1000)
+// Remove the region 1s after its text renders, not after mount, so the text
+// still lands in it when animation frames are delayed (e.g. a background tab).
+const isAnnounced = ref(false)
+const { start: startAnnounceTimeout } = useTimeoutFn(() => {
+  isAnnounced.value = true
+}, 1000, { immediate: false })
 const renderAnnounceText = ref(false)
 
 // Render text content in the next frame to ensure toast is announced in NVDA.
@@ -17,6 +22,7 @@ if (isClient) {
   raf1 = requestAnimationFrame(() => {
     raf2 = requestAnimationFrame(() => {
       renderAnnounceText.value = true
+      startAnnounceTimeout()
     })
   })
   onScopeDispose(() => {

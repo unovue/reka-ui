@@ -388,6 +388,35 @@ describe('useToastManager', () => {
     expect(api.toasts.value[0].open).toBe(true)
     expect(document.querySelector('[role="status"]')).toBeNull()
   })
+
+  it('still fills the status region when animation frames are delayed past a second', async () => {
+    vi.useFakeTimers()
+    const frames: FrameRequestCallback[] = []
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frames.push(cb)
+      return frames.length
+    })
+    const { api } = mountToaster({ duration: 5000 })
+    api.add({ title: 'Background sync', type: 'background' })
+    await flush()
+
+    // Frames are suspended (e.g. a background tab) for longer than the announce timeout.
+    vi.advanceTimersByTime(2000)
+    await flush()
+    const liveRegion = document.querySelector('[role="status"]')!
+    expect(liveRegion.isConnected).toBe(true)
+
+    // Resume frames: the text renders on the second one.
+    for (let i = 0; i < 2; i++)
+      frames.splice(0).forEach(cb => cb(0))
+    await flush()
+    expect(liveRegion.textContent).toContain('Background sync')
+
+    vi.advanceTimersByTime(1000)
+    await flush()
+    expect(document.querySelector('[role="status"]')).toBeNull()
+    raf.mockRestore()
+  })
 })
 
 describe('createToastManager', () => {
