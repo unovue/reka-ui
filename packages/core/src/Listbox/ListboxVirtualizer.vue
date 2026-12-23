@@ -46,6 +46,8 @@ rootContext.isVirtual.value = true
 
 const horizontal = computed(() => rootContext.orientation.value === 'horizontal')
 const horizontalRtl = computed(() => horizontal.value && rootContext.dir.value === 'rtl')
+// The virtualizer measures the border box of the scroll element, while the options scroll inside its
+// borders. The end padding includes both borders, so that the last visible option isn't cut off.
 const padding = computed(() => {
   const el = parentEl.value
   if (!el) {
@@ -53,15 +55,18 @@ const padding = computed(() => {
   }
   else {
     const styles = window.getComputedStyle(el)
+    const width = (value: string) => Number.parseFloat(value) || 0
     if (horizontal.value) {
       return {
         start: Number.parseFloat(styles.paddingInlineStart || (horizontalRtl.value ? styles.paddingRight : styles.paddingLeft)),
-        end: Number.parseFloat(styles.paddingInlineEnd || (horizontalRtl.value ? styles.paddingLeft : styles.paddingRight)),
+        end: Number.parseFloat(styles.paddingInlineEnd || (horizontalRtl.value ? styles.paddingLeft : styles.paddingRight))
+          + width(styles.borderLeftWidth) + width(styles.borderRightWidth),
       }
     }
     return {
       start: Number.parseFloat(styles.paddingBlockStart || styles.paddingTop),
-      end: Number.parseFloat(styles.paddingBlockEnd || styles.paddingBottom),
+      end: Number.parseFloat(styles.paddingBlockEnd || styles.paddingBottom)
+        + width(styles.borderTopWidth) + width(styles.borderBottomWidth),
     }
   }
 })
@@ -212,8 +217,9 @@ rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
     event?.preventDefault()
 
     // Bringing the checked item into the (internal) scroll viewport is safe — it
-    // only scrolls the listbox container, never the page.
-    virtualizer.value.scrollToIndex(index, { align: 'start' })
+    // only scrolls the listbox container, never the page. `'auto'` scrolls only as far as needed,
+    // like the `scrollIntoView({ block: 'nearest' })` of a non-virtual list.
+    virtualizer.value.scrollToIndex(index, { align: 'auto' })
     requestAnimationFrame(() => {
       // A later value change under `keepFocusOnValueChange` has queued its own highlight.
       if (isStale?.())
