@@ -158,6 +158,23 @@ describe('given ColorField in channel mode', () => {
     wrapper.unmount()
   })
 
+  it.each(['hue', 'saturation', 'lightness'] as const)('should not change the color when the %s input is left without an edit', async (channel) => {
+    const wrapper = mount(ColorField, {
+      props: { defaultValue: '#3b82f6', channel },
+    })
+    const root = wrapper.findComponent({ name: 'ColorFieldRoot' })
+    const input = wrapper.find('input')
+
+    await input.trigger('focus')
+    await input.trigger('blur')
+    expect(root.emitted('update:modelValue')).toBeUndefined()
+
+    await input.setValue('40')
+    await input.trigger('blur')
+    expect(root.emitted('update:modelValue')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
   it('should have numeric inputmode', () => {
     const wrapper = mount(ColorField, {
       props: {
