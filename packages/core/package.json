@@ -121,7 +121,17 @@
     "vapor:expectations": "vite build -c vapor/vite.config.mjs --mode update-expectations"
   },
   "peerDependencies": {
+    "@nuxt/kit": ">=3.0.0",
+    "@nuxt/schema": ">=3.0.0",
     "vue": ">= 3.5.22"
+  },
+  "peerDependenciesMeta": {
+    "@nuxt/kit": {
+      "optional": true
+    },
+    "@nuxt/schema": {
+      "optional": true
+    }
   },
   "dependencies": {
     "@floating-ui/vue": "^2.0.1",
