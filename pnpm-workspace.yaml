@@ -19,6 +19,8 @@ overrides:
   rollup@>=3.0.0 <3.30.0: '>=4.63.1'
   rollup@>=4.0.0 <4.59.0: '>=4.59.0'
   svgo@>=3.0.0 <3.3.3: '>=4.1.0'
+  # VitePress 1 asks for vite 5, whose dev server has a critical advisory. Histoire 0.17 needs vite 5.
+  vitepress>vite: ^6.4.6
 patchedDependencies:
   vitepress: patches/vitepress.patch
 allowBuilds:
