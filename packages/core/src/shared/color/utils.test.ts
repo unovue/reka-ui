@@ -277,6 +277,13 @@ describe('color utilities', () => {
       const hsb: HSBColor = { space: 'hsb', h: 120, s: 50, b: 75, alpha: 1 }
       expect(getChannelValue(hsb, 'brightness')).toBe(75)
     })
+
+    it('should get the hue of a black or gray HSB color', () => {
+      const black: HSBColor = { space: 'hsb', h: 200, s: 100, b: 0, alpha: 1 }
+      const gray: HSBColor = { space: 'hsb', h: 200, s: 0, b: 50, alpha: 1 }
+      expect(getChannelValue(black, 'hue')).toBe(200)
+      expect(getChannelValue(gray, 'hue')).toBe(200)
+    })
   })
 
   describe('setChannelValues', () => {
@@ -326,6 +333,13 @@ describe('color utilities', () => {
   })
 
   describe('setChannelValue', () => {
+    it('should set the hue of a black or gray HSB color and keep its saturation', () => {
+      const black: HSBColor = { space: 'hsb', h: 200, s: 100, b: 0, alpha: 1 }
+      const gray: HSBColor = { space: 'hsb', h: 200, s: 0, b: 50, alpha: 1 }
+      expect(setChannelValue(black, 'hue', 120)).toEqual({ space: 'hsb', h: 120, s: 100, b: 0, alpha: 1 })
+      expect(setChannelValue(gray, 'hue', 120)).toEqual({ space: 'hsb', h: 120, s: 0, b: 50, alpha: 1 })
+    })
+
     it('should set RGB values', () => {
       const rgb = { space: 'rgb' as const, r: 100, g: 150, b: 200, alpha: 1 }
       const result = setChannelValue(rgb, 'red', 255)
