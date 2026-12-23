@@ -266,6 +266,27 @@ describe('stepper', async () => {
     await nextTick()
     expect(totalSteps).toHaveTextContent('5')
   })
+
+  it('moves with the arrow keys in visual order when a step is added in the middle', async () => {
+    const { getByTestId, rerender } = render(defineComponent({
+      components: { StepperRoot, StepperItem, StepperTrigger },
+      props: { steps: { type: Array, required: true } },
+      template: `<StepperRoot :linear="false">
+        <StepperItem v-for="step in steps" :key="step" :step="step">
+          <StepperTrigger :data-testid="'trigger-' + step">{{ step }}</StepperTrigger>
+        </StepperItem>
+      </StepperRoot>`,
+    }), { props: { steps: [1, 3] } })
+    await rerender({ steps: [1, 2, 3] })
+
+    getByTestId('trigger-1').focus()
+    await userEvent.keyboard(kbd.ARROW_RIGHT)
+    expect(getByTestId('trigger-2')).toHaveFocus()
+    await userEvent.keyboard(kbd.ARROW_RIGHT)
+    expect(getByTestId('trigger-3')).toHaveFocus()
+    await userEvent.keyboard(kbd.ARROW_LEFT)
+    expect(getByTestId('trigger-2')).toHaveFocus()
+  })
 })
 
 const parts = { StepperRoot, StepperItem, StepperTrigger, StepperTitle, StepperDescription }

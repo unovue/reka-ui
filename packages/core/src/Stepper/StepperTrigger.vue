@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { PrimitiveProps } from '@/Primitive'
-import { computed, onMounted, onUnmounted, ref, useAttrs, watchPostEffect } from 'vue'
+import { onMounted, onUnmounted, ref, useAttrs, watchPostEffect } from 'vue'
 import { getActiveElement, useArrowNavigation, useForwardExpose, useKbd } from '@/shared'
 
 export interface StepperTriggerProps extends PrimitiveProps {
@@ -56,7 +56,12 @@ function getAriaDescribedby() {
 }
 
 const kbd = useKbd()
-const stepperItems = computed(() => Array.from(rootContext.totalStepperItems.value))
+
+// Triggers register in mount order, which can differ from their order on the page.
+function getOrderedItems() {
+  return [...rootContext.totalStepperItems.value]
+    .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)
+}
 
 // A press can end elsewhere without clicking the trigger. Forget it when the next
 // press starts so a click forwarded by a label can activate the trigger.
@@ -95,7 +100,7 @@ function handleKeyDown(event: KeyboardEvent) {
 
   if ([kbd.ARROW_LEFT, kbd.ARROW_RIGHT, kbd.ARROW_UP, kbd.ARROW_DOWN].includes(event.key)) {
     useArrowNavigation(event, getActiveElement() as HTMLElement, undefined, {
-      itemsArray: stepperItems.value,
+      itemsArray: getOrderedItems(),
       focus: true,
       loop: false,
       arrowKeyOptions: rootContext.orientation.value,
