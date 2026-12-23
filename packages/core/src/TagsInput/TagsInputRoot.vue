@@ -162,7 +162,7 @@ const agentContext = provideTagsInputRootContext({
       return true
     }
     else {
-      const exist = array.includes(payload)
+      const exist = array.some(value => isEqual(value, payload))
       if (!exist) {
         modelValue.value = [...array, payload]
         emits('addTag', payload)
