@@ -7,7 +7,7 @@ const HEX8_RE = /^[0-9A-F]{8}$/i
 // A leading sign is allowed: out-of-range channels are clamped and the hue wrapped, as for values above the range
 const RGB_RE = /rgba?\(\s*([+-]?[\d.]+)\s*,\s*([+-]?[\d.]+)\s*,\s*([+-]?[\d.]+)\s*(?:,\s*([+-]?[\d.]+)\s*)?\)/
 const HSL_RE = /hsla?\(\s*([+-]?[\d.]+)\s*,\s*([+-]?[\d.]+)%\s*,\s*([+-]?[\d.]+)%\s*(?:,\s*([+-]?[\d.]+)\s*)?\)/
-const HSB_RE = /hsb[av]?\(\s*([+-]?[\d.]+)\s*,\s*([+-]?[\d.]+)%?\s*,\s*([+-]?[\d.]+)%?\s*(?:,\s*([+-]?[\d.]+)\s*)?\)/
+const HSB_RE = /(?:hsb[av]?|hsva?)\(\s*([+-]?[\d.]+)\s*,\s*([+-]?[\d.]+)%?\s*,\s*([+-]?[\d.]+)%?\s*(?:,\s*([+-]?[\d.]+)\s*)?\)/
 
 /** Hue is an angle: 400 is 40 and -30 is 330. 360 itself is kept, as the hue channel's range allows it. */
 function wrapHue(hue: number): number {
@@ -122,13 +122,19 @@ function parseHsb(hsb: string): HSBColor {
     throw new Error(`Invalid HSB color: ${hsb}`)
   }
 
-  return {
+  const color: HSBColor = {
     space: 'hsb',
-    h: wrapHue(parseFloat(match[1])),
-    s: clamp(parseFloat(match[2]), 0, 100),
-    b: clamp(parseFloat(match[3]), 0, 100),
-    alpha: match[4] ? clamp(parseFloat(match[4]), 0, 1) : 1,
+    h: wrapHue(Number(match[1])),
+    s: clamp(Number(match[2]), 0, 100),
+    b: clamp(Number(match[3]), 0, 100),
+    alpha: match[4] ? clamp(Number(match[4]), 0, 1) : 1,
   }
+  // The pattern also matches channels that are not a number, like `.` and `1.2.3`
+  if (![color.h, color.s, color.b, color.alpha].every(Number.isFinite)) {
+    throw new Error(`Invalid HSB color: ${hsb}`)
+  }
+
+  return color
 }
 
 /**

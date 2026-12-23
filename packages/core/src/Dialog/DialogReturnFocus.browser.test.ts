@@ -354,3 +354,48 @@ describe('given a kept-mounted dialog opened from an input in a shadow root outs
     expect(get('host')!.shadowRoot!.activeElement).toBe(input())
   })
 })
+
+describe('given a dialog opened from an element partly under a scroll container\'s scroll padding, in a real browser', () => {
+  // A scroll container whose bottom edge sits under a fixed bar (a chat composer, a toolbar)
+  // reserves it with `scroll-padding-bottom`. The element that opened the dialog may reach into
+  // that strip: giving focus back to it must not scroll the container, as `FocusScope` does not.
+  it.each(INNER.flatMap(inner => [false, true].map(keepMounted => ({ inner, keepMounted }))))('$inner.name (kept mounted: $keepMounted): returns focus without scrolling the container', async ({ inner, keepMounted }) => {
+    const open = ref(false)
+    const parts = PARTS[inner.kind]
+    mount(defineComponent({
+      setup: () => () => h('div', [
+        h('div', { 'data-testid': 'scroller', 'style': 'height: 300px; overflow: auto; scroll-padding-bottom: 100px;' }, [
+          h('div', { style: 'height: 1000px;' }),
+          h('button', { 'data-testid': 'opener', 'style': 'display: block; height: 60px;' }, 'opener'),
+          h('div', { style: 'height: 1000px;' }),
+        ]),
+        h(parts.Root as typeof DialogRoot, {
+          'open': open.value,
+          'onUpdate:open': (value: boolean) => open.value = value,
+          ...(keepMounted ? { unmountOnHide: false } : {}),
+          ...(inner.modal === false ? { modal: false } : {}),
+        }, () => h(parts.Portal, null, () => h(parts.Content as typeof DialogContent, {
+          'aria-describedby': undefined,
+          'data-testid': 'content',
+        }, () => [
+          h(parts.Title, null, () => 'Title'),
+          h(parts.Close, { 'data-testid': 'close' }, () => 'Close'),
+        ]))),
+      ]),
+    }), { attachTo: document.body })
+
+    // The opener spans 170–230px of the 300px viewport: its lower half is in the padded strip.
+    const scroller = get('scroller')!
+    scroller.scrollTop = 830
+    get('opener')!.focus({ preventScroll: true })
+    open.value = true
+    await expect.poll(() => isFocusWithin('content')).toBe(true)
+    await settle()
+
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(() => open.value).toBe(false)
+    await settle()
+    expect(focused()).toBe('opener')
+    expect(scroller.scrollTop).toBe(830)
+  })
+})
