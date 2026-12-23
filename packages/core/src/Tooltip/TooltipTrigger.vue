@@ -113,7 +113,7 @@ function handleClick() {
   <PopperAnchor
     scope="tooltip"
     as-child
-    :reference="reference ?? triggerElement"
+    :reference="reference"
   >
     <Primitive
       :ref="forwardRef"
