@@ -87,6 +87,8 @@
   },
   "files": [
     "src",
+    "vapor/src",
+    "constant",
     "dist",
     "NOTICE",
     "!src/**/*.story.vue",
@@ -119,14 +121,22 @@
     "vapor:expectations": "vite build -c vapor/vite.config.mjs --mode update-expectations"
   },
   "peerDependencies": {
+    "@nuxt/kit": ">=3.0.0",
+    "@nuxt/schema": ">=3.0.0",
     "vue": ">= 3.5.22"
+  },
+  "peerDependenciesMeta": {
+    "@nuxt/kit": {
+      "optional": true
+    },
+    "@nuxt/schema": {
+      "optional": true
+    }
   },
   "dependencies": {
     "@floating-ui/vue": "^2.0.1",
     "@internationalized/date": "^3.5.0",
     "@internationalized/number": "^3.5.0",
-    "@nuxt/kit": "^4.1.2",
-    "@nuxt/schema": "^4.6.4",
     "@tanstack/vue-virtual": "^3.12.0",
     "@vueuse/core": "^14.1.0",
     "@vueuse/shared": "^14.1.0",

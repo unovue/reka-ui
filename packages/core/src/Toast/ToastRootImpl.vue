@@ -108,7 +108,7 @@ function startTimer(duration: number) {
 }
 
 function handleClose(event?: PointerEvent) {
-  const isNonPointerEvent = event?.pointerType === ''
+  const isNonPointerEvent = !event?.pointerType
 
   // reka: update to only perform focus when user focus via keyboard
   // focus viewport if focus is within toast to read the remaining toast
@@ -207,6 +207,8 @@ onKeyStroke('Escape', (event) => {
   event.stopPropagation()
   emits('escapeKeyDown', event)
   if (!event.defaultPrevented) {
+    // The Escape is used up here, so a native `<dialog>` around the toast stays open too.
+    event.preventDefault()
     providerContext.isFocusedToastEscapeKeyDownRef.value = true
     handleClose()
   }

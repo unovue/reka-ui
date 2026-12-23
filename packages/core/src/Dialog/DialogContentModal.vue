@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DialogContentImplEmits, DialogContentImplProps } from './DialogContentImpl.vue'
 import { computed, watch } from 'vue'
-import { hasFocusLeftScope } from '@/FocusScope/utils'
+import { focus, hasFocusLeftScope } from '@/FocusScope/utils'
 import { useEmitAsProps, useForwardExpose, useHideOthers } from '@/shared'
 import { useBodyScrollLock } from '@/shared/useBodyScrollLock'
 import DialogContentImpl from './DialogContentImpl.vue'
@@ -49,7 +49,7 @@ const forwardedProps = computed(() => {
 // animating out.
 watch(() => props.present, (isPresent, wasPresent) => {
   if (!isPresent && wasPresent && !hasFocusLeftScope(rootContext.contentElement.value ?? null))
-    getReturnFocusElement(rootContext)?.focus()
+    focus(getReturnFocusElement(rootContext))
 })
 </script>
 
@@ -65,7 +65,7 @@ watch(() => props.present, (isPresent, wasPresent) => {
         if (!event.defaultPrevented) {
           event.preventDefault();
           // Focus that something else took meanwhile, e.g. a layer opened by the same click, stays there
-          if (!hasFocusLeftScope(event.target)) getReturnFocusElement(rootContext)?.focus();
+          if (!hasFocusLeftScope(event.target)) focus(getReturnFocusElement(rootContext));
         }
       }
     "

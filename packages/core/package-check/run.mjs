@@ -7,7 +7,7 @@
 // lockfile. Bump them here.
 /* eslint-disable no-console, node/prefer-global/process */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, symlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -71,10 +71,13 @@ if (!run('unpack the tarball', 'tar', ['-xzf', tarball, '-C', temp]).ok)
 renameSync(resolve(temp, 'package'), packed)
 
 // reka-ui's own dependencies and `vue` resolve from packages/core/node_modules, one level up.
-// A project using `reka-ui/resolver` also has unplugin-vue-components installed.
+// These three are what a project using `reka-ui/nuxt` or `reka-ui/resolver` has installed itself.
 const plugins = createRequire(resolve(core, '../plugins/package.json'))
-const resolverHost = 'unplugin-vue-components'
-symlinkSync(dirname(plugins.resolve(`${resolverHost}/package.json`)), resolve(modules, resolverHost), 'junction')
+for (const name of ['@nuxt/kit', '@nuxt/schema', 'unplugin-vue-components']) {
+  const target = dirname(plugins.resolve(`${name}/package.json`))
+  mkdirSync(dirname(resolve(modules, name)), { recursive: true })
+  symlinkSync(target, resolve(modules, name), 'junction')
+}
 
 // --- Nothing test-only is published ---
 function walk(dir) {
@@ -87,6 +90,21 @@ console.log(`\n> packed files\n${files.length} files`)
 if (strays.length)
   console.log(`FAIL test-only files are published, exclude them in "files":\n  ${strays.join('\n  ')}`)
 step('packed files', !strays.length)
+
+// --- Every JavaScript source map can supply its original sources from this tarball ---
+const packedFiles = new Set(files.map(file => resolve(packed, file)))
+const missingSources = []
+for (const file of files.filter(file => file.endsWith('js.map'))) {
+  const path = resolve(packed, file)
+  const map = JSON.parse(readFileSync(path, 'utf8'))
+  for (const [index, source] of map.sources.entries()) {
+    if (map.sourcesContent?.[index] == null && !packedFiles.has(resolve(dirname(path), map.sourceRoot ?? '', source)))
+      missingSources.push(`${file} -> ${source}`)
+  }
+}
+if (missingSources.length)
+  console.log(`FAIL source map sources missing from the tarball:\n  ${missingSources.join('\n  ')}`)
+step('source map sources', !missingSources.length)
 
 // --- publint ---
 // eslint-disable-next-line no-control-regex

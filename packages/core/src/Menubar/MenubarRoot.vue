@@ -27,7 +27,7 @@ export interface MenubarRootProps {
 }
 export type MenubarRootEmits = {
   /** Event handler called when the value changes. */
-  'update:modelValue': [value: boolean]
+  'update:modelValue': [value: string]
 }
 
 export interface MenubarRootContext {

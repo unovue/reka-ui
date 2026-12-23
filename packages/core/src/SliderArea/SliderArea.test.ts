@@ -2,10 +2,30 @@ import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { defineComponent, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { handleSubmit } from '@/test'
 import { SliderAreaArea, SliderAreaRoot, SliderAreaThumb } from '.'
 import SliderArea from './story/_SliderArea.vue'
+
+it('allows the exact fractional minimum gap on each axis', async () => {
+  const wrapper = mount(SliderAreaRoot, {
+    props: {
+      defaultValue: [[0.1, 0.1], [0.3, 0.5]],
+      stepX: 0.1,
+      stepY: 0.1,
+      minXStepsBetweenThumbs: 1,
+      minYStepsBetweenThumbs: 3,
+    },
+    slots: { default: () => [h(SliderAreaThumb), h(SliderAreaThumb)] },
+  })
+  const thumb = wrapper.findAll('[role="slider"]')[0]!
+  await thumb.trigger('keydown', { key: 'ArrowRight' })
+  await thumb.trigger('keydown', { key: 'ArrowDown' })
+  expect(wrapper.emitted('valueCommit')).toEqual([
+    [[[0.2, 0.1], [0.3, 0.5]]],
+    [[[0.2, 0.2], [0.3, 0.5]]],
+  ])
+})
 
 describe('given default SliderArea', () => {
   globalThis.ResizeObserver = class ResizeObserver {

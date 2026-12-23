@@ -12,6 +12,8 @@ import {
   hasTime,
   isBefore,
   isBeforeOrSame,
+  isSameDateSelection,
+  isSameDateValue,
 } from '@/date'
 import { createRekaContext, useDateFormatter, useDirection, useKbd, useLocale } from '@/shared'
 import {
@@ -132,7 +134,6 @@ const dir = useDirection(propDir)
 const formatter = useDateFormatter(locale.value, {
   hourCycle: normalizeHourCycle(props.hourCycle),
 })
-const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, getSegmentElements)
 
 const modelValue = useVModel(props, 'modelValue', emits, {
   defaultValue: props.defaultValue ?? { start: undefined, end: undefined },
@@ -245,6 +246,8 @@ const segmentContents = computed(() => ({
   end: endSegmentContent.value.arr,
 }))
 
+const { syncRoot, parentElement, segmentElements } = useFieldSegmentElements(locale, () => [...segmentContents.value.start, ...segmentContents.value.end], getSegmentElements)
+
 const editableSegmentContents = computed(() => ({ start: segmentContents.value.start.filter(({ part }) => part !== 'literal'), end: segmentContents.value.end.filter(({ part }) => part !== 'literal') }))
 
 const startValue = ref(modelValue.value?.start?.copy()) as Ref<DateValue | undefined>
@@ -292,7 +295,12 @@ watch(locale, (value) => {
     formatter.setLocale(value)
 })
 
-watch(modelValue, (_modelValue) => {
+watch(modelValue, (_modelValue, previous) => {
+  // Only a new start moves the placeholder, so a DateRangePicker calendar stays
+  // on the month where the end date was picked.
+  if (isSameDateSelection(previous?.start, _modelValue?.start, isSameDateValue))
+    return
+
   if (_modelValue && _modelValue.start !== undefined && placeholder.value.compare(_modelValue.start) !== 0)
     placeholder.value = _modelValue.start.copy()
 })

@@ -80,6 +80,28 @@ describe('given default Tooltip', () => {
   })
 })
 
+it('keeps a force-mounted tooltip open until another tooltip opens', async () => {
+  const wrapper = mount(() => h(TooltipProvider, null, () => ['First', 'Second'].map(label =>
+    h(TooltipRoot, { key: label }, () => [
+      h(TooltipTrigger, null, () => label),
+      h(TooltipContent, { forceMount: true }, () => label),
+    ]))), { attachTo: document.body })
+
+  try {
+    await vi.waitFor(() => expect(wrapper.findAll('[role="tooltip"]')).toHaveLength(2))
+    const [first, second] = wrapper.findAll('button')
+    await first!.trigger('focus')
+    expect(first!.attributes('data-state')).toBe('instant-open')
+
+    await second!.trigger('focus')
+    expect(first!.attributes('data-state')).toBe('closed')
+    expect(second!.attributes('data-state')).toBe('instant-open')
+  }
+  finally {
+    wrapper.unmount()
+  }
+})
+
 describe('given tooltip within TooltipProvider', () => {
   let wrapper: VueWrapper<InstanceType<typeof Tooltip>>
 
@@ -218,6 +240,51 @@ describe('given a tooltip trigger whose element is replaced after mount', () => 
 
     expect(probe.vm.anchor).toBe(wrapper.find('a').element)
   })
+
+  it('should anchor the content to the new as-child element', async () => {
+    const swapped = ref(false)
+    const asChild = mount(defineComponent({
+      components: { AnchorProbe, TooltipProvider, TooltipRoot, TooltipTrigger },
+      setup: () => ({ swapped }),
+      template: `
+        <TooltipProvider>
+          <TooltipRoot>
+            <TooltipTrigger as-child>
+              <button v-if="!swapped" id="a">A</button>
+              <button v-else id="b">B</button>
+            </TooltipTrigger>
+            <AnchorProbe />
+          </TooltipRoot>
+        </TooltipProvider>
+      `,
+    }), { attachTo: document.body })
+    await flushPromises()
+    const probe = asChild.findComponent(AnchorProbe)
+    expect(probe.vm.anchor).toBe(asChild.find('#a').element)
+
+    swapped.value = true
+    await flushPromises()
+    expect(probe.vm.anchor).toBe(asChild.find('#b').element)
+
+    asChild.unmount()
+  })
+
+  it('should not run an as-child slot in a loop when it renders a new element every time', async () => {
+    const tick = ref(0)
+    let renders = 0
+    // Capped, so a loop ends before Vue's recursion limit and can't break the tests after this one
+    const unstable = mount(() => h(TooltipProvider, null, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, { 'asChild': true, 'data-tick': tick.value }, () => h('button', { key: Math.min(++renders, 10) })),
+    ])), { attachTo: document.body })
+    await flushPromises()
+    renders = 0
+
+    tick.value++
+    await flushPromises()
+    expect(renders).toBe(1)
+
+    unstable.unmount()
+  })
 })
 
 describe('given stacked tooltips whose content covers another trigger', () => {
@@ -333,6 +400,54 @@ describe('given stacked tooltips whose content covers another trigger', () => {
   })
 })
 
+describe('given two tooltips in a row', () => {
+  // The pointer travels straight from the first trigger to the second, as when
+  // sweeping across a toolbar; no tooltip content is crossed on the way.
+  const RowTooltips = defineComponent({
+    components: { TooltipProvider, TooltipRoot, TooltipTrigger, TooltipPortal, TooltipContent },
+    template: `
+      <TooltipProvider :delay-duration="0">
+        <TooltipRoot>
+          <TooltipTrigger data-testid="trigger-1">First</TooltipTrigger>
+          <TooltipPortal>
+            <TooltipContent data-testid="content-1">First tooltip</TooltipContent>
+          </TooltipPortal>
+        </TooltipRoot>
+        <TooltipRoot>
+          <TooltipTrigger data-testid="trigger-2">Second</TooltipTrigger>
+          <TooltipPortal>
+            <TooltipContent data-testid="content-2">Second tooltip</TooltipContent>
+          </TooltipPortal>
+        </TooltipRoot>
+      </TooltipProvider>
+    `,
+  })
+
+  let wrapper: VueWrapper<InstanceType<typeof RowTooltips>>
+
+  const getContent = (id: number) => document.querySelector(`[data-testid="content-${id}"]`)
+
+  beforeEach(async () => {
+    document.body.innerHTML = ''
+    wrapper = mount(RowTooltips, { attachTo: document.body })
+    await wrapper.find('[data-testid="trigger-1"]').trigger('pointermove', { pointerType: 'mouse' })
+    await vi.waitFor(() => expect(getContent(1)).not.toBeNull())
+  })
+
+  afterEach(async () => {
+    wrapper.unmount()
+    await flushPromises()
+  })
+
+  it('should open the next tooltip when the pointer moves straight from one trigger to another', async () => {
+    wrapper.find('[data-testid="trigger-1"]').element.dispatchEvent(pointerEvent('pointerleave', { clientX: 10, clientY: 10 }))
+    wrapper.find('[data-testid="trigger-2"]').element.dispatchEvent(pointerEvent('pointermove', { clientX: 10, clientY: 10 }))
+
+    await vi.waitFor(() => expect(getContent(2)).not.toBeNull())
+    expect(getContent(1)).toBeNull()
+  })
+})
+
 describe('given a controlled tooltip whose trigger is pressed', () => {
   function mountControlled(open: boolean) {
     const onUpdateOpen = vi.fn()
@@ -406,6 +521,30 @@ describe('given a tooltip trigger inside a form', () => {
     expect(wrapper.get('button').attributes('type')).toBe('submit')
   })
 
+  it('should keep the type of an asChild component', async () => {
+    const MyButton = defineComponent(() => () => h('button', { type: 'button' }, 'save'))
+    const onSubmit = vi.fn((event: Event) => event.preventDefault())
+    const wrapper = mount(() => h('form', { onSubmit }, [
+      h(TooltipProvider, null, () => h(TooltipRoot, null, () => [
+        h(TooltipTrigger, { asChild: true }, () => h(MyButton)),
+      ])),
+    ]), { attachTo: document.body })
+
+    expect(wrapper.get('button').attributes('type')).toBe('button')
+    await wrapper.get('button').trigger('click')
+
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('should pass an explicit type to an asChild component', () => {
+    const MyButton = defineComponent(() => () => h('button', { type: 'button' }, 'save'))
+    const wrapper = mount(() => h(TooltipProvider, null, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, { asChild: true, type: 'submit' }, () => h(MyButton)),
+    ])), { attachTo: document.body })
+
+    expect(wrapper.get('button').attributes('type')).toBe('submit')
+  })
+
   it('should not add a type to an asChild child', () => {
     const wrapper = mount(() => h(TooltipProvider, null, () => h(TooltipRoot, null, () => [
       h(TooltipTrigger, { asChild: true }, () => h('input', { 'aria-label': 'name' })),
@@ -463,13 +602,77 @@ describe('given a tooltip waiting to open in a KeepAlive page', () => {
   })
 })
 
-describe('given an open Tooltip whose ariaLabel prop is removed and set again', () => {
+describe('given a Tooltip with an accessible description', () => {
   let wrapper: VueWrapper | undefined
   afterEach(async () => {
     wrapper?.unmount()
     wrapper = undefined
     await flushPromises()
     document.body.innerHTML = ''
+  })
+
+  it('should keep the trigger description in sync when a slotted child changes its text', async () => {
+    const text = ref('Copy')
+    const Child = defineComponent({ setup: () => () => h('span', text.value) })
+    wrapper = mount(() => h(TooltipProvider, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, () => 'trigger'),
+      h(TooltipPortal, () => h(TooltipContent, null, () => h(Child))),
+    ])), { attachTo: document.body })
+
+    const trigger = wrapper.get('button')
+    await trigger.trigger('focus')
+    const label = () => document.getElementById(trigger.attributes('aria-describedby'))
+    await vi.waitFor(() => expect(label()?.textContent).toBe('Copy'))
+
+    text.value = 'Copied'
+    await flushPromises()
+    expect(label()?.textContent).toBe('Copied')
+  })
+
+  it('should keep the trigger description in sync when the slot text itself changes', async () => {
+    const text = ref('Copy')
+    wrapper = mount(defineComponent({
+      components: { TooltipProvider, TooltipRoot, TooltipTrigger, TooltipPortal, TooltipContent },
+      setup: () => ({ text }),
+      template: `
+        <TooltipProvider>
+          <TooltipRoot>
+            <TooltipTrigger>trigger</TooltipTrigger>
+            <TooltipPortal><TooltipContent>{{ text }}</TooltipContent></TooltipPortal>
+          </TooltipRoot>
+        </TooltipProvider>
+      `,
+    }), { attachTo: document.body })
+
+    const trigger = wrapper.get('button')
+    await trigger.trigger('focus')
+    const label = () => document.getElementById(trigger.attributes('aria-describedby'))
+    await vi.waitFor(() => expect(label()?.textContent).toBe('Copy'))
+
+    text.value = 'Copied'
+    await flushPromises()
+    expect(label()?.textContent).toBe('Copied')
+  })
+
+  it('should not follow the slot text while an ariaLabel is set, and pick up the latest text once it is removed', async () => {
+    const text = ref('Copy')
+    const ariaLabel = ref<string | undefined>('a')
+    const Child = defineComponent({ setup: () => () => h('span', text.value) })
+    wrapper = mount(() => h(TooltipProvider, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, () => 'trigger'),
+      h(TooltipPortal, () => h(TooltipContent, { ariaLabel: ariaLabel.value }, () => h(Child))),
+    ])), { attachTo: document.body })
+    await wrapper.find('button').trigger('focus')
+    const label = () => document.querySelector('[role="tooltip"]')
+    await vi.waitFor(() => expect(label()?.textContent).toBe('a'))
+
+    text.value = 'Copied'
+    await flushPromises()
+    expect(label()?.textContent).toBe('a')
+
+    ariaLabel.value = undefined
+    await flushPromises()
+    expect(label()?.textContent).toBe('Copied')
   })
 
   it('should take the ariaLabel prop again after it was removed', async () => {

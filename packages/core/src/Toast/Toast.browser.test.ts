@@ -48,6 +48,18 @@ describe('given a Toast, in a real browser', () => {
     expect(document.activeElement).toBe(viewport)
   })
 
+  it('moves focus to the viewport when a focused toast is dismissed with Escape', async () => {
+    const { open } = mountToast()
+    await expect.poll(() => document.querySelector('[data-testid="viewport"] button')).toBeTruthy()
+    const viewport = document.querySelector<HTMLElement>('[data-testid="viewport"]')!
+    viewport.querySelector<HTMLElement>('button')!.focus()
+
+    await userEvent.keyboard('{Escape}')
+
+    await expect.poll(() => open.value).toBe(false)
+    expect(document.activeElement).toBe(viewport)
+  })
+
   // A native radio group is one tab stop, so Tab leaves it for the next element.
   it.each([null, 'b'])('tabs out of a radio group in a toast (checked: %s)', async (checked) => {
     const Fixture = defineComponent({
@@ -279,6 +291,40 @@ describe('toast pause options, in a real browser', () => {
 
     await userEvent.hover(el('[data-testid="outside"]')!)
     await expect.poll(() => open.value, CLOSES).toBe(false)
+  })
+
+  it('keeps a hovered toast paused when focus leaves its action', async () => {
+    const { open, events, startCountdown } = mountPausableToast()
+    await expect.poll(() => el('[data-action]')).toBeTruthy()
+    await userEvent.hover(el('[data-testid="toast"]')!)
+    el('[data-action]')!.focus()
+    el('[data-testid="outside"]')!.focus()
+
+    await startCountdown()
+    await sleep(DURATION * 3)
+    expect(open.value).toBe(true)
+    expect(events).toEqual(['pause'])
+
+    await userEvent.hover(el('[data-testid="outside"]')!)
+    await expect.poll(() => open.value, CLOSES).toBe(false)
+    expect(events).toEqual(['pause', 'resume'])
+  })
+
+  it('keeps a toast paused by the window blur when the pointer leaves it', async () => {
+    const { open, events, startCountdown } = mountPausableToast()
+    await expect.poll(() => el('[data-testid="toast"]')).toBeTruthy()
+    window.dispatchEvent(new Event('blur'))
+    await userEvent.hover(el('[data-testid="toast"]')!)
+    await userEvent.hover(el('[data-testid="outside"]')!)
+
+    await startCountdown()
+    await sleep(DURATION * 3)
+    expect(open.value).toBe(true)
+    expect(events).toEqual(['pause'])
+
+    window.dispatchEvent(new Event('focus'))
+    await expect.poll(() => open.value, CLOSES).toBe(false)
+    expect(events).toEqual(['pause', 'resume'])
   })
 
   it('closes on time while hovered when the hover pause is off', async () => {

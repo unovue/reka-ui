@@ -6,7 +6,8 @@ import * as RekaUI from './index'
 const addComponent = vi.fn()
 const addImports = vi.fn()
 
-vi.mock('@nuxt/kit', () => ({
+// `@nuxt/kit` is a dependency of the plugins package only, so it is mocked by path.
+vi.mock('../../plugins/node_modules/@nuxt/kit', () => ({
   addComponent,
   addImports,
   defineNuxtModule: (definition: any) => definition,

@@ -105,6 +105,13 @@ describe('given a HoverCardTrigger rendered as a button', () => {
   it('should keep an explicit type', () => {
     expect(mountTrigger({ type: 'submit' }).attributes('type')).toBe('submit')
   })
+
+  it('should keep the type of an asChild component', () => {
+    const MyButton = defineComponent(() => () => h('button', { type: 'button' }, 'trigger'))
+    const wrapper = mount(() => h(HoverCardRoot, () => h(HoverCardTrigger, { asChild: true }, () => h(MyButton))))
+
+    expect(wrapper.get('button').attributes('type')).toBe('button')
+  })
 })
 
 describe('given a HoverCard that unmounts while its open delay is running', () => {

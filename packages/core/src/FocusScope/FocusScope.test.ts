@@ -150,6 +150,53 @@ describe('focusScope', () => {
     })
   })
 
+  // https://github.com/unovue/reka-ui/issues/1782
+  describe('given a FocusScope with content that moves focus on Tab itself', () => {
+    let rendered: RenderResult
+
+    beforeEach(() => {
+      rendered = render(defineComponent({
+        components: { FocusScope },
+        setup() {
+          // Like NavigationMenu content: focus the next element and prevent the browser's Tab.
+          function handleKeydown(event: KeyboardEvent) {
+            if (event.key !== 'Tab' || event.shiftKey)
+              return
+            const buttons = [...(event.currentTarget as HTMLElement).querySelectorAll('button')]
+            const next = buttons[buttons.indexOf(event.target as HTMLButtonElement) + 1]
+            if (next) {
+              next.focus()
+              event.preventDefault()
+            }
+          }
+          return { handleKeydown }
+        },
+        template: `<div>
+        <FocusScope asChild loop trapped>
+          <div>
+            <div @keydown="handleKeydown">
+              <button>first</button>
+              <button>last</button>
+            </div>
+          </div>
+        </FocusScope>
+      </div>`,
+      }))
+    })
+
+    it('should not wrap focus again after the content handled the Tab', async () => {
+      rendered.getByText('first').focus()
+      await userEvent.tab()
+      expect(rendered.getByText('last')).toHaveFocus()
+    })
+
+    it('should still wrap on Tab from the last element when the content does not handle it', async () => {
+      rendered.getByText('last').focus()
+      await userEvent.tab()
+      expect(rendered.getByText('first')).toHaveFocus()
+    })
+  })
+
   // https://github.com/unovue/reka-ui/issues/2550
   // https://github.com/unovue/reka-ui/issues/1667
   // A trapped FocusScope teleported into a shadow root must keep focus inside

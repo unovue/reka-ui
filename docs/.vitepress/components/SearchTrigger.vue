@@ -29,6 +29,8 @@ function handleClose() {
       <span class="hidden md:inline-flex text-xs">
         <kbd>⌘ K</kbd>
       </span>
+      <!-- Names the button while its visible label is hidden; from `md` up the visible text is the name. -->
+      <span class="sr-only md:hidden">Search documentation</span>
     </DialogTrigger>
 
     <DialogPortal>
