@@ -70,6 +70,14 @@ describe('given default PinInput', () => {
       await userEvent.keyboard('test')
     })
 
+    it('should keep focus on the box when its value is cut', async () => {
+      inputs[1].element.focus()
+      inputs[1].element.select()
+      await userEvent.cut()
+      expect(inputs.map(i => i.element.value)).toStrictEqual(['t', '', 's', 't', ''])
+      expect(document.activeElement).toBe(inputs[1].element)
+    })
+
     it('should populate the word in each box', () => {
       expect(inputs.map(i => i.element.value)).toStrictEqual(['t', 'e', 's', 't', ''])
     })
