@@ -673,6 +673,29 @@ import { ComboboxContent, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxR
 </template>
 ```
 
+### Move the caret with Home and End
+
+By default, <kbd>Home</kbd> and <kbd>End</kbd> in `ComboboxInput` highlight the first or last item, so they can't be used to move the text cursor. This follows one of the two options in the W3C combobox pattern.
+
+Set `home-end-moves-caret` to `true` to use the other one. <kbd>Home</kbd> and <kbd>End</kbd> then move the text cursor to the start or end of the input, and <kbd>Shift</kbd> with either key selects text, as in any text field. The keys no longer jump to the first or last item. <kbd>ArrowDown</kbd>, <kbd>ArrowUp</kbd> and <kbd>Enter</kbd> work as before, and it works the same when the input is inside `ComboboxContent`.
+
+```vue line=3
+<template>
+  <ComboboxRoot>
+    <ComboboxInput home-end-moves-caret />
+    <ComboboxPortal>
+      <ComboboxContent>
+        <ComboboxViewport>
+          <ComboboxItem value="Apple">
+            Apple
+          </ComboboxItem>
+        </ComboboxViewport>
+      </ComboboxContent>
+    </ComboboxPortal>
+  </ComboboxRoot>
+</template>
+```
+
 ### Virtualized combobox with working filtering
 
 Combobox items **must** be filtered manually before passing them over to the virtualizer.
@@ -736,6 +759,14 @@ See the W3C [Combobox Autocomplete List](https://www.w3.org/WAI/ARIA/apg/pattern
     {
       keys: ['ArrowUp'],
       description: '<span> When focus is on <Code>ComboboxInput</Code>, opens the combobox content. <br /> When focus is on an item, moves focus to the previous item. </span>',
+    },
+    {
+      keys: ['Home'],
+      description: '<span>When focus is on <Code>ComboboxInput</Code> without <Code>homeEndMovesCaret</Code>, highlights the first item. With <Code>homeEndMovesCaret</Code>, moves the text cursor to the start of the input.</span>',
+    },
+    {
+      keys: ['End'],
+      description: '<span>When focus is on <Code>ComboboxInput</Code> without <Code>homeEndMovesCaret</Code>, highlights the last item. With <Code>homeEndMovesCaret</Code>, moves the text cursor to the end of the input.</span>',
     },
     {
       keys: ['Esc'],

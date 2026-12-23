@@ -56,6 +56,10 @@ const tabindex = computed(() => rootContext.focusable.value && !rootContext.high
           return
         }
 
+        // A filter with `homeEndMovesCaret` keeps Home / End for its own input
+        if (rootContext.caretEvents.has(event))
+          return
+
         event.preventDefault()
         rootContext.focusable.value ? rootContext.onKeydownNavigation(event) : undefined
       }"

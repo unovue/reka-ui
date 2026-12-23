@@ -1365,3 +1365,101 @@ describe('given a virtualized multiple Listbox with `max`', () => {
     expect(onInvalid).not.toHaveBeenCalled()
   })
 })
+
+describe('given Listbox with a ListboxFilter inside ListboxContent and Home / End keys', () => {
+  let wrapper: VueWrapper
+
+  window.HTMLElement.prototype.scrollIntoView = vi.fn()
+
+  function mountListbox(homeEndMovesCaret?: boolean) {
+    document.body.innerHTML = ''
+    wrapper = mount(defineComponent({
+      setup() {
+        return () => h(ListboxRoot, {}, {
+          default: () => h(ListboxContent, {}, {
+            default: () => [
+              h(ListboxFilter, { homeEndMovesCaret }),
+              h('input', { id: 'checkbox', type: 'checkbox' }),
+              h('input', { id: 'other-text', type: 'text' }),
+              ...['Apple', 'Banana'].map(i => h(ListboxItem, { value: i }, { default: () => i })),
+            ],
+          }),
+        })
+      },
+    }), { attachTo: document.body })
+  }
+
+  // `dispatchEvent` returns `false` when a listener called `preventDefault()`
+  function press(key: string, selector = 'input[type=text]:not(#other-text)') {
+    return !wrapper.find(selector).element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+  }
+
+  afterEach(() => wrapper.unmount())
+
+  it.each(['Home', 'End'])('should prevent the default of %s by default', (key) => {
+    mountListbox()
+    expect(press(key)).toBe(true)
+  })
+
+  it.each(['Home', 'End'])('should leave %s to the input with homeEndMovesCaret', (key) => {
+    mountListbox(true)
+    expect(press(key)).toBe(false)
+  })
+
+  it.each([false, true])('should keep preventing Home and End from other elements in the content (homeEndMovesCaret: %s)', (homeEndMovesCaret) => {
+    mountListbox(homeEndMovesCaret)
+    for (const key of ['Home', 'End']) {
+      expect(press(key, '#checkbox')).toBe(true)
+      expect(press(key, '#other-text')).toBe(true)
+      expect(press(key, '[role=listbox]')).toBe(true)
+      expect(press(key, '[role=option]')).toBe(true)
+    }
+  })
+
+  it('should leave Home and End to every filter with homeEndMovesCaret in the same root', async () => {
+    document.body.innerHTML = ''
+    const showSecond = ref(true)
+    wrapper = mount(defineComponent({
+      setup() {
+        return () => h(ListboxRoot, {}, {
+          default: () => h(ListboxContent, {}, {
+            default: () => [
+              h(ListboxFilter, { id: 'first', homeEndMovesCaret: true }),
+              showSecond.value ? h(ListboxFilter, { id: 'second', homeEndMovesCaret: true }) : null,
+            ],
+          }),
+        })
+      },
+    }), { attachTo: document.body })
+    for (const key of ['Home', 'End']) {
+      expect(press(key, '#first')).toBe(false)
+      expect(press(key, '#second')).toBe(false)
+    }
+
+    showSecond.value = false
+    await nextTick()
+    expect(press('Home', '#first')).toBe(false)
+  })
+
+  it('should keep preventing Home and End on the content and its items without a filter', () => {
+    document.body.innerHTML = ''
+    wrapper = mount(defineComponent({
+      setup() {
+        return () => h(ListboxRoot, {}, {
+          default: () => h(ListboxContent, {}, {
+            default: () => ['Apple', 'Banana'].map(i => h(ListboxItem, { value: i }, { default: () => i })),
+          }),
+        })
+      },
+    }), { attachTo: document.body })
+    for (const key of ['Home', 'End']) {
+      expect(press(key, '[role=listbox]')).toBe(true)
+      expect(press(key, '[role=option]')).toBe(true)
+    }
+  })
+
+  it.each(['ArrowDown', 'ArrowUp'])('should still prevent the default of %s with homeEndMovesCaret', (key) => {
+    mountListbox(true)
+    expect(press(key)).toBe(true)
+  })
+})

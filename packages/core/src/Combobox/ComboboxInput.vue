@@ -172,6 +172,7 @@ watch(rootContext.filterState, (_newValue, oldValue) => {
     :as-child="asChild"
     :auto-focus="autoFocus"
     :disabled="disabled"
+    :home-end-moves-caret="homeEndMovesCaret"
     :aria-expanded="rootContext.open.value"
     :aria-controls="rootContext.open.value ? contentId : undefined"
     :aria-activedescendant="rootContext.open.value ? listboxContext.highlightedElement.value?.id : undefined"

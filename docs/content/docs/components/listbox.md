@@ -398,11 +398,11 @@ Adheres to the [Listbox WAI-ARIA design pattern](https://www.w3.org/WAI/ARIA/apg
     },
     {
       keys: ['Home'],
-      description: '<span>Moves focus and highlight to the first item.</span>',
+      description: '<span>Moves focus and highlight to the first item. When focus is on <code>ListboxFilter</code> with <code>homeEndMovesCaret</code>, moves the text cursor to the start of the input instead.</span>',
     },
     {
       keys: ['End'],
-      description: '<span>Moves focus and highlight to the last item.</span>',
+      description: '<span>Moves focus and highlight to the last item. When focus is on <code>ListboxFilter</code> with <code>homeEndMovesCaret</code>, moves the text cursor to the end of the input instead.</span>',
     },
     {
       keys: ['Ctrl/Cmd + A'],

@@ -2,7 +2,7 @@ import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { nextTick, ref } from 'vue'
+import { h, nextTick, ref } from 'vue'
 import { handleSubmit, sleep } from '@/test'
 import { AutocompleteAnchor, AutocompleteCancel, AutocompleteContent, AutocompleteInput, AutocompleteItem, AutocompleteRoot, AutocompleteViewport } from '.'
 import Autocomplete from './story/_Autocomplete.vue'
@@ -359,5 +359,24 @@ describe('given autocomplete with cancel button and openOnFocus', () => {
     expect(input.element.value).toBe('')
     expect(document.activeElement).toBe(input.element)
     expect(wrapper.findAll('[role=option]').map(i => i.text())).toEqual(options)
+  })
+})
+
+describe('given Autocomplete with homeEndMovesCaret', () => {
+  window.HTMLElement.prototype.scrollIntoView = vi.fn()
+
+  function pressedDefaultPrevented(homeEndMovesCaret: boolean, key: string) {
+    document.body.innerHTML = ''
+    const wrapper = mount(() => h(AutocompleteRoot, null, () => [
+      h(AutocompleteAnchor, null, () => h(AutocompleteInput, { homeEndMovesCaret })),
+    ]), { attachTo: document.body })
+    const prevented = !wrapper.find('input').element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    wrapper.unmount()
+    return prevented
+  }
+
+  it.each(['Home', 'End'])('should prevent the default of %s only without the prop', (key) => {
+    expect(pressedDefaultPrevented(false, key)).toBe(true)
+    expect(pressedDefaultPrevented(true, key)).toBe(false)
   })
 })

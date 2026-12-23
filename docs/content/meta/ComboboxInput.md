@@ -41,6 +41,12 @@
     'default': 'true'
   },
   {
+    'name': 'homeEndMovesCaret',
+    'description': '<p>When <code>true</code>, <code>Home</code> and <code>End</code> move the text cursor in the input (and <code>Shift+Home</code> / <code>Shift+End</code> select text)\ninstead of highlighting the first or last item.</p>\n',
+    'type': 'boolean',
+    'required': false
+  },
+  {
     'name': 'modelValue',
     'description': '<p>The controlled value of the filter. Can be binded with v-model.</p>\n',
     'type': 'string',
@@ -69,6 +75,7 @@
 | `disabled` | When true, prevents the user from interacting with item | `boolean` | No | - |
 | `displayValue` | The display value of input for selected item. Does not work with multiple. | `((val: any) => string)` | No | - |
 | `focusOnOpen` | Whether to move focus to the input when the combobox opens, whether it is opened by the trigger, the keyboard or the open prop. <br> Set to false to leave focus where it is, for example to keep the on-screen keyboard closed on touch devices when the input sits inside ComboboxContent. The user can still focus the input to type and navigate. While the combobox is open, ArrowDown / ArrowUp on a focused ComboboxTrigger move focus to the input. <br> This is separate from autoFocus, which only focuses the input when it mounts. | `boolean` | No | `true` |
+| `homeEndMovesCaret` | When true, Home and End move the text cursor in the input (and Shift+Home / Shift+End select text) instead of highlighting the first or last item. | `boolean` | No | - |
 | `modelValue` | The controlled value of the filter. Can be binded with v-model. | `string` | No | - |
 
 **Events**
