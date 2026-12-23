@@ -260,7 +260,11 @@ const filteredPeople = computed(() => people.filter(p => startsWith(p.name, sear
 
 ### Virtual List
 
-Rendering a long list of item can slow down the app, thus using virtualization would significantly improve the performance.
+Virtualization improves performance on long lists by rendering only the rows in and around the viewport.
+
+With `multiple`, the virtualizer can read the `disabled` prop on `ListboxItem` only while the row is mounted. Select-all and range selection can include unmounted disabled options and count them toward `max`, so results can change as you scroll.
+
+To skip disabled options even offscreen, pass your rule to the `isOptionDisabled` prop on `ListboxVirtualizer` (`:is-option-disabled="isDisabled"`) and use the same rule on `ListboxItem` (`:disabled="isDisabled(option)"`).
 
 See the [virtualization guide](../guides/virtualization.md) for more general info on virtualization.
 
@@ -288,7 +292,7 @@ const people = [
         :text-content="(opt) => opt.name"
       >
         <ListboxItem :value="option">
-          {{ person.name }}
+          {{ option.name }}
         </ListboxItem>
       </ListboxVirtualizer>
     </ListboxContent>

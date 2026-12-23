@@ -677,6 +677,10 @@ import { ComboboxContent, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxR
 
 Combobox items **must** be filtered manually before passing them over to the virtualizer.
 
+With `multiple`, the virtualizer can read the `disabled` prop on `ComboboxItem` only while the row is mounted. Select-all and range selection can include unmounted disabled options and count them toward `max`, so results can change as you scroll.
+
+To skip disabled options even offscreen, pass your rule to the `isOptionDisabled` prop on `ComboboxVirtualizer` (`:is-option-disabled="isDisabled"`) and use the same rule on `ComboboxItem` (`:disabled="isDisabled(option)"`).
+
 See the [virtualization guide](../guides/virtualization.md) for more general info on virtualization.
 
 ```vue line=9-10,17,19-28
