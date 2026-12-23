@@ -7,7 +7,7 @@ import type { Matcher, WeekDayFormat, WeekStartsOn } from '@/date'
 import type { DateRange, DateStep, Granularity, HourCycle } from '@/shared/date'
 
 import type { Direction } from '@/shared/types'
-import { getWeekStartsOn } from '@/date'
+import { getWeekStartsOn, isSameDateSelection, isSameDateValue } from '@/date'
 import { createRekaContext, useDirection, useLocale } from '@/shared'
 import { getDefaultDate } from '@/shared/date'
 import { PopoverRoot } from '..'
@@ -151,8 +151,13 @@ const open = useVModel(props, 'open', emits, {
 
 const dateFieldRef = ref<InstanceType<typeof DateRangeFieldRoot> | undefined>()
 
-watch(modelValue, (value) => {
-  if (value && value.start && value.start.compare(placeholder.value) !== 0) {
+watch(modelValue, (value, previous) => {
+  // Only a new start moves the calendar. Picking the end date in a later month
+  // keeps that month in view. Compare the exact value, not the day, so a
+  // same-day time or zone change still syncs.
+  const isNewStart = !isSameDateSelection(previous?.start, value?.start, isSameDateValue)
+
+  if (isNewStart && value && value.start && value.start.compare(placeholder.value) !== 0) {
     placeholder.value = value.start.copy()
   }
 
