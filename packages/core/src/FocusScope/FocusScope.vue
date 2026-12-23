@@ -345,6 +345,10 @@ function handleKeyDown(event: KeyboardEvent) {
     return
   if (focusScope.paused)
     return
+  // A component inside the scope already moved focus for this Tab (e.g. NavigationMenu content),
+  // so wrapping now would move it a second time.
+  if (event.defaultPrevented)
+    return
 
   const isTabKey
     = event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey
