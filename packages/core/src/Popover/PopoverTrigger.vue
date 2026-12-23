@@ -6,7 +6,7 @@ export interface PopoverTriggerProps extends PrimitiveProps {}
 </script>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { watch } from 'vue'
 import { PopperAnchor } from '@/Popper'
 import { Primitive } from '@/Primitive'
 import { injectPopoverRootContext } from './PopoverRoot.vue'
@@ -22,9 +22,10 @@ const { forwardRef, currentElement: triggerElement } = useForwardExpose()
 useTriggerId(rootContext, triggerElement, () => useId(undefined, 'reka-popover-trigger'))
 rootContext.contentId ||= useId(undefined, 'reka-popover-content')
 const contentId = useRenderedContentId(rootContext)
-onMounted(() => {
-  rootContext.triggerElement.value = triggerElement.value
-})
+// Not only on mount: swapping the `asChild` content replaces the element later
+watch(triggerElement, (el) => {
+  rootContext.triggerElement.value = el
+}, { immediate: true })
 </script>
 
 <template>

@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { ListboxFilterEmits, ListboxFilterProps } from '@/Listbox'
 import { useVModel } from '@vueuse/core'
-import { nextTick, onMounted, watch } from 'vue'
+import { computed, nextTick, onMounted, watch } from 'vue'
 import { usePrimitiveElement } from '@/Primitive'
 import { useComposing, useRenderedContentId } from '@/shared'
 
@@ -50,9 +50,12 @@ onMounted(() => {
     rootContext.onInputElementChange(currentElement.value as HTMLInputElement)
 })
 
+let displayedLabel: string | undefined
+
 const { isComposing, shouldDeferInput, handleCompositionStart, handleCompositionUpdate, handleCompositionEnd } = useComposing((event) => {
   const el = event.target as HTMLInputElement
-  if (el)
+  // Cancelling an unchanged composition leaves the displayed selection intact.
+  if (el && (event.data !== '' || el.value !== displayedLabel))
     processInputValue(el.value)
 })
 
@@ -66,6 +69,7 @@ function handleKeyDown(ev: KeyboardEvent) {
 }
 
 function processInputValue(value: string) {
+  displayedLabel = undefined
   if (!rootContext.open.value) {
     rootContext.onOpenChange(true)
     nextTick(() => {
@@ -126,18 +130,24 @@ function handleClick() {
     rootContext.onOpenChange(true)
 }
 
-function resetSearchTerm() {
-  const rootModelValue = rootContext.modelValue.value
+function getSelectedLabel() {
+  const value = rootContext.modelValue.value
+  if (props.displayValue)
+    return props.displayValue(value)
+  if (!rootContext.multiple.value && value != null && typeof value !== 'object')
+    return value.toString()
+  return ''
+}
 
-  if (props.displayValue) {
-    modelValue.value = props.displayValue(rootModelValue)
-  }
-  else if (!rootContext.multiple.value && rootModelValue != null && typeof rootModelValue !== 'object') {
-    modelValue.value = rootModelValue.toString()
-  }
-  else {
-    modelValue.value = ''
-  }
+const selectedLabel = computed(() => {
+  if (rootContext.resetSearchTermOnSelect.value && !rootContext.isUserInputted.value)
+    return getSelectedLabel()
+  return undefined
+})
+
+function resetSearchTerm(label = getSelectedLabel()) {
+  displayedLabel = label
+  modelValue.value = label
 
   nextTick(() => {
     // Temporary force reassign
@@ -150,10 +160,19 @@ rootContext.onResetSearchTerm(() => {
   resetSearchTerm()
 })
 
-watch(rootContext.modelValue, async () => {
-  if (!rootContext.isUserInputted.value && rootContext.resetSearchTermOnSelect.value)
-    resetSearchTerm()
+watch(rootContext.modelValue, () => {
+  if (!isComposing.value && selectedLabel.value !== undefined)
+    resetSearchTerm(selectedLabel.value)
 }, { immediate: true, deep: true })
+
+// A displayValue lookup can resolve after selection. Never replace a search,
+// even if it happens to match the previous label.
+watch([selectedLabel, isComposing], ([label, composing]) => {
+  if (composing || label === undefined || displayedLabel === undefined)
+    return
+  if (label !== displayedLabel && modelValue.value === displayedLabel)
+    resetSearchTerm(label)
+})
 
 watch(rootContext.filterState, (_newValue, oldValue) => {
   // we exclude virtualized list as the state would be constantly updated,
