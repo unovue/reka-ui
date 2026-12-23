@@ -46,6 +46,8 @@ rootContext.isVirtual.value = true
 
 const horizontal = computed(() => rootContext.orientation.value === 'horizontal')
 const horizontalRtl = computed(() => horizontal.value && rootContext.dir.value === 'rtl')
+// The virtualizer measures the border box of the scroll element, while the options scroll inside its
+// borders. The end padding includes both borders, so that the last visible option isn't cut off.
 const padding = computed(() => {
   const el = parentEl.value
   if (!el) {
@@ -53,15 +55,18 @@ const padding = computed(() => {
   }
   else {
     const styles = window.getComputedStyle(el)
+    const width = (value: string) => Number.parseFloat(value) || 0
     if (horizontal.value) {
       return {
         start: Number.parseFloat(styles.paddingInlineStart || (horizontalRtl.value ? styles.paddingRight : styles.paddingLeft)),
-        end: Number.parseFloat(styles.paddingInlineEnd || (horizontalRtl.value ? styles.paddingLeft : styles.paddingRight)),
+        end: Number.parseFloat(styles.paddingInlineEnd || (horizontalRtl.value ? styles.paddingLeft : styles.paddingRight))
+          + width(styles.borderLeftWidth) + width(styles.borderRightWidth),
       }
     }
     return {
       start: Number.parseFloat(styles.paddingBlockStart || styles.paddingTop),
-      end: Number.parseFloat(styles.paddingBlockEnd || styles.paddingBottom),
+      end: Number.parseFloat(styles.paddingBlockEnd || styles.paddingBottom)
+        + width(styles.borderTopWidth) + width(styles.borderBottomWidth),
     }
   }
 })
@@ -286,12 +291,12 @@ const optionsWithMetadata = computed(() => {
 })
 
 function handleMultipleReplace(event: Event, intent: 'first' | 'last' | 'prev' | 'next') {
-  if (!rootContext.firstValue?.value || !rootContext.multiple.value || !Array.isArray(rootContext.modelValue.value))
+  if (rootContext.firstValue?.value === undefined || !rootContext.multiple.value || !Array.isArray(rootContext.modelValue.value))
     return
 
   const collection = getItems().filter(i => i.ref.dataset.disabled !== '')
   const lastValue = collection.find(i => i.ref === rootContext.highlightedElement.value)?.value
-  if (!lastValue)
+  if (lastValue === undefined)
     return
 
   let value: T[] | null = null

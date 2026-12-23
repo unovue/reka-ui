@@ -52,7 +52,12 @@ export function getChannelValue(color: Color, channel: ColorChannel): number {
     case 'blue':
       return color.space === 'rgb' ? (color as RGBColor).b : convertToRgb(color).b
     case 'hue':
-      return color.space === 'hsl' ? (color as HSLColor).h : convertToHsl(color).h
+      // HSL and HSB share the hue: read it directly, since a trip through RGB loses it for black and grays
+      if (color.space === 'hsl')
+        return (color as HSLColor).h
+      if (color.space === 'hsb')
+        return (color as HSBColor).h
+      return convertToHsl(color).h
     case 'saturation':
       if (color.space === 'hsl')
         return (color as HSLColor).s
@@ -91,6 +96,12 @@ export function setChannelValue(color: Color, channel: ColorChannel, value: numb
       [channel === 'red' ? 'r' : channel === 'green' ? 'g' : 'b']: clamped,
     }
     return convertFromRgb(newRgb, color.space)
+  }
+
+  // An HSB color keeps its own hue: converting it to HSL and back goes through RGB, which
+  // turned the hue and saturation of black or gray to 0
+  if (channel === 'hue' && color.space === 'hsb') {
+    return { ...color, h: clamped }
   }
 
   // For HSL channels
