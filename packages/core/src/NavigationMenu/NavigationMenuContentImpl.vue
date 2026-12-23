@@ -17,7 +17,7 @@ export interface NavigationMenuContentImplProps extends DismissableLayerProps {}
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue'
 import { DismissableLayer } from '@/DismissableLayer'
-import { getTabStopsAfter } from '@/FocusScope/utils'
+import { focus, getTabStopsAfter } from '@/FocusScope/utils'
 import { getActiveElement, useArrowNavigation, useContentId, useContentMounted, useForwardExpose } from '@/shared'
 import { injectNavigationMenuItemContext } from './NavigationMenuItem.vue'
 import { injectNavigationMenuContext } from './NavigationMenuRoot.vue'
@@ -118,7 +118,7 @@ watchEffect((cleanupFn) => {
       menuContext.onItemDismiss()
       itemContext.onRootContentClose()
       if (content.contains(getActiveElement()))
-        itemContext.triggerRef.value?.focus()
+        focus(itemContext.triggerRef.value)
     }
     content.addEventListener(EVENT_ROOT_CONTENT_DISMISS, handleClose)
 
@@ -133,7 +133,7 @@ function handleEscapeKeyDown(ev: KeyboardEvent) {
 
   if (!ev.defaultPrevented) {
     menuContext.onItemDismiss()
-    itemContext.triggerRef?.value?.focus()
+    focus(itemContext.triggerRef?.value)
     itemContext.wasEscapeCloseRef.value = true
   }
 }

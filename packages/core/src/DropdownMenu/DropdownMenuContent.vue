@@ -12,7 +12,7 @@ export interface DropdownMenuContentProps extends MenuContentProps {}
 <script setup lang="ts">
 import { ref } from 'vue'
 import { isTriggerPressInFlight } from '@/DismissableLayer/utils'
-import { hasFocusLeftScope } from '@/FocusScope/utils'
+import { focus, hasFocusLeftScope } from '@/FocusScope/utils'
 import { injectMenuContext, MenuContent } from '@/Menu'
 import { omitEntryFocusListener } from '@/Menu/utils'
 import { useContentId, useForwardExpose, useForwardPropsEmits, useId } from '@/shared'
@@ -60,7 +60,7 @@ function handleCloseAutoFocus(event: Event) {
     setTimeout(() => {
       // Focus that something else took meanwhile, e.g. a layer opened by the same click, stays there
       if (!hasFocusLeftScope(scope))
-        rootContext.triggerElement.value?.focus()
+        focus(rootContext.triggerElement.value)
     }, 0)
   }
   hasInteractedOutsideRef.value = false
@@ -74,7 +74,7 @@ function handleCloseAutoFocus(event: Event) {
 const menuContext = injectMenuContext()
 menuContext.onContentHide(({ container }) => {
   if (!hasInteractedOutsideRef.value && !hasFocusLeftScope(container ?? null))
-    rootContext.triggerElement.value?.focus()
+    focus(rootContext.triggerElement.value)
   hasInteractedOutsideRef.value = false
 })
 

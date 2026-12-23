@@ -9,7 +9,7 @@ export interface DrawerContentProps extends Omit<DrawerContentImplProps, 'trapFo
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { hasFocusLeftScope } from '@/FocusScope/utils'
+import { focus, hasFocusLeftScope } from '@/FocusScope/utils'
 import { Presence } from '@/Presence'
 import { isHTMLElement, useEmitAsProps, useForwardExpose, useHideOthers } from '@/shared'
 import DrawerContentImpl from './DrawerContentImpl.vue'
@@ -69,7 +69,7 @@ watch(isPresent, (present, wasPresent) => {
   if (present || !wasPresent)
     return
   if ((isFullModal.value || !hasInteractedOutside.value) && !hasFocusLeftScope(currentElement.value ?? null))
-    finalFocusElement()?.focus()
+    focus(finalFocusElement())
   hasInteractedOutside.value = false
   hasPointerDownOutside.value = false
 })
@@ -80,7 +80,7 @@ function onCloseAutoFocusNonModal(e: Event) {
   if (!e.defaultPrevented) {
     // A force-mounted content removed after it closed has already handled focus above.
     if (!hasInteractedOutside.value && lastPresent)
-      finalFocusElement()?.focus()
+      focus(finalFocusElement())
     e.preventDefault()
   }
   hasInteractedOutside.value = false
@@ -119,7 +119,7 @@ function onInteractOutsideNonModal(e: any) {
         if (!e.defaultPrevented) {
           e.preventDefault()
           // A force-mounted content removed after it closed has already handled focus
-          if (lastPresent) finalFocusElement()?.focus()
+          if (lastPresent) focus(finalFocusElement())
         }
       }"
       @pointer-down-outside="(e: any) => {
