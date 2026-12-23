@@ -108,7 +108,7 @@ function startTimer(duration: number) {
 }
 
 function handleClose(event?: PointerEvent) {
-  const isNonPointerEvent = event?.pointerType === ''
+  const isNonPointerEvent = !event?.pointerType
 
   // reka: update to only perform focus when user focus via keyboard
   // focus viewport if focus is within toast to read the remaining toast
