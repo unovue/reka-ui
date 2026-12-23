@@ -2,7 +2,7 @@ import type { VNode } from 'vue'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { defineComponent, h, vShow, withDirectives } from 'vue'
+import { defineComponent, h, ref, vShow, withDirectives } from 'vue'
 import { FocusScope } from '.'
 import { getTabbableCandidates } from './utils'
 
@@ -381,6 +381,46 @@ describe('given a trapped FocusScope with an iframe at its edge, in a real brows
     wrapper!.unmount()
     wrapper = undefined
     expect(document.querySelectorAll('body span').length).toBe(0)
+  })
+
+  it('drops the guards while another scope is on top, and restores them once it is gone', async () => {
+    const showSecond = ref(false)
+    const prevent = (event: Event) => event.preventDefault()
+    const Fixture = defineComponent({
+      setup() {
+        return () => h('div', [
+          h(FocusScope, { loop: true, trapped: true }, () => [button('first'), frame()]),
+          button('after'),
+          showSecond.value && h(FocusScope, { onMountAutoFocus: prevent, onUnmountAutoFocus: prevent }, () => [button('other')]),
+        ])
+      },
+    })
+    wrapper = mount(Fixture, { attachTo: document.body })
+    const get = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+    const input = () => (get('frame') as HTMLIFrameElement).contentDocument?.querySelector('input')
+    const guards = () => document.querySelectorAll('[data-reka-focus-scope-guard]').length
+    await expect.poll(input).toBeTruthy()
+    await expect.poll(() => document.activeElement).toBe(get('first'))
+    await userEvent.keyboard('{Tab}')
+    await expectFocusInFrame({ get, input })
+    await expect.poll(guards).toBe(2)
+
+    // The second scope leaves the focus in the iframe of the first one, which is now paused.
+    showSecond.value = true
+    await expect.poll(guards).toBe(0)
+    expect(document.activeElement).toBe(get('frame'))
+
+    showSecond.value = false
+    await expect.poll(guards).toBe(2)
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(() => document.activeElement).toBe(get('first'))
+
+    await userEvent.keyboard('{Tab}')
+    await expectFocusInFrame({ get, input })
+    showSecond.value = true
+    await expect.poll(() => get('other')).toBeTruthy()
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(() => document.activeElement).toBe(get('after'))
   })
 })
 

@@ -60,7 +60,7 @@ function handleTouch(event: PointerEvent) {
       :ref="forwardRef"
       :as-child="asChild"
       :as="as"
-      :type="$attrs.type ?? (as === 'button' ? 'button' : undefined)"
+      v-bind="as === 'button' ? { type: $attrs.type ?? 'button' } : {}"
       :data-state="rootContext.open.value ? 'open' : 'closed'"
       data-grace-area-trigger
       @pointerenter="excludeTouch(() => rootContext.onOpen(openRequester))($event)"

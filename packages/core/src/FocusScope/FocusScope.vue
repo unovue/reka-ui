@@ -92,13 +92,18 @@ watch(currentElement, (container) => {
     focusScopeNodes.set(container, scopeNode)
 }, { immediate: true })
 
+// Set while the scope is trapped, see `addFrameGuards`.
+let syncFrameGuards: (() => void) | undefined
+
 const focusScope = reactive({
   paused: false,
   pause() {
     this.paused = true
+    syncFrameGuards?.()
   },
   resume() {
     this.paused = false
+    syncFrameGuards?.()
     // The focused element may have been removed while another scope was on top.
     recoverRemovedFocus()
   },
@@ -180,6 +185,9 @@ watchEffect((cleanupFn) => {
     container.before(frameGuards[0])
     container.after(frameGuards[1])
   }
+
+  // A paused scope must not catch the focus, so it has no guards until it is resumed.
+  syncFrameGuards = () => focusScope.paused ? removeFrameGuards() : addFrameGuards()
 
   // The window loses focus to the iframe. Firefox updates `activeElement` only after the event.
   function handleWindowBlur() {
@@ -265,6 +273,7 @@ watchEffect((cleanupFn) => {
       ownerDocument.removeEventListener('focusin', handleDocumentFocusIn as EventListener)
     ownerDocument.defaultView?.removeEventListener('blur', handleWindowBlur)
     clearTimeout(frameTimer)
+    syncFrameGuards = undefined
     removeFrameGuards()
     mutationObserver.disconnect()
   })
@@ -387,6 +396,10 @@ function handleKeyDown(event: KeyboardEvent) {
   if (!props.loop && !props.trapped)
     return
   if (focusScope.paused)
+    return
+  // A component inside the scope already moved focus for this Tab (e.g. NavigationMenu content),
+  // so wrapping now would move it a second time.
+  if (event.defaultPrevented)
     return
 
   const isTabKey
