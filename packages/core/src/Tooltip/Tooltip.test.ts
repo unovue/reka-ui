@@ -521,6 +521,30 @@ describe('given a tooltip trigger inside a form', () => {
     expect(wrapper.get('button').attributes('type')).toBe('submit')
   })
 
+  it('should keep the type of an asChild component', async () => {
+    const MyButton = defineComponent(() => () => h('button', { type: 'button' }, 'save'))
+    const onSubmit = vi.fn((event: Event) => event.preventDefault())
+    const wrapper = mount(() => h('form', { onSubmit }, [
+      h(TooltipProvider, null, () => h(TooltipRoot, null, () => [
+        h(TooltipTrigger, { asChild: true }, () => h(MyButton)),
+      ])),
+    ]), { attachTo: document.body })
+
+    expect(wrapper.get('button').attributes('type')).toBe('button')
+    await wrapper.get('button').trigger('click')
+
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('should pass an explicit type to an asChild component', () => {
+    const MyButton = defineComponent(() => () => h('button', { type: 'button' }, 'save'))
+    const wrapper = mount(() => h(TooltipProvider, null, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, { asChild: true, type: 'submit' }, () => h(MyButton)),
+    ])), { attachTo: document.body })
+
+    expect(wrapper.get('button').attributes('type')).toBe('submit')
+  })
+
   it('should not add a type to an asChild child', () => {
     const wrapper = mount(() => h(TooltipProvider, null, () => h(TooltipRoot, null, () => [
       h(TooltipTrigger, { asChild: true }, () => h('input', { 'aria-label': 'name' })),
