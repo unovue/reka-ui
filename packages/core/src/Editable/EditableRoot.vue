@@ -76,7 +76,7 @@ export const [injectEditableRootContext, provideEditableRootContext]
 <script setup lang="ts">
 import type { Ref } from 'vue'
 import { useVModel } from '@vueuse/core'
-import { computed, ref, shallowRef, toRefs, watch } from 'vue'
+import { computed, ref, shallowRef, toRefs, watch, watchEffect } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 
@@ -197,11 +197,39 @@ function isComposedAncestor(ancestor: Node, node: Node) {
 
 // The cancel or submit trigger pressed last. Its press is tracked with `trackTriggerPress`.
 const pressedTrigger = shallowRef<Element>()
+// Whether a focus move out of the editable was let through for the pressed trigger's `click` to end
+// the edit.
+let isDismissHeld = false
+
+function isFocusInside(rootElement: HTMLElement) {
+  const activeElement = (rootElement.getRootNode() as Document | ShadowRoot).activeElement
+  return !!activeElement && rootElement.contains(activeElement)
+}
 
 function onTriggerPointerDown(event: PointerEvent) {
-  trackTriggerPress(event)
+  trackTriggerPress(event, () => {
+    // The press ended without its `click` ending the edit (e.g. the pointer left the trigger): settle
+    // the focus move it held back, unless the focus came back.
+    const rootElement = currentElement.value
+    if (isDismissHeld && rootElement && !isFocusInside(rootElement))
+      handleDismiss()
+    isDismissHeld = false
+  })
   pressedTrigger.value = event.currentTarget as Element
 }
+
+// The element each `focusin` focused, recorded as it is dispatched: `useFocusOutside` reports the
+// event ticks later, when the focus may have moved on. Listened for on the root's own document or
+// shadow root, which sees the focused element itself where the document only sees the shadow host.
+const focusTargets = new WeakMap<Event, Node>()
+watchEffect((cleanupFn) => {
+  const rootNode = currentElement.value?.getRootNode()
+  if (!isEditing.value || !rootNode)
+    return
+  const recordFocusTarget = (event: Event) => focusTargets.set(event, event.target as Node)
+  rootNode.addEventListener('focusin', recordFocusTarget, true)
+  cleanupFn(() => rootNode.removeEventListener('focusin', recordFocusTarget, true))
+})
 
 const focusOutside = useFocusOutside((event) => {
   // WebKit does not focus a pressed button but its focusable ancestor (#3360): pressing the cancel or
@@ -210,16 +238,13 @@ const focusOutside = useFocusOutside((event) => {
   const rootElement = currentElement.value
   const trigger = pressedTrigger.value
   if (rootElement && trigger && isTriggerPressInFlight(trigger) && rootElement.contains(trigger)) {
-    // The document sees focus inside a shadow tree as its host, so read the focused element from the
-    // root's own document or shadow root. It is `null` there when the focus is outside that tree, and
-    // the body when nothing has focus: the event's target is used then.
-    const ownerDocument = rootElement.ownerDocument
-    const activeElement = (rootElement.getRootNode() as Document | ShadowRoot).activeElement
-    const focused = activeElement && activeElement !== ownerDocument.body && activeElement !== ownerDocument.documentElement
-      ? activeElement
-      : event.detail.originalEvent.target as Node | null
-    if (focused && isComposedAncestor(focused, rootElement))
+    // Not recorded when the focus left the root's shadow tree: the document's target is right then.
+    const originalEvent = event.detail.originalEvent
+    const focused = focusTargets.get(originalEvent) ?? originalEvent.target as Node | null
+    if (focused && isComposedAncestor(focused, rootElement)) {
+      isDismissHeld = true
       return
+    }
   }
   handleDismiss()
 }, currentElement, isEditing)

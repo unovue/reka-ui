@@ -511,4 +511,53 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
       outside.remove()
     }
   })
+
+  it('still submits on blur when focus moves elsewhere and then to the ancestor during a press', async () => {
+    const { getByTestId, states, value } = setupInAncestor('container', 'blur')
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    await startEditing(getByTestId)
+
+    try {
+      // Both focus moves are reported after the second one: the first must still count as leaving.
+      await fireEvent.pointerDown(getByTestId('cancel'), { button: 0 })
+      outside.focus()
+      getByTestId('ancestor').focus()
+
+      await vi.waitFor(() => expect(states).toEqual(['edit', 'submit']))
+      expect(value.value).toBe('Typed')
+    }
+    finally {
+      await fireEvent.pointerCancel(getByTestId('cancel'))
+      outside.remove()
+    }
+  })
+
+  it('submits on blur when a trigger press moves focus to the ancestor and ends without a click', async () => {
+    const { getByTestId, states, value } = setupInAncestor('container', 'blur')
+    await startEditing(getByTestId)
+
+    await fireEvent.pointerDown(getByTestId('cancel'), { button: 0 })
+    getByTestId('ancestor').focus()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(states).toEqual(['edit'])
+
+    await fireEvent.pointerCancel(getByTestId('cancel'))
+    await vi.waitFor(() => expect(states).toEqual(['edit', 'submit']))
+    expect(value.value).toBe('Typed')
+  })
+
+  it('keeps editing when a trigger press ends without a click and focus is back in the editable', async () => {
+    const { getByTestId, states } = setupInAncestor('container', 'blur')
+    await startEditing(getByTestId)
+
+    await fireEvent.pointerDown(getByTestId('cancel'), { button: 0 })
+    getByTestId('ancestor').focus()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    getByTestId('input').focus()
+    await fireEvent.pointerCancel(getByTestId('cancel'))
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    expect(states).toEqual(['edit'])
+  })
 })
