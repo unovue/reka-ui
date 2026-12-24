@@ -208,7 +208,7 @@ export function usePointerDownOutside(
         return
 
       const target = ctx.target as HTMLElement | null
-      if (!element?.value || !target)
+      if (!element?.value || !target || element.value.ownerDocument !== ctx.document)
         return
 
       if (isLayerExist(element.value, target, ctx.nodeList)) {
@@ -318,7 +318,7 @@ export function useFocusOutside(
     // `isLayerExist` registry read AFTER the awaits — the stack may have
     // changed, and a stale snapshot would diverge from today's behavior.
     handleFocus: async (event, ctx) => {
-      if (!element?.value)
+      if (!element?.value || element.value.ownerDocument !== ctx.document)
         return
 
       await nextTick()

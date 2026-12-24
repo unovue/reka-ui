@@ -27,6 +27,8 @@ export interface StackLayer {
 }
 
 export interface DispatchContext {
+  /** The document the event was dispatched in. Subscribers of another document ignore it. */
+  document: Document
   /** Composed (shadow-safe) event target, captured synchronously before any await. */
   target: EventTarget | null
   /** One hoisted `layerElements()` snapshot per event ([0] = bottom, last = top). */
@@ -76,7 +78,8 @@ const foreignDocuments = new Map<Document, number>()
  */
 const eligibleLayersAtPointerDown = new WeakMap<Event, ReadonlySet<StackLayer>>()
 function handlePointerDownCapture(event: Event) {
-  eligibleLayersAtPointerDown.set(event, new Set(layers.slice(Math.max(highestDisabledIndex(), 0))))
+  const eventDocument = event.currentTarget as Document
+  eligibleLayersAtPointerDown.set(event, new Set(layers.slice(Math.max(highestDisabledIndex(eventDocument), 0))))
 }
 /**
  * Whether `layer` took outside pointer events when `event` started; the live
@@ -86,7 +89,7 @@ export function isPointerEventsEnabledAt(layer: StackLayer, event: Event): boole
   const eligible = eligibleLayersAtPointerDown.get(event)
   if (eligible)
     return eligible.has(layer)
-  return layers.indexOf(layer) >= highestDisabledIndex()
+  return layers.indexOf(layer) >= highestDisabledIndex(layerDocument(layer))
 }
 
 function installOutsideListeners() {
@@ -163,6 +166,7 @@ function buildContext(event: Event): DispatchContext {
   const indexMap = new Map<Element, number>()
   nodeList.forEach((el, i) => indexMap.set(el, i))
   return {
+    document: event.currentTarget as Document,
     target,
     nodeList,
     layerIndex: el => indexMap.get(el) ?? -1,
@@ -196,8 +200,10 @@ function handleFocusIn(event: FocusEvent) {
 function handleKeyDown(event: KeyboardEvent) {
   if (event.key !== 'Escape')
     return
-  // Top present layer only (presence order — matches today's index === size - 1).
-  const top = [...layers].reverse().find(layer => layer.isPresent())
+  // Top present layer of the window that received the key: Escape never crosses a
+  // frame boundary, so a layer in another document is neither closed nor in the way.
+  const eventDocument = (event.currentTarget as Window).document
+  const top = [...layers].reverse().find(layer => layer.isPresent() && layerDocument(layer) === eventDocument)
   top?.onEscapeKeyDown?.(event)
 }
 
@@ -298,6 +304,10 @@ export function attachDocument(doc: Document): () => void {
 }
 
 // --- queries ---
+/** The document a layer is rendered in, the top-level one until its element is known. */
+export function layerDocument(layer: StackLayer): Document | undefined {
+  return layer.element()?.ownerDocument ?? globalThis.document
+}
 export function indexOfLayer(layer: StackLayer): number {
   return layers.indexOf(layer)
 }
@@ -320,11 +330,14 @@ export function layerElements(): HTMLElement[] {
 export function isTopLayer(layer: StackLayer): boolean {
   return layers.length > 0 && layers.at(-1) === layer
 }
-/** Highest document-position index among layers that disable outside pointer events (-1 if none). */
-export function highestDisabledIndex(): number {
+/**
+ * Highest stack index among the layers of `ownerDocument` that disable outside pointer
+ * events (-1 if none). A modal layer only blocks the document it is rendered in.
+ */
+export function highestDisabledIndex(ownerDocument: Document | undefined): number {
   let index = -1
   for (let i = 0; i < layers.length; i++) {
-    if (layers[i].disableOutsidePointerEvents())
+    if (layers[i].disableOutsidePointerEvents() && layerDocument(layers[i]) === ownerDocument)
       index = i
   }
   return index
