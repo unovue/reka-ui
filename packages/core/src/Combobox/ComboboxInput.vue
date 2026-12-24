@@ -155,7 +155,7 @@ if (fieldContext) {
   }, { flush: 'post' })
 }
 
-// The selection the text was last reset to, and the text it had.
+// The selection the text was last reset to, and the last text that was not cancelled.
 let shownValue: unknown
 let shownText: string | undefined
 // Whether the text was typed since, even where it matches `shownText`; and whether the
@@ -181,9 +181,9 @@ function refreshSelectionText(text: string | undefined) {
 
 function resetSearchTerm(reason: ComboboxInputChangeReason | BaseChangeReason) {
   const text = getComboboxInputText(rootContext, props.displayValue)
+  shownValue = rootContext.modelValue.value
   // A cancelled change leaves the previous text, which a later label still replaces.
   if (setText(text, reason) || text === (modelValue.value ?? '') || shownText === undefined) {
-    shownValue = rootContext.modelValue.value
     shownText = text
     isSearch = false
   }
