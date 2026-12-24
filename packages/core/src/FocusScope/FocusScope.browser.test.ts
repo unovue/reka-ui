@@ -422,6 +422,29 @@ describe('given a trapped FocusScope with an iframe at its edge, in a real brows
     await userEvent.keyboard('{Tab}')
     await expect.poll(() => document.activeElement).toBe(get('after'))
   })
+
+  it.each([true, false])('keeps focus in a scope that becomes trapped while its iframe has the focus, with loop %s', async (loop) => {
+    const trapped = ref(false)
+    const Fixture = defineComponent({
+      setup() {
+        return () => h('div', [
+          h(FocusScope, { loop, trapped: trapped.value, onMountAutoFocus: (event: Event) => event.preventDefault() }, () => [button('first'), frame()]),
+          button('after'),
+        ])
+      },
+    })
+    wrapper = mount(Fixture, { attachTo: document.body })
+    const get = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+    const input = () => (get('frame') as HTMLIFrameElement).contentDocument?.querySelector('input')
+    await expect.poll(input).toBeTruthy()
+    input()!.focus()
+    await expectFocusInFrame({ get, input })
+
+    trapped.value = true
+    await expect.poll(() => document.querySelectorAll('[data-reka-focus-scope-guard]').length).toBe(2)
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(() => document.activeElement).toBe(get(loop ? 'first' : 'frame'))
+  })
 })
 
 describe('getTabbableCandidates with native radio groups, in a real browser', () => {
