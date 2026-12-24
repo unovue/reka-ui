@@ -8,13 +8,37 @@ type ScrollbarAreaScrollbarImplEmits = {
 export interface ScrollAreaScrollbarImplProps {
   isHorizontal: boolean
 }
+
+// Two scrollbars can be dragged at once, sharing the same body or viewport.
+function dragStyle(property: string, value: string) {
+  const owners = new WeakMap<HTMLElement, { count: number, previous: string, priority: string }>()
+  return (element: HTMLElement) => {
+    let state = owners.get(element)
+    if (!state) {
+      const { style } = element
+      state = { count: 0, previous: style.getPropertyValue(property), priority: style.getPropertyPriority(property) }
+      owners.set(element, state)
+      style.setProperty(property, value)
+    }
+    state.count++
+    return () => {
+      if (--state.count === 0) {
+        element.style.setProperty(property, state.previous, state.priority)
+        owners.delete(element)
+      }
+    }
+  }
+}
+
+const disableTextSelection = dragStyle('-webkit-user-select', 'none')
+const disableSmoothScrolling = dragStyle('scroll-behavior', 'auto')
 </script>
 
 <script setup lang="ts">
 import { useEventListener, useResizeObserver } from '@vueuse/core'
-import { ref } from 'vue'
+import { onBeforeUnmount, onDeactivated } from 'vue'
 import { Primitive } from '@/Primitive'
-import { getOwnerDocument, useForwardElement } from '@/shared'
+import { useForwardElement } from '@/shared'
 import { injectScrollAreaRootContext } from './ScrollAreaRoot.vue'
 import { injectScrollAreaScrollbarContext } from './ScrollAreaScrollbar.vue'
 import { injectScrollAreaScrollbarVisibleContext } from './ScrollAreaScrollbarVisible.vue'
@@ -28,50 +52,48 @@ const scrollbarContext = injectScrollAreaScrollbarContext()
 
 const { forwardRef, currentElement: scrollbar, expose } = useForwardElement()
 defineExpose(expose)
-const prevWebkitUserSelectRef = ref('')
-const rectRef = ref<DOMRect>()
+let drag: { pointerId: number, element: HTMLElement, rect: DOMRect, restoreStyles: () => void } | undefined
 
-function handleDragScroll(event: MouseEvent) {
-  if (rectRef.value) {
-    const x = event.clientX - rectRef.value?.left
-    const y = event.clientY - rectRef.value?.top
-    emit('onDragScroll', { x, y })
-  }
+function handlePointerMove(event: PointerEvent) {
+  if (drag?.pointerId === event.pointerId)
+    emit('onDragScroll', { x: event.clientX - drag.rect.left, y: event.clientY - drag.rect.top })
 }
 
 function handlePointerDown(event: PointerEvent) {
-  const mainPointer = 0
-  if (event.button === mainPointer) {
-    const element = event.target as HTMLElement
-    element.setPointerCapture(event.pointerId)
-    rectRef.value = scrollbar.value!.getBoundingClientRect()
+  const element = scrollbar.value
+  if (event.button !== 0 || drag || !element)
+    return
 
-    // pointer capture doesn't prevent text selection in Safari
-    // so we remove text selection manually when scrolling
-    prevWebkitUserSelectRef.value = getOwnerDocument(scrollbar.value).body.style.webkitUserSelect
-    getOwnerDocument(scrollbar.value).body.style.webkitUserSelect = 'none'
-    if (rootContext.viewport.value)
-      rootContext.viewport.value.style.scrollBehavior = 'auto'
-
-    handleDragScroll(event)
+  element.setPointerCapture(event.pointerId)
+  scrollbarVisibleContext.setThumbPointerOffset(event)
+  // Pointer capture doesn't prevent text selection in Safari.
+  const restoreSelection = disableTextSelection(element.ownerDocument.body)
+  const viewport = rootContext.viewport.value
+  const restoreScrolling = viewport && disableSmoothScrolling(viewport)
+  drag = {
+    element,
+    pointerId: event.pointerId,
+    rect: element.getBoundingClientRect(),
+    restoreStyles() {
+      restoreSelection()
+      restoreScrolling?.()
+    },
   }
+  handlePointerMove(event)
 }
 
-function handlePointerMove(event: PointerEvent) {
-  handleDragScroll(event)
+function endDrag(event?: PointerEvent) {
+  if (!drag || (event && event.pointerId !== drag.pointerId))
+    return
+  const { element, pointerId, restoreStyles } = drag
+  drag = undefined
+  restoreStyles()
+  if (element.hasPointerCapture(pointerId))
+    element.releasePointerCapture(pointerId)
 }
 
-function handlePointerUp(event: PointerEvent) {
-  const element = event.target as HTMLElement
-  if (element.hasPointerCapture(event.pointerId))
-    element.releasePointerCapture(event.pointerId)
-
-  getOwnerDocument(scrollbar.value).body.style.webkitUserSelect = prevWebkitUserSelectRef.value
-  if (rootContext.viewport.value)
-    rootContext.viewport.value.style.scrollBehavior = ''
-
-  rectRef.value = undefined
-}
+onBeforeUnmount(endDrag)
+onDeactivated(endDrag)
 
 function handleWheel(event: WheelEvent) {
   const maxScrollPos
@@ -129,7 +151,9 @@ useResizeObserver(rootContext.content, handleSizeChange)
     :as-child="scrollbarContext.asChild.value"
     @pointerdown="handlePointerDown"
     @pointermove="handlePointerMove"
-    @pointerup="handlePointerUp"
+    @pointerup="endDrag"
+    @pointercancel="endDrag"
+    @lostpointercapture="endDrag"
   >
     <slot />
   </Primitive>

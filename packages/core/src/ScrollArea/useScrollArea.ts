@@ -207,6 +207,17 @@ export function createScrollAreaScrollbarVisibleContext(
       event.preventDefault()
   }
 
+  function setThumbPointerOffset(event: PointerEvent) {
+    const thumb = thumbRef.value
+    if (thumb?.contains(event.target as Node)) {
+      const rect = thumb.getBoundingClientRect()
+      pointerOffset.value = isHorizontal() ? event.clientX - rect.left : event.clientY - rect.top
+    }
+    else {
+      pointerOffset.value = 0
+    }
+  }
+
   function onDragScroll(payload: number) {
     const viewport = rootContext.viewport.value
     // A scrollbar can be dragged before (or without) a mounted viewport
@@ -220,7 +231,7 @@ export function createScrollAreaScrollbarVisibleContext(
 
   function onThumbPositionChange() {
     const viewport = rootContext.viewport.value
-    if (!viewport || !thumbRef.value)
+    if (!viewport || !thumbRef.value || !hasThumb.value)
       return
     if (isHorizontal()) {
       const offset = getThumbOffsetFromScroll(viewport.scrollLeft, sizes.value, rootContext.dir.value)
@@ -236,12 +247,7 @@ export function createScrollAreaScrollbarVisibleContext(
     sizes,
     hasThumb,
     handleWheelScroll,
-    handleThumbDown: (_event, payload) => {
-      pointerOffset.value = isHorizontal() ? payload.x : payload.y
-    },
-    handleThumbUp: () => {
-      pointerOffset.value = 0
-    },
+    setThumbPointerOffset,
     handleSizeChange: (payload) => {
       sizes.value = payload
     },
@@ -266,8 +272,7 @@ export function getScrollAreaThumbSizeVar(context: Pick<ScrollAreaScrollbarVisib
 export type ScrollAreaThumbState = { state: DisclosureState }
 
 /**
- * Thumb surface: `data-state` from whether the content overflows,
- * the size variables, and the pointer offset handlers used while dragging.
+ * Thumb surface: `data-state` from whether the content overflows, and the size variables.
  *
  * @internal
  */
@@ -278,11 +283,6 @@ export function getScrollAreaThumbSurface(context: ScrollAreaScrollbarVisibleCon
         width: 'var(--reka-scroll-area-thumb-width)',
         height: 'var(--reka-scroll-area-thumb-height)',
       },
-      onPointerdown: (event: PointerEvent) => {
-        const thumbRect = (event.target as HTMLElement).getBoundingClientRect()
-        context.handleThumbDown(event, { x: event.clientX - thumbRect.left, y: event.clientY - thumbRect.top })
-      },
-      onPointerup: (event: PointerEvent) => context.handleThumbUp(event),
     }),
     () => ({ state: disclosureState(context.hasThumb.value) }),
   )

@@ -7,11 +7,8 @@ export interface ScrollAreaScrollbarVisibleContext {
   sizes: Ref<Sizes>
   hasThumb: Ref<boolean>
   handleWheelScroll: (event: WheelEvent, payload: number) => void
-  handleThumbDown: (
-    event: MouseEvent,
-    payload: { x: number, y: number },
-  ) => void
-  handleThumbUp: (event: MouseEvent) => void
+  /** Records where the thumb was grabbed (`0` for a press on the track), for the drag that `event` starts. */
+  setThumbPointerOffset: (event: PointerEvent) => void
   handleSizeChange: (payload: Sizes) => void
   onThumbPositionChange: () => void
   onDragScroll: (payload: number) => void
