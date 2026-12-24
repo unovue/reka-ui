@@ -181,6 +181,8 @@ watchEffect((cleanupFn) => {
     const activeElement = getActiveElement()
     if (focusScope.paused || !container || frameGuards.length || activeElement?.tagName !== 'IFRAME' || !containsComposed(container, activeElement))
       return
+    // Without `loop`, a guard sends the focus back to the last focused element.
+    lastFocusedElementRef.value ??= activeElement as HTMLElement
     frameGuards = [createFocusGuard('data-reka-focus-scope-guard'), createFocusGuard('data-reka-focus-scope-guard')]
     container.before(frameGuards[0])
     container.after(frameGuards[1])
@@ -190,7 +192,7 @@ watchEffect((cleanupFn) => {
   syncFrameGuards = () => focusScope.paused ? removeFrameGuards() : addFrameGuards()
 
   // The window loses focus to the iframe. Firefox updates `activeElement` only after the event.
-  function handleWindowBlur() {
+  function scheduleFrameGuards() {
     clearTimeout(frameTimer)
     frameTimer = setTimeout(addFrameGuards, 0)
   }
@@ -261,7 +263,10 @@ watchEffect((cleanupFn) => {
   root.addEventListener('focusout', handleFocusOut as EventListener)
   if (root !== ownerDocument)
     ownerDocument.addEventListener('focusin', handleDocumentFocusIn as EventListener)
-  ownerDocument.defaultView?.addEventListener('blur', handleWindowBlur)
+  ownerDocument.defaultView?.addEventListener('blur', scheduleFrameGuards)
+  // The scope can become trapped while the focus is already in an iframe, without a blur event.
+  if (getActiveElement()?.tagName === 'IFRAME')
+    scheduleFrameGuards()
   const mutationObserver = new MutationObserver(handleMutations)
   if (container)
     mutationObserver.observe(container, { childList: true, subtree: true })
@@ -271,7 +276,7 @@ watchEffect((cleanupFn) => {
     root.removeEventListener('focusout', handleFocusOut as EventListener)
     if (root !== ownerDocument)
       ownerDocument.removeEventListener('focusin', handleDocumentFocusIn as EventListener)
-    ownerDocument.defaultView?.removeEventListener('blur', handleWindowBlur)
+    ownerDocument.defaultView?.removeEventListener('blur', scheduleFrameGuards)
     clearTimeout(frameTimer)
     syncFrameGuards = undefined
     removeFrameGuards()
