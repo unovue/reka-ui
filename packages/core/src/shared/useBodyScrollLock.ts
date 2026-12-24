@@ -37,6 +37,8 @@ interface StyleSnapshot {
   values: Partial<Record<StyleKey, string>>
   /** The inline `overflow` declarations that `values` cannot put back as they were written. */
   overflow: InlineDeclaration[]
+  /** The `overflow` declarations as written in the `style` attribute, where `overflow` cannot hold them either. */
+  overflowText?: string
   /** Whether the element had a `style` attribute at all, so restoring does not leave an empty `style=""`. */
   hadStyleAttribute: boolean
 }
@@ -96,7 +98,8 @@ function readInlineOverflow(element: HTMLElement): InlineDeclaration[] {
   const longhands = [read('overflow-x'), read('overflow-y')].filter(({ value }) => value)
   if (longhands.length === 1) {
     // A longhand written after a `var()` shorthand: the other one is declared, but its value
-    // can't be read in any form, so the value it resolves to is put back instead.
+    // can't be read. `readOverflowText` keeps the pair where it can; the value it resolves to
+    // is the fallback, once a script wrote a style and the browser dropped the text.
     const pending = longhands[0].property === 'overflow-x' ? 'overflow-y' : 'overflow-x'
     if (Array.from(style).includes(pending))
       longhands.push({ ...read(pending), value: getComputedStyle(element).getPropertyValue(pending) })
@@ -107,6 +110,20 @@ function readInlineOverflow(element: HTMLElement): InlineDeclaration[] {
   return [read('overflow')].filter(({ value }) => value)
 }
 
+const COMMENT_RE = /\/\*[\s\S]*?\*\//g
+const OVERFLOW_DECLARATION_RE = /(?:^|;)\s*(overflow(?:-[xy])?\s*:[^;]*)/gi
+
+// A `var()` shorthand with a longhand after it exists only as text: no property of the
+// style returns it.
+function readOverflowText(element: HTMLElement) {
+  const { style } = element
+  if (style.getPropertyValue('overflow') || !style.getPropertyValue('overflow-x') === !style.getPropertyValue('overflow-y'))
+    return undefined
+  const text = (element.getAttribute('style') ?? '').replace(COMMENT_RE, '')
+  const declarations = Array.from(text.matchAll(OVERFLOW_DECLARATION_RE), match => match[1].trim())
+  return declarations.some(declaration => declaration.includes('var(')) ? `${declarations.join('; ')};` : undefined
+}
+
 function snapshot(element: HTMLElement, keys: StyleKey[]): StyleSnapshot {
   const values: StyleSnapshot['values'] = {}
   for (const key of keys)
@@ -115,6 +132,7 @@ function snapshot(element: HTMLElement, keys: StyleKey[]): StyleSnapshot {
     element,
     values,
     overflow: keys.includes('overflowY') ? readInlineOverflow(element) : [],
+    overflowText: keys.includes('overflowY') ? readOverflowText(element) : undefined,
     hadStyleAttribute: element.hasAttribute('style'),
   }
 }
@@ -123,6 +141,12 @@ function restoreStyle(snap: StyleSnapshot | undefined) {
   if (!snap)
     return
   Object.assign(snap.element.style, snap.values)
+  if (snap.overflowText) {
+    // Last, and as an attribute: any later write to `style` drops the text, which the next lock reads.
+    snap.element.style.removeProperty('overflow')
+    snap.element.setAttribute('style', `${snap.element.style.cssText} ${snap.overflowText}`.trim())
+    return
+  }
   for (const { property, value, priority } of snap.overflow)
     snap.element.style.setProperty(property, value, priority)
   if (!snap.hadStyleAttribute && !snap.element.getAttribute('style'))
@@ -208,8 +232,8 @@ function preventScrollWithBodyOffset(doc: Document, option: ScrollBodyOption) {
     body.style.marginRight = marginRight
 
   return () => {
-    restoreOverflow()
     restoreStyle(original)
+    restoreOverflow()
   }
 }
 

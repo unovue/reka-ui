@@ -308,17 +308,51 @@ describe('useBodyScrollLock, with containment on the root or the body', () => {
     expect(root.style.cssText).toBe(before)
   })
 
-  it('puts back an inline root `var()` shorthand with a longhand after it', async () => {
+  it('puts back an inline root `var()` shorthand with a longhand after it, on every release', async () => {
     styleBody({ css: ':root { contain: layout; overflow-y: hidden }' })
     const root = document.documentElement
     // Set as an attribute: browsers cannot serialize this pair once a style is written from script.
-    root.setAttribute('style', '--page-overflow: visible; overflow: var(--page-overflow); overflow-x: visible')
+    root.setAttribute('style', '--page-overflow: visible; color: red; overflow: var(--page-overflow); overflow-x: visible')
+    const setLocked = mountLockers()
+
+    for (let i = 0; i < 2; i++) {
+      expect(getComputedStyle(root).overflowY).toBe('visible')
+      await setLocked(0, true)
+      expect(getComputedStyle(root).overflowY).toBe('hidden')
+      // Written while the page is locked: kept.
+      root.style.color = 'blue'
+      await setLocked(0, false)
+      expect(root.style.color).toBe('blue')
+    }
+
+    // The declaration still follows its variable.
     expect(getComputedStyle(root).overflowY).toBe('visible')
+    root.style.setProperty('--page-overflow', 'scroll')
+    expect(getComputedStyle(root).overflowY).toBe('scroll')
+  })
+
+  it('follows the variable of a stylesheet and of an inline shorthand after a release', async () => {
+    styleBody({ css: ':root { contain: layout; overflow-y: var(--page-overflow) }' })
+    const root = document.documentElement
+    root.setAttribute('style', '--page-overflow: visible; overflow: var(--page-overflow); overflow-x: visible')
+    const setLocked = mountLockers()
+
+    await setLocked(0, true)
+    await setLocked(0, false)
+    expect(getComputedStyle(root).overflowY).toBe('visible')
+    root.style.setProperty('--page-overflow', 'hidden')
+    expect(getComputedStyle(root).overflowY).toBe('hidden')
+  })
+
+  it('puts back the resolved overflow when a script wrote a style after the inline `var()` shorthand', async () => {
+    styleBody({ css: ':root { contain: layout; overflow-y: hidden }' })
+    const root = document.documentElement
+    root.setAttribute('style', '--page-overflow: visible; overflow: var(--page-overflow); overflow-x: visible')
+    root.style.color = 'red'
     const setLocked = mountLockers()
 
     await setLocked(0, true)
     expect(getComputedStyle(root).overflowY).toBe('hidden')
-
     await setLocked(0, false)
     expect(getComputedStyle(root).overflowY).toBe('visible')
   })
