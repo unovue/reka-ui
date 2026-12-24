@@ -30,6 +30,7 @@ import { createListItemsIndex } from '@/shared/listItems'
 import { getterRef } from '@/shared/partSurface'
 import { SelectionSelector } from '@/shared/selectionSelector'
 import { resolveDirection } from '@/shared/useDirection'
+import { isFocusGuard } from '@/shared/useFocusGuards'
 import { getNextMatch, wrapArray } from '@/shared/useTypeahead'
 import { SelectClosedItems } from './closedItems'
 import { TextObserver } from './textObserver'
@@ -1078,7 +1079,8 @@ export function useSelectContent<T extends AcceptableValue = AcceptableValue>(op
       const container = (root instanceof ShadowRoot ? root : trigger.ownerDocument.body) as HTMLElement
       const content = contentElement.value
       const candidates = getTabbableCandidates(container)
-        .filter(el => el === trigger || (!content?.contains(el) && !isHidden(el, {})))
+        // A focus guard is a tab stop, but focus must not be left on it.
+        .filter(el => el === trigger || (!content?.contains(el) && !isFocusGuard(el) && !isHidden(el, {})))
       const index = candidates.indexOf(trigger)
       // A trigger with `tabindex="-1"` is not a candidate: take the first one after it in the DOM.
       target = index === -1
