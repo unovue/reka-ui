@@ -1,6 +1,6 @@
 import type { ScrollBodyOption } from './types'
 import { mount } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { commands } from 'vitest/browser'
 import { defineComponent, h, nextTick } from 'vue'
 import { ConfigProvider } from '@/ConfigProvider'
@@ -116,6 +116,26 @@ describe('useBodyScrollLock, in a real browser', () => {
 
     await setLocked(0, false)
     expect(measure()).toEqual(before)
+  })
+
+  it.each([
+    ['the default compensation', true],
+    ['an offset body', { padding: true, margin: true }],
+  ] as const)('puts back the `var()` declarations of both elements exactly, with %s', async (_, scrollBody) => {
+    const inline = '--gap: 20px; padding: var(--gap); padding-right: 4px; overflow: var(--flow, visible); overflow-x: visible'
+    const { documentElement: root, body } = document
+    onTestFinished(() => root.removeAttribute('style'))
+    styleBody({ inline })
+    root.setAttribute('style', inline)
+    const setLocked = mountLockers(scrollBody)
+
+    for (let i = 0; i < 2; i++) {
+      await setLocked(0, true)
+      expect([root, body].some(el => getComputedStyle(el).overflowY === 'hidden')).toBe(true)
+      await setLocked(0, false)
+      expect(root.getAttribute('style')).toBe(inline)
+      expect(body.getAttribute('style')).toBe(inline)
+    }
   })
 
   it('holds the padding until the last of two locks is released', async () => {
@@ -319,10 +339,7 @@ describe('useBodyScrollLock, with containment on the root or the body', () => {
       expect(getComputedStyle(root).overflowY).toBe('visible')
       await setLocked(0, true)
       expect(getComputedStyle(root).overflowY).toBe('hidden')
-      // Written while the page is locked: kept.
-      root.style.color = 'blue'
       await setLocked(0, false)
-      expect(root.style.color).toBe('blue')
     }
 
     // The declaration still follows its variable.
@@ -331,22 +348,46 @@ describe('useBodyScrollLock, with containment on the root or the body', () => {
     expect(getComputedStyle(root).overflowY).toBe('scroll')
   })
 
+  it('keeps what is written to the root while the page is locked, next to its `var()` declarations', async () => {
+    styleBody({ css: ':root { contain: layout }' })
+    const root = document.documentElement
+    root.setAttribute('style', '--page-overflow: visible; --gap: 4px; color: red; opacity: 0.5; overflow: var(--page-overflow); overflow-x: visible; margin: var(--gap); margin-left: 0px')
+    const setLocked = mountLockers()
+
+    await setLocked(0, true)
+    root.style.color = 'blue'
+    root.style.setProperty('--gap', '8px')
+    root.style.removeProperty('opacity')
+    await setLocked(0, false)
+    expect(root.style.color).toBe('blue')
+    expect(root.style.opacity).toBe('')
+    expect(getComputedStyle(root).marginTop).toBe('8px')
+    expect(getComputedStyle(root).marginLeft).toBe('0px')
+    root.style.setProperty('--page-overflow', 'scroll')
+    expect(getComputedStyle(root).overflowY).toBe('scroll')
+  })
+
   it.each([
+    ['an unquoted URL', 'background-image: url(/icon[.svg)'],
+    ['a quoted URL', 'background-image: url("/icon[;overflow-y:hidden.svg")'],
     ['a string', '--label: "; overflow-y: hidden;"'],
     ['a string with an escaped quote', '--label: "\\"; overflow-y: hidden;"'],
     ['a comment', '/* ; overflow-y: hidden; */ --label: a'],
     ['a block', '--label: { a: b; overflow-y: hidden; }'],
     ['an escape', '--label: \\;overflow-y:hidden'],
-  ])('does not read an overflow declaration inside %s', async (_, declaration) => {
+  ])('puts back an inline root `var()` shorthand next to %s', async (_, declaration) => {
     styleBody({ css: ':root { contain: layout }' })
     const root = document.documentElement
-    root.setAttribute('style', `--page-overflow: visible; overflow: var(--page-overflow); overflow-x: visible; ${declaration}`)
-    expect(getComputedStyle(root).overflowY).toBe('visible')
+    root.setAttribute('style', `--page-overflow: visible; overflow: var(--page-overflow); ${declaration}; overflow-x: clip`)
+    const style = root.getAttribute('style')
+    expect(getComputedStyle(root).overflowX).toBe('clip')
     const setLocked = mountLockers()
 
     await setLocked(0, true)
     expect(getComputedStyle(root).overflowY).toBe('hidden')
     await setLocked(0, false)
+    expect(root.getAttribute('style')).toBe(style)
+    expect(getComputedStyle(root).overflowX).toBe('clip')
     expect(getComputedStyle(root).overflowY).toBe('visible')
     root.style.setProperty('--page-overflow', 'scroll')
     expect(getComputedStyle(root).overflowY).toBe('scroll')

@@ -37,8 +37,10 @@ interface StyleSnapshot {
   values: Partial<Record<StyleKey, string>>
   /** The inline `overflow` declarations that `values` cannot put back as they were written. */
   overflow: InlineDeclaration[]
-  /** The `overflow` declarations as written in the `style` attribute, where `overflow` cannot hold them either. */
-  overflowText?: string
+  /** The `style` attribute as written, where it holds a `var()`; it is then what is put back. */
+  text?: string
+  /** With `text`, the declarations once the page is locked: a difference on release is someone else's write. */
+  locked?: Map<string, Omit<InlineDeclaration, 'property'>>
   /** Whether the element had a `style` attribute at all, so restoring does not leave an empty `style=""`. */
   hadStyleAttribute: boolean
 }
@@ -98,8 +100,8 @@ function readInlineOverflow(element: HTMLElement): InlineDeclaration[] {
   const longhands = [read('overflow-x'), read('overflow-y')].filter(({ value }) => value)
   if (longhands.length === 1) {
     // A longhand written after a `var()` shorthand: the other one is declared, but its value
-    // can't be read. `readOverflowText` keeps the pair where it can; the value it resolves to
-    // is the fallback, once a script wrote a style and the browser dropped the text.
+    // can't be read. This is reached once a script wrote a style and the browser dropped the
+    // text (see `readStyleText`), so the value it resolves to is put back instead.
     const pending = longhands[0].property === 'overflow-x' ? 'overflow-y' : 'overflow-x'
     if (Array.from(style).includes(pending))
       longhands.push({ ...read(pending), value: getComputedStyle(element).getPropertyValue(pending) })
@@ -110,38 +112,42 @@ function readInlineOverflow(element: HTMLElement): InlineDeclaration[] {
   return [read('overflow')].filter(({ value }) => value)
 }
 
-const OVERFLOW_DECLARATION_RE = /^overflow(?:-[xy])?\s*:/i
-// A comment, a string, an escape, or any other character.
-const CSS_TOKEN_RE = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\])*"?|'(?:\\[\s\S]|[^'\\])*'?|\\?[\s\S]/g
+const VAR_RE = /var\(/i
 
-/** Splits a `style` attribute at the semicolons between its declarations, and drops comments. */
-function splitDeclarations(text: string) {
-  const declarations = ['']
-  let depth = 0
-  for (const [token] of text.matchAll(CSS_TOKEN_RE)) {
-    if (token.startsWith('/*'))
-      continue
-    if ('([{'.includes(token))
-      depth++
-    else if (')]}'.includes(token))
-      depth--
-    if (token === ';' && depth <= 0)
-      declarations.push('')
-    else
-      declarations[declarations.length - 1] += token
-  }
-  return declarations.map(declaration => declaration.trim())
+// A declaration holding `var()` may exist only as text: with a longhand after the shorthand, no
+// property of the style returns it, and the browser drops the text at the first write to the
+// style. The whole attribute is kept for it, where the browser still reads the same style from it.
+function readStyleText(element: HTMLElement) {
+  const text = element.getAttribute('style')
+  if (!text || !VAR_RE.test(text))
+    return undefined
+  const probe = element.ownerDocument.createElement('div')
+  probe.setAttribute('style', text)
+  return probe.style.cssText === element.style.cssText ? text : undefined
 }
 
-// A `var()` shorthand with a longhand after it exists only as text: no property of the
-// style returns it.
-function readOverflowText(element: HTMLElement) {
-  const { style } = element
-  if (style.getPropertyValue('overflow') || !style.getPropertyValue('overflow-x') === !style.getPropertyValue('overflow-y'))
-    return undefined
-  const declarations = splitDeclarations(element.getAttribute('style') ?? '')
-    .filter(declaration => OVERFLOW_DECLARATION_RE.test(declaration))
-  return declarations.some(declaration => declaration.includes('var(')) ? `${declarations.join('; ')};` : undefined
+function readDeclarations({ style }: HTMLElement) {
+  return new Map(Array.from(style, property => [property, {
+    value: style.getPropertyValue(property),
+    priority: style.getPropertyPriority(property),
+  }]))
+}
+
+/** Puts the kept text back, then what was written to the style while the page was locked. */
+function restoreStyleText({ element, text, locked }: StyleSnapshot) {
+  if (!locked)
+    return
+  const current = readDeclarations(element)
+  element.setAttribute('style', text!)
+  for (const property of locked.keys()) {
+    if (!current.has(property))
+      element.style.removeProperty(property)
+  }
+  for (const [property, { value, priority }] of current) {
+    const before = locked.get(property)
+    if (value && (value !== before?.value || priority !== before.priority))
+      element.style.setProperty(property, value, priority)
+  }
 }
 
 function snapshot(element: HTMLElement, keys: StyleKey[]): StyleSnapshot {
@@ -152,21 +158,29 @@ function snapshot(element: HTMLElement, keys: StyleKey[]): StyleSnapshot {
     element,
     values,
     overflow: keys.includes('overflowY') ? readInlineOverflow(element) : [],
-    overflowText: keys.includes('overflowY') ? readOverflowText(element) : undefined,
+    text: readStyleText(element),
     hadStyleAttribute: element.hasAttribute('style'),
+  }
+}
+
+/** Call after the last write of a lock to the element of each snapshot. */
+function markLocked(...snaps: StyleSnapshot[]) {
+  for (const snap of snaps) {
+    if (snap.text !== undefined)
+      snap.locked = readDeclarations(snap.element)
   }
 }
 
 function restoreStyle(snap: StyleSnapshot | undefined) {
   if (!snap)
     return
-  Object.assign(snap.element.style, snap.values)
-  if (snap.overflowText) {
-    // Last, and as an attribute: any later write to `style` drops the text, which the next lock reads.
-    snap.element.style.removeProperty('overflow')
-    snap.element.setAttribute('style', `${snap.element.style.cssText} ${snap.overflowText}`.trim())
+  if (snap.text !== undefined) {
+    restoreStyleText(snap)
+    // A resize can restore the page before the release does.
+    snap.locked = undefined
     return
   }
+  Object.assign(snap.element.style, snap.values)
   for (const { property, value, priority } of snap.overflow)
     snap.element.style.setProperty(property, value, priority)
   if (!snap.hadStyleAttribute && !snap.element.getAttribute('style'))
@@ -217,6 +231,7 @@ function preventScrollOverlayScrollbars(doc: Document) {
   const original = snapshot(elementToLock, ['overflowY', 'overflowX'])
 
   Object.assign(elementToLock.style, { overflowY: 'hidden', overflowX: 'hidden' })
+  markLocked(original)
 
   return () => {
     restoreStyle(original)
@@ -244,16 +259,21 @@ function preventScrollWithBodyOffset(doc: Document, option: ScrollBodyOption) {
   const paddingRight = padding === false || (padding === true && !scrollbarWidth) ? undefined : resolve(padding, computed.paddingRight)
   const marginRight = margin === false || (margin === true && !scrollbarWidth) ? undefined : resolve(margin, computed.marginRight)
 
-  const original = snapshot(body, ['paddingRight', 'marginRight'])
-  const restoreOverflow = preventScrollOverlayScrollbars(doc)
+  // One snapshot per element, so that each is put back in one go.
+  const locksBody = getViewportScroller(doc.documentElement, body) === body
+  const original = snapshot(body, locksBody ? ['overflowY', 'overflowX', 'paddingRight', 'marginRight'] : ['paddingRight', 'marginRight'])
+  const restoreRoot = locksBody ? undefined : preventScrollOverlayScrollbars(doc)
+  if (locksBody)
+    Object.assign(body.style, { overflowY: 'hidden', overflowX: 'hidden' })
   if (paddingRight !== undefined)
     body.style.paddingRight = paddingRight
   if (marginRight !== undefined)
     body.style.marginRight = marginRight
+  markLocked(original)
 
   return () => {
+    restoreRoot?.()
     restoreStyle(original)
-    restoreOverflow()
   }
 }
 
@@ -308,6 +328,7 @@ function preventScrollInsetScrollbars(doc: Document) {
       html.style.scrollbarGutter = scrollbarGutterValue
       elementToLock.style.overflowY = 'hidden'
       elementToLock.style.overflowX = 'hidden'
+      markLocked(originalHtml, originalBody)
       return
     }
 
@@ -335,6 +356,7 @@ function preventScrollInsetScrollbars(doc: Document) {
     body.scrollLeft = scrollLeft
     html.setAttribute(SCROLL_LOCKED_ATTRIBUTE, '')
     html.style.scrollBehavior = 'unset'
+    markLocked(originalHtml, originalBody)
   }
 
   function cleanup() {
