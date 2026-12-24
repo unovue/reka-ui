@@ -4,7 +4,7 @@ import type { DateRangePickerRootProps } from './DateRangePickerRoot.vue'
 import { CalendarDate, CalendarDateTime, toZoned } from '@internationalized/date'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, h } from 'vue'
 import { ConfigProvider } from '@/ConfigProvider'
@@ -458,5 +458,20 @@ describe('given a DateRangePickerContent with an openAutoFocus listener', () => 
       await user.keyboard('{Escape}')
       await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     }
+  })
+})
+
+describe('focus when the calendar opens', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('focuses the first enabled day when today is before `minValue`', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2024, 0, 10))
+
+    const { user, trigger } = setup({ dateFieldProps: { minValue: new CalendarDate(2024, 1, 11) } })
+    await user.click(trigger)
+    await vi.waitFor(() => expect(screen.getByTestId('date-1-11')).toHaveFocus())
   })
 })
