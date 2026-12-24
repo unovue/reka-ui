@@ -257,7 +257,8 @@ describe.skipIf(isMacWebKit)('given a trapped FocusScope with focus on an unchec
   })
 })
 
-it('wraps Tab and Shift+Tab past inert elements and their descendants', async () => {
+// Tabs to buttons: see `isMacWebKit`.
+it.skipIf(isMacWebKit)('wraps Tab and Shift+Tab past inert elements and their descendants', async () => {
   const get = mountChildren(() => [
     h('button', { inert: true }, 'Inert'),
     button('first'),
