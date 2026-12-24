@@ -198,8 +198,11 @@ const toastSurface = getToastSurface({
 
 // Only an Escape from inside this toast closes it, and it goes no further, so it
 // doesn't also close the dialog or popover around it. An Escape inside a layer
-// open in the toast, such as a popover without a portal, is that layer's.
+// open in the toast, such as a popover without a portal, is that layer's. A closed toast
+// that is still mounted leaves the Escape alone.
 onKeyStroke('Escape', (event) => {
+  if (!props.open)
+    return
   const layer = (event.target as Element | null)?.closest?.('[data-dismissable-layer]')
   if (layer && currentElement.value?.contains(layer))
     return

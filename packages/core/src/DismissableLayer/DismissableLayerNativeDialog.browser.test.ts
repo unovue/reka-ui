@@ -107,6 +107,19 @@ describe('escape on a layer inside a native modal dialog, in a real browser', ()
     await expect.poll(isDialogOpen).toBe(false)
   })
 
+  it('leaves the Escape to the dialog while the focused toast is closed and kept mounted', async () => {
+    wrapper = mountInNativeDialog(() => h(ToastProvider, { duration: 100000 }, () => [
+      h(ToastRoot, { 'data-testid': 'toast', 'open': false, 'forceMount': true }, () => h(ToastTitle, () => 'Saved')),
+      h(ToastViewport),
+    ]))
+    await expect.poll(() => get('toast')).not.toBeNull()
+    get('toast')!.focus()
+    expect(document.activeElement).toBe(get('toast'))
+
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(isDialogOpen).toBe(false)
+  })
+
   it.each([
     { name: 'closed', props: {} },
     { name: 'closed and kept mounted', props: { unmountOnHide: false } },
