@@ -4,7 +4,7 @@ import type { PointerDownOutsideEvent } from '@/DismissableLayer'
 import { computed, watch } from 'vue'
 import { isOwnBackdropPress } from '@/DismissableLayer/internalBackdrop'
 import { preventPressFocusMove } from '@/DismissableLayer/utils'
-import { hasFocusLeftScope } from '@/FocusScope/utils'
+import { focus, hasFocusLeftScope } from '@/FocusScope/utils'
 import { useEmitAsProps, useForwardElement, useHideOthers } from '@/shared'
 import { useBodyScrollLock } from '@/shared/useBodyScrollLock'
 import DialogContentImpl from './DialogContentImpl.vue'
@@ -67,7 +67,7 @@ function onPointerDownOutside(event: PointerDownOutsideEvent) {
 // animating out.
 watch(() => props.present, (isPresent, wasPresent) => {
   if (!isPresent && wasPresent && !hasFocusLeftScope(currentElement.value ?? null))
-    getReturnFocusElement(rootContext)?.focus()
+    focus(getReturnFocusElement(rootContext))
 })
 </script>
 
@@ -83,7 +83,7 @@ watch(() => props.present, (isPresent, wasPresent) => {
         if (!event.defaultPrevented) {
           event.preventDefault();
           // Focus that something else took meanwhile, e.g. a layer opened by the same click, stays there
-          if (!hasFocusLeftScope(event.target)) getReturnFocusElement(rootContext)?.focus();
+          if (!hasFocusLeftScope(event.target)) focus(getReturnFocusElement(rootContext));
         }
       }
     "
