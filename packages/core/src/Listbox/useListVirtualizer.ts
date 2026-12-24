@@ -139,20 +139,25 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
   const horizontal = computed(() => options.horizontal?.() ?? false)
   const horizontalRtl = computed(() => horizontal.value && (options.rtl?.() ?? false))
 
+  // The virtualizer measures the border box of the scroll element, while the options scroll inside its
+  // borders. The end padding includes both borders, so that the last visible option isn't cut off.
   const padding = computed(() => {
     const el = options.scrollElement.value
     if (!el)
       return { start: 0, end: 0 }
     const styles = window.getComputedStyle(el)
+    const width = (value: string) => Number.parseFloat(value) || 0
     if (horizontal.value) {
       return {
         start: Number.parseFloat(styles.paddingInlineStart || (horizontalRtl.value ? styles.paddingRight : styles.paddingLeft)),
-        end: Number.parseFloat(styles.paddingInlineEnd || (horizontalRtl.value ? styles.paddingLeft : styles.paddingRight)),
+        end: Number.parseFloat(styles.paddingInlineEnd || (horizontalRtl.value ? styles.paddingLeft : styles.paddingRight))
+          + width(styles.borderLeftWidth) + width(styles.borderRightWidth),
       }
     }
     return {
       start: Number.parseFloat(styles.paddingBlockStart || styles.paddingTop),
-      end: Number.parseFloat(styles.paddingBlockEnd || styles.paddingBottom),
+      end: Number.parseFloat(styles.paddingBlockEnd || styles.paddingBottom)
+        + width(styles.borderTopWidth) + width(styles.borderBottomWidth),
     }
   })
 

@@ -308,6 +308,34 @@ describe('given a virtualized Listbox on initial mount', () => {
     expect(document.activeElement).not.toBe(checked.element)
   })
 
+  it('should scroll a pre-selected item below the view only as far as needed, like a non-virtual listbox', async () => {
+    // `ListboxRoot` uses `scrollIntoView({ block: 'nearest' })` for a non-virtual list, so a
+    // selected option below the view lands on the bottom edge, not the top edge.
+    const rect = window.HTMLElement.prototype.getBoundingClientRect
+    window.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      const height = this.getAttribute('role') === 'option' ? 28 : 200
+      return { width: 200, height, top: 0, left: 0, right: 200, bottom: height, x: 0, y: 0, toJSON() {} }
+    }
+    const scrollTo = vi.fn()
+    window.HTMLElement.prototype.scrollTo = scrollTo
+    // jsdom has no layout: the virtualizer clamps the offset to `scrollHeight - height`.
+    const scrollHeight = vi.spyOn(window.HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(100 * 28)
+    try {
+      mount(VirtualListbox, { props: { modelValue: { label: 'Item 50', value: 50 } }, attachTo: document.body })
+      await flush()
+
+      const tops = scrollTo.mock.calls.map(([options]) => options.top)
+      expect(tops.length).toBeGreaterThan(0)
+      // the end of option #50 (51 * 28) at the bottom edge of the 200px viewport
+      expect(tops.at(-1)).toBe(51 * 28 - 200)
+    }
+    finally {
+      window.HTMLElement.prototype.getBoundingClientRect = rect
+      window.HTMLElement.prototype.scrollTo = vi.fn()
+      scrollHeight.mockRestore()
+    }
+  })
+
   it('should focus and scroll the first item when the user enters the listbox', async () => {
     // Entry focus (`onEnter`) is user-driven, so focusing and scrolling the
     // first item into view is expected here — unlike the mount highlight above.

@@ -193,3 +193,34 @@ describe('a horizontal virtualized Listbox', () => {
     expect(last.right).toBeLessThanOrEqual(bounds.right)
   })
 })
+
+describe('given a virtualized Listbox with a border and a selected option below the view, in a real browser', () => {
+  it.each([
+    { orientation: 'vertical', index: 50 },
+    { orientation: 'horizontal', index: 50 },
+  ] as const)('shows the whole option $index of a $orientation list', async ({ orientation, index }) => {
+    const horizontal = orientation === 'horizontal'
+    const size = horizontal ? { width: '100px', height: '30px' } : { height: `${ROW_HEIGHT}px` }
+    mount(defineComponent({
+      setup() {
+        return () => h(ListboxRoot, { modelValue: `Option ${index}`, orientation }, () => h(ListboxContent, {
+          'data-testid': 'content',
+          'style': { boxSizing: 'border-box', width: '300px', height: '200px', overflow: 'auto', border: '10px solid', padding: '4px' },
+        }, () => h(ListboxVirtualizer, { options, estimateSize: horizontal ? 100 : ROW_HEIGHT }, {
+          default: ({ option }: { option: string }) => h(ListboxItem, { value: option, style: size }, () => option),
+        })))
+      },
+    }), { attachTo: document.body })
+    const row = () => document.querySelector<HTMLElement>('[role="option"][data-state="checked"]')
+    await expect.poll(row).toBeTruthy()
+    await settle()
+
+    const bounds = content().getBoundingClientRect()
+    const rect = row()!.getBoundingClientRect()
+    const [start, end, viewStart, viewEnd] = horizontal
+      ? [rect.left, rect.right, bounds.left + 10, bounds.left + 10 + content().clientWidth]
+      : [rect.top, rect.bottom, bounds.top + 10, bounds.top + 10 + content().clientHeight]
+    expect(start).toBeGreaterThanOrEqual(viewStart)
+    expect(end).toBeLessThanOrEqual(viewEnd)
+  })
+})
