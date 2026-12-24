@@ -771,3 +771,38 @@ describe('navigationMenuViewport positioning in a real browser', () => {
     }).toBeLessThan(1)
   })
 })
+
+describe('navigationMenuViewport slot values in a real browser', () => {
+  it('exposes the size and position of the active content', async () => {
+    interface SlotValues { width?: number, height?: number, left?: number, top?: number }
+    let values: SlotValues = {}
+    const sizes = { one: [120, 80], two: [200, 140] } as const
+    mount(defineComponent({
+      setup: () => () => h(NavigationMenuRoot, { disableHoverTrigger: true, unmountOnHide: false, style: 'position: relative; margin: 20px; padding-top: 30px; width: 300px;' }, () => [
+        h(NavigationMenuList, { style: 'display: flex; margin: 0; padding: 0; list-style: none;' }, () => (['one', 'two'] as const).map(value => h(NavigationMenuItem, { value }, () => [
+          h(NavigationMenuTrigger, { 'data-testid': value, 'style': 'width: 100px; height: 40px;' }, () => value),
+          h(NavigationMenuContent, { style: `width: ${sizes[value][0]}px; height: ${sizes[value][1]}px;` }, () => value),
+        ]))),
+        h(NavigationMenuViewport, { align: 'start' }, {
+          default: (slotValues: SlotValues) => {
+            values = { ...slotValues }
+            return []
+          },
+        }),
+      ]),
+    }), { attachTo: document.body })
+    const click = (id: string) => userEvent.click(document.querySelector(`[data-testid="${id}"]`)!)
+    const unmeasured = { width: undefined, height: undefined, left: undefined, top: undefined }
+
+    expect(values).toStrictEqual(unmeasured)
+
+    await click('one')
+    await expect.poll(() => values).toStrictEqual({ width: 120, height: 80, left: 0, top: 30 })
+
+    await click('two')
+    await expect.poll(() => values).toStrictEqual({ width: 200, height: 140, left: 100, top: 30 })
+
+    await click('two')
+    await expect.poll(() => values).toStrictEqual(unmeasured)
+  })
+})

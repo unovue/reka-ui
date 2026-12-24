@@ -35,6 +35,29 @@
     'required': false
   }
 ]" />
+
+<SlotsTable :data="[
+  {
+    'name': 'width',
+    'description': '<p>Width of the active content in pixels, <code>undefined</code> until it is measured</p>\n',
+    'type': 'number | undefined'
+  },
+  {
+    'name': 'height',
+    'description': '<p>Height of the active content in pixels, <code>undefined</code> until it is measured</p>\n',
+    'type': 'number | undefined'
+  },
+  {
+    'name': 'left',
+    'description': '<p>Value of <code>--reka-navigation-menu-viewport-left</code> in pixels, <code>undefined</code> until it is measured</p>\n',
+    'type': 'number | undefined'
+  },
+  {
+    'name': 'top',
+    'description': '<p>Value of <code>--reka-navigation-menu-viewport-top</code> in pixels, <code>undefined</code> until it is measured</p>\n',
+    'type': 'number | undefined'
+  }
+]" />
 </llm-exclude>
 
 <llm-only>
@@ -48,5 +71,14 @@
 | `asChild` | Change the default rendered element for the one passed as a child, merging their props and behavior. Read our Composition guide for more details. | `boolean` | No | - |
 | `avoidClipping` | When true, keeps the viewport inside the ancestors that clip it (an overflow other than visible, or paint containment) instead of the document, and sets the position css variables in the coordinates of the viewport's containing block. | `boolean` | No | - |
 | `forceMount` | Used to force mounting when more control is needed. Useful when controlling animation with Vue animation libraries. | `boolean` | No | - |
+
+**Slots**
+
+| Name | Description | Type |
+| --- | --- | --- |
+| `width` | Width of the active content in pixels, undefined until it is measured | `number \| undefined` |
+| `height` | Height of the active content in pixels, undefined until it is measured | `number \| undefined` |
+| `left` | Value of --reka-navigation-menu-viewport-left in pixels, undefined until it is measured | `number \| undefined` |
+| `top` | Value of --reka-navigation-menu-viewport-top in pixels, undefined until it is measured | `number \| undefined` |
 
 </llm-only>
