@@ -747,11 +747,20 @@ export function useDateField(props: UseDateFieldProps) {
       return
     }
 
+    const is12Hour = props.hourCycle !== undefined
+      ? props.hourCycle === 12
+      : uses12HourFormat(props.formatter.getLocale())
+
+    // Convert a 12-hour display hour back to the internal 24-hour format
+    const toInternalHour = (value: number | null) => {
+      if (!is12Hour || value === null)
+        return value
+      const isPM = 'dayPeriod' in props.segmentValues.value && props.segmentValues.value.dayPeriod === 'PM'
+      return value % 12 + (isPM ? 12 : 0)
+    }
+
     if (isNumberString(e.key)) {
       const num = Number.parseInt(e.key)
-      const is12Hour = props.hourCycle !== undefined
-        ? props.hourCycle === 12
-        : uses12HourFormat(props.formatter.getLocale())
       const max = is12Hour ? 12 : 24
 
       let displayPrev = prevValue
@@ -763,19 +772,7 @@ export function useDateField(props: UseDateFieldProps) {
 
       const { value, moveToNext } = updateHour(max, num, displayPrev)
 
-      // Convert display hour back to internal 24-hour format
-      let internalValue = value
-      if (is12Hour && value !== null) {
-        const period = props.segmentValues.value.dayPeriod || 'AM'
-        if (value === 12) {
-          internalValue = period === 'AM' ? 0 : 12
-        }
-        else {
-          internalValue = period === 'PM' ? value + 12 : value
-        }
-      }
-
-      props.segmentValues.value.hour = internalValue
+      props.segmentValues.value.hour = toInternalHour(value)
 
       if (moveToNext)
         shouldFocusNext = true
@@ -783,7 +780,9 @@ export function useDateField(props: UseDateFieldProps) {
 
     if (e.key === kbd.BACKSPACE) {
       props.hasLeftFocus.value = false
-      props.segmentValues.value.hour = deleteValue(prevValue)
+      // Delete from the hour the user sees: 3 PM is stored as 15, but only has one digit to remove
+      const displayPrev = is12Hour && prevValue !== null ? prevValue % 12 || 12 : prevValue
+      props.segmentValues.value.hour = toInternalHour(deleteValue(displayPrev))
     }
   }
 
