@@ -1777,6 +1777,28 @@ describe('useDateField – characterization tests (coverage gaps)', () => {
   })
 })
 
+describe('midnight and noon in a 12-hour field', () => {
+  it.each([
+    { hour: 0, period: 'AM', left: 1 },
+    { hour: 12, period: 'PM', left: 13 },
+  ])('shows 12 $period, and backspace removes its last digit', async ({ hour, period, left }) => {
+    const emitted: DateValue[] = []
+    const { user, getByTestId } = setup({
+      dateFieldProps: { defaultValue: new CalendarDateTime(2024, 1, 20, hour, 30), hourCycle: 12, locale: 'en' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+    expect(getByTestId('hour')).toHaveTextContent('12')
+    expect(getByTestId('dayPeriod')).toHaveTextContent(period)
+
+    await user.click(getByTestId('hour'))
+    await user.keyboard(kbd.BACKSPACE)
+
+    expect(getByTestId('hour').textContent).toBe('1')
+    expect(getByTestId('dayPeriod')).toHaveTextContent(period)
+    expect(emitted.map(String)).toEqual([String(new CalendarDateTime(2024, 1, 20, left, 30))])
+  })
+})
+
 /**
  * Locales whose formatted day period is not `AM`/`PM` used to fall through to
  * the `AM` token, so an afternoon value rendered as AM and editing the hour

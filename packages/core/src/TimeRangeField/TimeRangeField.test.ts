@@ -98,6 +98,16 @@ describe('timeField', () => {
     expect(getByTestId('end-dayPeriod')).toHaveTextContent('PM')
     expect(getByTestId('end-timeZoneName')).toHaveTextContent('EST')
   })
+
+  it('shows midnight and noon as 12 in a 12-hour field', async () => {
+    const { start, end } = setup({
+      timeRangeFieldProps: { modelValue: { start: new Time(0, 30), end: new Time(12, 30) }, locale: 'en', hourCycle: 12 },
+    })
+
+    expect(start.hour).toHaveTextContent('12')
+    expect(end.hour).toHaveTextContent('12')
+  })
+
   it('navigates between the fields', async () => {
     const { getByTestId, user } = setup({
       timeRangeFieldProps: { modelValue: time, locale: 'en-GB' },
