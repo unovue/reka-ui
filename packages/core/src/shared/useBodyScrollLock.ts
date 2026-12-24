@@ -37,10 +37,10 @@ interface StyleSnapshot {
   values: Partial<Record<StyleKey, string>>
   /** The inline `overflow` declarations that `values` cannot put back as they were written. */
   overflow: InlineDeclaration[]
-  /** The `style` attribute as written, where it holds a `var()`; it is then what is put back. */
+  /** The `style` attribute as written, where it holds a `var()`. */
   text?: string
-  /** With `text`, the declarations once the page is locked: a difference on release is someone else's write. */
-  locked?: Map<string, Omit<InlineDeclaration, 'property'>>
+  /** With `text`, the attribute once the page is locked. Still the same on release: `text` is put back as it was. */
+  lockedText?: string | null
   /** Whether the element had a `style` attribute at all, so restoring does not leave an empty `style=""`. */
   hadStyleAttribute: boolean
 }
@@ -117,6 +117,8 @@ const VAR_RE = /var\(/i
 // A declaration holding `var()` may exist only as text: with a longhand after the shorthand, no
 // property of the style returns it, and the browser drops the text at the first write to the
 // style. The whole attribute is kept for it, where the browser still reads the same style from it.
+// It is only put back if nobody else wrote a style while the page was locked: otherwise just the
+// properties of the lock are, which leaves every other declaration alone.
 function readStyleText(element: HTMLElement) {
   const text = element.getAttribute('style')
   if (!text || !VAR_RE.test(text))
@@ -124,30 +126,6 @@ function readStyleText(element: HTMLElement) {
   const probe = element.ownerDocument.createElement('div')
   probe.setAttribute('style', text)
   return probe.style.cssText === element.style.cssText ? text : undefined
-}
-
-function readDeclarations({ style }: HTMLElement) {
-  return new Map(Array.from(style, property => [property, {
-    value: style.getPropertyValue(property),
-    priority: style.getPropertyPriority(property),
-  }]))
-}
-
-/** Puts the kept text back, then what was written to the style while the page was locked. */
-function restoreStyleText({ element, text, locked }: StyleSnapshot) {
-  if (!locked)
-    return
-  const current = readDeclarations(element)
-  element.setAttribute('style', text!)
-  for (const property of locked.keys()) {
-    if (!current.has(property))
-      element.style.removeProperty(property)
-  }
-  for (const [property, { value, priority }] of current) {
-    const before = locked.get(property)
-    if (value && (value !== before?.value || priority !== before.priority))
-      element.style.setProperty(property, value, priority)
-  }
 }
 
 function snapshot(element: HTMLElement, keys: StyleKey[]): StyleSnapshot {
@@ -167,17 +145,15 @@ function snapshot(element: HTMLElement, keys: StyleKey[]): StyleSnapshot {
 function markLocked(...snaps: StyleSnapshot[]) {
   for (const snap of snaps) {
     if (snap.text !== undefined)
-      snap.locked = readDeclarations(snap.element)
+      snap.lockedText = snap.element.getAttribute('style')
   }
 }
 
 function restoreStyle(snap: StyleSnapshot | undefined) {
   if (!snap)
     return
-  if (snap.text !== undefined) {
-    restoreStyleText(snap)
-    // A resize can restore the page before the release does.
-    snap.locked = undefined
+  if (snap.text !== undefined && snap.element.getAttribute('style') === snap.lockedText) {
+    snap.element.setAttribute('style', snap.text)
     return
   }
   Object.assign(snap.element.style, snap.values)
@@ -364,6 +340,9 @@ function preventScrollInsetScrollbars(doc: Document) {
     // `originalHtml` / `originalBody`, whichever element was locked.
     restoreStyle(originalHtml)
     restoreStyle(originalBody)
+    // A resize restores the page too, possibly right before the release does.
+    originalHtml = undefined
+    originalBody = undefined
 
     if (!updateGutterOnly) {
       html.scrollTop = scrollTop

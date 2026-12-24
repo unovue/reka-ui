@@ -363,8 +363,37 @@ describe('useBodyScrollLock, with containment on the root or the body', () => {
     expect(root.style.opacity).toBe('')
     expect(getComputedStyle(root).marginTop).toBe('8px')
     expect(getComputedStyle(root).marginLeft).toBe('0px')
-    root.style.setProperty('--page-overflow', 'scroll')
-    expect(getComputedStyle(root).overflowY).toBe('scroll')
+    expect(getComputedStyle(root).overflowY).toBe('visible')
+  })
+
+  it.each([
+    {
+      name: 'a `var()` shorthand',
+      inline: '--gap: 8px; color: var(--fg, red); margin: 0px',
+      write: (style: CSSStyleDeclaration) => style.margin = 'var(--gap)',
+      marginLeft: '8px',
+    },
+    {
+      name: 'a declaration moved after another',
+      inline: 'color: var(--fg, red); margin-left: 10px; margin-inline-start: 20px',
+      write: (style: CSSStyleDeclaration) => {
+        style.removeProperty('margin-left')
+        style.marginLeft = '10px'
+      },
+      marginLeft: '10px',
+    },
+  ])('keeps $name written to the root while the page is locked', async ({ inline, write, marginLeft }) => {
+    styleBody({ css: ':root { contain: layout }' })
+    const root = document.documentElement
+    root.setAttribute('style', inline)
+    const setLocked = mountLockers()
+
+    await setLocked(0, true)
+    write(root.style)
+    expect(getComputedStyle(root).marginLeft).toBe(marginLeft)
+    await setLocked(0, false)
+    expect(getComputedStyle(root).marginLeft).toBe(marginLeft)
+    expect(getComputedStyle(root).overflowY).toBe('visible')
   })
 
   it.each([
