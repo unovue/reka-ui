@@ -227,12 +227,12 @@ rootContext.virtualHighlightHook.on(({ value, focus }) => {
 const search = refAutoReset('', 1000)
 
 function handleMultipleReplace(event: Event, intent: 'first' | 'last' | 'prev' | 'next') {
-  if (!rootContext.firstValue?.value || !rootContext.multiple.value || !Array.isArray(rootContext.modelValue.value))
+  if (rootContext.firstValue?.value === undefined || !rootContext.multiple.value || !Array.isArray(rootContext.modelValue.value))
     return
 
   const collection = getItems().filter(i => !isDisabledItem(i.ref))
   const lastValue = collection.find(i => i.ref === rootContext.highlightedElement.value)?.value
-  if (!lastValue)
+  if (lastValue === undefined)
     return
 
   let value: T[] | null = null
