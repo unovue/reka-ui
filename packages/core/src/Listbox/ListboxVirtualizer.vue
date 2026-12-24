@@ -82,6 +82,7 @@ const list = useListVirtualizer<T>({
   estimateSize: () => props.estimateSize,
   overscan: () => props.overscan,
   horizontal: () => rootContext.orientation.value === 'horizontal',
+  rtl: () => rootContext.dir.value === 'rtl',
   scrollElement: parentEl,
   idPrefix: useId(undefined, 'reka-listbox-virtualizer'),
   // Keep the highlighted row mounted (#3211), or the row its option moved to (#3229).
@@ -312,8 +313,8 @@ defineExpose(expose)
     data-reka-virtualizer
     :style="{
       position: 'relative',
-      width: '100%',
-      height: `${virtualizer.getTotalSize()}px`,
+      width: rootContext.orientation.value === 'horizontal' ? `${virtualizer.getTotalSize()}px` : '100%',
+      height: rootContext.orientation.value === 'horizontal' ? '100%' : `${virtualizer.getTotalSize()}px`,
     }"
   >
     <component

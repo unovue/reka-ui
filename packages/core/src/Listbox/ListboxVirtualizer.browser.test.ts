@@ -161,3 +161,35 @@ describe('given a virtualized Listbox whose options change, in a real browser', 
     expect(selected.value).toBe('Option 5')
   })
 })
+
+describe('a horizontal virtualized Listbox', () => {
+  it.each(['ltr', 'rtl'] as const)('lays out and scrolls options in %s order', async (dir) => {
+    const itemWidth = 60
+    mount(() => h(ListboxRoot, { orientation: 'horizontal', dir }, () =>
+      h(ListboxContent, {
+        'data-testid': 'content',
+        'style': { width: '240px', height: '60px', overflow: 'auto', paddingInline: '12px' },
+      }, () => h(ListboxVirtualizer, { options, estimateSize: itemWidth }, {
+        default: ({ option }: { option: string }) => h(ListboxItem, {
+          value: option,
+          style: { width: `${itemWidth}px` },
+        }, () => option),
+      }))), { attachTo: document.body })
+
+    await expect.poll(() => highlight().tabStop).toEqual(['Option 0'])
+    const viewport = content()
+    const rect = (index: number) => viewport.querySelector<HTMLElement>(`[data-index="${index}"]`)!.getBoundingClientRect()
+    expect(rect(1).left - rect(0).left).toBe(dir === 'rtl' ? -itemWidth : itemWidth)
+    expect(rect(1).top).toBe(rect(0).top)
+    expect(viewport.scrollWidth).toBeGreaterThanOrEqual(options.length * itemWidth)
+    expect(viewport.scrollHeight).toBe(viewport.clientHeight)
+
+    await userEvent.tab()
+    await userEvent.keyboard('{End}')
+    await expect.poll(() => highlight().focused).toBe(options.at(-1))
+    const last = rect(options.length - 1)
+    const bounds = viewport.getBoundingClientRect()
+    expect(last.left).toBeGreaterThanOrEqual(bounds.left)
+    expect(last.right).toBeLessThanOrEqual(bounds.right)
+  })
+})

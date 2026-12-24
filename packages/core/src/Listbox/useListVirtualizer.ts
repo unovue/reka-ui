@@ -1,6 +1,6 @@
 import type { VirtualItem, Virtualizer } from '@tanstack/vue-virtual'
 import type { ComputedRef, Ref, VNode } from 'vue'
-import { defaultRangeExtractor, useVirtualizer } from '@tanstack/vue-virtual'
+import { defaultRangeExtractor, elementScroll, useVirtualizer } from '@tanstack/vue-virtual'
 import { cloneVNode, computed, Fragment, h } from 'vue'
 import { getNextMatch } from '@/shared/useTypeahead'
 
@@ -45,6 +45,8 @@ export interface UseListVirtualizerOptions<T> {
   estimateSize: () => number | ((index: number) => number) | undefined
   overscan: () => number | undefined
   horizontal?: () => boolean
+  /** Whether a horizontal list runs from right to left. */
+  rtl?: () => boolean
   /** The scroll container (the virtualizer's parent element). */
   scrollElement: Ref<HTMLElement | undefined>
   /** Prefix for the group header ids. */
@@ -134,11 +136,20 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
     })
   })
 
+  const horizontal = computed(() => options.horizontal?.() ?? false)
+  const horizontalRtl = computed(() => horizontal.value && (options.rtl?.() ?? false))
+
   const padding = computed(() => {
     const el = options.scrollElement.value
     if (!el)
       return { start: 0, end: 0 }
     const styles = window.getComputedStyle(el)
+    if (horizontal.value) {
+      return {
+        start: Number.parseFloat(styles.paddingInlineStart || (horizontalRtl.value ? styles.paddingRight : styles.paddingLeft)),
+        end: Number.parseFloat(styles.paddingInlineEnd || (horizontalRtl.value ? styles.paddingLeft : styles.paddingRight)),
+      }
+    }
     return {
       start: Number.parseFloat(styles.paddingBlockStart || styles.paddingTop),
       end: Number.parseFloat(styles.paddingBlockEnd || styles.paddingBottom),
@@ -149,7 +160,15 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
     get scrollPaddingStart() { return padding.value.start },
     get scrollPaddingEnd() { return padding.value.end },
     get count() { return rows.value.length },
-    get horizontal() { return options.horizontal?.() ?? false },
+    get horizontal() { return horizontal.value },
+    get isRtl() { return horizontalRtl.value },
+    scrollToFn(offset, scrollOptions, instance) {
+      // The virtualizer works in positive offsets, while `scrollLeft` is negative in RTL.
+      if (horizontalRtl.value)
+        instance.scrollElement?.scrollTo?.({ left: -(offset + (scrollOptions.adjustments ?? 0)), behavior: scrollOptions.behavior })
+      else
+        elementScroll(offset, scrollOptions, instance)
+    },
     estimateSize(index) {
       const estimateSize = options.estimateSize()
       if (typeof estimateSize === 'function')
@@ -225,8 +244,11 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
         const style = {
           position: 'absolute',
           top: 0,
-          left: 0,
-          transform: `translateY(${item.start}px)`,
+          left: horizontalRtl.value ? undefined : 0,
+          right: horizontalRtl.value ? 0 : undefined,
+          transform: horizontal.value
+            ? `translateX(${horizontalRtl.value ? -item.start : item.start}px)`
+            : `translateY(${item.start}px)`,
           overflowAnchor: 'none',
         }
         if (row.type === 'group') {
