@@ -76,8 +76,12 @@ const surface = createComboboxInputSurface(rootContext, {
   setText: (value, event) => {
     const previous = modelValue.value ?? ''
     // A cancelled text change keeps the text and the selection.
-    if (!setText(value, 'input-change', event))
+    if (!setText(value, 'input-change', event)) {
+      // Not a cancelled change when the typed text is the text already there.
+      if (value === previous)
+        isSearch = true
       return false
+    }
     // Base UI: emptying the input (outside the popup) clears a single value.
     // Decided by the accepted text, not a reread of a controlled text prop
     // (still the old text here). A cancelled clear keeps the selection, so its
@@ -88,7 +92,19 @@ const surface = createComboboxInputSurface(rootContext, {
       setText(previous, 'none', event)
       return false
     }
+    isSearch = true
+    // Android commits the text of a composition as it is typed.
+    hasUncommittedText = false
     return true
+  },
+  onComposing: (isComposing, event) => {
+    hasUncommittedText = isComposing
+    // Cancelling a composition that changed nothing leaves the text of the selection,
+    // which may have changed meanwhile.
+    if (!isComposing && !isSearch && event.data === '' && (event.target as HTMLInputElement).value === shownText) {
+      refreshSelectionText(getSelectionText())
+      return false
+    }
   },
   disabled: () => props.disabled,
   closeOnBlur: true,
@@ -138,10 +154,31 @@ if (fieldContext) {
 // The selection the text was last reset to, and the text it had.
 let shownValue: unknown
 let shownText: string | undefined
+// Whether the text was typed since, even where it matches `shownText`; and whether the
+// element shows IME text that is not in the model yet.
+let isSearch = false
+let hasUncommittedText = false
+
+// The text of the selection while the input follows it, else `undefined`.
+function getSelectionText() {
+  return rootContext.resetSearchTermOnSelect.value && !rootContext.isUserInputted.value
+    ? getComboboxInputText(rootContext, props.displayValue)
+    : undefined
+}
+
+// Only where the input still shows the text of a selection: typed text is left
+// alone, also text a close retained (`resetSearchTermOnBlur` off).
+function refreshSelectionText(text: string | undefined) {
+  if (text !== undefined && !isSearch && !hasUncommittedText
+    && shownText !== undefined && shownText !== text && shownText === (modelValue.value ?? '')) {
+    resetSearchTerm('none')
+  }
+}
 
 function resetSearchTerm(reason: ComboboxInputChangeReason | BaseChangeReason) {
   shownValue = rootContext.modelValue.value
   shownText = getComboboxInputText(rootContext, props.displayValue)
+  isSearch = false
   setText(shownText, reason)
   nextTick(() => {
     // The text can be unchanged while the DOM still shows typed text (a
@@ -178,25 +215,21 @@ watch(() => {
   itemsSeen = toValue(rootContext.items)
   return rootContext.modelValue.value
 }, (value, oldValue) => {
+  if (!isWatchingSelectionText && (itemsSeen !== undefined || props.displayValue || rootContext.displayValue)) {
+    isWatchingSelectionText = true
+    // With `items` or a `displayValue`, a label that arrives or changes later
+    // (items loaded after the value, a language switch) updates the text of the
+    // same selection, on close when it arrived while the popup was open. It runs
+    // when the text changes, so `items` replaced or extended with the same label
+    // does nothing. Created with the first `items` or `displayValue`, so that a
+    // root without them has no watcher for it.
+    scope?.run(() => watch(getSelectionText, (text) => {
+      if (shownValue === rootContext.modelValue.value)
+        refreshSelectionText(text)
+    }, { immediate: true }))
+  }
   if (itemsSeen !== lastItems) {
     lastItems = itemsSeen
-    if (itemsSeen !== undefined && !isWatchingSelectionText) {
-      isWatchingSelectionText = true
-      // With `items`, a label that arrives or changes later (items loaded after
-      // the value, a language switch) updates the text, but only where the
-      // input still shows the text of the same selection: typed text is left
-      // alone, also text a close retained (`resetSearchTermOnBlur` off). It
-      // runs when the text changes, so `items` replaced or extended with the
-      // same label does nothing. Created with the first `items`, so that a
-      // root without `items` has no watcher for it.
-      scope?.run(() => watch(() => getComboboxInputText(rootContext, props.displayValue), (text) => {
-        if (rootContext.resetSearchTermOnSelect.value && !rootContext.isUserInputted.value
-          && shownText !== undefined && shownText !== text
-          && shownValue === rootContext.modelValue.value && shownText === (modelValue.value ?? '')) {
-          resetSearchTerm('none')
-        }
-      }, { immediate: true }))
-    }
     // `items` was set or replaced under the same selection: there is no
     // selection change to handle. Not on the first run, which has no text yet.
     if (value === oldValue && shownText !== undefined)
@@ -221,7 +254,8 @@ watch(() => {
     }
     return
   }
-  if (!rootContext.isUserInputted.value) {
+  // Uncommitted IME text stays; the end of the composition decides what it becomes.
+  if (!rootContext.isUserInputted.value && !hasUncommittedText) {
     // A selection writes the selected text; a parent's value is `'none'`.
     const changeReason = rootContext.lastChangeDetails.value.reason
     resetSearchTerm(changeReason === 'clear-press'

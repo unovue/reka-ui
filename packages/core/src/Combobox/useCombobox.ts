@@ -284,6 +284,11 @@ export interface ComboboxInputSurfaceOptions {
    */
   onTextChange?: (value: string, event?: Event) => boolean | void
   /**
+   * Called when an IME composition starts and ends. Returning `false` at the end
+   * leaves the text alone, for a composition that was cancelled.
+   */
+  onComposing?: (isComposing: boolean, event: CompositionEvent) => boolean | void
+  /**
    * Close when focus moves from the input to an element outside the combobox
    * and its content. Autocomplete leaves it to the dismissable layer.
    * @defaultValue `false`
@@ -347,7 +352,7 @@ export function createComboboxInputSurface(
   const { isComposing, shouldDeferInput, handleCompositionStart, handleCompositionUpdate, handleCompositionEnd } = useComposing((event) => {
     const el = event.target as HTMLInputElement | null
     context.onCompositionEnd()
-    if (el)
+    if (options.onComposing?.(false, event) !== false && el)
       onTextChange(el.value, event)
   })
 
@@ -422,8 +427,9 @@ export function createComboboxInputSurface(
           context.onOpenChange(true, 'input-press', event)
       },
       'onBlur': onBlur,
-      'onCompositionstart': () => {
+      'onCompositionstart': (event: CompositionEvent) => {
         context.onCompositionStart()
+        options.onComposing?.(true, event)
         handleCompositionStart()
       },
       'onCompositionupdate': handleCompositionUpdate,

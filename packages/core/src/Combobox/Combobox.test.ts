@@ -789,6 +789,127 @@ describe('given a virtualized Combobox', () => {
   })
 })
 
+it('updates the displayed label when it loads after the selection', async () => {
+  const items = ref<{ value: number, label: string }[]>([])
+  const displayValue = (value: number) => items.value.find(item => item.value === value)?.label ?? String(value)
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 5073 }, () => h(ComboboxInput, { displayValue })))
+  const input = wrapper.get('input')
+  expect(input.element.value).toBe('5073')
+
+  items.value = [{ value: 5073, label: 'Saint Petersburg' }]
+  await nextTick()
+  expect(input.element.value).toBe('Saint Petersburg')
+
+  await input.setValue('Lon')
+  items.value = [{ value: 5073, label: 'Updated label' }]
+  await nextTick()
+  expect(input.element.value).toBe('Lon')
+  wrapper.unmount()
+})
+
+it('updates the label of the root displayValue when it loads after the selection', async () => {
+  const label = ref('5073')
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 5073, displayValue: () => label.value }, () => h(ComboboxInput)))
+  const input = wrapper.get('input')
+  expect(input.element.value).toBe('5073')
+
+  label.value = 'Saint Petersburg'
+  await nextTick()
+  expect(input.element.value).toBe('Saint Petersburg')
+  wrapper.unmount()
+})
+
+it('preserves a search matching the old label when the label changes after blur', async () => {
+  const label = ref('Paris')
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 1, resetSearchTermOnBlur: false }, () => h(ComboboxInput, { displayValue: () => label.value })))
+  const input = wrapper.get('input')
+  await input.setValue('Par')
+  await input.setValue('Paris')
+  expect(input.attributes('aria-expanded')).toBe('true')
+  await input.trigger('blur', { relatedTarget: document.body })
+  await vi.waitFor(() => expect(input.attributes('aria-expanded')).toBe('false'))
+
+  label.value = 'Paris, France'
+  await nextTick()
+  expect(input.element.value).toBe('Paris')
+  wrapper.unmount()
+})
+
+it('does not replace uncommitted IME text with a late label', async () => {
+  const label = ref('1')
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 1 }, () => h(ComboboxInput, { displayValue: () => label.value })))
+  const input = wrapper.get('input')
+  await input.trigger('compositionstart')
+  input.element.value = '中'
+  await input.trigger('input')
+  label.value = 'Beijing'
+  await nextTick()
+  expect(input.element.value).toBe('中')
+  wrapper.unmount()
+})
+
+it.each(['', '国'])('keeps IME text when the selection changes during composition (data: "%s")', async (data) => {
+  const selected = ref(5073)
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: selected.value }, () => h(ComboboxInput)))
+  const input = wrapper.get('input')
+  await input.trigger('compositionstart')
+  input.element.value = '5073中'
+  await input.trigger('input')
+
+  selected.value = 6100
+  await nextTick()
+  expect(input.element.value).toBe('5073中')
+
+  input.element.value = `5073${data}`
+  input.element.dispatchEvent(new CompositionEvent('compositionend', { data, bubbles: true }))
+  await flushPromises()
+  expect(input.element.value).toBe(data ? '5073国' : '6100')
+  wrapper.unmount()
+})
+
+it('refreshes a label loaded while open if no search was entered', async () => {
+  const label = ref('5073')
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 5073, resetSearchTermOnBlur: false }, () => h(ComboboxInput, { displayValue: () => label.value })))
+  const input = wrapper.get('input')
+  await input.trigger('keydown', { key: 'ArrowDown' })
+  await nextTick()
+  expect(input.attributes('aria-expanded')).toBe('true')
+
+  label.value = 'Saint Petersburg'
+  await input.trigger('blur', { relatedTarget: document.body })
+  await vi.waitFor(() => expect(input.attributes('aria-expanded')).toBe('false'))
+  expect(input.element.value).toBe('Saint Petersburg')
+  wrapper.unmount()
+})
+
+it.each(['', '5073'])('distinguishes cancelled composition from a search matching the label (data: "%s")', async (data) => {
+  const label = ref('5073')
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 5073, resetSearchTermOnBlur: false }, () => h(ComboboxInput, { displayValue: () => label.value })))
+  const input = wrapper.get('input')
+  await input.trigger('compositionstart')
+  input.element.value = '中'
+  await input.trigger('input')
+  label.value = 'Saint Petersburg'
+  await nextTick()
+  expect(input.element.value).toBe('中')
+
+  input.element.value = '5073'
+  input.element.dispatchEvent(new CompositionEvent('compositionend', { data, bubbles: true }))
+  await nextTick()
+  await nextTick()
+  await input.trigger('blur', { relatedTarget: document.body })
+  await vi.waitFor(() => expect(input.attributes('aria-expanded')).toBe('false'))
+  expect(input.element.value).toBe(data || 'Saint Petersburg')
+  wrapper.unmount()
+})
+
+it('does not evaluate displayValue when reset on select is disabled', () => {
+  const displayValue = vi.fn(() => 'Paris')
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 1, resetSearchTermOnSelect: false }, () => h(ComboboxInput, { displayValue })))
+  expect(displayValue).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
 describe('given a Combobox with object', async () => {
   let wrapper: VueWrapper<InstanceType<typeof ComboboxObject>>
   let valueBox: DOMWrapper<HTMLInputElement>
