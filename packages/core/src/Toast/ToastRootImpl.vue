@@ -55,8 +55,9 @@ interface ToastRootImplInternalProps {
 
 export interface ToastRootContext {
   /**
-   * Closes the toast. `reason` defaults to `'imperative-action'`; a click with an
-   * empty `pointerType` (a keyboard activation) moves focus to the viewport.
+   * Closes the toast. `reason` defaults to `'imperative-action'`; a close
+   * without a pointer (a keyboard activation, Escape, the timer) moves focus that is
+   * in the toast to the viewport.
    * Returns `false` when the toast was already closed or the close was cancelled.
    */
   onClose: (event?: Event, reason?: ToastOpenChangeReason | BaseChangeReason) => boolean
@@ -100,7 +101,7 @@ const duration = computed(
 )
 
 function handleClose(event?: Event, reason: ToastOpenChangeReason | BaseChangeReason = 'imperative-action') {
-  const isNonPointerEvent = (event as PointerEvent | undefined)?.pointerType === ''
+  const isNonPointerEvent = !(event as PointerEvent | undefined)?.pointerType
   const isFocusInToast = currentElement.value?.contains(getActiveElement())
 
   // A cancelled close (`beforeUpdate:open`) leaves focus alone.
