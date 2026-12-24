@@ -202,6 +202,33 @@ const virtualizedItems = computed(() => virtualizer.value.getVirtualItems().map(
   }
 }))
 
+// The virtualizer takes the border box as the visible area, so a row that it scrolls to can end behind a
+// scrollbar or the border. `scrollIntoView` would scroll the page too, so scroll only the list here.
+function revealRow(row: HTMLElement) {
+  const el = parentEl.value
+  if (!el)
+    return
+  const view = el.getBoundingClientRect()
+  const rect = row.getBoundingClientRect()
+  // The rects include a transform, such as the scale of an opening animation. The scroll offset doesn't.
+  const distance = (rowStart: number, rowEnd: number, viewStart: number, viewSize: number, scale: number) => {
+    const start = (rowStart - viewStart) / scale
+    const end = (rowEnd - viewStart) / scale - viewSize
+    // A row larger than the view keeps its start visible.
+    return start < 0 ? start : Math.max(0, Math.min(start, end))
+  }
+  if (horizontal.value) {
+    const scale = view.width / el.offsetWidth || 1
+    el.scrollLeft += horizontalRtl.value
+      ? -distance(-rect.right, -rect.left, -(view.left + (el.clientLeft + el.clientWidth) * scale), el.clientWidth, scale)
+      : distance(rect.left, rect.right, view.left + el.clientLeft * scale, el.clientWidth, scale)
+  }
+  else {
+    const scale = view.height / el.offsetHeight || 1
+    el.scrollTop += distance(rect.top, rect.bottom, view.top + el.clientTop * scale, el.clientHeight, scale)
+  }
+}
+
 rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
   // `scroll` is `false` only for the initial mount highlight. There we set the
   // roving-tabindex target without focusing or scrolling, so a virtualized
@@ -227,6 +254,8 @@ rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
       const item = queryCheckedElement(parentEl.value)
       if (item) {
         const focus = event ? true : scroll ? undefined : false
+        if (!scroll)
+          revealRow(item)
         rootContext.changeHighlight(item, scroll, focus)
       }
     })
