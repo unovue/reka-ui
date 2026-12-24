@@ -55,6 +55,7 @@ function handleArrowNavigation(event: KeyboardEvent) {
   const targetIsSubTrigger = target.hasAttribute(
     'data-reka-menubar-subtrigger',
   )
+  const isKeyDownInsideSubmenu = target.closest('[data-reka-menubar-content]') !== event.currentTarget
 
   const prevMenuKey = rootContext.dir.value === 'rtl' ? 'ArrowRight' : 'ArrowLeft'
   const isPrevKey = prevMenuKey === event.key
@@ -62,6 +63,9 @@ function handleArrowNavigation(event: KeyboardEvent) {
 
   // Prevent navigation when we're opening a submenu
   if (isNextKey && targetIsSubTrigger)
+    return
+  // or when we're closing a submenu rendered inside this content
+  if (isPrevKey && isKeyDownInsideSubmenu)
     return
 
   let candidateValues = getItems().filter(i => i.ref.dataset.disabled !== '').map(i => i.ref.dataset.value)
