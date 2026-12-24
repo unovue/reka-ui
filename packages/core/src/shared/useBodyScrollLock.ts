@@ -110,8 +110,28 @@ function readInlineOverflow(element: HTMLElement): InlineDeclaration[] {
   return [read('overflow')].filter(({ value }) => value)
 }
 
-const COMMENT_RE = /\/\*[\s\S]*?\*\//g
-const OVERFLOW_DECLARATION_RE = /(?:^|;)\s*(overflow(?:-[xy])?\s*:[^;]*)/gi
+const OVERFLOW_DECLARATION_RE = /^overflow(?:-[xy])?\s*:/i
+// A comment, a string, an escape, or any other character.
+const CSS_TOKEN_RE = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\])*"?|'(?:\\[\s\S]|[^'\\])*'?|\\?[\s\S]/g
+
+/** Splits a `style` attribute at the semicolons between its declarations, and drops comments. */
+function splitDeclarations(text: string) {
+  const declarations = ['']
+  let depth = 0
+  for (const [token] of text.matchAll(CSS_TOKEN_RE)) {
+    if (token.startsWith('/*'))
+      continue
+    if ('([{'.includes(token))
+      depth++
+    else if (')]}'.includes(token))
+      depth--
+    if (token === ';' && depth <= 0)
+      declarations.push('')
+    else
+      declarations[declarations.length - 1] += token
+  }
+  return declarations.map(declaration => declaration.trim())
+}
 
 // A `var()` shorthand with a longhand after it exists only as text: no property of the
 // style returns it.
@@ -119,8 +139,8 @@ function readOverflowText(element: HTMLElement) {
   const { style } = element
   if (style.getPropertyValue('overflow') || !style.getPropertyValue('overflow-x') === !style.getPropertyValue('overflow-y'))
     return undefined
-  const text = (element.getAttribute('style') ?? '').replace(COMMENT_RE, '')
-  const declarations = Array.from(text.matchAll(OVERFLOW_DECLARATION_RE), match => match[1].trim())
+  const declarations = splitDeclarations(element.getAttribute('style') ?? '')
+    .filter(declaration => OVERFLOW_DECLARATION_RE.test(declaration))
   return declarations.some(declaration => declaration.includes('var(')) ? `${declarations.join('; ')};` : undefined
 }
 

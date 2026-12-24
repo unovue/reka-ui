@@ -331,6 +331,27 @@ describe('useBodyScrollLock, with containment on the root or the body', () => {
     expect(getComputedStyle(root).overflowY).toBe('scroll')
   })
 
+  it.each([
+    ['a string', '--label: "; overflow-y: hidden;"'],
+    ['a string with an escaped quote', '--label: "\\"; overflow-y: hidden;"'],
+    ['a comment', '/* ; overflow-y: hidden; */ --label: a'],
+    ['a block', '--label: { a: b; overflow-y: hidden; }'],
+    ['an escape', '--label: \\;overflow-y:hidden'],
+  ])('does not read an overflow declaration inside %s', async (_, declaration) => {
+    styleBody({ css: ':root { contain: layout }' })
+    const root = document.documentElement
+    root.setAttribute('style', `--page-overflow: visible; overflow: var(--page-overflow); overflow-x: visible; ${declaration}`)
+    expect(getComputedStyle(root).overflowY).toBe('visible')
+    const setLocked = mountLockers()
+
+    await setLocked(0, true)
+    expect(getComputedStyle(root).overflowY).toBe('hidden')
+    await setLocked(0, false)
+    expect(getComputedStyle(root).overflowY).toBe('visible')
+    root.style.setProperty('--page-overflow', 'scroll')
+    expect(getComputedStyle(root).overflowY).toBe('scroll')
+  })
+
   it('follows the variable of a stylesheet and of an inline shorthand after a release', async () => {
     styleBody({ css: ':root { contain: layout; overflow-y: var(--page-overflow) }' })
     const root = document.documentElement
