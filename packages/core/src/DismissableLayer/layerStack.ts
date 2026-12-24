@@ -63,7 +63,8 @@ export const branches = shallowReactive<HTMLElement[]>([])
 let outsideListenersInstalled = false
 let keydownListenerInstalled = false
 let touchClickInstalled = false
-const pendingTouch = new Map<OutsideSubscriber, () => void>()
+/** The deferred touch presses, with the document each one started in. */
+const pendingTouch = new Map<OutsideSubscriber, { document: Document, dispatch: () => void }>()
 const armingTimers = new Set<number>()
 /** Documents other than the top-level one (iframes), with their attach count. */
 const foreignDocuments = new Map<Document, number>()
@@ -139,18 +140,19 @@ function removeTouchClick() {
   for (const doc of foreignDocuments.keys())
     doc.removeEventListener('click', handleTouchClick)
 }
-function handleTouchClick() {
-  const entries = [...pendingTouch.entries()]
-  pendingTouch.clear()
-  removeTouchClick()
-  for (const [sub, dispatch] of entries) {
+function handleTouchClick(event: Event) {
+  // A click in one document doesn't complete a press that started in another.
+  const entries = [...pendingTouch].filter(([, pending]) => pending.document === event.currentTarget)
+  for (const [sub] of entries)
+    cancelTouch(sub)
+  for (const [sub, { dispatch }] of entries) {
     if (!outsideSubscribers.includes(sub))
       continue
     dispatch()
   }
 }
-function deferTouch(sub: OutsideSubscriber, dispatch: () => void) {
-  pendingTouch.set(sub, dispatch) // replace = re-arm
+function deferTouch(sub: OutsideSubscriber, eventDocument: Document, dispatch: () => void) {
+  pendingTouch.set(sub, { document: eventDocument, dispatch }) // replace = re-arm
   ensureTouchClick()
 }
 function cancelTouch(sub: OutsideSubscriber) {
@@ -161,17 +163,18 @@ function cancelTouch(sub: OutsideSubscriber) {
 
 // --- dispatch ---
 function buildContext(event: Event): DispatchContext {
+  const eventDocument = event.currentTarget as Document
   const target = (event.composedPath?.()[0] ?? event.target) as EventTarget | null
   const nodeList = layerElements()
   const indexMap = new Map<Element, number>()
   nodeList.forEach((el, i) => indexMap.set(el, i))
   return {
-    document: event.currentTarget as Document,
+    document: eventDocument,
     target,
     nodeList,
     layerIndex: el => indexMap.get(el) ?? -1,
     branches,
-    deferTouch,
+    deferTouch: (sub, dispatch) => deferTouch(sub, eventDocument, dispatch),
     cancelTouch,
   }
 }

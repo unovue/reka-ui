@@ -1153,6 +1153,32 @@ describe('given a DismissableLayer rendered inside an iframe (#2949)', () => {
     expect(wrapper.emitted('dismiss')).toBeUndefined()
   })
 
+  it('does not complete a touch press of the main document with a click in the iframe', async () => {
+    const main = mount(DismissableLayerPrimitive, { attachTo: document.body })
+    onTestFinished(() => main.unmount())
+    const { outside } = mountInIframe()
+    await sleep(1)
+
+    // jsdom has no `PointerEvent`, so `fireEvent.pointerDown` loses `pointerType`.
+    const touch = (target: EventTarget) => {
+      const event = new MouseEvent('pointerdown', { bubbles: true })
+      Object.defineProperty(event, 'pointerType', { value: 'touch' })
+      target.dispatchEvent(event)
+    }
+
+    // A touch that ends without a click, such as a scroll
+    touch(document.body)
+    touch(outside)
+    await fireEvent.click(outside)
+    await sleep(1)
+    expect(main.emitted('dismiss')).toBeUndefined()
+
+    touch(document.body)
+    await fireEvent.click(document.body)
+    await sleep(1)
+    expect(main.emitted('dismiss')).toHaveLength(1)
+  })
+
   it('ignores presses and focus in the iframe for a layer of the main document', async () => {
     const main = mount(DismissableLayerPrimitive, { attachTo: document.body })
     onTestFinished(() => main.unmount())
