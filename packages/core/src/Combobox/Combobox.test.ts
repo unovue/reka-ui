@@ -837,6 +837,31 @@ it('shows the label of a displayValue that is set after the input mounted, and f
   wrapper.unmount()
 })
 
+it('follows a later label after the refresh for an earlier one was cancelled', async () => {
+  const label = ref('Paris')
+  let isCancelled = false
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 1 }, () => h(ComboboxInput, {
+    'displayValue': () => label.value,
+    'onBeforeUpdate:modelValue': (_: string, details: any) => {
+      if (isCancelled)
+        details.cancel()
+    },
+  })))
+  const input = wrapper.get('input')
+  expect(input.element.value).toBe('Paris')
+
+  isCancelled = true
+  label.value = 'Paris, France'
+  await nextTick()
+  expect(input.element.value).toBe('Paris')
+
+  isCancelled = false
+  label.value = 'Paris, France!'
+  await nextTick()
+  expect(input.element.value).toBe('Paris, France!')
+  wrapper.unmount()
+})
+
 it('follows a selection with the same label that changed during a cancelled composition', async () => {
   const selected = ref(1)
   const labels = ref<Record<number, string>>({ 1: 'Paris', 2: 'Paris' })

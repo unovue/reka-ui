@@ -180,10 +180,13 @@ function refreshSelectionText(text: string | undefined) {
 }
 
 function resetSearchTerm(reason: ComboboxInputChangeReason | BaseChangeReason) {
-  shownValue = rootContext.modelValue.value
-  shownText = getComboboxInputText(rootContext, props.displayValue)
-  isSearch = false
-  setText(shownText, reason)
+  const text = getComboboxInputText(rootContext, props.displayValue)
+  // A cancelled change leaves the previous text, which a later label still replaces.
+  if (setText(text, reason) || text === (modelValue.value ?? '') || shownText === undefined) {
+    shownValue = rootContext.modelValue.value
+    shownText = text
+    isSearch = false
+  }
   nextTick(() => {
     // The text can be unchanged while the DOM still shows typed text (a
     // controlled text the parent kept): patch the element back.
