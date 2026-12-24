@@ -1777,6 +1777,28 @@ describe('given a virtualized multiple Listbox with `replace` selection and nume
     expect(onUpdate).toHaveBeenLastCalledWith(many.filter(option => option !== 1 && option !== 60), expect.anything())
   })
 
+  it('leaves out an option that a wrapper component disables', async () => {
+    document.body.innerHTML = ''
+    const onUpdate = vi.fn()
+    const Item = defineComponent({
+      props: ['option'],
+      setup: (props: any) => () => h(ListboxItem, { value: props.option, disabled: props.option === 1 }, () => `Item ${props.option}`),
+    })
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ListboxRoot, { 'multiple': true, 'selectionBehavior': 'replace', 'onUpdate:modelValue': onUpdate }, () =>
+        h(ListboxContent, { style: 'height: 200px; overflow: auto' }, () =>
+          h(ListboxVirtualizer, { options: [0, 1, 2], textContent: (option: any) => `Item ${option}` }, {
+            default: ({ option }: any) => h(Item, { option }),
+          }))),
+    }), { attachTo: document.body })
+    await flush()
+    const content = wrapper.find('[role=listbox]')
+    await content.trigger('focus')
+    await wrapper.find('[data-index="0"]').trigger('click')
+    await content.trigger('keydown', { key: kbd.END, shiftKey: true })
+    expect(onUpdate).toHaveBeenLastCalledWith([0, 2], expect.anything())
+  })
+
   it('leaves the options of a disabled group out of the range', async () => {
     const { wrapper, onUpdate, extend } = await mountRange({
       grouped: true,

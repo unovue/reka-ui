@@ -228,6 +228,31 @@ describe('given a virtualized Listbox with a border and a selected option below 
     expect(end).toBeLessThanOrEqual(viewEnd)
   })
 
+  it('shows the selected option when the options change right after mount', async () => {
+    const current = ref(options)
+    const wrapper = mount(defineComponent({
+      setup() {
+        return () => h(ListboxRoot, { modelValue: 'Option 50' }, () => h(ListboxContent, {
+          'data-testid': 'content',
+          'style': { width: '300px', height: '200px', overflow: 'auto' },
+        }, () => h(ListboxVirtualizer, { options: current.value, estimateSize: ROW_HEIGHT }, {
+          default: ({ option }: { option: string }) => h(ListboxItem, { value: option, style: { height: `${ROW_HEIGHT}px` } }, () => option),
+        })))
+      },
+    }), { attachTo: document.body })
+    await nextTick()
+    current.value = options.slice(8)
+    const row = () => document.querySelector<HTMLElement>('[role="option"][data-state="checked"]')
+    await expect.poll(row).toBeTruthy()
+    await settle()
+
+    const rect = row()!.getBoundingClientRect()
+    const bounds = content().getBoundingClientRect()
+    expect(rect.top).toBeGreaterThanOrEqual(bounds.top)
+    expect(rect.bottom).toBeLessThanOrEqual(bounds.bottom)
+    wrapper.unmount()
+  })
+
   it('shows the first of several selected options, not the first one in the list', async () => {
     const wrapper = mount(defineComponent({
       setup() {

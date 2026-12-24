@@ -158,19 +158,20 @@ rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
   // roving-tabindex target without focusing or scrolling, so a virtualized
   // Listbox below the fold doesn't pull the page to it on load. User-driven
   // highlights (keyboard, typeahead, select) keep scrolling as before.
-  const index = options.value.findIndex((option) => {
+  const getIndex = () => options.value.findIndex((option) => {
     if (Array.isArray(rootContext.modelValue.value))
       return compare(option, rootContext.modelValue.value[0], rootContext.by)
     else
       return compare(option, rootContext.modelValue.value!, rootContext.by)
   })
+  const index = getIndex()
   if (index !== -1) {
     event?.preventDefault()
 
     // Bringing the checked item into the (internal) scroll viewport is safe — it
     // only scrolls the listbox container, never the page. `'auto'` scrolls only as far as needed,
     // like the `scrollIntoView({ block: 'nearest' })` of a non-virtual list.
-    const rowIndex = list.scrollToOption(index, 'auto')
+    list.scrollToOption(index, 'auto')
     requestAnimationFrame(() => {
       // A later value change under `keepFocusOnValueChange` has queued its own highlight.
       if (isStale?.())
@@ -178,8 +179,8 @@ rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
       const item = queryCheckedElement(parentEl.value)
       if (item) {
         const focus = event ? true : scroll ? undefined : false
-        // The row scrolled to above: with several values, the first checked row can be another one.
-        const row = scroll ? undefined : parentEl.value?.querySelector<HTMLElement>(`[data-index="${rowIndex}"]`)
+        // With several values, the first checked row can be another one. The options may have changed since the scroll.
+        const row = scroll ? undefined : parentEl.value?.querySelector<HTMLElement>(`[data-index="${list.rowIndexOfOption(getIndex())}"]`)
         if (row)
           list.revealRow(row)
         rootContext.changeHighlight(item, scroll, focus)

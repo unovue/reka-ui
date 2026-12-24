@@ -2,6 +2,7 @@ import type { VirtualItem, Virtualizer } from '@tanstack/vue-virtual'
 import type { ComputedRef, Ref, VNode } from 'vue'
 import { defaultRangeExtractor, elementScroll, useVirtualizer } from '@tanstack/vue-virtual'
 import { cloneVNode, computed, Fragment, h } from 'vue'
+import { isDisabledItem } from '@/shared/isDisabledItem'
 import { getNextMatch } from '@/shared/useTypeahead'
 
 /**
@@ -318,7 +319,8 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
 
   /**
    * Whether an option is disabled, rendered or not. `options` holds plain values, so this reads the
-   * `disabled` of its group, or of the item the default slot returns for it.
+   * `disabled` of its group, of its rendered row, or of the item the default slot returns for it. An item
+   * that a wrapper component disables on its own is known only while it is rendered.
    */
   function createDisabledLookup(slots: ListVirtualizerSlots<T>) {
     const rowOfOption = new Map(rows.value.flatMap((row, index) => row.type === 'option' ? [[row.option, index] as const] : []))
@@ -330,6 +332,9 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
         return false
       if (row.group?.disabled)
         return true
+      const element = options.scrollElement.value?.querySelector(`[data-index="${index}"]`)
+      if (element)
+        return isDisabledItem(element)
       const disabled = firstNode(slots.default?.({ option, virtualizer: virtualizer.value, virtualItem }))?.props?.disabled
       return disabled === '' || !!disabled
     }
