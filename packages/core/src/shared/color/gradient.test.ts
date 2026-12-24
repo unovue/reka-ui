@@ -42,6 +42,10 @@ describe('getSliderGradient', () => {
       const darkRed = parseColor('hsb(0, 40%, 20%)')
       expect(getSliderGradient(darkRed, 'saturation', 'hsb'))
         .toBe('linear-gradient(to right, rgb(51, 51, 51), rgb(51, 0, 0))')
+
+      const gray = parseColor('hsl(120, 0%, 100%)')
+      expect(getSliderGradient(gray, 'saturation', 'hsb'))
+        .toBe('linear-gradient(to right, rgb(255, 255, 255), rgb(0, 255, 0))')
     })
   })
 

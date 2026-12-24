@@ -16,7 +16,11 @@ export function getSliderGradient(
     case 'hue':
       return getHueGradient()
     case 'saturation':
-      return colorSpace === 'hsb' ? getHsbSaturationGradient(hsb) : getSaturationGradient(hsl, colorSpace)
+      if (colorSpace === 'hsb') {
+        // A gray HSL color loses its hue on the way through RGB
+        return getHsbSaturationGradient(color.space === 'hsl' ? { ...hsb, h: color.h } : hsb)
+      }
+      return getSaturationGradient(hsl, colorSpace)
     case 'lightness':
       return getLightnessGradient(hsl)
     case 'brightness':
