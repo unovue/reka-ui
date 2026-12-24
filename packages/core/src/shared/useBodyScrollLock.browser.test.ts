@@ -308,6 +308,21 @@ describe('useBodyScrollLock, with containment on the root or the body', () => {
     expect(root.style.cssText).toBe(before)
   })
 
+  it('puts back an inline root `var()` shorthand with a longhand after it', async () => {
+    styleBody({ css: ':root { contain: layout; overflow-y: hidden }' })
+    const root = document.documentElement
+    // Set as an attribute: browsers cannot serialize this pair once a style is written from script.
+    root.setAttribute('style', '--page-overflow: visible; overflow: var(--page-overflow); overflow-x: visible')
+    expect(getComputedStyle(root).overflowY).toBe('visible')
+    const setLocked = mountLockers()
+
+    await setLocked(0, true)
+    expect(getComputedStyle(root).overflowY).toBe('hidden')
+
+    await setLocked(0, false)
+    expect(getComputedStyle(root).overflowY).toBe('visible')
+  })
+
   it('leaves the root alone when a lock is released, the containment removed and a lock taken again in one tick', async () => {
     styleBody({ css: ':root { contain: layout }' })
     const setLocked = mountLockers()

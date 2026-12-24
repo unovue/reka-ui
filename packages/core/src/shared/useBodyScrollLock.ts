@@ -86,13 +86,22 @@ function isWebKit() {
 
 // `values` drops the priority of a declaration, and a shorthand holding `var()` has no
 // longhand values to read, so those are kept apart.
-function readInlineOverflow(style: CSSStyleDeclaration): InlineDeclaration[] {
+function readInlineOverflow(element: HTMLElement): InlineDeclaration[] {
+  const { style } = element
   const read = (property: string) => ({
     property,
     value: style.getPropertyValue(property),
     priority: style.getPropertyPriority(property),
   })
   const longhands = [read('overflow-x'), read('overflow-y')].filter(({ value }) => value)
+  if (longhands.length === 1) {
+    // A longhand written after a `var()` shorthand: the other one is declared, but its value
+    // can't be read in any form, so the value it resolves to is put back instead.
+    const pending = longhands[0].property === 'overflow-x' ? 'overflow-y' : 'overflow-x'
+    if (Array.from(style).includes(pending))
+      longhands.push({ ...read(pending), value: getComputedStyle(element).getPropertyValue(pending) })
+    return longhands
+  }
   if (longhands.length)
     return longhands.filter(({ priority }) => priority)
   return [read('overflow')].filter(({ value }) => value)
@@ -105,7 +114,7 @@ function snapshot(element: HTMLElement, keys: StyleKey[]): StyleSnapshot {
   return {
     element,
     values,
-    overflow: keys.includes('overflowY') ? readInlineOverflow(element.style) : [],
+    overflow: keys.includes('overflowY') ? readInlineOverflow(element) : [],
     hadStyleAttribute: element.hasAttribute('style'),
   }
 }
