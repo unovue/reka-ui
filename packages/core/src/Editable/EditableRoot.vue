@@ -23,6 +23,7 @@ type EditableRootContext = {
   edit: () => void
   cancel: () => void
   submit: () => void
+  onTriggerPointerDown: (event: PointerEvent) => void
   inputRef: Ref<HTMLInputElement | undefined>
   startWithEditMode: Ref<boolean>
   isEmpty: Ref<boolean>
@@ -75,7 +76,7 @@ export const [injectEditableRootContext, provideEditableRootContext]
 <script setup lang="ts">
 import type { Ref } from 'vue'
 import { useVModel } from '@vueuse/core'
-import { computed, ref, toRefs, watch } from 'vue'
+import { computed, ref, shallowRef, toRefs, watch } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 
@@ -184,8 +185,8 @@ function handleDismiss() {
 }
 
 const pointerDownOutside = usePointerDownOutside(() => handleDismiss(), currentElement, isEditing)
-// Whether `ancestor` contains `node`, across shadow roots: a focus event seen by the document is
-// retargeted to the shadow host when it happens inside a shadow tree.
+// Whether `ancestor` contains `node`, across shadow roots: the editable may sit in a shadow root
+// below the focused ancestor.
 function isComposedAncestor(ancestor: Node, node: Node) {
   for (let current: Node | null = node; current; current = current.parentNode ?? (current as ShadowRoot).host ?? null) {
     if (current === ancestor)
@@ -194,21 +195,34 @@ function isComposedAncestor(ancestor: Node, node: Node) {
   return false
 }
 
+// The cancel or submit trigger pressed last. Its press is tracked with `trackTriggerPress`.
+const pressedTrigger = shallowRef<Element>()
+
+function onTriggerPointerDown(event: PointerEvent) {
+  trackTriggerPress(event)
+  pressedTrigger.value = event.currentTarget as Element
+}
+
 const focusOutside = useFocusOutside((event) => {
   // WebKit does not focus a pressed button but its focusable ancestor (#3360): pressing the cancel or
   // submit trigger inside e.g. a dialog focuses the dialog. That press must not end the edit before
-  // its own `click` does, as the focus moving out of the editable would.
-  const target = event.detail.originalEvent.target as Node | null
+  // the trigger's own `click` does, as the focus moving out of the editable would.
   const rootElement = currentElement.value
-  if (rootElement && target && isTriggerPressInFlight(rootElement) && isComposedAncestor(target, rootElement))
-    return
+  const trigger = pressedTrigger.value
+  if (rootElement && trigger && isTriggerPressInFlight(trigger) && rootElement.contains(trigger)) {
+    // The document sees focus inside a shadow tree as its host, so read the focused element from the
+    // root's own document or shadow root. It is `null` there when the focus is outside that tree, and
+    // the body when nothing has focus: the event's target is used then.
+    const ownerDocument = rootElement.ownerDocument
+    const activeElement = (rootElement.getRootNode() as Document | ShadowRoot).activeElement
+    const focused = activeElement && activeElement !== ownerDocument.body && activeElement !== ownerDocument.documentElement
+      ? activeElement
+      : event.detail.originalEvent.target as Node | null
+    if (focused && isComposedAncestor(focused, rootElement))
+      return
+  }
   handleDismiss()
 }, currentElement, isEditing)
-
-function handlePointerDownCapture(event: PointerEvent) {
-  pointerDownOutside.onPointerDownCapture()
-  trackTriggerPress(event)
-}
 
 const isEmpty = computed(() => modelValue.value === '')
 
@@ -233,6 +247,7 @@ provideEditableRootContext({
   edit,
   cancel,
   submit,
+  onTriggerPointerDown,
   activationMode,
   submitMode,
   selectOnFocus,
@@ -255,7 +270,7 @@ provideEditableRootContext({
     data-editable-root
     @focus.capture="focusOutside.onFocusCapture"
     @blur.capture="focusOutside.onBlurCapture"
-    @pointerdown.capture="handlePointerDownCapture"
+    @pointerdown.capture="pointerDownOutside.onPointerDownCapture"
   >
     <slot
       :model-value="modelValue"

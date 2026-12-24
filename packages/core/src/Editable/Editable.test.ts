@@ -418,6 +418,72 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     }
   })
 
+  it('still submits on blur when a button of the app inside the editable is pressed', async () => {
+    const states: string[] = []
+    const { getByTestId } = render(defineComponent({
+      components: { EditableRoot, EditableArea, EditablePreview, EditableInput, EditableEditTrigger },
+      setup: () => ({ states }),
+      template: `
+        <div data-testid="ancestor" tabindex="-1">
+          <EditableRoot default-value="Hello" activation-mode="none" @update:state="state => states.push(state)">
+            <EditableArea>
+              <EditablePreview />
+              <EditableInput data-testid="input" />
+            </EditableArea>
+            <EditableEditTrigger data-testid="edit" />
+            <button data-testid="help">Help</button>
+          </EditableRoot>
+        </div>
+      `,
+    }))
+    await startEditing(getByTestId)
+
+    await webkitPress(getByTestId('help'), getByTestId('ancestor'))
+
+    expect(states).toEqual(['edit', 'submit'])
+  })
+
+  it('still submits on blur when focus moves to a sibling in the same shadow root during a press', async () => {
+    const states: string[] = []
+    const host = document.createElement('div')
+    document.body.append(host)
+    const shadowRoot = host.attachShadow({ mode: 'open' })
+    const mountPoint = document.createElement('div')
+    const sibling = document.createElement('button')
+    shadowRoot.append(mountPoint, sibling)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(EditableRoot, {
+        'defaultValue': 'Hello',
+        'activationMode': 'none',
+        'onUpdate:state': (state: string) => states.push(state),
+      }, () => [
+        h(EditableArea, () => [h(EditablePreview), h(EditableInput, { 'data-testid': 'input' })]),
+        h(EditableEditTrigger, { 'data-testid': 'edit' }),
+        h(EditableCancelTrigger, { 'data-testid': 'cancel' }),
+      ]),
+    }), { attachTo: mountPoint })
+    const get = (id: string) => wrapper.find(`[data-testid="${id}"]`).element as HTMLElement
+
+    try {
+      get('edit').click()
+      await vi.waitFor(() => expect(shadowRoot.activeElement).toBe(get('input')))
+
+      // Safari focuses nothing when the pressed trigger has no focusable ancestor, then app code moves
+      // the focus to a sibling. The document sees that focus on the shadow host. (A move straight from
+      // the input to the sibling, inside one shadow tree, does not reach the document at all.)
+      await fireEvent.pointerDown(get('cancel'), { button: 0 })
+      get('input').blur()
+      sibling.focus()
+
+      await vi.waitFor(() => expect(states).toEqual(['edit', 'submit']))
+    }
+    finally {
+      await fireEvent.pointerCancel(get('cancel'))
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
   it('still submits on blur when the ancestor gets focus without a press', async () => {
     const { getByTestId, states, value } = setupInAncestor('container', 'blur')
     await startEditing(getByTestId)
