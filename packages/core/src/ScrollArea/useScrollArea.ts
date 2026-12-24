@@ -200,10 +200,14 @@ export function createScrollAreaScrollbarVisibleContext(
   function handleWheelScroll(event: WheelEvent, payload: number) {
     const viewport = rootContext.viewport.value!
     const axis = isHorizontal() ? 'scrollLeft' : 'scrollTop'
-    const scrollPos = viewport[axis] + event.deltaY
+    // A horizontal swipe reports its movement on `deltaX`, so a horizontal scrollbar
+    // takes the dominant axis, which is `deltaY` for a plain vertical wheel.
+    const delta = isHorizontal() && Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+    const scrollPos = viewport[axis] + delta
     viewport[axis] = scrollPos
-    // prevent window scroll when wheeling on scrollbar
-    if (isScrollingWithinScrollbarBounds(scrollPos, payload))
+    // prevent window scroll when wheeling on scrollbar (in RTL `scrollLeft` runs from 0 down to -max)
+    const isNegative = isHorizontal() && rootContext.dir.value === 'rtl'
+    if (isScrollingWithinScrollbarBounds(isNegative ? -scrollPos : scrollPos, payload))
       event.preventDefault()
   }
 
