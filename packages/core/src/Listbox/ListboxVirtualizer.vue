@@ -178,6 +178,8 @@ rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
       const item = queryCheckedElement(parentEl.value)
       if (item) {
         const focus = event ? true : scroll ? undefined : false
+        if (!scroll)
+          list.revealRow(item)
         rootContext.changeHighlight(item, scroll, focus)
       }
     })
