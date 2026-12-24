@@ -6,7 +6,7 @@ export interface ScrollAreaScrollbarScrollProps {
 
 <script setup lang="ts">
 import { useDebounceFn } from '@vueuse/core'
-import { computed, watchEffect } from 'vue'
+import { computed, watch, watchEffect } from 'vue'
 import { Presence } from '@/Presence'
 import { disclosureState, useForwardElement } from '@/shared'
 import { useStateMachine } from '../shared/useStateMachine'
@@ -14,12 +14,16 @@ import { injectScrollAreaRootContext } from './ScrollAreaRoot.vue'
 import { injectScrollAreaScrollbarContext } from './ScrollAreaScrollbar.vue'
 import ScrollAreaScrollbarVisible from './ScrollAreaScrollbarVisible.vue'
 
+defineOptions({
+  inheritAttrs: false,
+})
+
 defineProps<ScrollAreaScrollbarScrollProps>()
 
 const rootContext = injectScrollAreaRootContext()
 const scrollbarContext = injectScrollAreaScrollbarContext()
 
-const { forwardRef, expose } = useForwardElement()
+const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
 
 const { state, dispatch } = useStateMachine('hidden', {
@@ -42,6 +46,30 @@ const { state, dispatch } = useStateMachine('hidden', {
 })
 
 const visible = computed(() => state.value !== 'hidden')
+
+// Keep the scrollbar mounted while the pointer is over it: a thumb drag that
+// pauses for longer than scrollHideDelay would otherwise hide the scrollbar
+// and drop the pointerup that ends the drag.
+// The pointer can reach the scrollbar while it is `hidden` (force-mounted, or
+// still playing its exit animation), where POINTER_ENTER has no transition, so
+// remember it and enter `interacting` as soon as a scroll shows the scrollbar.
+let isPointerInside = false
+
+function handlePointerEnter() {
+  isPointerInside = true
+  dispatch('POINTER_ENTER')
+}
+
+function handlePointerLeave() {
+  isPointerInside = false
+  dispatch('POINTER_LEAVE')
+}
+
+// A scrollbar removed under the pointer gets no pointerleave.
+watch(currentElement, (element) => {
+  if (!element)
+    isPointerInside = false
+})
 
 watchEffect((onCleanup) => {
   if (state.value === 'idle') {
@@ -68,6 +96,8 @@ watchEffect((onCleanup) => {
       const hasScrollInDirectionChanged = prevScrollPos !== scrollPos
       if (hasScrollInDirectionChanged) {
         dispatch('SCROLL')
+        if (isPointerInside)
+          dispatch('POINTER_ENTER')
         debounceScrollEnd()
       }
       prevScrollPos = scrollPos
@@ -87,6 +117,9 @@ watchEffect((onCleanup) => {
       v-bind="$attrs"
       :ref="forwardRef"
       :data-state="disclosureState(visible)"
+      @pointerenter="handlePointerEnter"
+      @pointerdown="handlePointerEnter"
+      @pointerleave="handlePointerLeave"
     >
       <slot />
     </ScrollAreaScrollbarVisible>
