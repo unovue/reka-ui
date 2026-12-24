@@ -170,7 +170,7 @@ rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
     // Bringing the checked item into the (internal) scroll viewport is safe — it
     // only scrolls the listbox container, never the page. `'auto'` scrolls only as far as needed,
     // like the `scrollIntoView({ block: 'nearest' })` of a non-virtual list.
-    list.scrollToOption(index, 'auto')
+    const rowIndex = list.scrollToOption(index, 'auto')
     requestAnimationFrame(() => {
       // A later value change under `keepFocusOnValueChange` has queued its own highlight.
       if (isStale?.())
@@ -178,8 +178,10 @@ rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
       const item = queryCheckedElement(parentEl.value)
       if (item) {
         const focus = event ? true : scroll ? undefined : false
-        if (!scroll)
-          list.revealRow(item)
+        // The row scrolled to above: with several values, the first checked row can be another one.
+        const row = scroll ? undefined : parentEl.value?.querySelector<HTMLElement>(`[data-index="${rowIndex}"]`)
+        if (row)
+          list.revealRow(row)
         rootContext.changeHighlight(item, scroll, focus)
       }
     })
@@ -239,23 +241,13 @@ function handleMultipleReplace(event: Event, intent: 'first' | 'last' | 'prev' |
   if (lastValue === undefined)
     return
 
-  let value: T[] | null = null
-  switch (intent) {
-    case 'prev':
-    case 'next': {
-      value = findValuesBetween(options.value, rootContext.firstValue.value as T, lastValue)
-      break
-    }
-    case 'first': {
-      value = findValuesBetween(options.value, rootContext.firstValue.value as T, options.value?.[0])
-      break
-    }
-    case 'last': {
-      value = findValuesBetween(options.value, rootContext.firstValue.value as T, options.value.at(-1)!)
-      break
-    }
-  }
-  rootContext.modelValue.value = value
+  const end = intent === 'first' ? options.value[0] : intent === 'last' ? options.value.at(-1)! : lastValue
+  const range = findValuesBetween(options.value, rootContext.firstValue.value as T, end, rootContext.by)
+  const isDisabled = list.createDisabledLookup(slots as any)
+  const value = range.filter(option => !isDisabled(option as T))
+  // The option the range starts from is gone, for example filtered out.
+  if (value.length)
+    rootContext.modelValue.value = value
 }
 
 rootContext.virtualKeydownHook.on(({ event, intent: resolvedIntent }) => {

@@ -84,6 +84,8 @@ express:
 - `ScrollArea/ScrollAreaVirtualizer.vue`, `Tree/TreeVirtualizer.vue`, `Listbox/useListVirtualizer.ts`
   and `Listbox/ListboxVirtualizer.vue`: the template renders each row by cloning the slot VNode, which
   Vapor cannot do, so the Vapor build renders an `asChild` `Primitive` per row instead.
+  For the same reason a Shift range can only leave out the disabled options of a disabled group and those
+  that are rendered: without a slot VNode, the `disabled` of an option outside the view is unknown.
 
 ## Checking a change
 

@@ -587,6 +587,20 @@ function rowAttrs(item: VirtualItem) {
     }
   }
 
+  /**
+   * Whether an option is disabled. A Vapor slot has no VNode to read \`disabled\` from, so of the
+   * options outside a disabled group this knows only the rendered ones.
+   */
+  function createDisabledLookup(_slots: unknown) {
+    const rowOfOption = new Map(rows.value.flatMap((row, index) => row.type === 'option' ? [[row.option, index] as const] : []))
+    return (option: T) => {
+      const index = rowOfOption.get(option)
+      const row = index === undefined ? undefined : rows.value[index]
+      return (row?.type === 'option' && !!row.group?.disabled)
+        || !!options.scrollElement.value?.querySelector(\`[data-index="\${index}"]\`)?.hasAttribute('data-disabled')
+    }
+  }
+
 `],
     ['    renderRows,\n', '    rowAttrs,\n'],
   ],

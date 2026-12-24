@@ -1,4 +1,5 @@
-import { isEqual } from './compare'
+import type { By } from './compare'
+import { compare, isEqual } from './compare'
 
 /**
  * The function `areEqual` compares two arrays and returns true if they are equal in length and have
@@ -50,13 +51,15 @@ export function chunk<T>(arr: T[], size: number): T[][] {
  * @param {T} end - The `end` parameter in the `findValuesBetween` function represents the end value
  * that you want to find in the array. This function will return a subarray of values that are between
  * the `start` and `end` values in the original array.
+ * @param {By<T>} by - How `start` and `end` are matched in the array, as `compare` takes it. Deep equality by default.
  * @returns The `findValuesBetween` function returns an array of values from the input array that are
  * between the `start` and `end` values (inclusive). If either the `start` or `end` values are not
  * found in the input array, an empty array is returned.
  */
-export function findValuesBetween<T>(array: T[], start: T, end: T) {
-  const startIndex = array.findIndex(i => isEqual(i, start))
-  const endIndex = array.findIndex(i => isEqual(i, end))
+export function findValuesBetween<T>(array: T[], start: T, end: T, by?: By<T>) {
+  const isSame = by ? (a: T, b: T) => compare(a, b, by) : isEqual
+  const startIndex = array.findIndex(i => isSame(i, start))
+  const endIndex = array.findIndex(i => isSame(i, end))
   if (startIndex === -1 || endIndex === -1)
     return []
 

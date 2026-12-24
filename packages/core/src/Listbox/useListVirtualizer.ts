@@ -317,6 +317,25 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
   }
 
   /**
+   * Whether an option is disabled, rendered or not. `options` holds plain values, so this reads the
+   * `disabled` of its group, or of the item the default slot returns for it.
+   */
+  function createDisabledLookup(slots: ListVirtualizerSlots<T>) {
+    const rowOfOption = new Map(rows.value.flatMap((row, index) => row.type === 'option' ? [[row.option, index] as const] : []))
+    return (option: T) => {
+      const index = rowOfOption.get(option)
+      const row = index === undefined ? undefined : rows.value[index]
+      const virtualItem = index === undefined ? undefined : virtualizer.value.measurementsCache[index]
+      if (row?.type !== 'option' || !virtualItem)
+        return false
+      if (row.group?.disabled)
+        return true
+      const disabled = firstNode(slots.default?.({ option, virtualizer: virtualizer.value, virtualItem }))?.props?.disabled
+      return disabled === '' || !!disabled
+    }
+  }
+
+  /**
    * The option index typeahead moves to for `search`, starting from the option
    * at `currentOptionIndex`; `undefined` when nothing matches.
    */
@@ -341,6 +360,7 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
     scrollToOption,
     revealRow,
     renderRows,
+    createDisabledLookup,
     getTypeaheadMatch,
   }
 }

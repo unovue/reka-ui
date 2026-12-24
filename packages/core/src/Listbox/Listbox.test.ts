@@ -1664,6 +1664,31 @@ describe('given a multiple Listbox with `replace` selection and numeric values',
     await content.trigger('keydown', { key, shiftKey: true })
     expect(onUpdate).toHaveBeenLastCalledWith([0, 1], expect.anything())
   })
+
+  it('matches the range with `by`, and keeps the selection when its start is gone', async () => {
+    document.body.innerHTML = ''
+    const onUpdate = vi.fn()
+    const values = ref<(number | string)[]>([0, 1, 2])
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ListboxRoot, { 'multiple': true, 'selectionBehavior': 'replace', 'by': (a: any, b: any) => Number(a) === Number(b), 'onUpdate:modelValue': onUpdate }, () =>
+        h(ListboxContent, null, () => values.value.map((value, n) => h(ListboxItem, { key: n, value }, () => `Item ${n}`)))),
+    }), { attachTo: document.body })
+    await nextTick()
+    const content = wrapper.find('[role=listbox]')
+    await content.trigger('focus')
+    await wrapper.findAll('[role=option]')[0].trigger('click')
+
+    values.value = ['0', '1', '2']
+    await nextTick()
+    await content.trigger('keydown', { key: kbd.ARROW_DOWN, shiftKey: true })
+    expect(onUpdate).toHaveBeenLastCalledWith(['0', '1'], expect.anything())
+
+    onUpdate.mockClear()
+    values.value = ['7', '8', '9']
+    await nextTick()
+    await content.trigger('keydown', { key: kbd.ARROW_DOWN, shiftKey: true })
+    expect(onUpdate).not.toHaveBeenCalled()
+  })
 })
 
 describe('given a virtualized multiple Listbox with `replace` selection and numeric values', () => {
@@ -1718,5 +1743,62 @@ describe('given a virtualized multiple Listbox with `replace` selection and nume
     await content.trigger('keydown', { key, shiftKey: true })
     await flush()
     expect(onUpdate).toHaveBeenLastCalledWith([0, 1], expect.anything())
+  })
+
+  async function mountRange(props: Record<string, unknown>, isDisabled: (option: any) => boolean = () => false) {
+    document.body.innerHTML = ''
+    const onUpdate = vi.fn()
+    const list = ref(props)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ListboxRoot, { 'multiple': true, 'selectionBehavior': 'replace', 'by': (a: any, b: any) => Number(a) === Number(b), 'onUpdate:modelValue': onUpdate }, () =>
+        h(ListboxContent, { style: 'height: 200px; overflow: auto' }, () =>
+          h(ListboxVirtualizer as any, { textContent: (option: any) => `Item ${option}`, ...list.value }, {
+            default: ({ option }: any) => h(ListboxItem, { value: option, disabled: isDisabled(option) }, () => `Item ${option}`),
+          }))),
+    }), { attachTo: document.body })
+    await flush()
+    const content = wrapper.find('[role=listbox]')
+    await content.trigger('focus')
+    const extend = async (key: string) => {
+      await content.trigger('keydown', { key, shiftKey: true })
+      await flush()
+    }
+    return { wrapper, onUpdate, list, extend }
+  }
+
+  it('leaves disabled options out of the range, also those that are not rendered', async () => {
+    const many = Array.from({ length: 100 }, (_, i) => i)
+    const { wrapper, onUpdate, extend } = await mountRange({ options: many }, option => option === 1 || option === 60)
+    expect(wrapper.find('[data-index="60"]').exists()).toBe(false)
+    await wrapper.find('[data-index="0"]').trigger('click')
+    await extend(kbd.ARROW_DOWN)
+    expect(onUpdate).toHaveBeenLastCalledWith([0, 2], expect.anything())
+    await extend(kbd.END)
+    expect(onUpdate).toHaveBeenLastCalledWith(many.filter(option => option !== 1 && option !== 60), expect.anything())
+  })
+
+  it('leaves the options of a disabled group out of the range', async () => {
+    const { wrapper, onUpdate, extend } = await mountRange({
+      grouped: true,
+      options: [{ label: 'A', options: [0, 1] }, { label: 'B', options: [2, 3], disabled: true }, { label: 'C', options: [4, 5] }],
+    })
+    await wrapper.find('[data-index="1"]').trigger('click')
+    await extend(kbd.END)
+    expect(onUpdate).toHaveBeenLastCalledWith([0, 1, 4, 5], expect.anything())
+  })
+
+  it('matches the range with `by`, and keeps the selection when its start is gone', async () => {
+    const { wrapper, onUpdate, list, extend } = await mountRange({ options: [0, 1, 2] })
+    await wrapper.find('[data-index="0"]').trigger('click')
+    list.value = { options: ['0', '1', '2'] }
+    await flush()
+    await extend(kbd.ARROW_DOWN)
+    expect(onUpdate).toHaveBeenLastCalledWith(['0', '1'], expect.anything())
+
+    onUpdate.mockClear()
+    list.value = { options: ['7', '8', '9'] }
+    await flush()
+    await extend(kbd.END)
+    expect(onUpdate).not.toHaveBeenCalled()
   })
 })

@@ -228,6 +228,28 @@ describe('given a virtualized Listbox with a border and a selected option below 
     expect(end).toBeLessThanOrEqual(viewEnd)
   })
 
+  it('shows the first of several selected options, not the first one in the list', async () => {
+    const wrapper = mount(defineComponent({
+      setup() {
+        return () => h(ListboxRoot, { modelValue: ['Option 50', 'Option 43'], multiple: true }, () => h(ListboxContent, {
+          'data-testid': 'content',
+          'style': { width: '300px', height: '200px', overflow: 'auto' },
+        }, () => h(ListboxVirtualizer, { options, estimateSize: ROW_HEIGHT }, {
+          default: ({ option }: { option: string }) => h(ListboxItem, { value: option, style: { height: `${ROW_HEIGHT}px` } }, () => option),
+        })))
+      },
+    }), { attachTo: document.body })
+    const checked = () => [...document.querySelectorAll<HTMLElement>('[role="option"][data-state="checked"]')]
+    await expect.poll(() => checked().length).toBe(2)
+    await settle()
+
+    const row = checked().find(el => el.textContent === 'Option 50')!.getBoundingClientRect()
+    const bounds = content().getBoundingClientRect()
+    expect(row.top).toBeGreaterThanOrEqual(bounds.top)
+    expect(row.bottom).toBeLessThanOrEqual(bounds.bottom)
+    wrapper.unmount()
+  })
+
   it('shows the whole option above a horizontal scrollbar, and leaves the page where it is', async () => {
     // Playwright hides the scrollbars in headless mode, so take their 15px off the visible height here.
     const { get } = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight')!
