@@ -2,6 +2,7 @@
 import type { PrimitiveProps } from '@/Primitive'
 import type { Direction, FormFieldProps } from '@/shared/types'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
+import { isTriggerPressInFlight, trackTriggerPress } from '@/DismissableLayer/utils'
 import { createRekaContext, useDirection, useFormControl } from '@/shared'
 
 type ActivationMode = 'focus' | 'dblclick' | 'none'
@@ -183,7 +184,31 @@ function handleDismiss() {
 }
 
 const pointerDownOutside = usePointerDownOutside(() => handleDismiss(), currentElement, isEditing)
-const focusOutside = useFocusOutside(() => handleDismiss(), currentElement, isEditing)
+// Whether `ancestor` contains `node`, across shadow roots: a focus event seen by the document is
+// retargeted to the shadow host when it happens inside a shadow tree.
+function isComposedAncestor(ancestor: Node, node: Node) {
+  for (let current: Node | null = node; current; current = current.parentNode ?? (current as ShadowRoot).host ?? null) {
+    if (current === ancestor)
+      return true
+  }
+  return false
+}
+
+const focusOutside = useFocusOutside((event) => {
+  // WebKit does not focus a pressed button but its focusable ancestor (#3360): pressing the cancel or
+  // submit trigger inside e.g. a dialog focuses the dialog. That press must not end the edit before
+  // its own `click` does, as the focus moving out of the editable would.
+  const target = event.detail.originalEvent.target as Node | null
+  const rootElement = currentElement.value
+  if (rootElement && target && isTriggerPressInFlight(rootElement) && isComposedAncestor(target, rootElement))
+    return
+  handleDismiss()
+}, currentElement, isEditing)
+
+function handlePointerDownCapture(event: PointerEvent) {
+  pointerDownOutside.onPointerDownCapture()
+  trackTriggerPress(event)
+}
 
 const isEmpty = computed(() => modelValue.value === '')
 
@@ -230,7 +255,7 @@ provideEditableRootContext({
     data-editable-root
     @focus.capture="focusOutside.onFocusCapture"
     @blur.capture="focusOutside.onBlurCapture"
-    @pointerdown.capture="pointerDownOutside.onPointerDownCapture"
+    @pointerdown.capture="handlePointerDownCapture"
   >
     <slot
       :model-value="modelValue"

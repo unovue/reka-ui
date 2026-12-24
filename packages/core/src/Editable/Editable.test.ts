@@ -1,11 +1,13 @@
 import type { EditableRootProps } from './EditableRoot.vue'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render } from '@testing-library/vue'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { defineComponent, nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
+import { DialogContent, DialogPortal, DialogRoot, DialogTitle } from '@/Dialog'
 import { useTestKbd } from '@/shared'
-import { EditableArea, EditableEditTrigger, EditableInput, EditablePreview, EditableRoot } from '.'
+import { EditableArea, EditableCancelTrigger, EditableEditTrigger, EditableInput, EditablePreview, EditableRoot, EditableSubmitTrigger } from '.'
 import Editable from './story/_Editable.vue'
 
 const kbd = useTestKbd()
@@ -292,5 +294,155 @@ describe('given a label added after the Editable input mounts', () => {
 
     expect(input).not.toHaveAttribute('aria-label')
     expect(input).toHaveAccessibleName('Late label')
+  })
+})
+
+// WebKit does not focus a pressed button but its nearest focusable ancestor. jsdom focuses nothing on a
+// press, so these tests move the focus as WebKit would: `pointerdown` on the trigger, focus on its
+// ancestor, then the `click`.
+describe('given an editable inside a focusable ancestor, pressing a trigger in WebKit', () => {
+  const containers = {
+    dialog: `
+      <DialogRoot :default-open="true">
+        <DialogPortal>
+          <DialogContent data-testid="ancestor" aria-describedby="">
+            <DialogTitle>Rename</DialogTitle>
+            <slot />
+          </DialogContent>
+        </DialogPortal>
+      </DialogRoot>`,
+    container: '<div data-testid="ancestor" tabindex="-1"><slot /></div>',
+  }
+
+  function setupInAncestor(container: keyof typeof containers, submitMode: EditableRootProps['submitMode']) {
+    const states: string[] = []
+    const value = ref('Hello')
+    const Ancestor = defineComponent({
+      components: { DialogRoot, DialogPortal, DialogContent, DialogTitle },
+      template: containers[container],
+    })
+    const returned = render(defineComponent({
+      components: { Ancestor, EditableRoot, EditableArea, EditablePreview, EditableInput, EditableEditTrigger, EditableCancelTrigger, EditableSubmitTrigger },
+      setup: () => ({ states, value, submitMode }),
+      template: `
+        <Ancestor>
+          <EditableRoot v-model="value" :submit-mode="submitMode" activation-mode="none" @update:state="state => states.push(state)">
+            <EditableArea>
+              <EditablePreview />
+              <EditableInput data-testid="input" />
+            </EditableArea>
+            <EditableEditTrigger data-testid="edit" />
+            <EditableSubmitTrigger data-testid="submit" />
+            <EditableCancelTrigger data-testid="cancel" />
+          </EditableRoot>
+        </Ancestor>
+      `,
+    }))
+    return { ...returned, states, value }
+  }
+
+  async function startEditing(getByTestId: (id: string) => HTMLElement) {
+    await nextTick()
+    getByTestId('edit').click()
+    await vi.waitFor(() => expect(getByTestId('input')).toHaveFocus())
+    await fireEvent.update(getByTestId('input'), 'Typed')
+  }
+
+  async function webkitPress(button: HTMLElement, ancestor: HTMLElement) {
+    await fireEvent.pointerDown(button, { button: 0 })
+    ancestor.focus()
+    // Past the two ticks `useFocusOutside` waits before it reports the focus move.
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await fireEvent.pointerUp(button, { button: 0 })
+    button.click()
+    await nextTick()
+  }
+
+  it.each(['dialog', 'container'] as const)('cancels the edit when Cancel is pressed (%s)', async (container) => {
+    const { getByTestId, states, value } = setupInAncestor(container, 'blur')
+    await startEditing(getByTestId)
+
+    await webkitPress(getByTestId('cancel'), getByTestId('ancestor'))
+
+    expect(states).toEqual(['edit', 'cancel'])
+    expect(value.value).toBe('Hello')
+  })
+
+  it.each(['dialog', 'container'] as const)('submits the edit once when Submit is pressed (%s)', async (container) => {
+    const { getByTestId, states, value } = setupInAncestor(container, 'enter')
+    await startEditing(getByTestId)
+
+    await webkitPress(getByTestId('submit'), getByTestId('ancestor'))
+
+    expect(states).toEqual(['edit', 'submit'])
+    expect(value.value).toBe('Typed')
+  })
+
+  it('cancels the edit when Cancel is pressed inside a shadow root under the ancestor', async () => {
+    const states: string[] = []
+    const value = ref('Hello')
+    // The focusable ancestor is in the light DOM, the editable in a shadow root below it.
+    const ancestor = document.createElement('div')
+    ancestor.tabIndex = -1
+    const host = document.createElement('div')
+    ancestor.append(host)
+    document.body.append(ancestor)
+    const mountPoint = document.createElement('div')
+    host.attachShadow({ mode: 'open' }).append(mountPoint)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(EditableRoot, {
+        'modelValue': value.value,
+        'onUpdate:modelValue': (v: string) => value.value = v,
+        'activationMode': 'none',
+        'onUpdate:state': (state: string) => states.push(state),
+      }, () => [
+        h(EditableArea, () => [h(EditablePreview), h(EditableInput, { 'data-testid': 'input' })]),
+        h(EditableEditTrigger, { 'data-testid': 'edit' }),
+        h(EditableCancelTrigger, { 'data-testid': 'cancel' }),
+      ]),
+    }), { attachTo: mountPoint })
+    const get = (id: string) => wrapper.find(`[data-testid="${id}"]`).element as HTMLElement
+
+    try {
+      get('edit').click()
+      await vi.waitFor(() => expect(host.shadowRoot!.activeElement).toBe(get('input')))
+      await fireEvent.update(get('input'), 'Typed')
+      await webkitPress(get('cancel'), ancestor)
+
+      expect(states).toEqual(['edit', 'cancel'])
+      expect(value.value).toBe('Hello')
+    }
+    finally {
+      wrapper.unmount()
+      ancestor.remove()
+    }
+  })
+
+  it('still submits on blur when the ancestor gets focus without a press', async () => {
+    const { getByTestId, states, value } = setupInAncestor('container', 'blur')
+    await startEditing(getByTestId)
+
+    getByTestId('ancestor').focus()
+    await vi.waitFor(() => expect(states).toEqual(['edit', 'submit']))
+    expect(value.value).toBe('Typed')
+  })
+
+  it('still submits on blur when a press inside the editable is followed by focus elsewhere', async () => {
+    const { getByTestId, states } = setupInAncestor('container', 'blur')
+    const outside = document.createElement('button')
+    document.body.append(outside)
+    await startEditing(getByTestId)
+
+    try {
+      await fireEvent.pointerDown(getByTestId('cancel'), { button: 0 })
+      outside.focus()
+
+      await vi.waitFor(() => expect(states).toEqual(['edit', 'submit']))
+    }
+    finally {
+      // End the press, which never got its `click`.
+      await fireEvent.pointerCancel(getByTestId('cancel'))
+      outside.remove()
+    }
   })
 })
