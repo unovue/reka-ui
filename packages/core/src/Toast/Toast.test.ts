@@ -671,6 +671,15 @@ describe('given two toasts over an open dialog', () => {
     expect(wrapper.vm.open).toEqual({ dialog: true, first: false, second: true })
   })
 
+  it('should prevent the default of the Escape a toast closes on', async () => {
+    const first = (await findByText(document.body, 'first')).closest('li')!
+    first.focus()
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    first.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(true)
+  })
+
   it('should close the dialog, and no toast, on Escape in the dialog', async () => {
     await fireEvent.keyDown(await findByText(document.body, 'Dialog'), { key: 'Escape' })
 

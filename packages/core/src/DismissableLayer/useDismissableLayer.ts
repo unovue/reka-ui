@@ -82,8 +82,11 @@ export function useDismissableLayer(options: UseDismissableLayerOptions) {
     disableOutsidePointerEvents,
     onEscapeKeyDown: (event) => {
       options.onEscapeKeyDown?.(event)
-      if (!event.defaultPrevented)
+      if (!event.defaultPrevented) {
+        // The Escape is used up here, so a native `<dialog>` around the layer stays open.
+        event.preventDefault()
         options.onDismiss?.({ reason: 'escape-key', event })
+      }
     },
   }
 

@@ -204,8 +204,11 @@ onKeyStroke('Escape', (event) => {
     return
   event.stopPropagation()
   emits('escapeKeyDown', event)
-  if (!event.defaultPrevented)
+  if (!event.defaultPrevented) {
+    // The Escape is used up here, so a native `<dialog>` around the toast stays open too.
+    event.preventDefault()
     handleClose(event, 'escape-key')
+  }
 }, { target: currentElement })
 
 let unregisterToast: (() => void) | undefined
