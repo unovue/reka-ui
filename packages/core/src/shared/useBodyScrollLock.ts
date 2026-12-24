@@ -31,9 +31,12 @@ const NON_SAFARI_RE = /Chrome|Chromium|CriOS|Edg|Android/
 
 type ScrollBodyConfig = boolean | ScrollBodyOption
 type StyleKey = 'overflowX' | 'overflowY' | 'scrollbarGutter' | 'scrollBehavior' | 'position' | 'height' | 'width' | 'boxSizing' | 'paddingRight' | 'marginRight'
+interface InlineDeclaration { property: string, value: string, priority: string }
 interface StyleSnapshot {
   element: HTMLElement
   values: Partial<Record<StyleKey, string>>
+  /** The inline `overflow` declarations that `values` cannot put back as they were written. */
+  overflow: InlineDeclaration[]
   /** Whether the element had a `style` attribute at all, so restoring does not leave an empty `style=""`. */
   hadStyleAttribute: boolean
 }
@@ -44,11 +47,25 @@ function isOverflowElement(element: Element) {
     && display !== 'inline' && display !== 'contents'
 }
 
+// Matches `size` and `inline-size`, alone or with other container types.
+const SIZE_CONTAINER_RE = /\bsize\b/
+
+// Any `contain` value, a size container (`container-type: size | inline-size`) and
+// `content-visibility` all apply containment. Other container types, such as
+// `scroll-state`, do not.
+function hasContainment(element: Element) {
+  const { contain, containerType, contentVisibility } = getComputedStyle(element)
+  return (!!contain && contain !== 'none')
+    || SIZE_CONTAINER_RE.test(containerType ?? '')
+    || (!!contentVisibility && contentVisibility !== 'visible')
+}
+
 // The viewport's overflow comes from <html> when it establishes its own scroll
 // container, and propagates from <body> otherwise. An `overflow` style on the
-// other element does not lock the page.
+// other element does not lock the page. Containment on either element stops the
+// propagation from <body>, which leaves <html> (#3616).
 function getViewportScroller(html: HTMLElement, body: HTMLElement) {
-  return isOverflowElement(html) ? html : body
+  return isOverflowElement(html) || hasContainment(html) || hasContainment(body) ? html : body
 }
 
 function isPageScrollLocked(win: Window, html: HTMLElement, body: HTMLElement) {
@@ -67,17 +84,38 @@ function isWebKit() {
   return WEBKIT_RE.test(ua) && !NON_SAFARI_RE.test(ua)
 }
 
+// `values` drops the priority of a declaration, and a shorthand holding `var()` has no
+// longhand values to read, so those are kept apart.
+function readInlineOverflow(style: CSSStyleDeclaration): InlineDeclaration[] {
+  const read = (property: string) => ({
+    property,
+    value: style.getPropertyValue(property),
+    priority: style.getPropertyPriority(property),
+  })
+  const longhands = [read('overflow-x'), read('overflow-y')].filter(({ value }) => value)
+  if (longhands.length)
+    return longhands.filter(({ priority }) => priority)
+  return [read('overflow')].filter(({ value }) => value)
+}
+
 function snapshot(element: HTMLElement, keys: StyleKey[]): StyleSnapshot {
   const values: StyleSnapshot['values'] = {}
   for (const key of keys)
     values[key] = element.style[key]
-  return { element, values, hadStyleAttribute: element.hasAttribute('style') }
+  return {
+    element,
+    values,
+    overflow: keys.includes('overflowY') ? readInlineOverflow(element.style) : [],
+    hadStyleAttribute: element.hasAttribute('style'),
+  }
 }
 
 function restoreStyle(snap: StyleSnapshot | undefined) {
   if (!snap)
     return
   Object.assign(snap.element.style, snap.values)
+  for (const { property, value, priority } of snap.overflow)
+    snap.element.style.setProperty(property, value, priority)
   if (!snap.hadStyleAttribute && !snap.element.getAttribute('style'))
     snap.element.removeAttribute('style')
 }
