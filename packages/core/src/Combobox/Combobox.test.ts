@@ -819,6 +819,43 @@ it('updates the label of the root displayValue when it loads after the selection
   wrapper.unmount()
 })
 
+it('shows the label of a displayValue that is set after the input mounted, and follows it', async () => {
+  const label = ref('Saint Petersburg')
+  const displayValue = ref<(() => string) | undefined>()
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: 5073 }, () => h(ComboboxInput, { displayValue: displayValue.value })))
+  const input = wrapper.get('input')
+  expect(input.element.value).toBe('5073')
+
+  displayValue.value = () => label.value
+  await nextTick()
+  await nextTick()
+  expect(input.element.value).toBe('Saint Petersburg')
+
+  label.value = 'Leningrad'
+  await nextTick()
+  expect(input.element.value).toBe('Leningrad')
+  wrapper.unmount()
+})
+
+it('follows a selection with the same label that changed during a cancelled composition', async () => {
+  const selected = ref(1)
+  const labels = ref<Record<number, string>>({ 1: 'Paris', 2: 'Paris' })
+  const wrapper = mount(() => h(ComboboxRoot, { modelValue: selected.value }, () => h(ComboboxInput, { displayValue: (value: number) => labels.value[value] })))
+  const input = wrapper.get('input')
+  expect(input.element.value).toBe('Paris')
+  await input.trigger('compositionstart')
+  selected.value = 2
+  await nextTick()
+  input.element.dispatchEvent(new CompositionEvent('compositionend', { data: '', bubbles: true }))
+  await flushPromises()
+  expect(input.element.value).toBe('Paris')
+
+  labels.value[2] = 'Paris, France'
+  await nextTick()
+  expect(input.element.value).toBe('Paris, France')
+  wrapper.unmount()
+})
+
 it('preserves a search matching the old label when the label changes after blur', async () => {
   const label = ref('Paris')
   const wrapper = mount(() => h(ComboboxRoot, { modelValue: 1, resetSearchTermOnBlur: false }, () => h(ComboboxInput, { displayValue: () => label.value })))

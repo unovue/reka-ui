@@ -2,7 +2,7 @@
 import type { ComboboxInputChangeReason, ComboboxOpenChangeReason } from './useCombobox'
 import type { ListboxFilterProps } from '@/Listbox'
 import type { BaseChangeReason, ChangeEventDetails } from '@/shared'
-import { getCurrentScope, mergeProps, nextTick, onMounted, onUnmounted, toRef, toValue, watch } from 'vue'
+import { computed, getCurrentScope, mergeProps, nextTick, onMounted, onUnmounted, toRef, toValue, watch } from 'vue'
 import { getElementByIdFrom, useControllableState, useForwardElement, useRenderedContentId } from '@/shared'
 
 export type ComboboxInputEmits = {
@@ -102,7 +102,11 @@ const surface = createComboboxInputSurface(rootContext, {
     // Cancelling a composition that changed nothing leaves the text of the selection,
     // which may have changed meanwhile.
     if (!isComposing && !isSearch && event.data === '' && (event.target as HTMLInputElement).value === shownText) {
-      refreshSelectionText(getSelectionText())
+      const text = getSelectionText()
+      // The selection can have changed to one with the same text, which writes nothing.
+      if (text !== undefined)
+        shownValue = rootContext.modelValue.value
+      refreshSelectionText(text)
       return false
     }
   },
@@ -207,15 +211,19 @@ rootContext.onClearInput((event?: Event) => {
 const scope = getCurrentScope()
 let itemsSeen: unknown
 let lastItems: unknown
+// Only whether there is one: an inline function is a new one on every render of the parent.
+const hasDisplayValue = computed(() => !!(props.displayValue || rootContext.displayValue))
+let lastHasDisplayValue = hasDisplayValue.value
 let isWatchingSelectionText = false
 
 watch(() => {
   // Only whether `items` is set and which object it is. Its content is read by
   // the watcher created below.
   itemsSeen = toValue(rootContext.items)
+  void hasDisplayValue.value
   return rootContext.modelValue.value
 }, (value, oldValue) => {
-  if (!isWatchingSelectionText && (itemsSeen !== undefined || props.displayValue || rootContext.displayValue)) {
+  if (!isWatchingSelectionText && (itemsSeen !== undefined || hasDisplayValue.value)) {
     isWatchingSelectionText = true
     // With `items` or a `displayValue`, a label that arrives or changes later
     // (items loaded after the value, a language switch) updates the text of the
@@ -228,9 +236,10 @@ watch(() => {
         refreshSelectionText(text)
     }, { immediate: true }))
   }
-  if (itemsSeen !== lastItems) {
+  if (itemsSeen !== lastItems || hasDisplayValue.value !== lastHasDisplayValue) {
     lastItems = itemsSeen
-    // `items` was set or replaced under the same selection: there is no
+    lastHasDisplayValue = hasDisplayValue.value
+    // `items` or `displayValue` was set or replaced under the same selection: there is no
     // selection change to handle. Not on the first run, which has no text yet.
     if (value === oldValue && shownText !== undefined)
       return
