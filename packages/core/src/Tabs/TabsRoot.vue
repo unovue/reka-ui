@@ -110,7 +110,7 @@ const tabs = useTabs({
   orientation: () => props.orientation,
   dir,
   unmountOnHide: () => props.unmountOnHide,
-  activationMode: props.activationMode,
+  activationMode: () => props.activationMode,
   // `useId` (SSR-stable id) stays in the shell — the composable derives ids from it.
   baseId: useId(undefined, 'reka-tabs'),
 })

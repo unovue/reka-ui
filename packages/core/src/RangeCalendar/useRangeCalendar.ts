@@ -425,6 +425,16 @@ export function getRangeCalendarCellTriggerSurface(
  * @experimental Signatures may change in 3.x minors.
  * @lifecycle setup — installs watchers.
  */
+/** The range a press on `day` would select. */
+function getProposedRange(a: CalendarUnitAdapter, start: DateValue, end: DateValue | undefined, fixed: 'start' | 'end' | undefined, day: DateValue) {
+  if (end && fixed) {
+    // Crossing a fixed end extends the range on that side and keeps the opposite end.
+    const changesStart = fixed === 'start' ? a.compare(day, start) < 0 : a.compare(day, end) <= 0
+    return changesStart ? { start: day, end } : { start, end: day }
+  }
+  return a.compare(start, day) < 0 ? { start, end: day } : { start: day, end: start }
+}
+
 export function useRangeCalendar(props: UseRangeCalendarProps): UseRangeCalendarReturn {
   assertTemporal()
   const locale = computed(() => toValue(props.locale))
@@ -604,12 +614,21 @@ export function useRangeCalendar(props: UseRangeCalendarProps): UseRangeCalendar
     if (!startValue.value || !focusedValue.value)
       return null
 
-    const isStartBeforeFocused = a.compare(startValue.value, focusedValue.value) < 0
-    const start = isStartBeforeFocused ? startValue.value : focusedValue.value
-    const end = isStartBeforeFocused ? focusedValue.value : startValue.value
+    const { start, end } = getProposedRange(a, startValue.value, endValue.value, fixedDate.value, focusedValue.value)
 
     if (a.isSame(start, end))
       return { start, end }
+
+    // Validate the proposed selection before the preview is expanded to the maximum length.
+    const valid = a.areAllBetweenValid(
+      start,
+      end,
+      allowNonContiguousRanges.value ? undefined : isDateUnavailableAtGranularity,
+      rangeIsDateDisabled,
+      highlightableMatcher.value ? isDateHighlightable : undefined,
+    )
+    if (!valid)
+      return null
 
     // With a maximum length and only a start, the whole reachable window is
     // highlighted in the direction of the focused cell (v2 `maximumDays`).
@@ -621,14 +640,7 @@ export function useRangeCalendar(props: UseRangeCalendarProps): UseRangeCalendar
       return { start: a.add(anchor, -(max - 1)), end: anchor }
     }
 
-    const valid = a.areAllBetweenValid(
-      start,
-      end,
-      allowNonContiguousRanges.value ? () => false : isDateUnavailableAtGranularity,
-      rangeIsDateDisabled,
-      highlightableMatcher.value ? isDateHighlightable : undefined,
-    )
-    return valid ? { start, end } : null
+    return { start, end }
   })
 
   const isHighlightedStart = (date: DateValue) => !!highlightedRange.value && granularityAdapter.value.isSame(highlightedRange.value.start, date)
@@ -792,6 +804,10 @@ export function useRangeCalendar(props: UseRangeCalendarProps): UseRangeCalendar
   function pressCell(date: DateValue, reason: RangeCalendarChangeReason | BaseChangeReason, event?: Event) {
     const a = granularityAdapter.value
 
+    // A press can arrive without hover or focus: validate the cell being activated.
+    if (!focusedValue.value || !a.isSame(focusedValue.value, date))
+      focusedValue.value = date
+
     if (startValue.value && highlightedRange.value === null) {
       if (a.isSame(date, startValue.value) && !preventDeselect.value && !endValue.value) {
         startValue.value = undefined
@@ -833,17 +849,15 @@ export function useRangeCalendar(props: UseRangeCalendarProps): UseRangeCalendar
       endValue.value = undefined
       startValue.value = date
     }
-    else if (fixedDate.value === 'start') {
-      if (a.compare(date, startValue.value) < 0)
-        startValue.value = date
-      else
-        endValue.value = date
-    }
-    else if (a.compare(date, endValue.value) > 0) {
-      endValue.value = date
-    }
     else {
-      startValue.value = date
+      // The preview spans to the fixed end, and is `null` when it would cross an unavailable date.
+      const range = highlightedRange.value
+      if (!range) {
+        event?.preventDefault()
+        return
+      }
+      startValue.value = range.start
+      endValue.value = range.end
     }
   }
 

@@ -4,7 +4,7 @@ import type { StepperRootContext } from './StepperRoot.vue'
 import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
 import type { Translate } from '@/shared/translations'
 import type { DataOrientation, Direction } from '@/shared/types'
-import { computed, nextTick, onScopeDispose, ref, shallowRef, toValue, watch } from 'vue'
+import { computed, getCurrentScope, nextTick, onScopeDispose, ref, shallowRef, toValue, watch } from 'vue'
 import { createPartSurface, getActiveElement, getterRef, useArrowNavigation, useControllableState, useKbd } from '@/shared'
 import { messagesTranslate, stepperMessages } from '@/shared/translations'
 import { resolveDirection } from '@/shared/useDirection'
@@ -12,7 +12,7 @@ import { resolveDirection } from '@/shared/useDirection'
 /**
  * Why the step changed; carried as `details.reason` on every change (#2828).
  *
- * - `'trigger-press'`: a `StepperTrigger` was pressed (mousedown).
+ * - `'trigger-press'`: a `StepperTrigger` was pressed (mousedown) or clicked.
  * - `'trigger-keydown'`: Enter or Space on a `StepperTrigger`.
  * - `'next-step'` / `'prev-step'`: the root's `nextStep()` / `prevStep()`
  *   (slot props and template ref).
@@ -122,7 +122,7 @@ export function getStepperItemSurface(context: StepperRootContext, item: Stepper
 
 /**
  * The `StepperTrigger` surface: roving `tabindex`, title/description wiring,
- * and the mousedown/keydown handlers ported verbatim from `StepperTrigger.vue`.
+ * and the mousedown/click/keydown handlers.
  * Registration in `totalStepperItems` stays with the caller (the SFC does it
  * on mount), since arrow navigation walks the registered elements. Also set
  * `context.itemDisabled.set(el, () => item.disabled.value)` so `goToStep`
@@ -176,29 +176,39 @@ export function getStepperTriggerSurface(context: StepperRootContext, item: Step
   const kbd = useKbd()
   const stepperItems = computed(() => Array.from(context.totalStepperItems.value))
 
+  // A press activates the step on mousedown, so the click that ends it does nothing. A press
+  // can also end elsewhere without clicking the trigger: forget it when the next press starts,
+  // so a click forwarded by a label can activate the trigger.
+  let pressDocument: Document | undefined
+  function clearPress() {
+    pressDocument?.removeEventListener('mousedown', clearPress, true)
+    pressDocument = undefined
+  }
+  if (getCurrentScope())
+    onScopeDispose(clearPress)
+
   // `@mousedown.left`
   function onMousedown(event: MouseEvent) {
     if (event.button !== 0)
       return
-    if (item.disabled.value)
-      return
-    if (context.linear.value) {
-      if (item.step.value <= context.modelValue.value! || item.step.value === context.modelValue.value! + 1) {
-        if (event.ctrlKey === false) {
-          context.changeModelValue(item.step.value, 'trigger-press', event)
-          return
-        }
-      }
-    }
-    else {
-      if (event.ctrlKey === false) {
-        context.changeModelValue(item.step.value, 'trigger-press', event)
-        return
-      }
-    }
-
+    clearPress()
+    pressDocument = (event.currentTarget as HTMLElement | null)?.ownerDocument
+    pressDocument?.addEventListener('mousedown', clearPress, true)
     // prevent focus to avoid accidental activation
-    event.preventDefault()
+    if (event.ctrlKey || !item.isFocusable.value)
+      event.preventDefault()
+    else
+      context.changeModelValue(item.step.value, 'trigger-press', event)
+  }
+
+  // `@click.left`
+  function onClick(event: MouseEvent) {
+    if (event.button !== 0)
+      return
+    const endsPress = !!pressDocument && event.detail > 0
+    clearPress()
+    if (!endsPress && !event.ctrlKey && item.isFocusable.value)
+      context.changeModelValue(item.step.value, 'trigger-press', event)
   }
 
   // `@keydown.enter.space.left.right.up.down`
@@ -208,7 +218,7 @@ export function getStepperTriggerSurface(context: StepperRootContext, item: Step
       return
     event.preventDefault()
 
-    if (item.disabled.value)
+    if (!item.isFocusable.value)
       return
 
     if ((event.key === kbd.ENTER || event.key === kbd.SPACE) && !event.ctrlKey && !event.shiftKey)
@@ -232,6 +242,7 @@ export function getStepperTriggerSurface(context: StepperRootContext, item: Step
       'aria-current': item.isCurrent.value ? 'step' : undefined,
       ...getTriggerNaming(item, naming),
       onMousedown,
+      onClick,
       onKeydown,
     }),
     () => itemState(context, item),

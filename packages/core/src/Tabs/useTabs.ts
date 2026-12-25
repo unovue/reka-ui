@@ -205,7 +205,7 @@ export interface UseTabsProps {
   /** @defaultValue `true` */
   unmountOnHide?: MaybeRefOrGetter<boolean | undefined>
   /** @defaultValue `'manual'` */
-  activationMode?: 'automatic' | 'manual'
+  activationMode?: MaybeRefOrGetter<'automatic' | 'manual' | undefined>
   /**
    * Base id the trigger/content ids derive from. Defaults to `reka-tabs-<n>`
    * from a per-call counter, which is NOT stable across server and client:
@@ -251,7 +251,6 @@ export interface UseTabsReturn {
  */
 export function useTabs(props: UseTabsProps = {}): UseTabsReturn {
   const baseId = props.baseId ?? `reka-tabs-${++tabsCount}`
-  const activationMode = props.activationMode ?? 'manual'
 
   // `null` (no tab) only comes in through the props: changes always carry a
   // tab value, so the change callbacks keep their `StringOrNumber` type.
@@ -290,7 +289,7 @@ export function useTabs(props: UseTabsProps = {}): UseTabsReturn {
     orientation: orientation as Ref<DataOrientation>,
     dir: dir as Ref<Direction>,
     unmountOnHide: unmountOnHide as Ref<boolean>,
-    activationMode,
+    get activationMode() { return toValue(props.activationMode) ?? 'manual' },
     baseId,
     tabsList,
     contentIds,

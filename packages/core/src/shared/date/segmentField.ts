@@ -85,7 +85,7 @@ export function createSegmentFieldSegmentSurface(options: CreateSegmentFieldSegm
 
   const segment = useDateFieldSegment({
     placeholder: context.placeholder,
-    hourCycle: context.hourCycle,
+    get hourCycle() { return context.hourCycle },
     step: context.step,
     stepSnapping: context.stepSnapping,
     segmentValues,
@@ -197,7 +197,7 @@ export interface UseSegmentFieldNavigationOptions {
  * The DOM-bound part every field repeats: the ordered set of focusable
  * segments, ArrowLeft / ArrowRight navigation, and auto-advance. Segments are
  * collected on mount; call `refreshSegmentElements()` after the segment order
- * changes (a locale change or a new root element does it for you).
+ * changes (a locale change, other segments or a new root element does it for you).
  *
  * @lifecycle setup — collects the segments `onMounted` when called inside a component.
  * @internal
@@ -274,12 +274,15 @@ export function useSegmentFieldNavigation(options: UseSegmentFieldNavigationOpti
 
 /**
  * Keeps the formatter on the current locale; on a change the segment order may
- * differ, so the segment elements are re-collected after the next render.
+ * differ, so the segment elements are re-collected after the next render. The
+ * granularity, the hour cycle, a hidden time zone and the type of the value add
+ * or remove segments: they are re-collected whenever the parts change too.
  * Declared before the segment-value sync watchers, so they format with the new locale.
  *
  * @internal
  */
-export function watchSegmentFieldLocale(locale: Ref<string>, formatter: Formatter, refreshSegmentElements: () => void) {
+export function watchSegmentFieldLocale(locale: Ref<string>, formatter: Formatter, refreshSegmentElements: () => void, getSegments: () => SegmentContents) {
+  watch(() => getSegments().map(({ part }) => part).join(), refreshSegmentElements, { flush: 'post' })
   watch(locale, (value) => {
     if (formatter.getLocale() !== value) {
       formatter.setLocale(value)

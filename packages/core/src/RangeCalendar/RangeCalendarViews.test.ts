@@ -331,3 +331,102 @@ describe('range calendar — coarser views are navigation only', () => {
     expect(calendar.querySelectorAll('[data-highlighted]')).toHaveLength(0)
   })
 })
+
+describe('range calendar — month ranges across unavailable months', () => {
+  it.each([
+    { fixedDate: 'start' as const, start: 1, end: 2, blocked: 4, allowed: 1 },
+    { fixedDate: 'end' as const, start: 5, end: 6, blocked: 2, allowed: 4 },
+  ])('rejects an edit of a completed range with a fixed $fixedDate across an unavailable month', async ({ fixedDate, start, end, blocked, allowed }) => {
+    const { getByTestId } = setupUnit({
+      granularity: 'month',
+      defaultValue: { start: new Temporal.PlainDate(1980, start, 1), end: new Temporal.PlainDate(1980, end, 1) },
+      fixedDate,
+      isDateUnavailable: date => date.month === 3,
+    })
+
+    await fireEvent.click(getByTestId(`cell-1980-0${blocked}-01`))
+    expect(getByTestId(`cell-1980-0${start}-01`)).toHaveAttribute('data-selection-start')
+    expect(getByTestId(`cell-1980-0${end}-01`)).toHaveAttribute('data-selection-end')
+
+    await fireEvent.click(getByTestId(`cell-1980-0${allowed}-01`))
+    expect(getByTestId(`cell-1980-0${allowed}-01`)).toHaveAttribute(fixedDate === 'start' ? 'data-selection-end' : 'data-selection-start')
+  })
+
+  it('previews a fixed-end edit up to the end that stays', async () => {
+    const { getByTestId, user } = setupUnit({
+      granularity: 'month',
+      defaultValue: { start: new Temporal.PlainDate(1980, 4, 1), end: new Temporal.PlainDate(1980, 8, 1) },
+      fixedDate: 'end',
+    })
+
+    await user.hover(getByTestId('cell-1980-02-01'))
+    expect(getByTestId('cell-1980-02-01')).toHaveAttribute('data-highlighted-start')
+    expect(getByTestId('cell-1980-08-01')).toHaveAttribute('data-highlighted-end')
+
+    await user.hover(getByTestId('cell-1980-06-01'))
+    expect(getByTestId('cell-1980-06-01')).toHaveAttribute('data-highlighted-start')
+    expect(getByTestId('cell-1980-08-01')).toHaveAttribute('data-highlighted-end')
+  })
+
+  it('can trim an unavailable month out of a fixed-end range', async () => {
+    const { getByTestId, user } = setupUnit({
+      granularity: 'month',
+      defaultValue: { start: new Temporal.PlainDate(1980, 1, 1), end: new Temporal.PlainDate(1980, 5, 1) },
+      fixedDate: 'end',
+      isDateUnavailable: date => date.month === 3,
+    })
+
+    const newStart = getByTestId('cell-1980-04-01')
+    await user.hover(newStart)
+    expect(newStart).toHaveAttribute('data-highlighted-start')
+    await user.click(newStart)
+    expect(newStart).toHaveAttribute('data-selection-start')
+    expect(getByTestId('cell-1980-05-01')).toHaveAttribute('data-selection-end')
+  })
+
+  it('allows a fixed-start edit across an unavailable month when non-contiguous ranges are enabled', async () => {
+    const { getByTestId, user } = setupUnit({
+      granularity: 'month',
+      defaultValue: { start: new Temporal.PlainDate(1980, 1, 1), end: new Temporal.PlainDate(1980, 2, 1) },
+      fixedDate: 'start',
+      isDateUnavailable: date => date.month === 3,
+      allowNonContiguousRanges: true,
+    })
+
+    await user.click(getByTestId('cell-1980-04-01'))
+    expect(getByTestId('cell-1980-01-01')).toHaveAttribute('data-selection-start')
+    expect(getByTestId('cell-1980-04-01')).toHaveAttribute('data-selection-end')
+  })
+
+  it.each([[1, 5], [5, 1]])('rejects a selection from month %i to %i across an unavailable month', async (start, end) => {
+    const { getByTestId, user, calendar } = setupUnit({
+      granularity: 'month',
+      placeholder: new Temporal.PlainDate(1980, 3, 15),
+      maximumLength: 5,
+      isDateUnavailable: date => date.month === 3,
+    })
+
+    await user.click(getByTestId(`cell-1980-0${start}-01`))
+    await user.click(getByTestId(`cell-1980-0${end}-01`))
+    expect(calendar.querySelector('[data-selection-end]')).toBeNull()
+    expect(getByTestId(`cell-1980-0${start}-01`)).toHaveAttribute('data-selection-start')
+
+    const adjacentMonth = getByTestId(`cell-1980-0${start === 1 ? 2 : 4}-01`)
+    await user.click(adjacentMonth)
+    expect(adjacentMonth).toHaveAttribute(start === 1 ? 'data-selection-end' : 'data-selection-start')
+  })
+
+  it('allows a selection across an unavailable month when non-contiguous ranges are enabled', async () => {
+    const { getByTestId, user } = setupUnit({
+      granularity: 'month',
+      placeholder: new Temporal.PlainDate(1980, 3, 15),
+      maximumLength: 5,
+      isDateUnavailable: date => date.month === 3,
+      allowNonContiguousRanges: true,
+    })
+
+    await user.click(getByTestId('cell-1980-01-01'))
+    await user.click(getByTestId('cell-1980-05-01'))
+    expect(getByTestId('cell-1980-05-01')).toHaveAttribute('data-selection-end')
+  })
+})
