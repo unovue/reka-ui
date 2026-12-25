@@ -91,10 +91,11 @@ jobs:
       # of dying on the 403.
       # The dist-tag comes from packages/core/scripts/npm-dist-tag.mjs, which
       # `pub:release` uses too: a prerelease (3.0.0-alpha.0) goes out under its
-      # id (`alpha`), never `latest`, and a stable release goes out as
-      # `v<major>-latest` instead of `latest` once a newer major is `latest` on
-      # npm. The script fails the step if it can't read npm's `latest`, since an
-      # explicit `--tag latest` would overwrite it.
+      # id (`alpha`), older majors use a maintenance tag (`v2-latest`), and a
+      # release lower than the tag it would take uses `backport`. The script
+      # reads `latest` (and, for an older major, `v2-latest`) from npm and fails
+      # the step if it can't, since an explicit `--tag` would move the tag
+      # backwards.
       - name: Publish to npm
         run: |
           version=$(node -p "require('./packages/core/package.json').version")
