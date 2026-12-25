@@ -534,19 +534,27 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     }
   })
 
-  // A press that moves the focus to the ancestor and then ends without its trigger's `click`.
-  async function heldPress(getByTestId: (id: string) => HTMLElement, beforeEnd: () => unknown, end: () => unknown) {
+  // A press that moves the focus to the ancestor and then ends without its trigger's `click`. `check`
+  // runs once the press is released, before the `pointercancel` that cleans up: that one would release
+  // a press the tested `end` failed to.
+  async function heldPress(getByTestId: (id: string) => HTMLElement, { beforeEnd, end, check }: {
+    beforeEnd?: () => unknown
+    end: () => unknown
+    check: () => unknown
+  }) {
     try {
       await fireEvent.pointerDown(getByTestId('cancel'), { button: 0 })
       getByTestId('ancestor').focus()
       await new Promise(resolve => setTimeout(resolve, 0))
-      await beforeEnd()
+      await beforeEnd?.()
       await end()
+      // Past the release, in the task after the press ends.
+      await new Promise(resolve => setTimeout(resolve, 0))
+      await check()
     }
     finally {
       await fireEvent.pointerCancel(getByTestId('cancel'))
     }
-    await new Promise(resolve => setTimeout(resolve, 0))
   }
 
   it.each([
@@ -557,19 +565,25 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     const { getByTestId, states, value } = setupInAncestor('container', 'blur')
     await startEditing(getByTestId)
 
-    await heldPress(getByTestId, () => expect(states).toEqual(['edit']), () => end(getByTestId))
-
-    expect(states).toEqual(['edit', 'submit'])
-    expect(value.value).toBe('Typed')
+    await heldPress(getByTestId, {
+      beforeEnd: () => expect(states).toEqual(['edit']),
+      end: () => end(getByTestId),
+      check: () => {
+        expect(states).toEqual(['edit', 'submit'])
+        expect(value.value).toBe('Typed')
+      },
+    })
   })
 
   it('keeps editing when a trigger press ends without a click and focus is back in the editable', async () => {
     const { getByTestId, states } = setupInAncestor('container', 'blur')
     await startEditing(getByTestId)
 
-    await heldPress(getByTestId, () => getByTestId('input').focus(), () => fireEvent.pointerCancel(getByTestId('cancel')))
-
-    expect(states).toEqual(['edit'])
+    await heldPress(getByTestId, {
+      beforeEnd: () => getByTestId('input').focus(),
+      end: () => fireEvent.pointerCancel(getByTestId('cancel')),
+      check: () => expect(states).toEqual(['edit']),
+    })
   })
 
   it('keeps editing when a trigger press ends without a click and focus is in a later layer', async () => {
@@ -582,9 +596,11 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     document.body.append(layer)
 
     try {
-      await heldPress(getByTestId, () => layerButton.focus(), () => fireEvent.pointerCancel(getByTestId('cancel')))
-
-      expect(states).toEqual(['edit'])
+      await heldPress(getByTestId, {
+        beforeEnd: () => layerButton.focus(),
+        end: () => fireEvent.pointerCancel(getByTestId('cancel')),
+        check: () => expect(states).toEqual(['edit']),
+      })
     }
     finally {
       layer.remove()
@@ -595,11 +611,13 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     const { getByTestId, states, root } = setupInAncestor('container', 'blur')
     await startEditing(getByTestId)
 
-    await heldPress(getByTestId, () => {
-      root.value!.cancel()
-      root.value!.edit()
-    }, () => fireEvent.pointerCancel(getByTestId('cancel')))
-
-    expect(states).toEqual(['edit', 'cancel', 'edit'])
+    await heldPress(getByTestId, {
+      beforeEnd: () => {
+        root.value!.cancel()
+        root.value!.edit()
+      },
+      end: () => fireEvent.pointerCancel(getByTestId('cancel')),
+      check: () => expect(states).toEqual(['edit', 'cancel', 'edit']),
+    })
   })
 })
