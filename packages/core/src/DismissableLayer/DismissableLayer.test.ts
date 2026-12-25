@@ -1173,6 +1173,22 @@ describe('createTriggerPressTracker', () => {
     }
   })
 
+  it('keeps the press when a second pointer also presses the trigger and is cancelled', async () => {
+    const els = setupTrigger()
+    try {
+      await fireEvent.pointerDown(els.trigger, { button: 0, pointerId: 1, isPrimary: true })
+      await fireEvent.pointerDown(els.trigger, { button: 0, pointerId: 2, isPrimary: false })
+      await fireEvent.pointerCancel(els.trigger, { pointerId: 2 })
+      await nextTask()
+
+      expect(els.isTriggerPressInFlight(els.trigger)).toBe(true)
+    }
+    finally {
+      await fireEvent.pointerCancel(els.trigger, { pointerId: 1 })
+      els.cleanup()
+    }
+  })
+
   it('ends the press being tracked with endTriggerPress', async () => {
     const onRelease = vi.fn()
     const els = setupTrigger(onRelease)

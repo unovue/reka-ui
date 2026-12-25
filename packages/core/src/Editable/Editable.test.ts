@@ -809,6 +809,27 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     }
   })
 
+  it('cancels the edit when a second finger also presses Cancel and is cancelled', async () => {
+    const { getByTestId, states, value } = setupInAncestor('container', 'blur')
+    await startEditing(getByTestId)
+    const cancel = getByTestId('cancel')
+
+    await heldPress(getByTestId, {
+      end: async () => {
+        await fireEvent.pointerDown(cancel, { button: 0, pointerId: 2, isPrimary: false })
+        await fireEvent.pointerCancel(cancel, { pointerId: 2 })
+      },
+      check: async () => {
+        expect(states).toEqual(['edit'])
+
+        cancel.click()
+        await new Promise(resolve => setTimeout(resolve, 0))
+        expect(states).toEqual(['edit', 'cancel'])
+        expect(value.value).toBe('Hello')
+      },
+    })
+  })
+
   // E.g. a menu trigger the editable's trigger renders `asChild`: both track the same press.
   it.each([
     ['cancels the edit when Cancel', 'cancel', 'blur', ['edit', 'cancel'], 'Hello'],

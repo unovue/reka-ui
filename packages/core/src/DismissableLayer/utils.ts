@@ -335,10 +335,22 @@ export function isComposedAncestor(ancestor: Node, node: Node) {
  */
 export function createTriggerPressTracker() {
   let pressedTrigger: Element | undefined
+  let pressedPointerId: number | undefined
   let endTrackedPress = () => {}
+
+  /**
+   * Whether the event is a press made while the tracked one is held, e.g. with a
+   * second finger: it leaves that press be. Matched on `pointerId` too, as untrusted
+   * events default to `isPrimary: false`.
+   */
+  function isAnotherPointer(event: PointerEvent) {
+    return event.isPrimary === false && pressedPointerId !== undefined && event.pointerId !== pressedPointerId
+  }
 
   /** Tracks the press. `onRelease` runs when its record is dropped. */
   function trackTriggerPress(event: PointerEvent, onRelease?: () => void) {
+    if (isAnotherPointer(event))
+      return
     endTrackedPress()
     const trigger = event.currentTarget as Element | null
     if (!isClient || !trigger || event.button !== 0)
@@ -363,10 +375,9 @@ export function createTriggerPressTracker() {
         handleEnd()
     }
     // Only the pointer that pressed the trigger, not e.g. another finger.
-    // A later press ends it too, in case it got no `click` nor `pointercancel`. Not one
-    // made while this one is held, e.g. with a second finger: that one is not primary.
+    // A later press ends it too, in case it got no `click` nor `pointercancel`.
     function handleNextPress(event: PointerEvent) {
-      if (event.isPrimary !== false)
+      if (!isAnotherPointer(event))
         release()
     }
     function handlePointerCancel(event: PointerEvent) {
@@ -381,8 +392,10 @@ export function createTriggerPressTracker() {
     function release() {
       window.clearTimeout(timerId)
       removeListeners()
-      if (pressedTrigger === trigger)
+      if (pressedTrigger === trigger) {
         pressedTrigger = undefined
+        pressedPointerId = undefined
+      }
       endTrackedPress = () => {}
       onRelease?.()
     }
@@ -391,6 +404,7 @@ export function createTriggerPressTracker() {
     // Added while this `pointerdown` is past the document, so only a later press ends it.
     ownerDocument.addEventListener('pointerdown', handleNextPress, true)
     pressedTrigger = trigger
+    pressedPointerId = pointerId
     endTrackedPress = release
   }
 
@@ -404,7 +418,7 @@ export function createTriggerPressTracker() {
     endTrackedPress()
   }
 
-  return { trackTriggerPress, isTriggerPressInFlight, endTriggerPress }
+  return { trackTriggerPress, isTriggerPressInFlight, endTriggerPress, isAnotherPointer }
 }
 
 /** The tracker the menu triggers share. See `createTriggerPressTracker`. */

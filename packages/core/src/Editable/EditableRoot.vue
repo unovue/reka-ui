@@ -207,7 +207,7 @@ const pointerDownOutside = usePointerDownOutside(() => handleDismiss(heldSubmitM
 
 // The editable's own press tracker: a trigger rendered `asChild` into e.g. a menu trigger shares its
 // element, and the menu's record in the shared tracker must neither replace this one nor be replaced.
-const { trackTriggerPress, isTriggerPressInFlight, endTriggerPress } = createTriggerPressTracker()
+const { trackTriggerPress, isTriggerPressInFlight, endTriggerPress, isAnotherPointer } = createTriggerPressTracker()
 // The cancel or submit trigger being pressed, while its record lasts.
 const pressedTrigger = shallowRef<Element>()
 
@@ -219,6 +219,9 @@ function isFocusInLayer(rootElement: HTMLElement) {
 }
 
 function onTriggerPointerDown(event: PointerEvent) {
+  // Not tracked: the press being held keeps the trigger and its focus move.
+  if (isAnotherPointer(event))
+    return
   const trigger = event.currentTarget as Element
   trackTriggerPress(event, () => {
     pressedTrigger.value = undefined
