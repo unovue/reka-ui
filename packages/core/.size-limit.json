@@ -14,7 +14,7 @@
   {
     "path": "dist/index.js",
     "import": "{ SelectRoot, SelectTrigger, SelectContent, SelectItem, SelectViewport, SelectPortal }",
-    "limit": "41 KB",
+    "limit": "42 KB",
     "name": "Select"
   },
   {
@@ -44,7 +44,7 @@
   {
     "path": "dist/index.js",
     "import": "{ PopoverRoot, PopoverTrigger, PopoverContent, PopoverPortal }",
-    "limit": "29 KB",
+    "limit": "30 KB",
     "name": "Popover"
   },
   {

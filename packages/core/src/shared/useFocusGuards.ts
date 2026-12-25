@@ -77,7 +77,7 @@ export function useFocusGuards(element?: MaybeRefOrGetter<HTMLElement | null | u
   })
 }
 
-function isFocusGuard(element: Element | null): element is HTMLElement {
+export function isFocusGuard(element: Element | null): element is HTMLElement {
   return !!element?.hasAttribute('data-reka-focus-guard')
 }
 

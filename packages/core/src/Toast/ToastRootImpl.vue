@@ -55,8 +55,9 @@ interface ToastRootImplInternalProps {
 
 export interface ToastRootContext {
   /**
-   * Closes the toast. `reason` defaults to `'imperative-action'`; a click with an
-   * empty `pointerType` (a keyboard activation) moves focus to the viewport.
+   * Closes the toast. `reason` defaults to `'imperative-action'`; a close
+   * without a pointer (a keyboard activation, Escape, the timer) moves focus that is
+   * in the toast to the viewport.
    * Returns `false` when the toast was already closed or the close was cancelled.
    */
   onClose: (event?: Event, reason?: ToastOpenChangeReason | BaseChangeReason) => boolean
@@ -100,7 +101,7 @@ const duration = computed(
 )
 
 function handleClose(event?: Event, reason: ToastOpenChangeReason | BaseChangeReason = 'imperative-action') {
-  const isNonPointerEvent = (event as PointerEvent | undefined)?.pointerType === ''
+  const isNonPointerEvent = !(event as PointerEvent | undefined)?.pointerType
   const isFocusInToast = currentElement.value?.contains(getActiveElement())
 
   // A cancelled close (`beforeUpdate:open`) leaves focus alone.
@@ -197,15 +198,21 @@ const toastSurface = getToastSurface({
 
 // Only an Escape from inside this toast closes it, and it goes no further, so it
 // doesn't also close the dialog or popover around it. An Escape inside a layer
-// open in the toast, such as a popover without a portal, is that layer's.
+// open in the toast, such as a popover without a portal, is that layer's. A closed toast
+// that is still mounted leaves the Escape alone.
 onKeyStroke('Escape', (event) => {
+  if (!props.open)
+    return
   const layer = (event.target as Element | null)?.closest?.('[data-dismissable-layer]')
   if (layer && currentElement.value?.contains(layer))
     return
   event.stopPropagation()
   emits('escapeKeyDown', event)
-  if (!event.defaultPrevented)
+  if (!event.defaultPrevented) {
+    // The Escape is used up here, so a native `<dialog>` around the toast stays open too.
+    event.preventDefault()
     handleClose(event, 'escape-key')
+  }
 }, { target: currentElement })
 
 let unregisterToast: (() => void) | undefined

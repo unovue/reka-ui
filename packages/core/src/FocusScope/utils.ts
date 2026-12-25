@@ -92,11 +92,14 @@ export function getTabbableCandidates(container: HTMLElement) {
   const nodes: HTMLElement[] = []
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT, {
     acceptNode: (node: any) => {
+      // Nothing in an inert subtree can be tabbed to, though it still reports a `tabIndex` of 0.
+      if (node.hasAttribute('inert'))
+        return NodeFilter.FILTER_REJECT
       // `.tabIndex` is not the same as the `tabindex` attribute. It works on the
       // runtime's understanding of tabbability, so this automatically accounts
       // for any kind of element that could be tabbed to. Checked first: most
       // nodes are not tabbable, and the `:disabled` match below is the costly part.
-      // `FILTER_SKIP` (not `FILTER_REJECT`) still walks every node's children. Written
+      // `FILTER_SKIP` (not `FILTER_REJECT`) still walks the node's children. Written
       // as `!(>= 0)` so an element without `tabIndex` (a generic XML element) is skipped too.
       if (!(node.tabIndex >= 0))
         return NodeFilter.FILTER_SKIP

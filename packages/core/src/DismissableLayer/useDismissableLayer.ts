@@ -12,6 +12,7 @@ import {
   highestDisabledIndex,
   indexOfLayer,
   isPointerEventsEnabledAt,
+  layerDocument,
   registerStackLayer,
 } from './layerStack'
 import {
@@ -81,8 +82,11 @@ export function useDismissableLayer(options: UseDismissableLayerOptions) {
     disableOutsidePointerEvents,
     onEscapeKeyDown: (event) => {
       options.onEscapeKeyDown?.(event)
-      if (!event.defaultPrevented)
+      if (!event.defaultPrevented) {
+        // The Escape is used up here, so a native `<dialog>` around the layer stays open.
+        event.preventDefault()
         options.onDismiss?.({ reason: 'escape-key', event })
+      }
     },
   }
 
@@ -90,9 +94,12 @@ export function useDismissableLayer(options: UseDismissableLayerOptions) {
   // `-1` when this layer is not in the stack (not present) — same as before.
   const index = computed(() => indexOfLayer(stackLayer))
 
-  const hasModalLayer = computed(() => highestDisabledIndex() >= 0)
+  // Only the layers of this layer's own document count: one in an iframe blocks its frame alone.
+  const highestModalIndex = computed(() => highestDisabledIndex(layerDocument(stackLayer)))
 
-  const isPointerEventsEnabled = computed(() => index.value >= highestDisabledIndex())
+  const hasModalLayer = computed(() => highestModalIndex.value >= 0)
+
+  const isPointerEventsEnabled = computed(() => index.value >= highestModalIndex.value)
 
   // A layer that stays mounted while hidden (e.g. a Dialog with `unmountOnHide: false`)
   // must not listen while it is not present, hence the `present` guard passed as

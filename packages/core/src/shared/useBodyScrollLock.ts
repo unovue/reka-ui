@@ -31,9 +31,16 @@ const NON_SAFARI_RE = /Chrome|Chromium|CriOS|Edg|Android/
 
 type ScrollBodyConfig = boolean | ScrollBodyOption
 type StyleKey = 'overflowX' | 'overflowY' | 'scrollbarGutter' | 'scrollBehavior' | 'position' | 'height' | 'width' | 'boxSizing' | 'paddingRight' | 'marginRight'
+interface InlineDeclaration { property: string, value: string, priority: string }
 interface StyleSnapshot {
   element: HTMLElement
   values: Partial<Record<StyleKey, string>>
+  /** The inline `overflow` declarations that `values` cannot put back as they were written. */
+  overflow: InlineDeclaration[]
+  /** The `style` attribute as written, where it holds a `var()`. */
+  text?: string
+  /** With `text`, the attribute once the page is locked. Still the same on release: `text` is put back as it was. */
+  lockedText?: string | null
   /** Whether the element had a `style` attribute at all, so restoring does not leave an empty `style=""`. */
   hadStyleAttribute: boolean
 }
@@ -44,11 +51,25 @@ function isOverflowElement(element: Element) {
     && display !== 'inline' && display !== 'contents'
 }
 
+// Matches `size` and `inline-size`, alone or with other container types.
+const SIZE_CONTAINER_RE = /\bsize\b/
+
+// Any `contain` value, a size container (`container-type: size | inline-size`) and
+// `content-visibility` all apply containment. Other container types, such as
+// `scroll-state`, do not.
+function hasContainment(element: Element) {
+  const { contain, containerType, contentVisibility } = getComputedStyle(element)
+  return (!!contain && contain !== 'none')
+    || SIZE_CONTAINER_RE.test(containerType ?? '')
+    || (!!contentVisibility && contentVisibility !== 'visible')
+}
+
 // The viewport's overflow comes from <html> when it establishes its own scroll
 // container, and propagates from <body> otherwise. An `overflow` style on the
-// other element does not lock the page.
+// other element does not lock the page. Containment on either element stops the
+// propagation from <body>, which leaves <html> (#3616).
 function getViewportScroller(html: HTMLElement, body: HTMLElement) {
-  return isOverflowElement(html) ? html : body
+  return isOverflowElement(html) || hasContainment(html) || hasContainment(body) ? html : body
 }
 
 function isPageScrollLocked(win: Window, html: HTMLElement, body: HTMLElement) {
@@ -67,17 +88,77 @@ function isWebKit() {
   return WEBKIT_RE.test(ua) && !NON_SAFARI_RE.test(ua)
 }
 
+// `values` drops the priority of a declaration, and a shorthand holding `var()` has no
+// longhand values to read, so those are kept apart.
+function readInlineOverflow(element: HTMLElement): InlineDeclaration[] {
+  const { style } = element
+  const read = (property: string) => ({
+    property,
+    value: style.getPropertyValue(property),
+    priority: style.getPropertyPriority(property),
+  })
+  const longhands = [read('overflow-x'), read('overflow-y')].filter(({ value }) => value)
+  if (longhands.length === 1) {
+    // A longhand written after a `var()` shorthand: the other one is declared, but its value
+    // can't be read. This is reached once a script wrote a style and the browser dropped the
+    // text (see `readStyleText`), so the value it resolves to is put back instead.
+    const pending = longhands[0].property === 'overflow-x' ? 'overflow-y' : 'overflow-x'
+    if (Array.from(style).includes(pending))
+      longhands.push({ ...read(pending), value: getComputedStyle(element).getPropertyValue(pending) })
+    return longhands
+  }
+  if (longhands.length)
+    return longhands.filter(({ priority }) => priority)
+  return [read('overflow')].filter(({ value }) => value)
+}
+
+const VAR_RE = /var\(/i
+
+// A declaration holding `var()` may exist only as text: with a longhand after the shorthand, no
+// property of the style returns it, and the browser drops the text at the first write to the
+// style. The whole attribute is kept for it, where the browser still reads the same style from it.
+// It is only put back if nobody else wrote a style while the page was locked: otherwise just the
+// properties of the lock are, which leaves every other declaration alone.
+function readStyleText(element: HTMLElement) {
+  const text = element.getAttribute('style')
+  if (!text || !VAR_RE.test(text))
+    return undefined
+  const probe = element.ownerDocument.createElement('div')
+  probe.setAttribute('style', text)
+  return probe.style.cssText === element.style.cssText ? text : undefined
+}
+
 function snapshot(element: HTMLElement, keys: StyleKey[]): StyleSnapshot {
   const values: StyleSnapshot['values'] = {}
   for (const key of keys)
     values[key] = element.style[key]
-  return { element, values, hadStyleAttribute: element.hasAttribute('style') }
+  return {
+    element,
+    values,
+    overflow: keys.includes('overflowY') ? readInlineOverflow(element) : [],
+    text: readStyleText(element),
+    hadStyleAttribute: element.hasAttribute('style'),
+  }
+}
+
+/** Call after the last write of a lock to the element of each snapshot. */
+function markLocked(...snaps: StyleSnapshot[]) {
+  for (const snap of snaps) {
+    if (snap.text !== undefined)
+      snap.lockedText = snap.element.getAttribute('style')
+  }
 }
 
 function restoreStyle(snap: StyleSnapshot | undefined) {
   if (!snap)
     return
+  if (snap.text !== undefined && snap.element.getAttribute('style') === snap.lockedText) {
+    snap.element.setAttribute('style', snap.text)
+    return
+  }
   Object.assign(snap.element.style, snap.values)
+  for (const { property, value, priority } of snap.overflow)
+    snap.element.style.setProperty(property, value, priority)
   if (!snap.hadStyleAttribute && !snap.element.getAttribute('style'))
     snap.element.removeAttribute('style')
 }
@@ -126,6 +207,7 @@ function preventScrollOverlayScrollbars(doc: Document) {
   const original = snapshot(elementToLock, ['overflowY', 'overflowX'])
 
   Object.assign(elementToLock.style, { overflowY: 'hidden', overflowX: 'hidden' })
+  markLocked(original)
 
   return () => {
     restoreStyle(original)
@@ -153,15 +235,20 @@ function preventScrollWithBodyOffset(doc: Document, option: ScrollBodyOption) {
   const paddingRight = padding === false || (padding === true && !scrollbarWidth) ? undefined : resolve(padding, computed.paddingRight)
   const marginRight = margin === false || (margin === true && !scrollbarWidth) ? undefined : resolve(margin, computed.marginRight)
 
-  const original = snapshot(body, ['paddingRight', 'marginRight'])
-  const restoreOverflow = preventScrollOverlayScrollbars(doc)
+  // One snapshot per element, so that each is put back in one go.
+  const locksBody = getViewportScroller(doc.documentElement, body) === body
+  const original = snapshot(body, locksBody ? ['overflowY', 'overflowX', 'paddingRight', 'marginRight'] : ['paddingRight', 'marginRight'])
+  const restoreRoot = locksBody ? undefined : preventScrollOverlayScrollbars(doc)
+  if (locksBody)
+    Object.assign(body.style, { overflowY: 'hidden', overflowX: 'hidden' })
   if (paddingRight !== undefined)
     body.style.paddingRight = paddingRight
   if (marginRight !== undefined)
     body.style.marginRight = marginRight
+  markLocked(original)
 
   return () => {
-    restoreOverflow()
+    restoreRoot?.()
     restoreStyle(original)
   }
 }
@@ -217,6 +304,7 @@ function preventScrollInsetScrollbars(doc: Document) {
       html.style.scrollbarGutter = scrollbarGutterValue
       elementToLock.style.overflowY = 'hidden'
       elementToLock.style.overflowX = 'hidden'
+      markLocked(originalHtml, originalBody)
       return
     }
 
@@ -244,6 +332,7 @@ function preventScrollInsetScrollbars(doc: Document) {
     body.scrollLeft = scrollLeft
     html.setAttribute(SCROLL_LOCKED_ATTRIBUTE, '')
     html.style.scrollBehavior = 'unset'
+    markLocked(originalHtml, originalBody)
   }
 
   function cleanup() {
@@ -251,6 +340,9 @@ function preventScrollInsetScrollbars(doc: Document) {
     // `originalHtml` / `originalBody`, whichever element was locked.
     restoreStyle(originalHtml)
     restoreStyle(originalBody)
+    // A resize restores the page too, possibly right before the release does.
+    originalHtml = undefined
+    originalBody = undefined
 
     if (!updateGutterOnly) {
       html.scrollTop = scrollTop

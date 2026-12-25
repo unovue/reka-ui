@@ -257,6 +257,24 @@ describe.skipIf(isMacWebKit)('given a trapped FocusScope with focus on an unchec
   })
 })
 
+// Tabs to buttons: see `isMacWebKit`.
+it.skipIf(isMacWebKit)('wraps Tab and Shift+Tab past inert elements and their descendants', async () => {
+  const get = mountChildren(() => [
+    h('button', { inert: true }, 'Inert'),
+    button('first'),
+    button('last'),
+    h('section', { inert: true }, [button('nested')]),
+  ])
+  await expect.poll(() => document.activeElement).toBe(get('first'))
+
+  await userEvent.keyboard('{Tab}')
+  expect(document.activeElement).toBe(get('last'))
+  await userEvent.keyboard('{Tab}')
+  expect(document.activeElement).toBe(get('first'))
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  expect(document.activeElement).toBe(get('last'))
+})
+
 // A control inside `<fieldset disabled>` can't take focus, but its own `disabled` stays false.
 // Tabs to buttons and radios: see `isMacWebKit`.
 describe.skipIf(isMacWebKit)('given a trapped FocusScope with a disabled fieldset, in a real browser', () => {

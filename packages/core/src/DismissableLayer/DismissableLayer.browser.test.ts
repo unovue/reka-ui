@@ -1,6 +1,6 @@
 import type { VNode } from 'vue'
 import { mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cdp, server, userEvent } from 'vitest/browser'
 import { defineComponent, h, ref } from 'vue'
 import { DialogContent, DialogPortal, DialogRoot, DialogTitle, DialogTrigger } from '@/Dialog'
@@ -329,5 +329,68 @@ describe('closing a layer together with one nested in it', () => {
     await expect.poll(() => otherValue.value).toBe('two')
     await expect.poll(() => document.activeElement).toBe(get('third-trigger'))
     expect(get('first-content')).toBeNull()
+  })
+})
+
+describe('given a modal Dialog rendered inside an iframe while a Popover is open in the main document, in a real browser', () => {
+  function mountBoth() {
+    const popoverOpen = ref(true)
+    const main = mount(defineComponent({
+      setup: () => () => h(PopoverRoot, { 'open': popoverOpen.value, 'onUpdate:open': (value: boolean) => popoverOpen.value = value }, () => [
+        h(PopoverTrigger, { 'data-testid': 'popover-trigger' }, () => 'Open'),
+        h(PopoverPortal, () => h(PopoverContent, { 'data-testid': 'popover-content' }, () => h('button', { 'data-testid': 'popover-button' }, 'Inside'))),
+      ]),
+    }), { attachTo: document.body })
+
+    const iframe = document.createElement('iframe')
+    iframe.style.cssText = 'position: fixed; bottom: 0; right: 0; width: 300px; height: 200px'
+    document.body.appendChild(iframe)
+    const iframeDocument = iframe.contentDocument!
+    const container = iframeDocument.createElement('div')
+    iframeDocument.body.appendChild(container)
+    const dialogOpen = ref(false)
+    const framed = mount(defineComponent({
+      setup: () => () => h(DialogRoot, { 'open': dialogOpen.value, 'onUpdate:open': (value: boolean) => dialogOpen.value = value }, () =>
+        h(DialogPortal, { to: iframeDocument.body }, () => h(DialogContent, { 'data-testid': 'dialog', 'aria-describedby': undefined }, () => [
+          h(DialogTitle, () => 'Title'),
+          h('button', 'In dialog'),
+        ]))),
+    }), { attachTo: container })
+
+    onTestFinished(() => {
+      framed.unmount()
+      main.unmount()
+      iframe.remove()
+    })
+    return { popoverOpen, dialogOpen, iframeDocument }
+  }
+
+  it('closes the Popover on Escape in the main document and leaves the Dialog open', async () => {
+    const { popoverOpen, dialogOpen, iframeDocument } = mountBoth()
+    await expect.poll(() => get('popover-content')).not.toBeNull()
+    dialogOpen.value = true
+    await expect.poll(() => iframeDocument.querySelector('[data-testid="dialog"]')).not.toBeNull()
+    await afterTimers()
+
+    get('popover-button')!.focus()
+    await userEvent.keyboard('{Escape}')
+
+    expect(popoverOpen.value).toBe(false)
+    expect(dialogOpen.value).toBe(true)
+  })
+
+  it('keeps the Popover in the main document clickable', async () => {
+    const { dialogOpen, iframeDocument } = mountBoth()
+    await expect.poll(() => get('popover-content')).not.toBeNull()
+    dialogOpen.value = true
+    await expect.poll(() => iframeDocument.querySelector('[data-testid="dialog"]')).not.toBeNull()
+    await afterTimers()
+
+    expect(iframeDocument.querySelector('[data-reka-internal-backdrop]')).not.toBeNull()
+    expect(getComputedStyle(get('popover-content')!).pointerEvents).toBe('auto')
+    const onClick = vi.fn()
+    get('popover-button')!.addEventListener('click', onClick)
+    await userEvent.click(get('popover-button')!)
+    expect(onClick).toHaveBeenCalledOnce()
   })
 })

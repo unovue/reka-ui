@@ -216,6 +216,19 @@ describe('given a Select, Tab out edge cases, in a real browser', () => {
     await expect.poll(() => document.activeElement?.getAttribute('data-testid')).toBe('after')
   })
 
+  // The focus guards at the end of the body are tab stops too, but not a place to leave focus.
+  it('returns focus to the trigger when it is the last tab stop of the page', async () => {
+    const { wrapper, get } = mountWithTrigger()
+    unmount = () => wrapper.unmount()
+    get('after')!.remove()
+    get('trigger')!.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(() => document.activeElement?.textContent).toBe('Apple')
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(() => get('content')).toBeNull()
+    await expect.poll(() => document.activeElement?.getAttribute('data-testid')).toBe('trigger')
+  })
+
   it('returns focus to the trigger when the next element does not take focus', async () => {
     const { wrapper, get } = mountWithTrigger()
     unmount = () => wrapper.unmount()

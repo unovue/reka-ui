@@ -126,6 +126,7 @@ function handleKeyDown(event: KeyboardEvent) {
   }
   // Prevent Escape from bubbling to avoid closing the menu when clearing the filter
   else if (event.key === 'Escape' && modelValue.value) {
+    event.preventDefault()
     event.stopPropagation()
     setModelValue('')
     contentContext.searchRef.value = ''

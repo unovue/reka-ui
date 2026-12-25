@@ -50,6 +50,18 @@ describe('given a Toast, in a real browser', () => {
     await expect.poll(() => open.value).toBe(false)
     expect(document.activeElement).toBe(viewport)
   })
+
+  it('moves focus to the viewport when a focused toast is dismissed with Escape', async () => {
+    const { open } = mountToast()
+    await expect.poll(() => document.querySelector('[data-testid="viewport"] button')).toBeTruthy()
+    const viewport = document.querySelector<HTMLElement>('[data-testid="viewport"]')!
+    viewport.querySelector<HTMLElement>('button')!.focus()
+
+    await userEvent.keyboard('{Escape}')
+
+    await expect.poll(() => open.value).toBe(false)
+    expect(document.activeElement).toBe(viewport)
+  })
 })
 
 type Details = ChangeEventDetails<ToastOpenChangeReason>

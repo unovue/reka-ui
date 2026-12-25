@@ -4,6 +4,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref } from 'vue'
+import { DialogContent, DialogPortal, DialogRoot, DialogTitle } from '@/Dialog'
 import {
   NavigationMenuContent,
   NavigationMenuIndicator,
@@ -440,5 +441,37 @@ describe('given an open NavigationMenu with native radios, in a real browser', (
     document.querySelector<HTMLElement>('[data-testid="trigger"]')!.focus()
     await userEvent.keyboard('{ArrowDown}')
     expect(document.activeElement).toBe(document.querySelector('[data-testid="b"]'))
+  })
+})
+
+describe('given an open NavigationMenu inside a modal Dialog, in a real browser', () => {
+  // The content moves focus itself on Tab, so the Dialog's focus trap must not move it a second time.
+  it('tabs through every link of the content without skipping the last one', async () => {
+    const Fixture = defineComponent({
+      setup() {
+        return () => h(DialogRoot, { open: true }, () => h(DialogPortal, () => h(DialogContent, { 'aria-describedby': undefined }, () => [
+          h(DialogTitle, () => 'Title'),
+          h(NavigationMenuRoot, { modelValue: 'one' }, () => h(NavigationMenuList, () => [
+            h(NavigationMenuItem, { value: 'one' }, () => [
+              h(NavigationMenuTrigger, { 'data-testid': 'trigger' }, () => 'One'),
+              h(NavigationMenuContent, () => ['first', 'second', 'last'].map(id =>
+                h(NavigationMenuLink, { 'href': `#${id}`, 'data-testid': id }, () => id),
+              )),
+            ]),
+          ])),
+        ])))
+      },
+    })
+    mount(Fixture, { attachTo: document.body })
+    const get = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+    await expect.poll(() => get('last')).toBeTruthy()
+
+    get('first')!.focus()
+    await userEvent.keyboard('{Tab}')
+    expect(document.activeElement).toBe(get('second'))
+    await userEvent.keyboard('{Tab}')
+    expect(document.activeElement).toBe(get('last'))
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    expect(document.activeElement).toBe(get('second'))
   })
 })

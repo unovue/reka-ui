@@ -215,6 +215,17 @@ describe('given a default Toast', () => {
         expect(document.body.innerHTML).not.toContain(closeButton.innerHTML)
       })
     })
+
+    describe('when pressing escape on the focused toast', () => {
+      beforeEach(() => {
+        closeButton.focus()
+        fireEvent.keyDown(closeButton, { key: 'Escape' })
+      })
+
+      it('should move focus to the viewport', () => {
+        expect(document.activeElement).toBe(document.querySelector('ol[tabindex="-1"]'))
+      })
+    })
   })
 })
 
@@ -669,6 +680,15 @@ describe('given two toasts over an open dialog', () => {
     await fireEvent.keyDown(first, { key: 'Escape' })
 
     expect(wrapper.vm.open).toEqual({ dialog: true, first: false, second: true })
+  })
+
+  it('should prevent the default of the Escape a toast closes on', async () => {
+    const first = (await findByText(document.body, 'first')).closest('li')!
+    first.focus()
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    first.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(true)
   })
 
   it('should close the dialog, and no toast, on Escape in the dialog', async () => {
