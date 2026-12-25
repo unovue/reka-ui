@@ -10,7 +10,7 @@ import { sleep } from '@/test'
 import { DismissableLayerBranch, DismissableLayer as DismissableLayerPrimitive } from '.'
 import { context } from './context'
 import DismissableLayer from './story/_DismissableLayer.vue'
-import { isLayerExist } from './utils'
+import { createTriggerPressTracker, isLayerExist } from './utils'
 
 const OPEN_LABEL = 'Open'
 const CLOSE_LABEL = 'Close'
@@ -1070,5 +1070,75 @@ describe('given a layer that comes back while it is still exiting', () => {
     expect(document.body.style.pointerEvents).toBe('none')
     expect(b.style.pointerEvents).toBe('auto')
     expect(c.style.pointerEvents).toBe('none')
+  })
+})
+
+describe('createTriggerPressTracker', () => {
+  function setupTrigger() {
+    const { trackTriggerPress, isTriggerPressInFlight } = createTriggerPressTracker()
+    const trigger = document.createElement('button')
+    const icon = document.createElement('span')
+    trigger.append(icon)
+    const sibling = document.createElement('button')
+    document.body.append(trigger, sibling)
+    trigger.addEventListener('pointerdown', event => trackTriggerPress(event))
+    return { trigger, icon, sibling, isTriggerPressInFlight, cleanup: () => {
+      trigger.remove()
+      sibling.remove()
+    } }
+  }
+
+  const nextTask = () => new Promise(resolve => setTimeout(resolve, 0))
+
+  it.each([
+    ['the trigger', (els: ReturnType<typeof setupTrigger>) => els.trigger],
+    ['an element in the trigger', (els: ReturnType<typeof setupTrigger>) => els.icon],
+    ['an element around the trigger', () => document.body],
+  ])('releases the press after a click on %s', async (_, getTarget) => {
+    const els = setupTrigger()
+    try {
+      await fireEvent.pointerDown(els.icon, { button: 0, pointerId: 1 })
+      expect(els.isTriggerPressInFlight(els.trigger)).toBe(true)
+
+      getTarget(els).click()
+      await nextTask()
+
+      expect(els.isTriggerPressInFlight(els.trigger)).toBe(false)
+    }
+    finally {
+      els.cleanup()
+    }
+  })
+
+  it('keeps the press after a click elsewhere', async () => {
+    const els = setupTrigger()
+    try {
+      await fireEvent.pointerDown(els.trigger, { button: 0, pointerId: 1 })
+      els.sibling.click()
+      await nextTask()
+
+      expect(els.isTriggerPressInFlight(els.trigger)).toBe(true)
+    }
+    finally {
+      await fireEvent.pointerCancel(els.trigger, { pointerId: 1 })
+      els.cleanup()
+    }
+  })
+
+  it('ends the press on a pointercancel of its own pointer only', async () => {
+    const els = setupTrigger()
+    try {
+      await fireEvent.pointerDown(els.trigger, { button: 0, pointerId: 1 })
+      await fireEvent.pointerCancel(els.sibling, { pointerId: 2 })
+      await nextTask()
+      expect(els.isTriggerPressInFlight(els.trigger)).toBe(true)
+
+      await fireEvent.pointerCancel(els.trigger, { pointerId: 1 })
+      await nextTask()
+      expect(els.isTriggerPressInFlight(els.trigger)).toBe(false)
+    }
+    finally {
+      els.cleanup()
+    }
   })
 })

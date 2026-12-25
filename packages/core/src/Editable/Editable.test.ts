@@ -763,6 +763,28 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     }
   })
 
+  it('judges a focus move after the focus came back during a held press anew', async () => {
+    const { getByTestId, states, value, submitMode } = setupInAncestor('container', 'blur')
+    await startEditing(getByTestId)
+
+    await heldPress(getByTestId, {
+      beforeEnd: async () => {
+        // Back in the input, then out to the ancestor again with another submit mode.
+        getByTestId('input').focus()
+        await fireEvent.update(getByTestId('input'), 'Later')
+        submitMode.value = 'enter'
+        await nextTick()
+        getByTestId('ancestor').focus()
+        await new Promise(resolve => setTimeout(resolve, 0))
+      },
+      end: () => fireEvent.pointerCancel(getByTestId('cancel')),
+      check: () => {
+        expect(states).toEqual(['edit', 'cancel'])
+        expect(value.value).toBe('Hello')
+      },
+    })
+  })
+
   // E.g. a menu trigger the editable's trigger renders `asChild`: both track the same press.
   it.each([
     ['cancels the edit when Cancel', 'cancel', 'blur', ['edit', 'cancel'], 'Hello'],

@@ -345,6 +345,7 @@ export function createTriggerPressTracker() {
       return
     const ownerDocument = trigger.ownerDocument
     const pressed = trigger
+    const pointerId = event.pointerId
     let timerId: number | undefined
     // Kept until the next task, so a focus move handled during the `click` (e.g. one
     // a layer held back until it) still counts as part of the press.
@@ -352,17 +353,22 @@ export function createTriggerPressTracker() {
       removeListeners()
       timerId = window.setTimeout(release)
     }
-    // The press's `click` goes to the trigger, or around it when the pointer left it:
-    // to the element that holds both where it was pressed and where it was released.
-    // A `click` anywhere else is not this press's.
+    // The press's `click` goes to the trigger or an element in it (e.g. its icon), or
+    // around it when the pointer left it: to the element that holds both where it was
+    // pressed and where it was released. A `click` anywhere else is not this press's.
     function handleClick(event: MouseEvent) {
       const target = (event.composedPath()[0] ?? event.target) as Node | null
-      if (target && isComposedAncestor(target, pressed))
+      if (target && (isComposedAncestor(target, pressed) || isComposedAncestor(pressed, target)))
+        handleEnd()
+    }
+    // Only the pointer that pressed the trigger, not e.g. another finger.
+    function handlePointerCancel(event: PointerEvent) {
+      if (event.pointerId === pointerId)
         handleEnd()
     }
     function removeListeners() {
       ownerDocument.removeEventListener('click', handleClick, true)
-      ownerDocument.removeEventListener('pointercancel', handleEnd, true)
+      ownerDocument.removeEventListener('pointercancel', handlePointerCancel, true)
       ownerDocument.removeEventListener('pointerdown', release, true)
     }
     function release() {
@@ -374,7 +380,7 @@ export function createTriggerPressTracker() {
       onRelease?.()
     }
     ownerDocument.addEventListener('click', handleClick, true)
-    ownerDocument.addEventListener('pointercancel', handleEnd, true)
+    ownerDocument.addEventListener('pointercancel', handlePointerCancel, true)
     // Added while this `pointerdown` is past the document, so only a later press ends it.
     ownerDocument.addEventListener('pointerdown', release, true)
     pressedTrigger = trigger

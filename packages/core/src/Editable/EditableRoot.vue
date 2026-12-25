@@ -289,6 +289,13 @@ const focusOutside = useFocusOutside((event) => {
   handleDismiss()
 }, currentElement, isEditing)
 
+function onFocusCapture() {
+  focusOutside.onFocusCapture()
+  // The focus came back: a focus move held back before it is undone, and the next one is judged anew.
+  if (isEditing.value)
+    dropHeldDismiss()
+}
+
 const isEmpty = computed(() => modelValue.value === '')
 
 defineExpose({
@@ -333,7 +340,7 @@ provideEditableRootContext({
     :dir="dir"
     data-dismissable-layer
     data-editable-root
-    @focus.capture="focusOutside.onFocusCapture"
+    @focus.capture="onFocusCapture"
     @blur.capture="focusOutside.onBlurCapture"
     @pointerdown.capture="pointerDownOutside.onPointerDownCapture"
   >
