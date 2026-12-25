@@ -188,7 +188,8 @@ export function useFocusScope(options: UseFocusScopeOptions) {
       if (!isFrame(activeElement) || !containsComposed(container, activeElement))
         return
       // Without `loop`, a guard sends the focus back to the last focused element.
-      lastFocusedElementRef.value ??= activeElement as HTMLElement
+      // The recorded one can be from before the scope was last untrapped.
+      lastFocusedElementRef.value = activeElement as HTMLElement
       frameGuards = [0, 1].map(() => createFocusGuard(ownerDocument, 'data-reka-focus-scope-guard'))
       container.before(frameGuards[0])
       container.after(frameGuards[1])

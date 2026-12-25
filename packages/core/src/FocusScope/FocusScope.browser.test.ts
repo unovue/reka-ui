@@ -2,7 +2,7 @@ import type { VNode } from 'vue'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { server, userEvent } from 'vitest/browser'
-import { defineComponent, h, ref, vShow, withDirectives } from 'vue'
+import { defineComponent, h, nextTick, ref, vShow, withDirectives } from 'vue'
 import { isMacWebKit } from '@/test/browser'
 import { FocusScope } from '.'
 import { getTabbableCandidates } from './utils'
@@ -325,7 +325,8 @@ describe.skipIf(isMacWebKit)('given a trapped FocusScope with a disabled fieldse
 })
 
 // Tab pressed inside an iframe never reaches the scope's own `keydown` handler (#2128).
-describe('given a trapped FocusScope with an iframe at its edge, in a real browser', () => {
+// Tabs to buttons: see `isMacWebKit`.
+describe.skipIf(isMacWebKit)('given a trapped FocusScope with an iframe at its edge, in a real browser', () => {
   function frame() {
     return h('iframe', { 'srcdoc': '<input>', 'title': 'Frame', 'data-testid': 'frame' })
   }
@@ -458,6 +459,32 @@ describe('given a trapped FocusScope with an iframe at its edge, in a real brows
     await expect.poll(() => document.querySelectorAll('[data-reka-focus-scope-guard]').length).toBe(2)
     await userEvent.keyboard('{Tab}')
     await expect.poll(() => document.activeElement).toBe(get(loop ? 'first' : 'frame'))
+  })
+
+  it('keeps the focus in the iframe, not on the element focused before the scope was untrapped', async () => {
+    const trapped = ref(true)
+    const Fixture = defineComponent({
+      setup() {
+        return () => h('div', [
+          h(FocusScope, { trapped: trapped.value }, () => [button('first'), button('second'), frame()]),
+          button('after'),
+        ])
+      },
+    })
+    wrapper = mount(Fixture, { attachTo: document.body })
+    const get = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+    const input = () => (get('frame') as HTMLIFrameElement).contentDocument?.querySelector('input')
+    await expect.poll(input).toBeTruthy()
+    await expect.poll(() => document.activeElement).toBe(get('first'))
+
+    trapped.value = false
+    await nextTick()
+    input()!.focus()
+    await expectFocusInFrame({ get, input })
+    trapped.value = true
+    await expect.poll(() => document.querySelectorAll('[data-reka-focus-scope-guard]').length).toBe(2)
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(() => document.activeElement).toBe(get('frame'))
   })
 })
 
