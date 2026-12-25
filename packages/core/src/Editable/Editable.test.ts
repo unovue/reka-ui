@@ -315,8 +315,9 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     container: '<div data-testid="ancestor" tabindex="-1"><slot /></div>',
   }
 
-  function setupInAncestor(container: keyof typeof containers, submitMode: EditableRootProps['submitMode']) {
+  function setupInAncestor(container: keyof typeof containers, initialSubmitMode: EditableRootProps['submitMode']) {
     const states: string[] = []
+    const submitMode = ref(initialSubmitMode)
     const value = ref('Hello')
     const root = ref<{ edit: () => void, cancel: () => void }>()
     const Ancestor = defineComponent({
@@ -340,7 +341,7 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
         </Ancestor>
       `,
     }))
-    return { ...returned, states, value, root }
+    return { ...returned, states, value, root, submitMode }
   }
 
   async function startEditing(getByTestId: (id: string) => HTMLElement) {
@@ -716,6 +717,50 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
         expect(value.value).toBe('Replaced')
       },
     })
+  })
+
+  it.each([
+    ['submits', 'blur', 'enter', ['edit', 'submit'], 'Typed'],
+    ['cancels', 'enter', 'blur', ['edit', 'cancel'], 'Hello'],
+  ] as const)('%s a held focus move as the submit mode set when it was held (%s, then %s)', async (_, heldMode, laterMode, expectedStates, expectedValue) => {
+    const { getByTestId, states, value, submitMode } = setupInAncestor('container', heldMode)
+    await startEditing(getByTestId)
+
+    await heldPress(getByTestId, {
+      beforeEnd: async () => {
+        submitMode.value = laterMode
+        await nextTick()
+      },
+      end: () => fireEvent.pointerCancel(getByTestId('cancel')),
+      check: () => {
+        expect(states).toEqual(expectedStates)
+        expect(value.value).toBe(expectedValue)
+      },
+    })
+  })
+
+  it('cancels the edit when a click elsewhere comes before the held Cancel press\'s own click', async () => {
+    const { getByTestId, states, value } = setupInAncestor('container', 'blur')
+    await startEditing(getByTestId)
+    const elsewhere = document.createElement('button')
+    document.body.append(elsewhere)
+
+    try {
+      await heldPress(getByTestId, {
+        end: () => elsewhere.click(),
+        check: async () => {
+          expect(states).toEqual(['edit'])
+
+          getByTestId('cancel').click()
+          await new Promise(resolve => setTimeout(resolve, 0))
+          expect(states).toEqual(['edit', 'cancel'])
+          expect(value.value).toBe('Hello')
+        },
+      })
+    }
+    finally {
+      elsewhere.remove()
+    }
   })
 
   // E.g. a menu trigger the editable's trigger renders `asChild`: both track the same press.

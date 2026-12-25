@@ -2,7 +2,7 @@
 import type { PrimitiveProps } from '@/Primitive'
 import type { Direction, FormFieldProps } from '@/shared/types'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
-import { createTriggerPressTracker, isLayerExist } from '@/DismissableLayer/utils'
+import { createTriggerPressTracker, isComposedAncestor, isLayerExist } from '@/DismissableLayer/utils'
 import { createRekaContext, useDirection, useFormControl } from '@/shared'
 
 type ActivationMode = 'focus' | 'dblclick' | 'none'
@@ -153,14 +153,14 @@ watch(() => modelValue.value, () => {
   inputValue.value = modelValue.value
 }, { immediate: true, deep: true })
 
-// Whether a focus move out of the editable was let through for the pressed trigger's `click` to end
-// the edit.
-let isDismissHeld = false
+// The submit mode when a focus move out of the editable was let through for the pressed trigger's
+// `click` to end the edit, unset when none was: settling the move later decides as it would have then.
+let heldSubmitMode: SubmitMode | undefined
 // The settling of a held focus move, after the press that held it ended without its `click`.
 let settleTimerId: number | undefined
 
 function dropHeldDismiss() {
-  isDismissHeld = false
+  heldSubmitMode = undefined
   window.clearTimeout(settleTimerId)
   settleTimerId = undefined
 }
@@ -193,9 +193,9 @@ function submit() {
   emits('submit', inputValue.value)
 }
 
-function handleDismiss() {
+function handleDismiss(mode = submitMode.value) {
   if (isEditing.value) {
-    if (submitMode.value === 'blur' || submitMode.value === 'both')
+    if (mode === 'blur' || mode === 'both')
       submit()
     else
       cancel()
@@ -203,15 +203,6 @@ function handleDismiss() {
 }
 
 const pointerDownOutside = usePointerDownOutside(() => handleDismiss(), currentElement, isEditing)
-// Whether `ancestor` contains `node`, across shadow roots: the editable may sit in a shadow root
-// below the focused ancestor.
-function isComposedAncestor(ancestor: Node, node: Node) {
-  for (let current: Node | null = node; current; current = current.parentNode ?? (current as ShadowRoot).host ?? null) {
-    if (current === ancestor)
-      return true
-  }
-  return false
-}
 
 // The editable's own press tracker: a trigger rendered `asChild` into e.g. a menu trigger shares its
 // element, and the menu's record in the shared tracker must neither replace this one nor be replaced.
@@ -230,19 +221,19 @@ function onTriggerPointerDown(event: PointerEvent) {
   const trigger = event.currentTarget as Element
   trackTriggerPress(event, () => {
     pressedTrigger.value = undefined
-    if (!isDismissHeld)
+    if (!heldSubmitMode)
       return
-    isDismissHeld = false
     // The press ended without its `click` ending the edit (e.g. the pointer left the trigger): settle
     // the focus move it held back, unless the focus came back or went to a layer above the editable.
     // In the next task: a press that ended the record moves the focus once its `pointerdown` is done,
     // and a press outside dismisses the edit itself.
     window.clearTimeout(settleTimerId)
     settleTimerId = window.setTimeout(() => {
-      settleTimerId = undefined
+      const mode = heldSubmitMode
+      dropHeldDismiss()
       const rootElement = currentElement.value
-      if (rootElement && !isFocusInLayer(rootElement))
-        handleDismiss()
+      if (mode && rootElement && !isFocusInLayer(rootElement))
+        handleDismiss(mode)
     })
   })
   // Not tracked for a press other than the primary one.
@@ -250,8 +241,8 @@ function onTriggerPointerDown(event: PointerEvent) {
   // This press ended the one before, whose held focus move is still to settle: the focus stays where
   // that press left it, so this press holds it in turn, for its own `click` to end the edit first.
   if (pressedTrigger.value && settleTimerId !== undefined) {
-    dropHeldDismiss()
-    isDismissHeld = true
+    window.clearTimeout(settleTimerId)
+    settleTimerId = undefined
   }
 }
 
@@ -290,7 +281,8 @@ const focusOutside = useFocusOutside((event) => {
     const originalEvent = event.detail.originalEvent
     const focused = focusTargets.get(originalEvent) ?? originalEvent.target as Node | null
     if (focused && isComposedAncestor(focused, rootElement)) {
-      isDismissHeld = true
+      // The first focus move of the press decides.
+      heldSubmitMode ??= submitMode.value
       return
     }
   }

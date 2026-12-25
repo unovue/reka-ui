@@ -314,6 +314,15 @@ export function useFocusOutside(
   }
 }
 
+/** Whether `ancestor` contains `node`, across shadow roots. */
+export function isComposedAncestor(ancestor: Node, node: Node) {
+  for (let current: Node | null = node; current; current = current.parentNode ?? (current as ShadowRoot).host ?? null) {
+    if (current === ancestor)
+      return true
+  }
+  return false
+}
+
 /**
  * Records a primary-button press on a trigger, from its `pointerdown` until the
  * task after its `click` (or `pointercancel`, or the next press). WebKit does not
@@ -335,6 +344,7 @@ export function createTriggerPressTracker() {
     if (!isClient || !trigger || event.button !== 0)
       return
     const ownerDocument = trigger.ownerDocument
+    const pressed = trigger
     let timerId: number | undefined
     // Kept until the next task, so a focus move handled during the `click` (e.g. one
     // a layer held back until it) still counts as part of the press.
@@ -342,8 +352,16 @@ export function createTriggerPressTracker() {
       removeListeners()
       timerId = window.setTimeout(release)
     }
+    // The press's `click` goes to the trigger, or around it when the pointer left it:
+    // to the element that holds both where it was pressed and where it was released.
+    // A `click` anywhere else is not this press's.
+    function handleClick(event: MouseEvent) {
+      const target = (event.composedPath()[0] ?? event.target) as Node | null
+      if (target && isComposedAncestor(target, pressed))
+        handleEnd()
+    }
     function removeListeners() {
-      ownerDocument.removeEventListener('click', handleEnd, true)
+      ownerDocument.removeEventListener('click', handleClick, true)
       ownerDocument.removeEventListener('pointercancel', handleEnd, true)
       ownerDocument.removeEventListener('pointerdown', release, true)
     }
@@ -355,7 +373,7 @@ export function createTriggerPressTracker() {
       endTrackedPress = () => {}
       onRelease?.()
     }
-    ownerDocument.addEventListener('click', handleEnd, true)
+    ownerDocument.addEventListener('click', handleClick, true)
     ownerDocument.addEventListener('pointercancel', handleEnd, true)
     // Added while this `pointerdown` is past the document, so only a later press ends it.
     ownerDocument.addEventListener('pointerdown', release, true)
