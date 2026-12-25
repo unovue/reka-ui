@@ -108,8 +108,7 @@ describe('toggleGroupItem characterization', () => {
           <div tabindex="0" dir="ltr" style="outline: none;" role="group"><button type="button" data-state="checked" aria-pressed="true" data-reka-collection-item="" tabindex="-1" data-active="" value="a"></button>
             <!--v-if--><button type="button" data-state="unchecked" aria-pressed="false" data-reka-collection-item="" tabindex="-1" value="b"></button>
             <!--v-if--><button type="button" data-state="unchecked" aria-pressed="false" data-reka-collection-item="" tabindex="-1" value="c"></button>
-            <!--v-if-->
-            <!-- We render single input if it's required --><input aria-hidden="true" data-hidden="" tabindex="-1" aria-label="group[0]" style="position: absolute; border: 0px; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); clip-path: inset(50%); white-space: nowrap; word-wrap: normal; top: -1px; left: -1px;" name="group[0]" value="a">
+            <!--v-if--><input aria-hidden="true" data-hidden="" tabindex="-1" aria-label="group[0]" style="position: absolute; border: 0px; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); clip-path: inset(50%); white-space: nowrap; word-wrap: normal; top: -1px; left: -1px;" name="group[0]" value="a">
           </div>
         </form>"
       `)
@@ -253,8 +252,7 @@ describe('toggleGroupItem characterization', () => {
     expect(normalize(w.html())).toMatchInlineSnapshot(`
       "<form data-v-scoped="">
         <div data-v-scoped="" tabindex="0" dir="ltr" style="outline: none;" role="group"><button type="button" data-state="checked" aria-pressed="true" data-reka-collection-item="" tabindex="-1" data-active="" data-v-scoped="" value="a"></button>
-          <!--v-if-->
-          <!-- We render single input if it's required --><input aria-hidden="true" data-hidden="" tabindex="-1" aria-label="g" style="position: absolute; border: 0px; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); clip-path: inset(50%); white-space: nowrap; word-wrap: normal; top: -1px; left: -1px;" name="g" value="a">
+          <!--v-if--><input aria-hidden="true" data-hidden="" tabindex="-1" aria-label="g" style="position: absolute; border: 0px; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); clip-path: inset(50%); white-space: nowrap; word-wrap: normal; top: -1px; left: -1px;" name="g" value="a">
         </div>
       </form>"
     `)
