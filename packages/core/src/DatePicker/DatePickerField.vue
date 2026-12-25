@@ -23,6 +23,7 @@ const rootContext = injectDatePickerRootContext()
       maxValue: rootContext.maxValue.value,
       readonly: rootContext.readonly.value,
       hourCycle: rootContext.hourCycle.value,
+      forceLeadingZeros: rootContext.forceLeadingZeros.value,
       granularity: rootContext.granularity.value,
       hideTimeZone: rootContext.hideTimeZone.value,
       locale: rootContext.locale.value,

@@ -102,6 +102,7 @@ type SharedContentProps = {
   formatter: Formatter
   hideTimeZone: boolean
   hourCycle: HourCycle
+  forceLeadingZeros?: boolean
   isTimeValue?: boolean
 }
 
@@ -116,6 +117,17 @@ type CreateContentArrProps = SharedContentProps & {
 
 function createContentObj(props: CreateContentObjProps) {
   const { segmentValues, formatter, locale } = props
+
+  /**
+   * The options that pad a segment with a leading zero when the
+   * `forceLeadingZeros` prop is enabled.
+   */
+  function paddingOptions(part: DateSegmentPart | TimeSegmentPart): Intl.DateTimeFormatOptions {
+    return props.forceLeadingZeros && ['day', 'month', 'hour'].includes(part)
+      ? { [part]: '2-digit' } as Intl.DateTimeFormatOptions
+      : {}
+  }
+
   function getPartContent(part: DateSegmentPart | TimeSegmentPart) {
     if ('hour' in segmentValues) {
       const value = segmentValues[part]
@@ -133,10 +145,11 @@ function createContentObj(props: CreateContentObjProps) {
              */
             month: isSegmentDayValid(props.dateRef, segmentValues) ? segmentValues.month ?? 1 : 1,
             year: segmentValues.year ?? props.dateRef.year,
-          }), part, { hourCycle: normalizeHourCycle(props.hourCycle) })
+          }), part, { hourCycle: normalizeHourCycle(props.hourCycle), ...paddingOptions(part) })
         }
         return formatter.part(props.dateRef.set({ [part]: value }), part, {
           hourCycle: normalizeHourCycle(props.hourCycle),
+          ...paddingOptions(part),
         })
       }
       else {
@@ -153,10 +166,10 @@ function createContentObj(props: CreateContentObjProps) {
               // Same logic as above for the day field
               month: isSegmentDayValid(props.dateRef, segmentValues) ? segmentValues.month ?? 1 : 1,
               year: segmentValues.year ?? props.dateRef.year,
-            }), part)
+            }), part, paddingOptions(part))
           }
 
-          return formatter.part(props.dateRef.set({ [part]: value }), part)
+          return formatter.part(props.dateRef.set({ [part]: value }), part, paddingOptions(part))
         }
 
         else {

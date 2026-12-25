@@ -48,6 +48,13 @@
     'default': 'false'
   },
   {
+    'name': 'forceLeadingZeros',
+    'description': '<p>Whether to pad the day, month and hour segments with a leading zero. Defaults to <code>false</code>.</p>\n',
+    'type': 'boolean',
+    'required': false,
+    'default': 'false'
+  },
+  {
     'name': 'granularity',
     'description': '<p>The granularity to use for formatting times. Defaults to minute. The field will render segments for each part of the time up to and including the specified granularity</p>\n',
     'type': '\'hour\' | \'minute\' | \'second\'',
@@ -187,6 +194,7 @@
 | `defaultValue` | The default value for the field | `TimeRange` | No | - |
 | `dir` | The reading direction of the time field when applicable. <br> If omitted, inherits globally from ConfigProvider or assumes LTR (left-to-right) reading mode. | `"ltr" \| "rtl"` | No | - |
 | `disabled` | Whether or not the time field is disabled | `boolean` | No | `false` |
+| `forceLeadingZeros` | Whether to pad the day, month and hour segments with a leading zero. Defaults to false. | `boolean` | No | `false` |
 | `granularity` | The granularity to use for formatting times. Defaults to minute. The field will render segments for each part of the time up to and including the specified granularity | `"hour" \| "minute" \| "second"` | No | - |
 | `hideTimeZone` | Whether or not to hide the time zone segment of the field | `boolean` | No | - |
 | `hourCycle` | The hour cycle used for formatting times. Defaults to the local preference | `12 \| 24` | No | - |

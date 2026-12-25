@@ -51,6 +51,8 @@ export interface TimeFieldRootProps extends PrimitiveProps, FormFieldProps {
   modelValue?: TimeValue | null
   /** The hour cycle used for formatting times. Defaults to the local preference */
   hourCycle?: HourCycle
+  /** Whether to pad the day, month and hour segments with a leading zero. Defaults to `false`. */
+  forceLeadingZeros?: boolean
   /** The stepping interval for the time fields. Defaults to `1`. */
   step?: DateStep
   /** Whether to enforce snapping the value to the nearest step increment after input. Defaults to `false`. */
@@ -111,6 +113,7 @@ const props = withDefaults(defineProps<TimeFieldRootProps>(), {
   placeholder: undefined,
   isDateUnavailable: undefined,
   stepSnapping: false,
+  forceLeadingZeros: false,
 })
 const emits = defineEmits<TimeFieldRootEmits>()
 defineSlots<{
@@ -220,6 +223,7 @@ const allSegmentContent = computed(() => createContent({
   formatter,
   hideTimeZone: props.hideTimeZone,
   hourCycle: props.hourCycle,
+  forceLeadingZeros: props.forceLeadingZeros,
   segmentValues: segmentValues.value,
   locale,
   isTimeValue: true,
@@ -235,7 +239,8 @@ const segmentContents = computed(() => {
         const hour = segmentValues.value.hour
         if (hour !== null) {
           const displayHour = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour
-          return { ...segment, value: displayHour.toString() }
+          const value = props.forceLeadingZeros ? displayHour.toString().padStart(2, '0') : displayHour.toString()
+          return { ...segment, value }
         }
       }
       return segment
