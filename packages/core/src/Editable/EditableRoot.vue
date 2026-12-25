@@ -227,6 +227,9 @@ function onTriggerPointerDown(event: PointerEvent) {
     // the focus move it held back, unless the focus came back or went to a layer above the editable.
     // In the next task: a press that ended the record moves the focus once its `pointerdown` is done,
     // and a press outside dismisses the edit itself.
+    // A press that gets neither a `click` nor a `pointercancel` (e.g. released outside the window in
+    // Firefox) only ends at the next `pointerdown`, so its focus move settles then. Ending it at its
+    // `pointerup` instead would settle before the trigger's `click`, which comes after.
     window.clearTimeout(settleTimerId)
     settleTimerId = window.setTimeout(() => {
       const mode = heldSubmitMode

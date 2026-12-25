@@ -355,10 +355,11 @@ export function createTriggerPressTracker() {
     }
     // The press's `click` goes to the trigger or an element in it (e.g. its icon), or
     // around it when the pointer left it: to the element that holds both where it was
-    // pressed and where it was released. A `click` anywhere else is not this press's.
+    // pressed and where it was released. A `click` anywhere else is not this press's,
+    // unless the trigger was removed during the press: no `click` can reach it then.
     function handleClick(event: MouseEvent) {
       const target = (event.composedPath()[0] ?? event.target) as Node | null
-      if (target && (isComposedAncestor(target, pressed) || isComposedAncestor(pressed, target)))
+      if (!pressed.isConnected || (target && (isComposedAncestor(target, pressed) || isComposedAncestor(pressed, target))))
         handleEnd()
     }
     // Only the pointer that pressed the trigger, not e.g. another finger.

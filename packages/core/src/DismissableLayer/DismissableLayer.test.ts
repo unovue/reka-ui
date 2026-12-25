@@ -1125,6 +1125,21 @@ describe('createTriggerPressTracker', () => {
     }
   })
 
+  it('releases the press after a click anywhere once the trigger is removed', async () => {
+    const els = setupTrigger()
+    try {
+      await fireEvent.pointerDown(els.trigger, { button: 0, pointerId: 1 })
+      els.trigger.remove()
+      els.sibling.click()
+      await nextTask()
+
+      expect(els.isTriggerPressInFlight(els.trigger)).toBe(false)
+    }
+    finally {
+      els.cleanup()
+    }
+  })
+
   it('ends the press on a pointercancel of its own pointer only', async () => {
     const els = setupTrigger()
     try {
