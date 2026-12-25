@@ -14,7 +14,7 @@
 //      (snapshot at mount), classes/styles merge, listeners are added next to the child's.
 import type { Component, PropType } from 'vue'
 import { effectScope, onMounted, onScopeDispose } from 'vue'
-import { ariaDisabledAttr, isPlainTag } from '@/shared/disabledAttr'
+import { ariaDisabledAttr } from '@/shared/disabledAttr'
 import { createDynamicComponent, createSlot, defineVaporComponent, findElement, getGenericInstance, renderEffect, trackRootElement, vnodeHook } from './shared/internals'
 
 export { findElement }
