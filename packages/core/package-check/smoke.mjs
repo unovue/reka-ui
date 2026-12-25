@@ -3,7 +3,7 @@
 // only reaches files that are really in the package. Run it through `pnpm package:check`.
 // The package is ESM-only: every entry is loaded with import().
 /* eslint-disable no-console, node/prefer-global/process, antfu/no-top-level-await */
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
 const here = import.meta.dirname
@@ -89,6 +89,15 @@ for (const files of Object.values(pkg.typesVersions['*']))
   files.forEach(file => targets.add(file))
 const absent = [...targets].filter(file => !existsSync(resolve(packed, file)))
 check(!absent.length, `the ${targets.size} files that main, module, types, typesVersions and exports name (and their declarations) are packed${absent.length ? ` (missing ${absent.join(', ')})` : ''}`)
+
+// --- No template comments in the compiled components ---
+// Next to a component's root, one turns the root into a fragment, and Vue's production build then
+// drops the `class`, `id` and listeners passed to the component. The dev build, which the tests use, does not.
+const TEMPLATE_COMMENT = /createCommentVNode\)?\("(?!v-if")/
+const SCRIPT = /\.js$/
+const commented = readdirSync(resolve(packed, 'dist'), { recursive: true })
+  .filter(file => SCRIPT.test(file) && TEMPLATE_COMMENT.test(readFileSync(resolve(packed, 'dist', file), 'utf8')))
+check(!commented.length, `no compiled component contains a template comment${commented.length ? ` (found in ${commented.join(', ')})` : ''}`)
 
 // --- Named exports of every entry, through import() ---
 const SOURCES = {
