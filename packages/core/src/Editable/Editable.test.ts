@@ -317,16 +317,17 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
   function setupInAncestor(container: keyof typeof containers, submitMode: EditableRootProps['submitMode']) {
     const states: string[] = []
     const value = ref('Hello')
+    const root = ref<{ edit: () => void, cancel: () => void }>()
     const Ancestor = defineComponent({
       components: { DialogRoot, DialogPortal, DialogContent, DialogTitle },
       template: containers[container],
     })
     const returned = render(defineComponent({
       components: { Ancestor, EditableRoot, EditableArea, EditablePreview, EditableInput, EditableEditTrigger, EditableCancelTrigger, EditableSubmitTrigger },
-      setup: () => ({ states, value, submitMode }),
+      setup: () => ({ states, value, submitMode, root }),
       template: `
         <Ancestor>
-          <EditableRoot v-model="value" :submit-mode="submitMode" activation-mode="none" @update:state="state => states.push(state)">
+          <EditableRoot ref="root" v-model="value" :submit-mode="submitMode" activation-mode="none" @update:state="state => states.push(state)">
             <EditableArea>
               <EditablePreview />
               <EditableInput data-testid="input" />
@@ -338,7 +339,7 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
         </Ancestor>
       `,
     }))
-    return { ...returned, states, value }
+    return { ...returned, states, value, root }
   }
 
   async function startEditing(getByTestId: (id: string) => HTMLElement) {
@@ -533,17 +534,32 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     }
   })
 
-  it('submits on blur when a trigger press moves focus to the ancestor and ends without a click', async () => {
+  // A press that moves the focus to the ancestor and then ends without its trigger's `click`.
+  async function heldPress(getByTestId: (id: string) => HTMLElement, beforeEnd: () => unknown, end: () => unknown) {
+    try {
+      await fireEvent.pointerDown(getByTestId('cancel'), { button: 0 })
+      getByTestId('ancestor').focus()
+      await new Promise(resolve => setTimeout(resolve, 0))
+      await beforeEnd()
+      await end()
+    }
+    finally {
+      await fireEvent.pointerCancel(getByTestId('cancel'))
+    }
+    await new Promise(resolve => setTimeout(resolve, 0))
+  }
+
+  it.each([
+    ['is cancelled', (getByTestId: (id: string) => HTMLElement) => fireEvent.pointerCancel(getByTestId('cancel'))],
+    // The pointer left the trigger: the `click` goes to an element around it.
+    ['is released off the trigger', (getByTestId: (id: string) => HTMLElement) => getByTestId('ancestor').click()],
+  ])('submits on blur when a trigger press held back the focus move and %s', async (_, end) => {
     const { getByTestId, states, value } = setupInAncestor('container', 'blur')
     await startEditing(getByTestId)
 
-    await fireEvent.pointerDown(getByTestId('cancel'), { button: 0 })
-    getByTestId('ancestor').focus()
-    await new Promise(resolve => setTimeout(resolve, 0))
-    expect(states).toEqual(['edit'])
+    await heldPress(getByTestId, () => expect(states).toEqual(['edit']), () => end(getByTestId))
 
-    await fireEvent.pointerCancel(getByTestId('cancel'))
-    await vi.waitFor(() => expect(states).toEqual(['edit', 'submit']))
+    expect(states).toEqual(['edit', 'submit'])
     expect(value.value).toBe('Typed')
   })
 
@@ -551,13 +567,39 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     const { getByTestId, states } = setupInAncestor('container', 'blur')
     await startEditing(getByTestId)
 
-    await fireEvent.pointerDown(getByTestId('cancel'), { button: 0 })
-    getByTestId('ancestor').focus()
-    await new Promise(resolve => setTimeout(resolve, 0))
-    getByTestId('input').focus()
-    await fireEvent.pointerCancel(getByTestId('cancel'))
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await heldPress(getByTestId, () => getByTestId('input').focus(), () => fireEvent.pointerCancel(getByTestId('cancel')))
 
     expect(states).toEqual(['edit'])
+  })
+
+  it('keeps editing when a trigger press ends without a click and focus is in a later layer', async () => {
+    const { getByTestId, states } = setupInAncestor('container', 'blur')
+    await startEditing(getByTestId)
+    const layer = document.createElement('div')
+    layer.setAttribute('data-dismissable-layer', '')
+    const layerButton = document.createElement('button')
+    layer.append(layerButton)
+    document.body.append(layer)
+
+    try {
+      await heldPress(getByTestId, () => layerButton.focus(), () => fireEvent.pointerCancel(getByTestId('cancel')))
+
+      expect(states).toEqual(['edit'])
+    }
+    finally {
+      layer.remove()
+    }
+  })
+
+  it('does not settle an earlier edit\'s held focus move on an edit started during the press', async () => {
+    const { getByTestId, states, root } = setupInAncestor('container', 'blur')
+    await startEditing(getByTestId)
+
+    await heldPress(getByTestId, () => {
+      root.value!.cancel()
+      root.value!.edit()
+    }, () => fireEvent.pointerCancel(getByTestId('cancel')))
+
+    expect(states).toEqual(['edit', 'cancel', 'edit'])
   })
 })

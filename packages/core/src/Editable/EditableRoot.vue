@@ -2,7 +2,7 @@
 import type { PrimitiveProps } from '@/Primitive'
 import type { Direction, FormFieldProps } from '@/shared/types'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
-import { isTriggerPressInFlight, trackTriggerPress } from '@/DismissableLayer/utils'
+import { isLayerExist, isTriggerPressInFlight, trackTriggerPress } from '@/DismissableLayer/utils'
 import { createRekaContext, useDirection, useFormControl } from '@/shared'
 
 type ActivationMode = 'focus' | 'dblclick' | 'none'
@@ -153,6 +153,10 @@ watch(() => modelValue.value, () => {
   inputValue.value = modelValue.value
 }, { immediate: true, deep: true })
 
+// Whether a focus move out of the editable was let through for the pressed trigger's `click` to end
+// the edit.
+let isDismissHeld = false
+
 function cancel() {
   isEditing.value = false
   emits('update:state', 'cancel')
@@ -163,6 +167,8 @@ function edit() {
     return
   isEditing.value = true
   inputValue.value = modelValue.value
+  // A press held back the focus move of an earlier edit: it is not this edit's to settle.
+  isDismissHeld = false
 
   emits('update:state', 'edit')
 }
@@ -197,21 +203,20 @@ function isComposedAncestor(ancestor: Node, node: Node) {
 
 // The cancel or submit trigger pressed last. Its press is tracked with `trackTriggerPress`.
 const pressedTrigger = shallowRef<Element>()
-// Whether a focus move out of the editable was let through for the pressed trigger's `click` to end
-// the edit.
-let isDismissHeld = false
 
-function isFocusInside(rootElement: HTMLElement) {
+// Whether the focus is in the editable or in a layer above it, as `useFocusOutside` tells.
+function isFocusInLayer(rootElement: HTMLElement) {
   const activeElement = (rootElement.getRootNode() as Document | ShadowRoot).activeElement
-  return !!activeElement && rootElement.contains(activeElement)
+    ?? rootElement.ownerDocument.activeElement
+  return !!activeElement && isLayerExist(rootElement, activeElement as HTMLElement)
 }
 
 function onTriggerPointerDown(event: PointerEvent) {
   trackTriggerPress(event, () => {
     // The press ended without its `click` ending the edit (e.g. the pointer left the trigger): settle
-    // the focus move it held back, unless the focus came back.
+    // the focus move it held back, unless the focus came back or went to a layer above the editable.
     const rootElement = currentElement.value
-    if (isDismissHeld && rootElement && !isFocusInside(rootElement))
+    if (isDismissHeld && rootElement && !isFocusInLayer(rootElement))
       handleDismiss()
     isDismissHeld = false
   })
