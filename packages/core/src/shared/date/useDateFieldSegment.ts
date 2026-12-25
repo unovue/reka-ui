@@ -792,6 +792,18 @@ export class DateFieldSegmentController {
     return hourCycle === 'h11' || hourCycle === 'h12'
   }
 
+  is12Hour() {
+    const { hourCycle } = this.props.context
+    return hourCycle !== undefined ? hourCycle === 12 : this.uses12HourFormat(this.props.formatter.getLocale())
+  }
+
+  /** In 24-hour mode the day period follows the hour: it isn't shown, but it is once the hour cycle becomes 12. */
+  syncHiddenDayPeriod() {
+    const values = this.props.segmentValues.value
+    if ('dayPeriod' in values && 'hour' in values && values.hour !== null && !this.is12Hour())
+      values.dayPeriod = values.hour >= 12 ? 'PM' : 'AM'
+  }
+
   handleHourSegmentKeydown(e: KeyboardEvent) {
     const dateRef = this.props.placeholder.value
     if (!isAcceptableSegmentKey(e.key) || isSegmentNavigationKey(e.key) || !('hour' in dateRef) || !('hour' in this.props.segmentValues.value))
@@ -814,10 +826,7 @@ export class DateFieldSegmentController {
 
     if (isNumberString(e.key)) {
       const num = Number.parseInt(e.key)
-      const { hourCycle } = this.props.context
-      const is12Hour = hourCycle !== undefined
-        ? hourCycle === 12
-        : this.uses12HourFormat(this.props.formatter.getLocale())
+      const is12Hour = this.is12Hour()
       const max = is12Hour ? 12 : 24
 
       let displayPrev = prevValue
@@ -840,12 +849,9 @@ export class DateFieldSegmentController {
           internalValue = period === 'PM' ? value + 12 : value
         }
       }
-      else if (value !== null && 'dayPeriod' in this.props.segmentValues.value) {
-        // Not shown now, but it is once the hour cycle becomes 12.
-        this.props.segmentValues.value.dayPeriod = value >= 12 ? 'PM' : 'AM'
-      }
 
       this.props.segmentValues.value.hour = internalValue
+      this.syncHiddenDayPeriod()
 
       if (moveToNext)
         this.shouldFocusNext = true
@@ -854,6 +860,7 @@ export class DateFieldSegmentController {
     if (e.key === kbd.BACKSPACE) {
       this.hasLeftFocus = false
       this.props.segmentValues.value.hour = this.deleteValue(prevValue, e)
+      this.syncHiddenDayPeriod()
     }
   }
 

@@ -105,7 +105,10 @@ it('navigates into the new time segments of a DateRangeField after granularity c
   wrapper.unmount()
 })
 
-it('shows an hour typed in 24-hour mode with its day period once the hour cycle becomes 12', async () => {
+it.each([
+  { keys: ['1', '3'], hourText: '1', period: 'PM' },
+  { keys: ['1', '3', 'Backspace'], hourText: '1', period: 'AM' },
+])('shows the hour left by $keys in 24-hour mode as $hourText $period once the hour cycle becomes 12', async ({ keys, hourText, period }) => {
   const hourCycle = ref<12 | 24>(24)
   const wrapper = mount(() => h(TimeFieldRoot, { hourCycle: hourCycle.value, locale: 'en-GB' }, {
     default: ({ segments }: { segments: { part: SegmentPart, value: string }[] }) =>
@@ -114,12 +117,12 @@ it('shows an hour typed in 24-hour mode with its day period once the hour cycle 
 
   // The minute stays empty, so no value is committed that would set the day period.
   const hour = wrapper.get<HTMLElement>('[data-reka-time-field-segment="hour"]')
-  await hour.trigger('keydown', { key: '1' })
-  await hour.trigger('keydown', { key: '3' })
+  for (const key of keys)
+    await hour.trigger('keydown', { key })
   hourCycle.value = 12
   await nextTick()
 
-  expect(wrapper.get('[data-reka-time-field-segment="hour"]').text()).toBe('1')
-  expect(wrapper.get('[data-reka-time-field-segment="dayPeriod"]').text()).toBe('PM')
+  expect(wrapper.get('[data-reka-time-field-segment="hour"]').text()).toBe(hourText)
+  expect(wrapper.get('[data-reka-time-field-segment="dayPeriod"]').text()).toBe(period)
   wrapper.unmount()
 })
