@@ -162,6 +162,7 @@ let settleTimerId: number | undefined
 function dropHeldDismiss() {
   isDismissHeld = false
   window.clearTimeout(settleTimerId)
+  settleTimerId = undefined
 }
 
 function cancel() {
@@ -234,6 +235,7 @@ function onTriggerPointerDown(event: PointerEvent) {
     // and a press outside dismisses the edit itself.
     window.clearTimeout(settleTimerId)
     settleTimerId = window.setTimeout(() => {
+      settleTimerId = undefined
       const rootElement = currentElement.value
       if (rootElement && !isFocusInLayer(rootElement))
         handleDismiss()
@@ -241,6 +243,12 @@ function onTriggerPointerDown(event: PointerEvent) {
   })
   // Not tracked for a press other than the primary one.
   pressedTrigger.value = isTriggerPressInFlight(trigger) ? trigger : undefined
+  // This press ended the one before, whose held focus move is still to settle: the focus stays where
+  // that press left it, so this press holds it in turn, for its own `click` to end the edit first.
+  if (pressedTrigger.value && settleTimerId !== undefined) {
+    dropHeldDismiss()
+    isDismissHeld = true
+  }
 }
 
 onBeforeUnmount(dropHeldDismiss)

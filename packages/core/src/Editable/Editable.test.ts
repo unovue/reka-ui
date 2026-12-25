@@ -636,6 +636,29 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     })
   })
 
+  it.each([
+    ['cancels the edit when a press on Cancel ends a held press and then clicks', (cancel: HTMLElement) => cancel.click(), ['edit', 'cancel'], 'Hello'],
+    ['still submits on blur when a press on Cancel ends a held press and also ends without a click', (cancel: HTMLElement) => fireEvent.pointerCancel(cancel), ['edit', 'submit'], 'Typed'],
+  ] as const)('%s', async (_, end, expectedStates, expectedValue) => {
+    const { getByTestId, states, value } = setupInAncestor('container', 'blur')
+    await startEditing(getByTestId)
+    const cancel = getByTestId('cancel')
+
+    await heldPress(getByTestId, {
+      // In WebKit the focus stays on the ancestor: the press takes over the held focus move.
+      end: () => fireEvent.pointerDown(cancel, { button: 0 }),
+      check: async () => {
+        expect(states).toEqual(['edit'])
+
+        await end(cancel)
+        await new Promise(resolve => setTimeout(resolve, 0))
+        await new Promise(resolve => setTimeout(resolve, 0))
+        expect(states).toEqual(expectedStates)
+        expect(value.value).toBe(expectedValue)
+      },
+    })
+  })
+
   // E.g. a menu trigger the editable's trigger renders `asChild`: both track the same press.
   it.each([
     ['cancels the edit when Cancel', 'cancel', 'blur', ['edit', 'cancel'], 'Hello'],
