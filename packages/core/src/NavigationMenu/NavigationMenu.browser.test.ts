@@ -52,6 +52,41 @@ afterEach(() => {
   current = undefined
 })
 
+describe('given a NavigationMenu with a direction, in a real browser', () => {
+  // The arrow keys follow the visual order: in RTL the next trigger or link is on the left.
+  it.each([
+    { dir: 'ltr', part: 'triggers', from: 'trigger-one', to: 'trigger-two', next: 'ArrowRight', prev: 'ArrowLeft' },
+    { dir: 'ltr', part: 'content links', from: 'first', to: 'second', next: 'ArrowRight', prev: 'ArrowLeft' },
+    { dir: 'rtl', part: 'triggers', from: 'trigger-one', to: 'trigger-two', next: 'ArrowLeft', prev: 'ArrowRight' },
+    { dir: 'rtl', part: 'content links', from: 'first', to: 'second', next: 'ArrowLeft', prev: 'ArrowRight' },
+  ] as const)('moves between $part with the horizontal arrow keys in $dir', async ({ dir, from, to, next, prev }) => {
+    const Fixture = defineComponent({
+      setup() {
+        return () => h(NavigationMenuRoot, { dir, modelValue: 'one' }, () => h(NavigationMenuList, () => [
+          h(NavigationMenuItem, { value: 'one' }, () => [
+            h(NavigationMenuTrigger, { 'data-testid': 'trigger-one' }, () => 'One'),
+            h(NavigationMenuContent, () => ['first', 'second'].map(id =>
+              h(NavigationMenuLink, { 'href': `#${id}`, 'data-testid': id }, () => id),
+            )),
+          ]),
+          h(NavigationMenuItem, { value: 'two' }, () => [
+            h(NavigationMenuTrigger, { 'data-testid': 'trigger-two' }, () => 'Two'),
+          ]),
+        ]))
+      },
+    })
+    mount(Fixture, { attachTo: document.body })
+    const get = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+    await expect.poll(() => get('second')).toBeTruthy()
+
+    get(from)!.focus()
+    await userEvent.keyboard(`{${next}}`)
+    expect(document.activeElement).toBe(get(to))
+    await userEvent.keyboard(`{${prev}}`)
+    expect(document.activeElement).toBe(get(from))
+  })
+})
+
 describe('given a NavigationMenu, in a real browser', () => {
   it('opens on hover after delayDuration with trigger-hover and closes on leave with pointer-leave', async () => {
     current = mountMenu({ delayDuration: 100 })

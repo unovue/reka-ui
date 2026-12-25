@@ -607,6 +607,7 @@ export function useNavigationMenuItem(options: UseNavigationMenuItemOptions): Us
     const newSelectedElement = useArrowNavigation(ev, currentFocus, undefined, {
       itemsArray,
       loop: false,
+      dir: context.dir.value,
     })
 
     if (newSelectedElement)
@@ -1012,7 +1013,7 @@ export function useNavigationMenuContent(options: UseNavigationMenuContentOption
       ev,
       getActiveElement() as HTMLElement,
       undefined,
-      { itemsArray: candidates, loop: false, enableIgnoredElement: true },
+      { itemsArray: candidates, loop: false, dir: menuContext.dir.value, enableIgnoredElement: true },
     )
     newSelectedElement?.focus()
   }
