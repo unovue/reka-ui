@@ -370,6 +370,11 @@ export function createTriggerPressTracker() {
     // pressed and where it was released. A `click` anywhere else is not this press's,
     // unless the trigger was removed during the press: no `click` can reach it then.
     function handleClick(event: MouseEvent) {
+      // Nor is another pointer's, e.g. a second finger's tap. A `click` carries its
+      // pointer's id where it is a `PointerEvent`, -1 when no pointer made it.
+      const clickPointerId = (event as Partial<PointerEvent>).pointerId
+      if (typeof clickPointerId === 'number' && clickPointerId !== -1 && clickPointerId !== pointerId)
+        return
       const target = (event.composedPath()[0] ?? event.target) as Node | null
       if (!pressed.isConnected || (target && (isComposedAncestor(target, pressed) || isComposedAncestor(pressed, target))))
         handleEnd()

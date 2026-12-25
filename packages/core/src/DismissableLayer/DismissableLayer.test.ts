@@ -1189,6 +1189,24 @@ describe('createTriggerPressTracker', () => {
     }
   })
 
+  it('keeps the press after another pointer\'s click around the trigger', async () => {
+    const els = setupTrigger()
+    const click = (pointerId: number) => fireEvent(document.body, new PointerEvent('click', { bubbles: true, pointerId }))
+    try {
+      await fireEvent.pointerDown(els.trigger, { button: 0, pointerId: 1, isPrimary: true })
+      await click(2)
+      await nextTask()
+      expect(els.isTriggerPressInFlight(els.trigger)).toBe(true)
+
+      await click(1)
+      await nextTask()
+      expect(els.isTriggerPressInFlight(els.trigger)).toBe(false)
+    }
+    finally {
+      els.cleanup()
+    }
+  })
+
   it('ends the press being tracked with endTriggerPress', async () => {
     const onRelease = vi.fn()
     const els = setupTrigger(onRelease)

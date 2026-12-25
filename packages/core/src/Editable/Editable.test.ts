@@ -830,6 +830,31 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     })
   })
 
+  // Only its `click`: its press is outside the editable, and ends the edit as any press outside does.
+  it.each(['dialog', 'container'] as const)('cancels the edit when another pointer\'s click reaches the ancestor while Cancel is held (%s)', async (container) => {
+    const { getByTestId, states, value } = setupInAncestor(container, 'blur')
+    await startEditing(getByTestId)
+    const cancel = getByTestId('cancel')
+    const ancestor = getByTestId('ancestor')
+
+    try {
+      await fireEvent.pointerDown(cancel, { button: 0, pointerId: 1, isPrimary: true })
+      ancestor.focus()
+      await fireEvent(ancestor, new PointerEvent('click', { bubbles: true, pointerId: 2 }))
+      await new Promise(resolve => setTimeout(resolve, 0))
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(states).toEqual(['edit'])
+
+      await fireEvent(cancel, new PointerEvent('click', { bubbles: true, pointerId: 1 }))
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(states).toEqual(['edit', 'cancel'])
+      expect(value.value).toBe('Hello')
+    }
+    finally {
+      await fireEvent.pointerCancel(cancel, { pointerId: 1 })
+    }
+  })
+
   // E.g. a menu trigger the editable's trigger renders `asChild`: both track the same press.
   it.each([
     ['cancels the edit when Cancel', 'cancel', 'blur', ['edit', 'cancel'], 'Hello'],
