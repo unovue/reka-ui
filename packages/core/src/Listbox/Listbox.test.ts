@@ -308,6 +308,34 @@ describe('given a virtualized Listbox on initial mount', () => {
     expect(document.activeElement).not.toBe(checked.element)
   })
 
+  it('should scroll a pre-selected item below the view only as far as needed, like a non-virtual listbox', async () => {
+    // `ListboxRoot` uses `scrollIntoView({ block: 'nearest' })` for a non-virtual list, so a
+    // selected option below the view lands on the bottom edge, not the top edge.
+    const rect = window.HTMLElement.prototype.getBoundingClientRect
+    window.HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      const height = this.getAttribute('role') === 'option' ? 28 : 200
+      return { width: 200, height, top: 0, left: 0, right: 200, bottom: height, x: 0, y: 0, toJSON() {} }
+    }
+    const scrollTo = vi.fn()
+    window.HTMLElement.prototype.scrollTo = scrollTo
+    // jsdom has no layout: the virtualizer clamps the offset to `scrollHeight - height`.
+    const scrollHeight = vi.spyOn(window.HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(100 * 28)
+    try {
+      mount(VirtualListbox, { props: { modelValue: { label: 'Item 50', value: 50 } }, attachTo: document.body })
+      await flush()
+
+      const tops = scrollTo.mock.calls.map(([options]) => options.top)
+      expect(tops.length).toBeGreaterThan(0)
+      // the end of option #50 (51 * 28) at the bottom edge of the 200px viewport
+      expect(tops.at(-1)).toBe(51 * 28 - 200)
+    }
+    finally {
+      window.HTMLElement.prototype.getBoundingClientRect = rect
+      window.HTMLElement.prototype.scrollTo = vi.fn()
+      scrollHeight.mockRestore()
+    }
+  })
+
   it('should focus and scroll the first item when the user enters the listbox', async () => {
     // Entry focus (`onEnter`) is user-driven, so focusing and scrolling the
     // first item into view is expected here — unlike the mount highlight above.
@@ -1607,5 +1635,192 @@ describe('given a virtualized multiple Listbox with `max`', () => {
     await content.trigger('keydown', { key: 'a', ctrlKey: true })
     expect(onUpdate).toHaveBeenLastCalledWith(options, expect.objectContaining({ reason: 'select-all' }))
     expect(onInvalid).not.toHaveBeenCalled()
+  })
+})
+
+describe('given a multiple Listbox with `replace` selection and numeric values', () => {
+  const kbd = useKbd()
+
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn()
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn()
+  window.HTMLElement.prototype.scrollIntoView = vi.fn()
+
+  // Each case clicks the option at `index`, then extends the range with `Shift` + `key`.
+  // One case starts the range at `0`, the other ends it at `0`.
+  it.each([
+    ['from', 0, kbd.ARROW_DOWN],
+    ['up to', 1, kbd.ARROW_UP],
+  ])('should extend the selection %s `0` with `Shift` + arrow', async (_, index, key) => {
+    document.body.innerHTML = ''
+    const onUpdate = vi.fn()
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ListboxRoot, { 'multiple': true, 'selectionBehavior': 'replace', 'onUpdate:modelValue': onUpdate }, () =>
+        h(ListboxContent, null, () => [0, 1, 2, 3].map(n => h(ListboxItem, { key: n, value: n }, () => `Item ${n}`)))),
+    }), { attachTo: document.body })
+    await nextTick()
+    const content = wrapper.find('[role=listbox]')
+    await content.trigger('focus')
+    await wrapper.findAll('[role=option]')[index].trigger('click')
+    await content.trigger('keydown', { key, shiftKey: true })
+    expect(onUpdate).toHaveBeenLastCalledWith([0, 1], expect.anything())
+  })
+
+  it('matches the range with `by`, and keeps the selection when its start is gone', async () => {
+    document.body.innerHTML = ''
+    const onUpdate = vi.fn()
+    const values = ref<(number | string)[]>([0, 1, 2])
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ListboxRoot, { 'multiple': true, 'selectionBehavior': 'replace', 'by': (a: any, b: any) => Number(a) === Number(b), 'onUpdate:modelValue': onUpdate }, () =>
+        h(ListboxContent, null, () => values.value.map((value, n) => h(ListboxItem, { key: n, value }, () => `Item ${n}`)))),
+    }), { attachTo: document.body })
+    await nextTick()
+    const content = wrapper.find('[role=listbox]')
+    await content.trigger('focus')
+    await wrapper.findAll('[role=option]')[0].trigger('click')
+
+    values.value = ['0', '1', '2']
+    await nextTick()
+    await content.trigger('keydown', { key: kbd.ARROW_DOWN, shiftKey: true })
+    expect(onUpdate).toHaveBeenLastCalledWith(['0', '1'], expect.anything())
+
+    onUpdate.mockClear()
+    values.value = ['7', '8', '9']
+    await nextTick()
+    await content.trigger('keydown', { key: kbd.ARROW_DOWN, shiftKey: true })
+    expect(onUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('given a virtualized multiple Listbox with `replace` selection and numeric values', () => {
+  const kbd = useKbd()
+
+  window.HTMLElement.prototype.releasePointerCapture = vi.fn()
+  window.HTMLElement.prototype.hasPointerCapture = vi.fn()
+  window.HTMLElement.prototype.scrollIntoView = vi.fn()
+  window.HTMLElement.prototype.scrollTo = vi.fn()
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+
+  const originalGetBoundingClientRect = window.HTMLElement.prototype.getBoundingClientRect
+  beforeAll(() => {
+    window.HTMLElement.prototype.getBoundingClientRect = function () {
+      return { width: 200, height: 200, top: 0, left: 0, right: 200, bottom: 200, x: 0, y: 0, toJSON() {} }
+    }
+  })
+  afterAll(() => {
+    window.HTMLElement.prototype.getBoundingClientRect = originalGetBoundingClientRect
+  })
+
+  const options = Array.from({ length: 10 }, (_, i) => i)
+
+  async function flush() {
+    await nextTick()
+    await nextTick()
+    await new Promise(resolve => requestAnimationFrame(() => resolve(null)))
+    await nextTick()
+  }
+
+  it.each([
+    ['from', 0, kbd.ARROW_DOWN],
+    ['up to', 1, kbd.ARROW_UP],
+  ])('should extend the selection %s `0` with `Shift` + arrow', async (_, index, key) => {
+    document.body.innerHTML = ''
+    const onUpdate = vi.fn()
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ListboxRoot, { 'multiple': true, 'selectionBehavior': 'replace', 'onUpdate:modelValue': onUpdate }, () =>
+        h(ListboxContent, { style: 'height: 200px; overflow: auto' }, () =>
+          h(ListboxVirtualizer, { options, textContent: (option: any) => `Item ${option}` }, {
+            default: ({ option }: any) => h(ListboxItem, { value: option }, () => `Item ${option}`),
+          }))),
+    }), { attachTo: document.body })
+    await flush()
+    const content = wrapper.find('[role=listbox]')
+    await content.trigger('focus')
+    await wrapper.find(`[data-index="${index}"]`).trigger('click')
+    await content.trigger('keydown', { key, shiftKey: true })
+    await flush()
+    expect(onUpdate).toHaveBeenLastCalledWith([0, 1], expect.anything())
+  })
+
+  async function mountRange(props: Record<string, unknown>, isDisabled: (option: any) => boolean = () => false) {
+    document.body.innerHTML = ''
+    const onUpdate = vi.fn()
+    const list = ref(props)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ListboxRoot, { 'multiple': true, 'selectionBehavior': 'replace', 'by': (a: any, b: any) => Number(a) === Number(b), 'onUpdate:modelValue': onUpdate }, () =>
+        h(ListboxContent, { style: 'height: 200px; overflow: auto' }, () =>
+          h(ListboxVirtualizer as any, { textContent: (option: any) => `Item ${option}`, ...list.value }, {
+            default: ({ option }: any) => h(ListboxItem, { value: option, disabled: isDisabled(option) }, () => `Item ${option}`),
+          }))),
+    }), { attachTo: document.body })
+    await flush()
+    const content = wrapper.find('[role=listbox]')
+    await content.trigger('focus')
+    const extend = async (key: string) => {
+      await content.trigger('keydown', { key, shiftKey: true })
+      await flush()
+    }
+    return { wrapper, onUpdate, list, extend }
+  }
+
+  it('leaves disabled options out of the range, also those that are not rendered', async () => {
+    const many = Array.from({ length: 100 }, (_, i) => i)
+    const { wrapper, onUpdate, extend } = await mountRange({ options: many }, option => option === 1 || option === 60)
+    expect(wrapper.find('[data-index="60"]').exists()).toBe(false)
+    await wrapper.find('[data-index="0"]').trigger('click')
+    await extend(kbd.ARROW_DOWN)
+    expect(onUpdate).toHaveBeenLastCalledWith([0, 2], expect.anything())
+    await extend(kbd.END)
+    expect(onUpdate).toHaveBeenLastCalledWith(many.filter(option => option !== 1 && option !== 60), expect.anything())
+  })
+
+  it('leaves out an option that a wrapper component disables', async () => {
+    document.body.innerHTML = ''
+    const onUpdate = vi.fn()
+    const Item = defineComponent({
+      props: ['option'],
+      setup: (props: any) => () => h(ListboxItem, { value: props.option, disabled: props.option === 1 }, () => `Item ${props.option}`),
+    })
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ListboxRoot, { 'multiple': true, 'selectionBehavior': 'replace', 'onUpdate:modelValue': onUpdate }, () =>
+        h(ListboxContent, { style: 'height: 200px; overflow: auto' }, () =>
+          h(ListboxVirtualizer, { options: [0, 1, 2], textContent: (option: any) => `Item ${option}` }, {
+            default: ({ option }: any) => h(Item, { option }),
+          }))),
+    }), { attachTo: document.body })
+    await flush()
+    const content = wrapper.find('[role=listbox]')
+    await content.trigger('focus')
+    await wrapper.find('[data-index="0"]').trigger('click')
+    await content.trigger('keydown', { key: kbd.END, shiftKey: true })
+    expect(onUpdate).toHaveBeenLastCalledWith([0, 2], expect.anything())
+  })
+
+  it('leaves the options of a disabled group out of the range', async () => {
+    const { wrapper, onUpdate, extend } = await mountRange({
+      grouped: true,
+      options: [{ label: 'A', options: [0, 1] }, { label: 'B', options: [2, 3], disabled: true }, { label: 'C', options: [4, 5] }],
+    })
+    await wrapper.find('[data-index="1"]').trigger('click')
+    await extend(kbd.END)
+    expect(onUpdate).toHaveBeenLastCalledWith([0, 1, 4, 5], expect.anything())
+  })
+
+  it('matches the range with `by`, and keeps the selection when its start is gone', async () => {
+    const { wrapper, onUpdate, list, extend } = await mountRange({ options: [0, 1, 2] })
+    await wrapper.find('[data-index="0"]').trigger('click')
+    list.value = { options: ['0', '1', '2'] }
+    await flush()
+    await extend(kbd.ARROW_DOWN)
+    expect(onUpdate).toHaveBeenLastCalledWith(['0', '1'], expect.anything())
+
+    onUpdate.mockClear()
+    list.value = { options: ['7', '8', '9'] }
+    await flush()
+    await extend(kbd.END)
+    expect(onUpdate).not.toHaveBeenCalled()
   })
 })

@@ -28,6 +28,12 @@ const fruit = ref<string>()
 const picked = ref<string>()
 const many = Array.from({ length: 1000 }, (_, i) => `${['alpha', 'bravo', 'charlie', 'delta', 'echo'][i % 5]}-${i}`)
 const virtual = ref<string>()
+const groups = [
+  { label: 'A', options: ['a1', 'a2', 'a3'] },
+  { label: 'B', options: ['b1', 'b2'], disabled: true },
+  { label: 'C', options: ['c1'] },
+]
+const range = ref<string[]>([])
 const search = ref<string>()
 const combo = ref<any>()
 </script>
@@ -133,6 +139,35 @@ const combo = ref<any>()
     </ListboxContent>
   </ListboxRoot>
   <span id="virtual">{{ virtual }}</span>
+
+  <ListboxRoot
+    v-model="range"
+    multiple
+    selection-behavior="replace"
+  >
+    <ListboxContent
+      id="range-listbox"
+      aria-label="Range options"
+      style="height: 300px; overflow: auto"
+    >
+      <ListboxVirtualizer
+        v-slot="{ option }"
+        :options="groups"
+        grouped
+        :text-content="(o: string) => o"
+        :estimate-size="28"
+      >
+        <ListboxItem
+          :id="`r-${option}`"
+          :value="option"
+          :disabled="option === 'a2'"
+        >
+          {{ option }}
+        </ListboxItem>
+      </ListboxVirtualizer>
+    </ListboxContent>
+  </ListboxRoot>
+  <span id="range">{{ range.join() }}</span>
 
   <ComboboxRoot
     ref="combo"

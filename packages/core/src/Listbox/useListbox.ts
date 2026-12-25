@@ -951,10 +951,13 @@ export function useListboxRoot<T extends AcceptableValue = AcceptableValue>(prop
       else if (event.key === kbd.HOME)
         lastValue = collection[0]?.value
 
-      if (!lastValue || !firstValue.value)
+      if (lastValue === undefined || firstValue.value === undefined)
         return
 
-      const values = findValuesBetween(collection.map(i => i.value), firstValue.value, lastValue)
+      const values = findValuesBetween(collection.map(i => i.value), firstValue.value, lastValue, props.by)
+      // The option the range starts from is gone, for example filtered out.
+      if (!values.length)
+        return
       setModelValue(values, 'range-select', event)
     }
   }

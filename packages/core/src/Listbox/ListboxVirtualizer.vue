@@ -82,6 +82,7 @@ const list = useListVirtualizer<T>({
   estimateSize: () => props.estimateSize,
   overscan: () => props.overscan,
   horizontal: () => rootContext.orientation.value === 'horizontal',
+  rtl: () => rootContext.dir.value === 'rtl',
   scrollElement: parentEl,
   idPrefix: useId(undefined, 'reka-listbox-virtualizer'),
   // Keep the highlighted row mounted (#3211), or the row its option moved to (#3229).
@@ -157,18 +158,20 @@ rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
   // roving-tabindex target without focusing or scrolling, so a virtualized
   // Listbox below the fold doesn't pull the page to it on load. User-driven
   // highlights (keyboard, typeahead, select) keep scrolling as before.
-  const index = options.value.findIndex((option) => {
+  const getIndex = () => options.value.findIndex((option) => {
     if (Array.isArray(rootContext.modelValue.value))
       return compare(option, rootContext.modelValue.value[0], rootContext.by)
     else
       return compare(option, rootContext.modelValue.value!, rootContext.by)
   })
+  const index = getIndex()
   if (index !== -1) {
     event?.preventDefault()
 
     // Bringing the checked item into the (internal) scroll viewport is safe — it
-    // only scrolls the listbox container, never the page.
-    list.scrollToOption(index, 'start')
+    // only scrolls the listbox container, never the page. `'auto'` scrolls only as far as needed,
+    // like the `scrollIntoView({ block: 'nearest' })` of a non-virtual list.
+    list.scrollToOption(index, 'auto')
     requestAnimationFrame(() => {
       // A later value change under `keepFocusOnValueChange` has queued its own highlight.
       if (isStale?.())
@@ -176,6 +179,10 @@ rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
       const item = queryCheckedElement(parentEl.value)
       if (item) {
         const focus = event ? true : scroll ? undefined : false
+        // With several values, the first checked row can be another one. The options may have changed since the scroll.
+        const row = scroll ? undefined : parentEl.value?.querySelector<HTMLElement>(`[data-index="${list.rowIndexOfOption(getIndex())}"]`)
+        if (row)
+          list.revealRow(row)
         rootContext.changeHighlight(item, scroll, focus)
       }
     })
@@ -227,31 +234,21 @@ rootContext.virtualHighlightHook.on(({ value, focus }) => {
 const search = refAutoReset('', 1000)
 
 function handleMultipleReplace(event: Event, intent: 'first' | 'last' | 'prev' | 'next') {
-  if (!rootContext.firstValue?.value || !rootContext.multiple.value || !Array.isArray(rootContext.modelValue.value))
+  if (rootContext.firstValue?.value === undefined || !rootContext.multiple.value || !Array.isArray(rootContext.modelValue.value))
     return
 
   const collection = getItems().filter(i => !isDisabledItem(i.ref))
   const lastValue = collection.find(i => i.ref === rootContext.highlightedElement.value)?.value
-  if (!lastValue)
+  if (lastValue === undefined)
     return
 
-  let value: T[] | null = null
-  switch (intent) {
-    case 'prev':
-    case 'next': {
-      value = findValuesBetween(options.value, rootContext.firstValue.value as T, lastValue)
-      break
-    }
-    case 'first': {
-      value = findValuesBetween(options.value, rootContext.firstValue.value as T, options.value?.[0])
-      break
-    }
-    case 'last': {
-      value = findValuesBetween(options.value, rootContext.firstValue.value as T, options.value.at(-1)!)
-      break
-    }
-  }
-  rootContext.modelValue.value = value
+  const end = intent === 'first' ? options.value[0] : intent === 'last' ? options.value.at(-1)! : lastValue
+  const range = findValuesBetween(options.value, rootContext.firstValue.value as T, end, rootContext.by)
+  const isDisabled = list.createDisabledLookup(slots as any)
+  const value = range.filter(option => !isDisabled(option as T))
+  // The option the range starts from is gone, for example filtered out.
+  if (value.length)
+    rootContext.modelValue.value = value
 }
 
 rootContext.virtualKeydownHook.on(({ event, intent: resolvedIntent }) => {
@@ -312,8 +309,8 @@ defineExpose(expose)
     data-reka-virtualizer
     :style="{
       position: 'relative',
-      width: '100%',
-      height: `${virtualizer.getTotalSize()}px`,
+      width: rootContext.orientation.value === 'horizontal' ? `${virtualizer.getTotalSize()}px` : '100%',
+      height: rootContext.orientation.value === 'horizontal' ? '100%' : `${virtualizer.getTotalSize()}px`,
     }"
   >
     <component

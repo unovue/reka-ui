@@ -75,6 +75,15 @@ describe('select, listbox, combobox (Vapor)', () => {
     await until(() => expect(highlighted('vlistbox')).toBe('v-delta-3'))
   })
 
+  it('listbox virtualizer: a range leaves out disabled options and groups', async () => {
+    await mount(Fixture)
+    await until(() => expect(document.getElementById('r-a1')).not.toBeNull())
+    await userEvent.click(byId('r-a1'))
+    await until(() => expect(text('range')).toBe('a1'))
+    await userEvent.keyboard('{Shift>}{End}{/Shift}')
+    await until(() => expect(text('range')).toBe('a1,a3,c1'))
+  })
+
   it('combobox: typing filters and opens, arrows + Enter pick, trigger, Escape', async () => {
     await mount(Fixture)
     const input = byId<HTMLInputElement>('combo-input')

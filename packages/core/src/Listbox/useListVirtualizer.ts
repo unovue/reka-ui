@@ -1,7 +1,8 @@
 import type { VirtualItem, Virtualizer } from '@tanstack/vue-virtual'
 import type { ComputedRef, Ref, VNode } from 'vue'
-import { defaultRangeExtractor, useVirtualizer } from '@tanstack/vue-virtual'
+import { defaultRangeExtractor, elementScroll, useVirtualizer } from '@tanstack/vue-virtual'
 import { cloneVNode, computed, Fragment, h } from 'vue'
+import { isDisabledItem } from '@/shared/isDisabledItem'
 import { getNextMatch } from '@/shared/useTypeahead'
 
 /**
@@ -45,6 +46,8 @@ export interface UseListVirtualizerOptions<T> {
   estimateSize: () => number | ((index: number) => number) | undefined
   overscan: () => number | undefined
   horizontal?: () => boolean
+  /** Whether a horizontal list runs from right to left. */
+  rtl?: () => boolean
   /** The scroll container (the virtualizer's parent element). */
   scrollElement: Ref<HTMLElement | undefined>
   /** Prefix for the group header ids. */
@@ -134,14 +137,28 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
     })
   })
 
+  const horizontal = computed(() => options.horizontal?.() ?? false)
+  const horizontalRtl = computed(() => horizontal.value && (options.rtl?.() ?? false))
+
+  // The virtualizer measures the border box of the scroll element, while the options scroll inside its
+  // borders. The end padding includes both borders, so that the last visible option isn't cut off.
   const padding = computed(() => {
     const el = options.scrollElement.value
     if (!el)
       return { start: 0, end: 0 }
     const styles = window.getComputedStyle(el)
+    const width = (value: string) => Number.parseFloat(value) || 0
+    if (horizontal.value) {
+      return {
+        start: Number.parseFloat(styles.paddingInlineStart || (horizontalRtl.value ? styles.paddingRight : styles.paddingLeft)),
+        end: Number.parseFloat(styles.paddingInlineEnd || (horizontalRtl.value ? styles.paddingLeft : styles.paddingRight))
+          + width(styles.borderLeftWidth) + width(styles.borderRightWidth),
+      }
+    }
     return {
       start: Number.parseFloat(styles.paddingBlockStart || styles.paddingTop),
-      end: Number.parseFloat(styles.paddingBlockEnd || styles.paddingBottom),
+      end: Number.parseFloat(styles.paddingBlockEnd || styles.paddingBottom)
+        + width(styles.borderTopWidth) + width(styles.borderBottomWidth),
     }
   })
 
@@ -149,7 +166,15 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
     get scrollPaddingStart() { return padding.value.start },
     get scrollPaddingEnd() { return padding.value.end },
     get count() { return rows.value.length },
-    get horizontal() { return options.horizontal?.() ?? false },
+    get horizontal() { return horizontal.value },
+    get isRtl() { return horizontalRtl.value },
+    scrollToFn(offset, scrollOptions, instance) {
+      // The virtualizer works in positive offsets, while `scrollLeft` is negative in RTL.
+      if (horizontalRtl.value)
+        instance.scrollElement?.scrollTo?.({ left: -(offset + (scrollOptions.adjustments ?? 0)), behavior: scrollOptions.behavior })
+      else
+        elementScroll(offset, scrollOptions, instance)
+    },
     estimateSize(index) {
       const estimateSize = options.estimateSize()
       if (typeof estimateSize === 'function')
@@ -206,6 +231,33 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
     return rowIndex
   }
 
+  // The virtualizer takes the border box as the visible area, so a row that it scrolls to can end behind a
+  // scrollbar or the border. `scrollIntoView` would scroll the page too, so scroll only the list here.
+  function revealRow(row: HTMLElement) {
+    const el = options.scrollElement.value
+    if (!el)
+      return
+    const view = el.getBoundingClientRect()
+    const rect = row.getBoundingClientRect()
+    // The rects include a transform, such as the scale of an opening animation. The scroll offset doesn't.
+    const distance = (rowStart: number, rowEnd: number, viewStart: number, viewSize: number, scale: number) => {
+      const start = (rowStart - viewStart) / scale
+      const end = (rowEnd - viewStart) / scale - viewSize
+      // A row larger than the view keeps its start visible.
+      return start < 0 ? start : Math.max(0, Math.min(start, end))
+    }
+    if (horizontal.value) {
+      const scale = view.width / el.offsetWidth || 1
+      el.scrollLeft += horizontalRtl.value
+        ? -distance(-rect.right, -rect.left, -(view.left + (el.clientLeft + el.clientWidth) * scale), el.clientWidth, scale)
+        : distance(rect.left, rect.right, view.left + el.clientLeft * scale, el.clientWidth, scale)
+    }
+    else {
+      const scale = view.height / el.offsetHeight || 1
+      el.scrollTop += distance(rect.top, rect.bottom, view.top + el.clientTop * scale, el.clientHeight, scale)
+    }
+  }
+
   function firstNode(nodes: VNode[] | undefined) {
     const node = nodes?.[0]
     if (!node)
@@ -225,8 +277,11 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
         const style = {
           position: 'absolute',
           top: 0,
-          left: 0,
-          transform: `translateY(${item.start}px)`,
+          left: horizontalRtl.value ? undefined : 0,
+          right: horizontalRtl.value ? 0 : undefined,
+          transform: horizontal.value
+            ? `translateX(${horizontalRtl.value ? -item.start : item.start}px)`
+            : `translateY(${item.start}px)`,
           overflowAnchor: 'none',
         }
         if (row.type === 'group') {
@@ -263,6 +318,29 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
   }
 
   /**
+   * Whether an option is disabled, rendered or not. `options` holds plain values, so this reads the
+   * `disabled` of its group, of its rendered row, or of the item the default slot returns for it. An item
+   * that a wrapper component disables on its own is known only while it is rendered.
+   */
+  function createDisabledLookup(slots: ListVirtualizerSlots<T>) {
+    const rowOfOption = new Map(rows.value.flatMap((row, index) => row.type === 'option' ? [[row.option, index] as const] : []))
+    return (option: T) => {
+      const index = rowOfOption.get(option)
+      const row = index === undefined ? undefined : rows.value[index]
+      const virtualItem = index === undefined ? undefined : virtualizer.value.measurementsCache[index]
+      if (row?.type !== 'option' || !virtualItem)
+        return false
+      if (row.group?.disabled)
+        return true
+      const element = options.scrollElement.value?.querySelector(`[data-index="${index}"]`)
+      if (element)
+        return isDisabledItem(element)
+      const disabled = firstNode(slots.default?.({ option, virtualizer: virtualizer.value, virtualItem }))?.props?.disabled
+      return disabled === '' || !!disabled
+    }
+  }
+
+  /**
    * The option index typeahead moves to for `search`, starting from the option
    * at `currentOptionIndex`; `undefined` when nothing matches.
    */
@@ -285,7 +363,9 @@ export function useListVirtualizer<T>(options: UseListVirtualizerOptions<T>) {
     rowIndexOfOption,
     optionIndexOfElement,
     scrollToOption,
+    revealRow,
     renderRows,
+    createDisabledLookup,
     getTypeaheadMatch,
   }
 }

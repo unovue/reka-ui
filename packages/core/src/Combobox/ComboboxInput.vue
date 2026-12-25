@@ -2,7 +2,7 @@
 import type { ComboboxInputChangeReason, ComboboxOpenChangeReason } from './useCombobox'
 import type { ListboxFilterProps } from '@/Listbox'
 import type { BaseChangeReason, ChangeEventDetails } from '@/shared'
-import { getCurrentScope, mergeProps, nextTick, onMounted, onUnmounted, toRef, toValue, watch } from 'vue'
+import { computed, getCurrentScope, mergeProps, nextTick, onMounted, onUnmounted, toRef, toValue, watch } from 'vue'
 import { getElementByIdFrom, useControllableState, useForwardElement, useRenderedContentId } from '@/shared'
 
 export type ComboboxInputEmits = {
@@ -76,8 +76,12 @@ const surface = createComboboxInputSurface(rootContext, {
   setText: (value, event) => {
     const previous = modelValue.value ?? ''
     // A cancelled text change keeps the text and the selection.
-    if (!setText(value, 'input-change', event))
+    if (!setText(value, 'input-change', event)) {
+      // Not a cancelled change when the typed text is the text already there.
+      if (value === previous)
+        isSearch = true
       return false
+    }
     // Base UI: emptying the input (outside the popup) clears a single value.
     // Decided by the accepted text, not a reread of a controlled text prop
     // (still the old text here). A cancelled clear keeps the selection, so its
@@ -88,7 +92,23 @@ const surface = createComboboxInputSurface(rootContext, {
       setText(previous, 'none', event)
       return false
     }
+    isSearch = true
+    // Android commits the text of a composition as it is typed.
+    hasUncommittedText = false
     return true
+  },
+  onComposing: (isComposing, event) => {
+    hasUncommittedText = isComposing
+    // Cancelling a composition that changed nothing leaves the text of the selection,
+    // which may have changed meanwhile.
+    if (!isComposing && !isSearch && event.data === '' && (event.target as HTMLInputElement).value === shownText) {
+      const text = getSelectionText()
+      // The selection can have changed to one with the same text, which writes nothing.
+      if (text !== undefined)
+        shownValue = rootContext.modelValue.value
+      refreshSelectionText(text)
+      return false
+    }
   },
   disabled: () => props.disabled,
   closeOnBlur: true,
@@ -135,14 +155,38 @@ if (fieldContext) {
   }, { flush: 'post' })
 }
 
-// The selection the text was last reset to, and the text it had.
+// The selection the text was last reset to, and the last text that was not cancelled.
 let shownValue: unknown
 let shownText: string | undefined
+// Whether the text was typed since, even where it matches `shownText`; and whether the
+// element shows IME text that is not in the model yet.
+let isSearch = false
+let hasUncommittedText = false
+
+// The text of the selection while the input follows it, else `undefined`.
+function getSelectionText() {
+  return rootContext.resetSearchTermOnSelect.value && !rootContext.isUserInputted.value
+    ? getComboboxInputText(rootContext, props.displayValue)
+    : undefined
+}
+
+// Only where the input still shows the text of a selection: typed text is left
+// alone, also text a close retained (`resetSearchTermOnBlur` off).
+function refreshSelectionText(text: string | undefined) {
+  if (text !== undefined && !isSearch && !hasUncommittedText
+    && shownText !== undefined && shownText !== text && shownText === (modelValue.value ?? '')) {
+    resetSearchTerm('none')
+  }
+}
 
 function resetSearchTerm(reason: ComboboxInputChangeReason | BaseChangeReason) {
+  const text = getComboboxInputText(rootContext, props.displayValue)
   shownValue = rootContext.modelValue.value
-  shownText = getComboboxInputText(rootContext, props.displayValue)
-  setText(shownText, reason)
+  // A cancelled change leaves the previous text, which a later label still replaces.
+  if (setText(text, reason) || text === (modelValue.value ?? '') || shownText === undefined) {
+    shownText = text
+    isSearch = false
+  }
   nextTick(() => {
     // The text can be unchanged while the DOM still shows typed text (a
     // controlled text the parent kept): patch the element back.
@@ -170,34 +214,35 @@ rootContext.onClearInput((event?: Event) => {
 const scope = getCurrentScope()
 let itemsSeen: unknown
 let lastItems: unknown
+// Only whether there is one: an inline function is a new one on every render of the parent.
+const hasDisplayValue = computed(() => !!(props.displayValue || rootContext.displayValue))
+let lastHasDisplayValue = hasDisplayValue.value
 let isWatchingSelectionText = false
 
 watch(() => {
   // Only whether `items` is set and which object it is. Its content is read by
   // the watcher created below.
   itemsSeen = toValue(rootContext.items)
+  void hasDisplayValue.value
   return rootContext.modelValue.value
 }, (value, oldValue) => {
-  if (itemsSeen !== lastItems) {
+  if (!isWatchingSelectionText && (itemsSeen !== undefined || hasDisplayValue.value)) {
+    isWatchingSelectionText = true
+    // With `items` or a `displayValue`, a label that arrives or changes later
+    // (items loaded after the value, a language switch) updates the text of the
+    // same selection, on close when it arrived while the popup was open. It runs
+    // when the text changes, so `items` replaced or extended with the same label
+    // does nothing. Created with the first `items` or `displayValue`, so that a
+    // root without them has no watcher for it.
+    scope?.run(() => watch(getSelectionText, (text) => {
+      if (shownValue === rootContext.modelValue.value)
+        refreshSelectionText(text)
+    }, { immediate: true }))
+  }
+  if (itemsSeen !== lastItems || hasDisplayValue.value !== lastHasDisplayValue) {
     lastItems = itemsSeen
-    if (itemsSeen !== undefined && !isWatchingSelectionText) {
-      isWatchingSelectionText = true
-      // With `items`, a label that arrives or changes later (items loaded after
-      // the value, a language switch) updates the text, but only where the
-      // input still shows the text of the same selection: typed text is left
-      // alone, also text a close retained (`resetSearchTermOnBlur` off). It
-      // runs when the text changes, so `items` replaced or extended with the
-      // same label does nothing. Created with the first `items`, so that a
-      // root without `items` has no watcher for it.
-      scope?.run(() => watch(() => getComboboxInputText(rootContext, props.displayValue), (text) => {
-        if (rootContext.resetSearchTermOnSelect.value && !rootContext.isUserInputted.value
-          && shownText !== undefined && shownText !== text
-          && shownValue === rootContext.modelValue.value && shownText === (modelValue.value ?? '')) {
-          resetSearchTerm('none')
-        }
-      }, { immediate: true }))
-    }
-    // `items` was set or replaced under the same selection: there is no
+    lastHasDisplayValue = hasDisplayValue.value
+    // `items` or `displayValue` was set or replaced under the same selection: there is no
     // selection change to handle. Not on the first run, which has no text yet.
     if (value === oldValue && shownText !== undefined)
       return
@@ -221,7 +266,8 @@ watch(() => {
     }
     return
   }
-  if (!rootContext.isUserInputted.value) {
+  // Uncommitted IME text stays; the end of the composition decides what it becomes.
+  if (!rootContext.isUserInputted.value && !hasUncommittedText) {
     // A selection writes the selected text; a parent's value is `'none'`.
     const changeReason = rootContext.lastChangeDetails.value.reason
     resetSearchTerm(changeReason === 'clear-press'
