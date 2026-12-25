@@ -80,11 +80,16 @@ export function useGraceArea(triggerElement: Ref<HTMLElement | undefined>, conta
         }
       }
       const ownerDocument = triggerElement.value?.ownerDocument
-      ownerDocument?.addEventListener('pointermove', handleTrackPointerGrace)
+      // Capture phase: the transit state must be settled before the trigger the pointer
+      // just reached handles the same move. A trigger ignores the move while the state
+      // says "in transit", and a pointer that comes to rest on it sends no further move.
+      ownerDocument?.addEventListener('pointermove', handleTrackPointerGrace, true)
 
-      cleanupFn(() => ownerDocument?.removeEventListener('pointermove', handleTrackPointerGrace))
+      cleanupFn(() => ownerDocument?.removeEventListener('pointermove', handleTrackPointerGrace, true))
     }
-  })
+    // The listener has to exist before the next event is dispatched, so the effect that
+    // installs it cannot wait for the render queue.
+  }, { flush: 'sync' })
 
   return {
     isPointerInTransit,
