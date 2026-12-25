@@ -2,6 +2,7 @@
 import type { PrimitiveProps } from '@/Primitive'
 import type { Direction, FormFieldProps } from '@/shared/types'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
+import { isTriggerPressInFlight, trackTriggerPress } from '@/DismissableLayer/utils'
 import { createRekaContext, useDirection, useFormControl } from '@/shared'
 
 type ActivationMode = 'focus' | 'dblclick' | 'none'
@@ -22,6 +23,7 @@ type EditableRootContext = {
   edit: () => void
   cancel: () => void
   submit: () => void
+  onTriggerPointerDown: (event: PointerEvent) => void
   inputRef: Ref<HTMLInputElement | undefined>
   startWithEditMode: Ref<boolean>
   isEmpty: Ref<boolean>
@@ -183,7 +185,43 @@ function handleDismiss() {
 }
 
 const pointerDownOutside = usePointerDownOutside(() => handleDismiss(), currentElement, isEditing)
-const focusOutside = useFocusOutside(() => handleDismiss(), currentElement, isEditing)
+
+// WebKit does not focus a pressed button but its focusable ancestor (#3360): pressing the cancel or
+// submit trigger inside e.g. a dialog focuses the dialog. That focus move is held back while the
+// trigger is pressed, so the trigger's own `click` ends the edit, not the focus leaving it.
+let isTriggerPressed = false
+let isDismissHeld = false
+
+function onTriggerPointerDown(event: PointerEvent) {
+  trackTriggerPress(event, () => {
+    isTriggerPressed = false
+    // The press ended without its `click` ending the edit (e.g. the pointer left the trigger):
+    // settle the focus move it held back, unless the focus came back.
+    const rootElement = currentElement.value
+    if (isDismissHeld && rootElement && !rootElement.contains((rootElement.getRootNode() as Document | ShadowRoot).activeElement))
+      handleDismiss()
+    isDismissHeld = false
+  })
+  // Not tracked for a press other than the primary one.
+  isTriggerPressed = isTriggerPressInFlight(event.currentTarget as Element)
+}
+
+// Whether `ancestor` contains `node`, across shadow roots.
+function isComposedAncestor(ancestor: Node, node: Node) {
+  for (let current: Node | null = node; current; current = current.parentNode ?? (current as ShadowRoot).host ?? null) {
+    if (current === ancestor)
+      return true
+  }
+  return false
+}
+
+const focusOutside = useFocusOutside((event) => {
+  const focused = event.detail.originalEvent.target as Node
+  if (isTriggerPressed && currentElement.value && isComposedAncestor(focused, currentElement.value))
+    isDismissHeld = true
+  else
+    handleDismiss()
+}, currentElement, isEditing)
 
 const isEmpty = computed(() => modelValue.value === '')
 
@@ -208,6 +246,7 @@ provideEditableRootContext({
   edit,
   cancel,
   submit,
+  onTriggerPointerDown,
   activationMode,
   submitMode,
   selectOnFocus,
