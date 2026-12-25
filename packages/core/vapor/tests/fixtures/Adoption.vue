@@ -17,6 +17,7 @@ const onceClicks = ref(0)
 const inputValue = ref<string | null>('abc')
 const decorated = ref(true)
 const nestedSwapped = ref(false)
+const editable = ref<boolean | undefined>(false)
 
 // A row, a radio item and popover content whose slot root swaps while they stay mounted
 const rowSwapped = ref(false)
@@ -32,7 +33,7 @@ const contentTag = ref('div')
 const nav = ref('')
 const rows = Array.from({ length: 100 }, (_, i) => `Row ${i}`)
 
-defineExpose({ inputValue, decorated, nestedSwapped, withListener, checked, parentClass, color, swapped, rowSwapped, radioSwapped, popoverOpen, popoverSwapped, collapsibleOpen, contentTag, nav })
+defineExpose({ editable, inputValue, decorated, nestedSwapped, withListener, checked, parentClass, color, swapped, rowSwapped, radioSwapped, popoverOpen, popoverSwapped, collapsibleOpen, contentTag, nav })
 </script>
 
 <template>
@@ -45,6 +46,16 @@ defineExpose({ inputValue, decorated, nestedSwapped, withListener, checked, pare
     </button>
   </Primitive>
   <span id="clicks">{{ clicks }}</span>
+
+  <div contenteditable="true">
+    <Primitive
+      as-child
+      :contenteditable="editable"
+      :draggable="editable"
+    >
+      <span id="editable-child">Text</span>
+    </Primitive>
+  </div>
 
   <Primitive
     as-child
@@ -69,7 +80,7 @@ defineExpose({ inputValue, decorated, nestedSwapped, withListener, checked, pare
 
   <Primitive
     as-child
-    v-bind="decorated ? { class: 'parent', style: { color: 'blue' } } : {}"
+    v-bind="decorated ? { class: 'parent', style: { color } } : {}"
   >
     <span
       id="decorated"
