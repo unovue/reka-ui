@@ -318,7 +318,6 @@ export function useSplitter(props: UseSplitterProps): UseSplitterReturn {
     if (value.length !== panelDataArray.length) {
       // Re-checked after the flush: a panel added in the same tick as its size
       // registers only once mounted, and then picks the layout up itself.
-      // eslint-disable-next-line node/prefer-global/process
       if (process.env.NODE_ENV !== 'production') {
         nextTick(() => {
           const count = eagerValuesRef.value.panelDataArray.length
@@ -511,13 +510,23 @@ export function useSplitter(props: UseSplitterProps): UseSplitterReturn {
   })
 
   watch(groupSizeInPixels, (nextSize, prevSize) => {
-    if (prevSize == null || nextSize == null)
+    if (nextSize == null)
       return
 
     const { layout: prevLayout, panelDataArray } = eagerValuesRef.value
-    if (prevLayout.length === 0)
-      return
     if (!hasPixelSizedPanel(panelDataArray))
+      return
+
+    // Layout init needs a measured group to convert px constraints. When panels
+    // registered while the group was unmeasured or 0px wide, that init bailed out
+    // and nothing re-ran it, leaving the layout empty (or shorter than the panel
+    // list) and every drag asserting. Re-run it now that the group has a size.
+    if (nextSize > 0 && prevLayout.length !== panelDataArray.length) {
+      eagerValuesRef.value.panelDataArrayChanged = true
+      return
+    }
+
+    if (prevSize == null || prevLayout.length === 0)
       return
 
     // Detect if the layout was initialized with an unreliably small container.

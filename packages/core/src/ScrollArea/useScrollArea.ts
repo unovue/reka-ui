@@ -200,11 +200,26 @@ export function createScrollAreaScrollbarVisibleContext(
   function handleWheelScroll(event: WheelEvent, payload: number) {
     const viewport = rootContext.viewport.value!
     const axis = isHorizontal() ? 'scrollLeft' : 'scrollTop'
-    const scrollPos = viewport[axis] + event.deltaY
+    // A horizontal swipe reports its movement on `deltaX`, so a horizontal scrollbar
+    // takes the dominant axis, which is `deltaY` for a plain vertical wheel.
+    const delta = isHorizontal() && Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+    const scrollPos = viewport[axis] + delta
     viewport[axis] = scrollPos
-    // prevent window scroll when wheeling on scrollbar
-    if (isScrollingWithinScrollbarBounds(scrollPos, payload))
+    // prevent window scroll when wheeling on scrollbar (in RTL `scrollLeft` runs from 0 down to -max)
+    const isNegative = isHorizontal() && rootContext.dir.value === 'rtl'
+    if (isScrollingWithinScrollbarBounds(isNegative ? -scrollPos : scrollPos, payload))
       event.preventDefault()
+  }
+
+  function setThumbPointerOffset(event: PointerEvent) {
+    const thumb = thumbRef.value
+    if (thumb?.contains(event.target as Node)) {
+      const rect = thumb.getBoundingClientRect()
+      pointerOffset.value = isHorizontal() ? event.clientX - rect.left : event.clientY - rect.top
+    }
+    else {
+      pointerOffset.value = 0
+    }
   }
 
   function onDragScroll(payload: number) {
@@ -220,7 +235,7 @@ export function createScrollAreaScrollbarVisibleContext(
 
   function onThumbPositionChange() {
     const viewport = rootContext.viewport.value
-    if (!viewport || !thumbRef.value)
+    if (!viewport || !thumbRef.value || !hasThumb.value)
       return
     if (isHorizontal()) {
       const offset = getThumbOffsetFromScroll(viewport.scrollLeft, sizes.value, rootContext.dir.value)
@@ -236,12 +251,7 @@ export function createScrollAreaScrollbarVisibleContext(
     sizes,
     hasThumb,
     handleWheelScroll,
-    handleThumbDown: (_event, payload) => {
-      pointerOffset.value = isHorizontal() ? payload.x : payload.y
-    },
-    handleThumbUp: () => {
-      pointerOffset.value = 0
-    },
+    setThumbPointerOffset,
     handleSizeChange: (payload) => {
       sizes.value = payload
     },
@@ -266,8 +276,7 @@ export function getScrollAreaThumbSizeVar(context: Pick<ScrollAreaScrollbarVisib
 export type ScrollAreaThumbState = { state: DisclosureState }
 
 /**
- * Thumb surface: `data-state` from whether the content overflows,
- * the size variables, and the pointer offset handlers used while dragging.
+ * Thumb surface: `data-state` from whether the content overflows, and the size variables.
  *
  * @internal
  */
@@ -278,11 +287,6 @@ export function getScrollAreaThumbSurface(context: ScrollAreaScrollbarVisibleCon
         width: 'var(--reka-scroll-area-thumb-width)',
         height: 'var(--reka-scroll-area-thumb-height)',
       },
-      onPointerdown: (event: PointerEvent) => {
-        const thumbRect = (event.target as HTMLElement).getBoundingClientRect()
-        context.handleThumbDown(event, { x: event.clientX - thumbRect.left, y: event.clientY - thumbRect.top })
-      },
-      onPointerup: (event: PointerEvent) => context.handleThumbUp(event),
     }),
     () => ({ state: disclosureState(context.hasThumb.value) }),
   )

@@ -206,3 +206,113 @@ describe('nested px SplitterGroup layout re-initialization (issue #2509)', () =>
     expect(sidebar.attributes('data-state')).toBe('open')
   })
 })
+
+// Layout init converts px constraints to percentages, which needs a measured
+// group. If panels register while the group is 0px wide (a hidden tab, a
+// collapsed container), that init bails out; once the group gets a real size
+// the layout must be initialized, otherwise every drag asserts.
+describe('px SplitterGroup mounted at 0px', () => {
+  const observers: { callback: ResizeObserverCallback, target: Element | null }[] = []
+  let groupWidth = 0
+
+  beforeEach(() => {
+    observers.length = 0
+    groupWidth = 0
+    vi.stubGlobal('ResizeObserver', class MockResizeObserver {
+      private entry: { callback: ResizeObserverCallback, target: Element | null }
+      constructor(callback: ResizeObserverCallback) {
+        this.entry = { callback, target: null }
+        observers.push(this.entry)
+      }
+
+      observe(target: Element) {
+        this.entry.target = target
+      }
+
+      unobserve() {}
+      disconnect() {
+        const idx = observers.indexOf(this.entry)
+        if (idx !== -1)
+          observers.splice(idx, 1)
+      }
+    })
+    // jsdom has no layout: report the simulated width for the group element.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const width = this.hasAttribute('data-panel-group') ? groupWidth : 0
+      return new DOMRect(0, 0, width, 400)
+    })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  function resizeGroup(width: number) {
+    groupWidth = width
+    observers
+      .filter(({ target }) => target?.hasAttribute('data-panel-group'))
+      .forEach(({ callback }) => callback(
+        [{ contentRect: { width, height: 400 } } as ResizeObserverEntry],
+        {} as ResizeObserver,
+      ))
+  }
+
+  const showSecond = ref(true)
+  const TestComponent = defineComponent({
+    components: { SplitterGroup, SplitterPanel, SplitterResizeHandle },
+    setup() {
+      return { showSecond }
+    },
+    template: `
+      <SplitterGroup direction="horizontal">
+        <SplitterPanel id="first" size-unit="px" :default-size="170" :min-size="140" />
+        <template v-if="showSecond">
+          <SplitterResizeHandle />
+          <SplitterPanel id="second" size-unit="px" :min-size="220" />
+        </template>
+      </SplitterGroup>
+    `,
+  })
+
+  function flexGrow(wrapper: ReturnType<typeof mount>, id: string) {
+    return Number((wrapper.find(`#${id}`).element as HTMLElement).style.flexGrow)
+  }
+
+  it('should initialize the layout once the group is measured', async () => {
+    showSecond.value = true
+    const wrapper = mount(TestComponent, { attachTo: document.body })
+    await nextTick()
+
+    resizeGroup(600)
+    await nextTick() // groupSizeInPixels watcher
+    await nextTick() // panelDataArrayChanged watcher → layout init
+
+    expect(flexGrow(wrapper, 'first')).toBeCloseTo(170 / 600 * 100, 1)
+    expect(flexGrow(wrapper, 'first') + flexGrow(wrapper, 'second')).toBeCloseTo(100, 1)
+    wrapper.unmount()
+  })
+
+  it('should include a panel added while the group was 0px wide', async () => {
+    showSecond.value = false
+    groupWidth = 600
+    const wrapper = mount(TestComponent, { attachTo: document.body })
+    await nextTick()
+    resizeGroup(600)
+    await nextTick()
+
+    resizeGroup(0)
+    await nextTick()
+    showSecond.value = true
+    await nextTick() // registerPanel
+    await nextTick() // panelDataArrayChanged watcher bails out at 0px
+
+    resizeGroup(600)
+    await nextTick()
+    await nextTick()
+
+    expect(flexGrow(wrapper, 'first') + flexGrow(wrapper, 'second')).toBeCloseTo(100, 1)
+    wrapper.unmount()
+  })
+})
