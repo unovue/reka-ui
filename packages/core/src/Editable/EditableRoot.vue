@@ -202,11 +202,12 @@ function handleDismiss(mode = submitMode.value) {
   }
 }
 
-const pointerDownOutside = usePointerDownOutside(() => handleDismiss(), currentElement, isEditing)
+// A focus move held back already decided how the edit ends, with the submit mode set then.
+const pointerDownOutside = usePointerDownOutside(() => handleDismiss(heldSubmitMode), currentElement, isEditing)
 
 // The editable's own press tracker: a trigger rendered `asChild` into e.g. a menu trigger shares its
 // element, and the menu's record in the shared tracker must neither replace this one nor be replaced.
-const { trackTriggerPress, isTriggerPressInFlight } = createTriggerPressTracker()
+const { trackTriggerPress, isTriggerPressInFlight, endTriggerPress } = createTriggerPressTracker()
 // The cancel or submit trigger being pressed, while its record lasts.
 const pressedTrigger = shallowRef<Element>()
 
@@ -249,7 +250,10 @@ function onTriggerPointerDown(event: PointerEvent) {
   }
 }
 
-onBeforeUnmount(dropHeldDismiss)
+onBeforeUnmount(() => {
+  endTriggerPress()
+  dropHeldDismiss()
+})
 
 // The element each `focusin` focused, recorded as it is dispatched: `useFocusOutside` reports the
 // event ticks later, when the focus may have moved on. Listened for on the root's shadow root, the
@@ -289,7 +293,7 @@ const focusOutside = useFocusOutside((event) => {
       return
     }
   }
-  handleDismiss()
+  handleDismiss(heldSubmitMode)
 }, currentElement, isEditing)
 
 function onFocusCapture() {

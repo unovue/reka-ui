@@ -1074,15 +1074,15 @@ describe('given a layer that comes back while it is still exiting', () => {
 })
 
 describe('createTriggerPressTracker', () => {
-  function setupTrigger() {
-    const { trackTriggerPress, isTriggerPressInFlight } = createTriggerPressTracker()
+  function setupTrigger(onRelease?: () => void) {
+    const { trackTriggerPress, isTriggerPressInFlight, endTriggerPress } = createTriggerPressTracker()
     const trigger = document.createElement('button')
     const icon = document.createElement('span')
     trigger.append(icon)
     const sibling = document.createElement('button')
     document.body.append(trigger, sibling)
-    trigger.addEventListener('pointerdown', event => trackTriggerPress(event))
-    return { trigger, icon, sibling, isTriggerPressInFlight, cleanup: () => {
+    trigger.addEventListener('pointerdown', event => trackTriggerPress(event, onRelease))
+    return { trigger, icon, sibling, isTriggerPressInFlight, endTriggerPress, cleanup: () => {
       trigger.remove()
       sibling.remove()
     } }
@@ -1151,6 +1151,37 @@ describe('createTriggerPressTracker', () => {
       await fireEvent.pointerCancel(els.trigger, { pointerId: 1 })
       await nextTask()
       expect(els.isTriggerPressInFlight(els.trigger)).toBe(false)
+    }
+    finally {
+      els.cleanup()
+    }
+  })
+
+  it('ends the press on a later press of a primary pointer only', async () => {
+    const els = setupTrigger()
+    try {
+      await fireEvent.pointerDown(els.trigger, { button: 0, pointerId: 1, isPrimary: true })
+      // A second finger while the first one still holds the trigger.
+      await fireEvent.pointerDown(els.sibling, { button: 0, pointerId: 2, isPrimary: false })
+      expect(els.isTriggerPressInFlight(els.trigger)).toBe(true)
+
+      await fireEvent.pointerDown(els.sibling, { button: 0, pointerId: 3, isPrimary: true })
+      expect(els.isTriggerPressInFlight(els.trigger)).toBe(false)
+    }
+    finally {
+      els.cleanup()
+    }
+  })
+
+  it('ends the press being tracked with endTriggerPress', async () => {
+    const onRelease = vi.fn()
+    const els = setupTrigger(onRelease)
+    try {
+      await fireEvent.pointerDown(els.trigger, { button: 0, pointerId: 1 })
+      els.endTriggerPress()
+
+      expect(els.isTriggerPressInFlight(els.trigger)).toBe(false)
+      expect(onRelease).toHaveBeenCalledOnce()
     }
     finally {
       els.cleanup()

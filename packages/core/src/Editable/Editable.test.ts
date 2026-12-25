@@ -785,6 +785,30 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     })
   })
 
+  it('ends the edit on a press outside as the submit mode set when the focus move was held', async () => {
+    const { getByTestId, states, value, submitMode } = setupInAncestor('container', 'enter')
+    await startEditing(getByTestId)
+    const outside = document.createElement('div')
+    document.body.append(outside)
+
+    try {
+      await heldPress(getByTestId, {
+        beforeEnd: async () => {
+          submitMode.value = 'blur'
+          await nextTick()
+        },
+        end: () => fireEvent.pointerDown(outside, { button: 0, pointerType: 'mouse' }),
+        check: () => {
+          expect(states).toEqual(['edit', 'cancel'])
+          expect(value.value).toBe('Hello')
+        },
+      })
+    }
+    finally {
+      outside.remove()
+    }
+  })
+
   // E.g. a menu trigger the editable's trigger renders `asChild`: both track the same press.
   it.each([
     ['cancels the edit when Cancel', 'cancel', 'blur', ['edit', 'cancel'], 'Hello'],

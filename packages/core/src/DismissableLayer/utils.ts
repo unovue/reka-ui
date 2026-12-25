@@ -363,6 +363,12 @@ export function createTriggerPressTracker() {
         handleEnd()
     }
     // Only the pointer that pressed the trigger, not e.g. another finger.
+    // A later press ends it too, in case it got no `click` nor `pointercancel`. Not one
+    // made while this one is held, e.g. with a second finger: that one is not primary.
+    function handleNextPress(event: PointerEvent) {
+      if (event.isPrimary !== false)
+        release()
+    }
     function handlePointerCancel(event: PointerEvent) {
       if (event.pointerId === pointerId)
         handleEnd()
@@ -370,7 +376,7 @@ export function createTriggerPressTracker() {
     function removeListeners() {
       ownerDocument.removeEventListener('click', handleClick, true)
       ownerDocument.removeEventListener('pointercancel', handlePointerCancel, true)
-      ownerDocument.removeEventListener('pointerdown', release, true)
+      ownerDocument.removeEventListener('pointerdown', handleNextPress, true)
     }
     function release() {
       window.clearTimeout(timerId)
@@ -383,7 +389,7 @@ export function createTriggerPressTracker() {
     ownerDocument.addEventListener('click', handleClick, true)
     ownerDocument.addEventListener('pointercancel', handlePointerCancel, true)
     // Added while this `pointerdown` is past the document, so only a later press ends it.
-    ownerDocument.addEventListener('pointerdown', release, true)
+    ownerDocument.addEventListener('pointerdown', handleNextPress, true)
     pressedTrigger = trigger
     endTrackedPress = release
   }
@@ -393,7 +399,12 @@ export function createTriggerPressTracker() {
     return !!trigger && pressedTrigger === trigger
   }
 
-  return { trackTriggerPress, isTriggerPressInFlight }
+  /** Ends the press being tracked now, if any, e.g. when its component unmounts. */
+  function endTriggerPress() {
+    endTrackedPress()
+  }
+
+  return { trackTriggerPress, isTriggerPressInFlight, endTriggerPress }
 }
 
 /** The tracker the menu triggers share. See `createTriggerPressTracker`. */
