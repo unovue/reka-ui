@@ -163,6 +163,8 @@ function edit() {
     return
   isEditing.value = true
   inputValue.value = modelValue.value
+  // A focus move that a trigger press held back belongs to the edit before this one.
+  isDismissHeld = false
 
   emits('update:state', 'edit')
 }

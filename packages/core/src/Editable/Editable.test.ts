@@ -314,19 +314,20 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     container: '<div data-testid="ancestor" tabindex="-1"><slot /></div>',
   }
 
-  function setupInAncestor(container: keyof typeof containers, submitMode: EditableRootProps['submitMode'], extra = '') {
+  function setupInAncestor(container: keyof typeof containers, submitMode: EditableRootProps['submitMode'], extra = '', onSubmit?: (edit: () => void) => void) {
     const states: string[] = []
     const value = ref('Hello')
+    const root = ref<{ edit: () => void }>()
     const Ancestor = defineComponent({
       components: { DialogRoot, DialogPortal, DialogContent, DialogTitle },
       template: containers[container],
     })
     const returned = render(defineComponent({
       components: { Ancestor, EditableRoot, EditableArea, EditablePreview, EditableInput, EditableEditTrigger, EditableCancelTrigger, EditableSubmitTrigger },
-      setup: () => ({ states, value, submitMode }),
+      setup: () => ({ states, value, submitMode, root, handleSubmit: () => onSubmit?.(root.value!.edit) }),
       template: `
         <Ancestor>
-          <EditableRoot v-model="value" :submit-mode="submitMode" activation-mode="none" @update:state="state => states.push(state)">
+          <EditableRoot ref="root" v-model="value" :submit-mode="submitMode" activation-mode="none" @update:state="state => states.push(state)" @submit="handleSubmit">
             <EditableArea>
               <EditablePreview />
               <EditableInput data-testid="input" />
@@ -498,5 +499,20 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     await nextTask()
 
     expect(states).toEqual(['edit'])
+  })
+
+  it.each(['enter', 'blur'] as const)('keeps an edit open that a submit handler starts again (%s)', async (submitMode) => {
+    let reopened = false
+    const { getByTestId, states } = setupInAncestor('container', submitMode, '', (edit) => {
+      // Once, e.g. for a value the app rejects.
+      if (!reopened)
+        edit()
+      reopened = true
+    })
+    await startEditing(getByTestId)
+
+    await webkitPress(getByTestId('submit'), getByTestId('ancestor'))
+
+    expect(states).toEqual(['edit', 'submit', 'edit'])
   })
 })
