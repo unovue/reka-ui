@@ -486,6 +486,48 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     }
   })
 
+  it('still submits on blur when focus moves to a sibling in an outer shadow root during a press', async () => {
+    const states: string[] = []
+    // The editable is in an inner shadow root, the sibling in the outer one around it.
+    const outerHost = document.createElement('div')
+    document.body.append(outerHost)
+    const outerRoot = outerHost.attachShadow({ mode: 'open' })
+    const innerHost = document.createElement('div')
+    const sibling = document.createElement('button')
+    outerRoot.append(innerHost, sibling)
+    const mountPoint = document.createElement('div')
+    innerHost.attachShadow({ mode: 'open' }).append(mountPoint)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(EditableRoot, {
+        'defaultValue': 'Hello',
+        'activationMode': 'none',
+        'onUpdate:state': (state: string) => states.push(state),
+      }, () => [
+        h(EditableArea, () => [h(EditablePreview), h(EditableInput, { 'data-testid': 'input' })]),
+        h(EditableEditTrigger, { 'data-testid': 'edit' }),
+        h(EditableCancelTrigger, { 'data-testid': 'cancel' }),
+      ]),
+    }), { attachTo: mountPoint })
+    const get = (id: string) => wrapper.find(`[data-testid="${id}"]`).element as HTMLElement
+
+    try {
+      get('edit').click()
+      await vi.waitFor(() => expect(innerHost.shadowRoot!.activeElement).toBe(get('input')))
+
+      // The document sees that focus on the outer shadow host, an ancestor of the editable.
+      await fireEvent.pointerDown(get('cancel'), { button: 0 })
+      get('input').blur()
+      sibling.focus()
+
+      await vi.waitFor(() => expect(states).toEqual(['edit', 'submit']))
+    }
+    finally {
+      await fireEvent.pointerCancel(get('cancel'))
+      wrapper.unmount()
+      outerHost.remove()
+    }
+  })
+
   it('still submits on blur when the ancestor gets focus without a press', async () => {
     const { getByTestId, states, value } = setupInAncestor('container', 'blur')
     await startEditing(getByTestId)
@@ -655,6 +697,23 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
         await new Promise(resolve => setTimeout(resolve, 0))
         expect(states).toEqual(expectedStates)
         expect(value.value).toBe(expectedValue)
+      },
+    })
+  })
+
+  it('does not submit a new value that replaced the draft during a held trigger press', async () => {
+    const { getByTestId, states, value } = setupInAncestor('container', 'blur')
+    await startEditing(getByTestId)
+
+    await heldPress(getByTestId, {
+      beforeEnd: async () => {
+        value.value = 'Replaced'
+        await nextTick()
+      },
+      end: () => fireEvent.pointerCancel(getByTestId('cancel')),
+      check: () => {
+        expect(states).toEqual(['edit'])
+        expect(value.value).toBe('Replaced')
       },
     })
   })

@@ -165,6 +165,10 @@ function dropHeldDismiss() {
   settleTimerId = undefined
 }
 
+// A new value replaces the draft the held focus move would have settled: that draft is gone, and the
+// new value is not one the user edited.
+watch(() => modelValue.value, () => dropHeldDismiss())
+
 function cancel() {
   isEditing.value = false
   emits('update:state', 'cancel')
@@ -254,16 +258,25 @@ function onTriggerPointerDown(event: PointerEvent) {
 onBeforeUnmount(dropHeldDismiss)
 
 // The element each `focusin` focused, recorded as it is dispatched: `useFocusOutside` reports the
-// event ticks later, when the focus may have moved on. Listened for on the root's own document or
-// shadow root, which sees the focused element itself where the document only sees the shadow host.
+// event ticks later, when the focus may have moved on. Listened for on the root's shadow root, the
+// shadow roots around that one, and the document: each sees the focused element as deep as its own
+// tree goes, where the document only sees the outermost shadow host. The innermost one that sees the
+// event, the last to capture it, records it.
 const focusTargets = new WeakMap<Event, Node>()
 watchEffect((cleanupFn) => {
-  const rootNode = currentElement.value?.getRootNode()
-  if (!isEditing.value || !rootNode)
+  const rootElement = currentElement.value
+  if (!isEditing.value || !rootElement)
     return
+  const rootNodes: Node[] = []
+  for (let rootNode: Node | undefined = rootElement.getRootNode(); rootNode; rootNode = (rootNode as ShadowRoot).host?.getRootNode())
+    rootNodes.push(rootNode)
   const recordFocusTarget = (event: Event) => focusTargets.set(event, event.target as Node)
-  rootNode.addEventListener('focusin', recordFocusTarget, true)
-  cleanupFn(() => rootNode.removeEventListener('focusin', recordFocusTarget, true))
+  for (const rootNode of rootNodes)
+    rootNode.addEventListener('focusin', recordFocusTarget, true)
+  cleanupFn(() => {
+    for (const rootNode of rootNodes)
+      rootNode.removeEventListener('focusin', recordFocusTarget, true)
+  })
 })
 
 const focusOutside = useFocusOutside((event) => {
@@ -273,7 +286,7 @@ const focusOutside = useFocusOutside((event) => {
   const rootElement = currentElement.value
   const trigger = pressedTrigger.value
   if (rootElement && trigger && rootElement.contains(trigger)) {
-    // Not recorded when the focus left the root's shadow tree: the document's target is right then.
+    // Not recorded when the root is detached from the document.
     const originalEvent = event.detail.originalEvent
     const focused = focusTargets.get(originalEvent) ?? originalEvent.target as Node | null
     if (focused && isComposedAncestor(focused, rootElement)) {
