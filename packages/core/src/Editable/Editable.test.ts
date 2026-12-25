@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { DialogContent, DialogPortal, DialogRoot, DialogTitle } from '@/Dialog'
-import { trackTriggerPress } from '@/DismissableLayer/utils'
+import { isTriggerPressInFlight, trackTriggerPress } from '@/DismissableLayer/utils'
 import { useTestKbd } from '@/shared'
 import { EditableArea, EditableCancelTrigger, EditableEditTrigger, EditableInput, EditablePreview, EditableRoot, EditableSubmitTrigger } from '.'
 import Editable from './story/_Editable.vue'
@@ -636,21 +636,35 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     })
   })
 
-  it('still submits on blur when another component tracks a press on the same trigger after the editable', async () => {
-    const { getByTestId, states } = setupInAncestor('container', 'blur')
+  // E.g. a menu trigger the editable's trigger renders `asChild`: both track the same press.
+  it.each([
+    ['cancels the edit when Cancel', 'cancel', 'blur', ['edit', 'cancel'], 'Hello'],
+    ['submits the edit once when Submit', 'submit', 'enter', ['edit', 'submit'], 'Typed'],
+  ] as const)('%s is pressed and another component tracks the same press', async (_, trigger, submitMode, expectedStates, expectedValue) => {
+    const { getByTestId, states, value } = setupInAncestor('container', submitMode)
     await startEditing(getByTestId)
-    // E.g. a menu trigger the cancel trigger renders `asChild`: its record replaces the editable's.
-    const cancel = getByTestId('cancel')
-    cancel.addEventListener('pointerdown', event => trackTriggerPress(event))
+    getByTestId(trigger).addEventListener('pointerdown', event => trackTriggerPress(event))
+
+    await webkitPress(getByTestId(trigger), getByTestId('ancestor'))
+
+    expect(states).toEqual(expectedStates)
+    expect(value.value).toBe(expectedValue)
+  })
+
+  it('leaves the shared press record to a menu trigger inside its trigger', async () => {
+    const { getByTestId } = setupInAncestor('container', 'blur')
+    await startEditing(getByTestId)
+    const menuTrigger = document.createElement('span')
+    menuTrigger.addEventListener('pointerdown', event => trackTriggerPress(event))
+    getByTestId('cancel').append(menuTrigger)
 
     try {
-      await fireEvent.pointerDown(cancel, { button: 0 })
-      getByTestId('ancestor').focus()
+      await fireEvent.pointerDown(menuTrigger, { button: 0 })
 
-      await vi.waitFor(() => expect(states).toEqual(['edit', 'submit']))
+      expect(isTriggerPressInFlight(menuTrigger)).toBe(true)
     }
     finally {
-      await fireEvent.pointerCancel(cancel)
+      await fireEvent.pointerCancel(menuTrigger)
     }
   })
 })

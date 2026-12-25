@@ -2,7 +2,7 @@
 import type { PrimitiveProps } from '@/Primitive'
 import type { Direction, FormFieldProps } from '@/shared/types'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
-import { isLayerExist, isTriggerPressInFlight, trackTriggerPress } from '@/DismissableLayer/utils'
+import { createTriggerPressTracker, isLayerExist } from '@/DismissableLayer/utils'
 import { createRekaContext, useDirection, useFormControl } from '@/shared'
 
 type ActivationMode = 'focus' | 'dblclick' | 'none'
@@ -208,8 +208,10 @@ function isComposedAncestor(ancestor: Node, node: Node) {
   return false
 }
 
-// The cancel or submit trigger being pressed, while this editable's own `trackTriggerPress` record
-// lasts. Another component tracking the same element replaces that record: the press is not held then.
+// The editable's own press tracker: a trigger rendered `asChild` into e.g. a menu trigger shares its
+// element, and the menu's record in the shared tracker must neither replace this one nor be replaced.
+const { trackTriggerPress, isTriggerPressInFlight } = createTriggerPressTracker()
+// The cancel or submit trigger being pressed, while its record lasts.
 const pressedTrigger = shallowRef<Element>()
 
 // Whether the focus is in the editable or in a layer above it, as `useFocusOutside` tells.

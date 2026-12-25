@@ -314,54 +314,65 @@ export function useFocusOutside(
   }
 }
 
-let pressedTrigger: Element | undefined
-let endTrackedPress = () => {}
-
 /**
  * Records a primary-button press on a trigger, from its `pointerdown` until the
  * task after its `click` (or `pointercancel`, or the next press). WebKit does not
  * focus a pressed button but its focusable ancestor, so a layer uses this to tell
- * that focus move apart from focus moving on its own (#3360). `onRelease` runs when
- * the record is dropped.
+ * that focus move apart from focus moving on its own (#3360).
+ *
+ * A tracker keeps one record: a press it tracks replaces the one before. A
+ * component that must not replace the shared record, nor have it replaced, while
+ * its trigger may share an element with another one, creates its own tracker.
  */
-export function trackTriggerPress(event: PointerEvent, onRelease?: () => void) {
-  endTrackedPress()
-  const trigger = event.currentTarget as Element | null
-  if (!isClient || !trigger || event.button !== 0)
-    return
-  const ownerDocument = trigger.ownerDocument
-  let timerId: number | undefined
-  // Kept until the next task, so a focus move handled during the `click` (e.g. one
-  // a layer held back until it) still counts as part of the press.
-  function handleEnd() {
-    removeListeners()
-    timerId = window.setTimeout(release)
+export function createTriggerPressTracker() {
+  let pressedTrigger: Element | undefined
+  let endTrackedPress = () => {}
+
+  /** Tracks the press. `onRelease` runs when its record is dropped. */
+  function trackTriggerPress(event: PointerEvent, onRelease?: () => void) {
+    endTrackedPress()
+    const trigger = event.currentTarget as Element | null
+    if (!isClient || !trigger || event.button !== 0)
+      return
+    const ownerDocument = trigger.ownerDocument
+    let timerId: number | undefined
+    // Kept until the next task, so a focus move handled during the `click` (e.g. one
+    // a layer held back until it) still counts as part of the press.
+    function handleEnd() {
+      removeListeners()
+      timerId = window.setTimeout(release)
+    }
+    function removeListeners() {
+      ownerDocument.removeEventListener('click', handleEnd, true)
+      ownerDocument.removeEventListener('pointercancel', handleEnd, true)
+      ownerDocument.removeEventListener('pointerdown', release, true)
+    }
+    function release() {
+      window.clearTimeout(timerId)
+      removeListeners()
+      if (pressedTrigger === trigger)
+        pressedTrigger = undefined
+      endTrackedPress = () => {}
+      onRelease?.()
+    }
+    ownerDocument.addEventListener('click', handleEnd, true)
+    ownerDocument.addEventListener('pointercancel', handleEnd, true)
+    // Added while this `pointerdown` is past the document, so only a later press ends it.
+    ownerDocument.addEventListener('pointerdown', release, true)
+    pressedTrigger = trigger
+    endTrackedPress = release
   }
-  function removeListeners() {
-    ownerDocument.removeEventListener('click', handleEnd, true)
-    ownerDocument.removeEventListener('pointercancel', handleEnd, true)
-    ownerDocument.removeEventListener('pointerdown', release, true)
+
+  /** Whether a press tracked on `trigger` is in flight. */
+  function isTriggerPressInFlight(trigger: Element | undefined | null) {
+    return !!trigger && pressedTrigger === trigger
   }
-  function release() {
-    window.clearTimeout(timerId)
-    removeListeners()
-    if (pressedTrigger === trigger)
-      pressedTrigger = undefined
-    endTrackedPress = () => {}
-    onRelease?.()
-  }
-  ownerDocument.addEventListener('click', handleEnd, true)
-  ownerDocument.addEventListener('pointercancel', handleEnd, true)
-  // Added while this `pointerdown` is past the document, so only a later press ends it.
-  ownerDocument.addEventListener('pointerdown', release, true)
-  pressedTrigger = trigger
-  endTrackedPress = release
+
+  return { trackTriggerPress, isTriggerPressInFlight }
 }
 
-/** Whether a press tracked by `trackTriggerPress` on `trigger` is in flight. */
-export function isTriggerPressInFlight(trigger: Element | undefined | null) {
-  return !!trigger && pressedTrigger === trigger
-}
+/** The tracker the menu triggers share. See `createTriggerPressTracker`. */
+export const { trackTriggerPress, isTriggerPressInFlight } = createTriggerPressTracker()
 
 export function dispatchUpdate() {
   const event = new CustomEvent(CONTEXT_UPDATE)
