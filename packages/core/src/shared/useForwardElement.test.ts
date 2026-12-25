@@ -1,8 +1,8 @@
-import type { Component, ComponentPublicInstance } from 'vue'
+import type { Component, ComponentInternalInstance, ComponentPublicInstance } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { unrefElement } from '@vueuse/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, Fragment, getCurrentInstance, h, isRef, markRaw, nextTick, ref, watchPostEffect } from 'vue'
+import { computed, defineComponent, Fragment, getCurrentInstance, h, isRef, KeepAlive, markRaw, nextTick, ref, watchPostEffect } from 'vue'
 import { DialogContent, DialogPortal, DialogRoot } from '../Dialog'
 import { Label } from '../Label'
 import { Primitive } from '../Primitive'
@@ -569,5 +569,95 @@ describe('useForwardElement — public `currentRef` over a linked reka part', ()
     expect((api.currentRef.value as any).element).toBeInstanceOf(HTMLElement)
     expect(api.element.value).toBe(wrapper.element)
     wrapper.unmount()
+  })
+})
+
+describe('useForwardElement — an asChild component that is not a part', () => {
+  /** An asChild part around `slot`, whose own render never runs again. */
+  function mountOwner(slot: () => any, ...refs: ((el: Element | null) => void)[]) {
+    let element!: ReturnType<typeof useForwardElement>['element']
+    const render = vi.fn((forwardRef: any) => h(Primitive, { ref: forwardRef, asChild: true }, { default: () => [slot()] }))
+    const wrapper = mount(defineComponent({
+      setup() {
+        const api = useForwardElement(...refs)
+        element = api.element
+        return () => render(api.forwardRef)
+      },
+    }))
+    return { wrapper, render, id: () => element.value?.id }
+  }
+
+  function defineSwapped(swapped: { value: boolean }, name = '') {
+    return defineComponent({ setup: () => () => swapped.value ? h('a', { id: `${name}b` }) : h('button', { id: `${name}a` }) })
+  }
+
+  it('follows the component when it replaces its own root', async () => {
+    const swapped = ref(false)
+    const Child = defineSwapped(swapped)
+    const { id, render } = mountOwner(() => h(Child))
+    expect(id()).toBe('a')
+
+    swapped.value = true
+    await nextTick()
+    expect(id()).toBe('b')
+    swapped.value = false
+    await nextTick()
+    expect(id()).toBe('a')
+    // The new element must not render the owner, which would run an unstable slot in a loop.
+    expect(render).toHaveBeenCalledTimes(1)
+  })
+
+  it('passes the new root on to extra refs', async () => {
+    const swapped = ref(false)
+    const log: (string | undefined)[] = []
+    const Child = defineSwapped(swapped)
+    const { wrapper } = mountOwner(() => h(Child), el => log.push(el?.id))
+
+    swapped.value = true
+    await nextTick()
+    wrapper.unmount()
+    expect(log).toEqual(['a', 'b', undefined])
+  })
+
+  it('follows a component at the root of the component, also one that replaced the first', async () => {
+    const useSecond = ref(false)
+    const swapped = ref(false)
+    const First = defineComponent({ setup: () => () => h('button', { id: 'first' }) })
+    const Second = defineSwapped(swapped, 'second-')
+    const Outer = defineComponent({ setup: () => () => h(useSecond.value ? Second : First) })
+    const { id } = mountOwner(() => h(Outer))
+    expect(id()).toBe('first')
+
+    useSecond.value = true
+    await nextTick()
+    expect(id()).toBe('second-a')
+    swapped.value = true
+    await nextTick()
+    expect(id()).toBe('second-b')
+  })
+
+  it('adds one hook to a kept-alive component that comes back', async () => {
+    const swapped = ref(false)
+    const instances = new Set<ComponentInternalInstance>()
+    function define(id: string) {
+      return defineComponent({
+        setup() {
+          instances.add(getCurrentInstance()!)
+          return () => h('button', { id })
+        },
+      })
+    }
+    const First = define('first')
+    const Second = define('second')
+    const Outer = defineComponent({ setup: () => () => h(KeepAlive, null, { default: () => h(swapped.value ? Second : First) }) })
+    const { id } = mountOwner(() => h(Outer))
+
+    for (let i = 0; i < 6; i++) {
+      swapped.value = !swapped.value
+      await flushPromises()
+      expect(id()).toBe(swapped.value ? 'second' : 'first')
+    }
+    // `u`: the `updated` hooks of an instance.
+    expect(Array.from(instances, instance => (instance as any).u.length)).toEqual([1, 1])
   })
 })

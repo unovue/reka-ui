@@ -120,16 +120,21 @@ export function useForwardExpose<T extends ComponentPublicInstance>() {
    * @param ref - The current DOM element, component instance, or null on removal.
    */
   function forwardRef(ref: Element | T | null) {
-    if (ref && ref === mergedRef && ref === currentRef.value && ref.$.exposed === mergedChildExposed && ref.$el && hasMergedKeys(mergedChildExposed))
+    // Vue calls this during the render of the owner. Reading `currentRef`, or the `$el` a child
+    // part exposes, would make that render depend on it and run again after every sync.
+    if (ref && ref === mergedRef && ref.$.exposed === mergedChildExposed && ref.$.vnode.el && hasMergedKeys(mergedChildExposed)) {
+      currentRef.value = ref
       return
+    }
 
     // A wrapped null element is still a ref clear.
-    currentRef.value = ref && '$el' in ref && !ref.$el ? null : ref
+    const isCleared = !ref || ('$el' in ref && !(ref.$ ? ref.$.vnode.el : ref.$el))
+    currentRef.value = isCleared ? null : ref
     mergedRef = undefined
     mergedChildExposed = undefined
     mergedChildKeys = []
 
-    if (!ref || !currentRef.value) {
+    if (isCleared) {
       instance.exposed = ret
       // Drop the cached element even if currentElement is no longer read.
       void currentElement.value

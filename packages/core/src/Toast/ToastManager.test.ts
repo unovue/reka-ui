@@ -233,6 +233,66 @@ describe('useToastManager', () => {
     expect(api.toasts.value).toHaveLength(0)
   })
 
+  it('keeps the latest same-id promise when an older one resolves or rejects', async () => {
+    const manager = createToastManager()
+    const { api } = mountToaster({ toastManager: manager })
+    const options = { loading: { id: 'save', description: 'Saving' }, success: 'Saved', error: 'Failed' }
+    let resolveFirst!: (value: string) => void
+    let rejectSecond!: (error: Error) => void
+    const first = manager.promise(new Promise<string>((resolve) => {
+      resolveFirst = resolve
+    }), options)
+    const second = api.promise(new Promise<void>((_, reject) => {
+      rejectSecond = reject
+    }), options)
+    let resolveThird!: (value: number) => void
+    const third = manager.promise(new Promise<number>((resolve) => {
+      resolveThird = resolve
+    }), { ...options, success: 'Saved third' })
+
+    resolveFirst('first')
+    await expect(first).resolves.toBe('first')
+    expect(api.toasts.value[0]).toMatchObject({ status: 'loading', updateKey: 2 })
+    resolveThird(3)
+    await expect(third).resolves.toBe(3)
+    const error = new Error('Second failed')
+    rejectSecond(error)
+    await expect(second).rejects.toBe(error)
+    expect(api.toasts.value[0]).toMatchObject({ id: 'save', status: 'success', description: 'Saved third', updateKey: 3 })
+  })
+
+  it('keeps a replacement toast when a previous promise settles', async () => {
+    const { api } = mountToaster()
+    const result = api.promise(Promise.resolve(1), {
+      loading: { id: 'save', title: 'Saving' },
+      success: 'Saved',
+      error: 'Failed',
+    })
+    api.close('save')
+    api.add({ id: 'save', title: 'Saving another file', status: 'loading' })
+
+    await expect(result).resolves.toBe(1)
+    expect(api.toasts.value[0]).toMatchObject({ title: 'Saving another file', status: 'loading', updateKey: 0 })
+  })
+
+  it('still settles a promise toast that was updated in place by adding the same id', async () => {
+    const { api } = mountToaster()
+    let resolve!: (value: number) => void
+    const result = api.promise(new Promise<number>((_resolve) => {
+      resolve = _resolve
+    }), {
+      loading: { id: 'upload', title: 'Uploading' },
+      success: 'Uploaded',
+      error: 'Failed',
+    })
+    api.add({ id: 'upload', title: 'Uploading 50%' })
+    expect(api.toasts.value[0]).toMatchObject({ title: 'Uploading 50%', status: 'loading' })
+
+    resolve(1)
+    await expect(result).resolves.toBe(1)
+    expect(api.toasts.value[0]).toMatchObject({ title: 'Uploading 50%', status: 'success', description: 'Uploaded' })
+  })
+
   it('shows an error toast and rejects when the promise rejects', async () => {
     const { api } = mountToaster()
     const error = new Error('offline')

@@ -94,8 +94,8 @@ export interface UseAlertDialogContentReturn {
   cancelElement: Ref<HTMLElement | undefined>
   /** The value `AlertDialogContent` provides to `AlertDialogCancel`. */
   contentContext: AlertDialogContentContext
-  /** `openAutoFocus` handler: focuses the Cancel button on the next tick. */
-  onOpenAutoFocus: () => void
+  /** `openAutoFocus` handler: focuses the Cancel button on the next tick, unless the event was prevented. */
+  onOpenAutoFocus: (event?: Event) => void
   /** `pointerDownOutside` handler: an outside press never dismisses an alert dialog. */
   onPointerDownOutside: (event: Event) => void
   /** `interactOutside` handler: an outside interaction never dismisses an alert dialog. */
@@ -123,7 +123,9 @@ export function useAlertDialogContent(): UseAlertDialogContentReturn {
         cancelElement.value = el
       },
     },
-    onOpenAutoFocus: () => {
+    onOpenAutoFocus: (event) => {
+      if (event?.defaultPrevented)
+        return
       nextTick(() => {
         cancelElement.value?.focus({ preventScroll: true })
       })

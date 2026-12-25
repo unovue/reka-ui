@@ -51,7 +51,7 @@ watch(triggerElement, (el) => {
   <component
     :is="renderAsControl(as, asChild)"
     :ref="forwardRef"
-    v-bind="mergeProps({ type: !asChild && as === 'button' ? 'button' : undefined }, $attrs, trigger.attrs.value)"
+    v-bind="mergeProps(!asChild && as === 'button' ? { type: 'button' } : {}, $attrs, trigger.attrs.value)"
     :aria-describedby="rootContext.open.value ? contentId : undefined"
   >
     <slot />

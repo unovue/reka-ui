@@ -106,6 +106,14 @@ describe('given a HoverCard with enableTouch', () => {
   })
 })
 
+it('keeps the type of an asChild component on HoverCardTrigger', () => {
+  const MyButton = defineComponent(() => () => h('button', { type: 'button' }, 'trigger'))
+  const wrapper = mount(() => h(HoverCardRoot, () => h(HoverCardTrigger, { asChild: true }, () => h(MyButton))))
+
+  expect(wrapper.get('button').attributes('type')).toBe('button')
+  wrapper.unmount()
+})
+
 describe('hoverCardRoot change events (v3 foundation contract)', () => {
   // No Portal: keeps the content inside `wrapper` so DOM assertions stay local.
   const HoverCardWithModel = defineComponent({

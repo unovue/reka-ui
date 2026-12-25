@@ -4,6 +4,7 @@ import { isClient } from '@vueuse/shared'
 import { computed, getCurrentInstance, getCurrentScope, inject, nextTick, provide, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
 import { containsComposed, getActiveElement, getEventTarget, getOwnerDocument, getRootNode } from '@/shared'
 import { createWrapperEmit } from '@/shared/splitWrapperAttrs'
+import { createFocusGuard } from '@/shared/useFocusGuards'
 import { createFocusScopesStack } from './stack'
 import {
   AUTOFOCUS_ON_MOUNT,
@@ -81,13 +82,18 @@ export function useFocusScope(options: UseFocusScopeOptions) {
   const lastFocusedElementRef = ref<HTMLElement | null>(null)
   const focusScopesStack = createFocusScopesStack()
 
+  // Set while the scope is trapped, see `addFrameGuards`.
+  let syncFrameGuards: (() => void) | undefined
+
   const focusScope = reactive({
     paused: false,
     pause() {
       this.paused = true
+      syncFrameGuards?.()
     },
     resume() {
       this.paused = false
+      syncFrameGuards?.()
       // The focused element may have been removed while another scope was on top.
       recoverRemovedFocus()
     },
@@ -158,13 +164,60 @@ export function useFocusScope(options: UseFocusScopeOptions) {
         focus(last, { select: true })
     }
 
+    // Tab pressed inside an iframe never reaches `handleKeyDown`, so focus could leave the scope
+    // from there. While focus is in an iframe of the scope, a guard on each side of the container
+    // catches it on its way out. They have their own attribute, as `useFocusGuards` adopts and
+    // moves the guards that have the default one.
+    // -- related: https://github.com/unovue/reka-ui/issues/2128
+    let frameGuards: HTMLElement[] = []
+    let frameTimer: ReturnType<typeof setTimeout> | undefined
+
+    function isFrame(target: Element | null) {
+      return target?.tagName === 'IFRAME'
+    }
+
+    function removeFrameGuards() {
+      frameGuards.forEach(guard => guard.remove())
+      frameGuards = []
+    }
+
+    function addFrameGuards() {
+      if (focusScope.paused || !container || frameGuards.length)
+        return
+      const activeElement = getActiveElement(container)
+      if (!isFrame(activeElement) || !containsComposed(container, activeElement))
+        return
+      // Without `loop`, a guard sends the focus back to the last focused element.
+      lastFocusedElementRef.value ??= activeElement as HTMLElement
+      frameGuards = [0, 1].map(() => createFocusGuard(ownerDocument, 'data-reka-focus-scope-guard'))
+      container.before(frameGuards[0])
+      container.after(frameGuards[1])
+    }
+
+    // A paused scope must not catch the focus, so it has no guards until it is resumed.
+    syncFrameGuards = () => focusScope.paused ? removeFrameGuards() : addFrameGuards()
+
+    // The window loses focus to the iframe. Firefox updates `activeElement` only after the event.
+    function scheduleFrameGuards() {
+      clearTimeout(frameTimer)
+      frameTimer = setTimeout(addFrameGuards, 0)
+    }
+
     function handleFocusIn(event: FocusEvent) {
+      const target = event.target as HTMLElement | null
+      const guardIndex = frameGuards.indexOf(target!)
+      removeFrameGuards()
       if (focusScope.paused || !container)
         return
-      const target = event.target as HTMLElement | null
-      if (containsComposed(container, target))
+      if (containsComposed(container, target)) {
         lastFocusedElementRef.value = target
-      else recall()
+        return
+      }
+      if (guardIndex !== -1 && loop()) {
+        const [first, last] = getTabbableEdges(container)
+        lastFocusedElementRef.value = (guardIndex === 0 ? last : first) ?? lastFocusedElementRef.value
+      }
+      recall()
     }
 
     function handleFocusOut(event: FocusEvent) {
@@ -214,6 +267,10 @@ export function useFocusScope(options: UseFocusScopeOptions) {
     root.addEventListener('focusout', handleFocusOut as EventListener)
     if (root !== ownerDocument)
       ownerDocument.addEventListener('focusin', handleDocumentFocusIn)
+    ownerDocument.defaultView?.addEventListener('blur', scheduleFrameGuards)
+    // The scope can become trapped while the focus is already in an iframe, without a blur event.
+    if (isFrame(getActiveElement(container)))
+      scheduleFrameGuards()
     const mutationObserver = new MutationObserver(handleMutations)
     if (container)
       mutationObserver.observe(container, { childList: true, subtree: true })
@@ -223,6 +280,10 @@ export function useFocusScope(options: UseFocusScopeOptions) {
       root.removeEventListener('focusout', handleFocusOut as EventListener)
       if (root !== ownerDocument)
         ownerDocument.removeEventListener('focusin', handleDocumentFocusIn)
+      ownerDocument.defaultView?.removeEventListener('blur', scheduleFrameGuards)
+      clearTimeout(frameTimer)
+      syncFrameGuards = undefined
+      removeFrameGuards()
       mutationObserver.disconnect()
     })
   })
