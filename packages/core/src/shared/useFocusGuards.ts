@@ -81,9 +81,9 @@ export function isFocusGuard(element: Element | null): element is HTMLElement {
   return !!element?.hasAttribute('data-reka-focus-guard')
 }
 
-function createFocusGuard(doc: Document) {
+export function createFocusGuard(doc: Document, attribute = 'data-reka-focus-guard') {
   const element = doc.createElement('span')
-  element.setAttribute('data-reka-focus-guard', '')
+  element.setAttribute(attribute, '')
   element.tabIndex = 0
   element.style.outline = 'none'
   element.style.opacity = '0'

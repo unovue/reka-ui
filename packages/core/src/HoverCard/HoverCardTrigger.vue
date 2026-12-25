@@ -40,7 +40,7 @@ const trigger = getHoverCardTriggerSurface(rootContext)
   <component
     :is="renderAs(as, asChild)"
     :ref="forwardRef"
-    v-bind="mergeProps({ type: as === 'button' ? 'button' : undefined }, $attrs, trigger.attrs.value)"
+    v-bind="mergeProps(as === 'button' ? { type: 'button' } : {}, $attrs, trigger.attrs.value)"
   >
     <slot />
   </component>

@@ -77,6 +77,28 @@ describe('given default Tooltip', () => {
   })
 })
 
+it('keeps a force-mounted tooltip open until another tooltip opens', async () => {
+  const wrapper = mount(() => h(TooltipProvider, null, () => ['First', 'Second'].map(label =>
+    h(TooltipRoot, { key: label }, () => [
+      h(TooltipTrigger, null, () => label),
+      h(TooltipContent, { forceMount: true }, () => label),
+    ]))), { attachTo: document.body })
+
+  try {
+    await vi.waitFor(() => expect(wrapper.findAll('[role="tooltip"]')).toHaveLength(2))
+    const [first, second] = wrapper.findAll('button')
+    await first!.trigger('focus')
+    expect(first!.attributes('data-popup-open')).toBe('')
+
+    await second!.trigger('focus')
+    expect(first!.attributes('data-popup-open')).toBeUndefined()
+    expect(second!.attributes('data-popup-open')).toBe('')
+  }
+  finally {
+    wrapper.unmount()
+  }
+})
+
 describe('given tooltip within TooltipProvider', () => {
   let wrapper: VueWrapper<InstanceType<typeof Tooltip>>
 
@@ -534,6 +556,51 @@ describe('given a tooltip trigger whose element is replaced after mount', () => 
 
     expect(probe.vm.anchor).toBe(wrapper.find('a').element)
   })
+
+  it('should anchor the content to the new as-child element', async () => {
+    const swapped = ref(false)
+    const asChild = mount(defineComponent({
+      components: { AnchorProbe, TooltipProvider, TooltipRoot, TooltipTrigger },
+      setup: () => ({ swapped }),
+      template: `
+        <TooltipProvider>
+          <TooltipRoot>
+            <TooltipTrigger as-child>
+              <button v-if="!swapped" id="a">A</button>
+              <button v-else id="b">B</button>
+            </TooltipTrigger>
+            <AnchorProbe />
+          </TooltipRoot>
+        </TooltipProvider>
+      `,
+    }), { attachTo: document.body })
+    await flushPromises()
+    const probe = asChild.findComponent(AnchorProbe)
+    expect(probe.vm.anchor).toBe(asChild.find('#a').element)
+
+    swapped.value = true
+    await flushPromises()
+    expect(probe.vm.anchor).toBe(asChild.find('#b').element)
+
+    asChild.unmount()
+  })
+
+  it('should not run an as-child slot in a loop when it renders a new element every time', async () => {
+    const tick = ref(0)
+    let renders = 0
+    // Capped, so a loop ends before Vue's recursion limit and can't break the tests after this one
+    const unstable = mount(() => h(TooltipProvider, null, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, { 'asChild': true, 'data-tick': tick.value }, () => h('button', { key: Math.min(++renders, 10) })),
+    ])), { attachTo: document.body })
+    await flushPromises()
+    renders = 0
+
+    tick.value++
+    await flushPromises()
+    expect(renders).toBe(1)
+
+    unstable.unmount()
+  })
 })
 
 describe('given stacked tooltips whose content covers another trigger', () => {
@@ -737,6 +804,30 @@ describe('given a tooltip trigger inside a form', () => {
   it('should keep the type of an asChild button', () => {
     const wrapper = mount(() => h(TooltipProvider, null, () => h(TooltipRoot, null, () => [
       h(TooltipTrigger, { asChild: true }, () => h('button', { type: 'submit' }, 'save')),
+    ])), { attachTo: document.body })
+
+    expect(wrapper.get('button').attributes('type')).toBe('submit')
+  })
+
+  it('should keep the type of an asChild component', async () => {
+    const MyButton = defineComponent(() => () => h('button', { type: 'button' }, 'save'))
+    const onSubmit = vi.fn((event: Event) => event.preventDefault())
+    const wrapper = mount(() => h('form', { onSubmit }, [
+      h(TooltipProvider, null, () => h(TooltipRoot, null, () => [
+        h(TooltipTrigger, { asChild: true }, () => h(MyButton)),
+      ])),
+    ]), { attachTo: document.body })
+
+    expect(wrapper.get('button').attributes('type')).toBe('button')
+    await wrapper.get('button').trigger('click')
+
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('should pass an explicit type to an asChild component', () => {
+    const MyButton = defineComponent(() => () => h('button', { type: 'button' }, 'save'))
+    const wrapper = mount(() => h(TooltipProvider, null, () => h(TooltipRoot, null, () => [
+      h(TooltipTrigger, { asChild: true, type: 'submit' }, () => h(MyButton)),
     ])), { attachTo: document.body })
 
     expect(wrapper.get('button').attributes('type')).toBe('submit')

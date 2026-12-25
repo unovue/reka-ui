@@ -1,11 +1,11 @@
 import type { VueWrapper } from '@vue/test-utils'
 import type { ChangeEventDetails } from '@/shared'
 import { findAllByText, findByRole, findByText, fireEvent } from '@testing-library/vue'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { nextTick } from 'vue'
-import { AlertDialogRoot } from '.'
+import { h, nextTick, ref } from 'vue'
+import { AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogRoot, AlertDialogTitle } from '.'
 import AlertDialog from './story/_AlertDialog.vue'
 
 describe('given a default Dialog', async () => {
@@ -55,6 +55,26 @@ describe('given a default Dialog', async () => {
       expect(content.style.pointerEvents).toBe('auto')
     })
   })
+})
+
+it('keeps focus on the chosen control when openAutoFocus is canceled', async () => {
+  const chosen = ref<HTMLButtonElement>()
+  const wrapper = mount(() => h(AlertDialogRoot, { defaultOpen: true }, () =>
+    h(AlertDialogContent, {
+      onOpenAutoFocus: (event: Event) => {
+        event.preventDefault()
+        chosen.value?.focus()
+      },
+    }, () => [
+      h(AlertDialogTitle, () => 'Title'),
+      h(AlertDialogDescription, () => 'Description'),
+      h(AlertDialogCancel, () => 'Cancel'),
+      h('button', { ref: chosen }, 'Details'),
+    ])), { attachTo: document.body })
+  await flushPromises()
+
+  expect(document.activeElement).toBe(chosen.value)
+  wrapper.unmount()
 })
 
 // #2828 — `AlertDialogRoot` re-declares `DialogRootEmits`, so the forwarded

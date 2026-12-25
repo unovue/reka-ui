@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, h, nextTick, ref, Transition } from 'vue'
+import { injectPopperRootContext } from '@/Popper'
 import { PopoverAnchor, PopoverClose, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from '.'
 import Popover from './story/_Popover.vue'
 
@@ -222,6 +223,67 @@ describe('popoverRoot change events (v3 foundation contract)', () => {
     expect(details).toMatchObject({ reason: 'imperative-action' })
     expect(details.event).toBeUndefined()
     expect(wrapper.find('[aria-haspopup="dialog"]').text()).toBe('false')
+  })
+})
+
+describe('given a Popover whose asChild trigger element is swapped (#3667)', () => {
+  const AnchorProbe = defineComponent({
+    setup: () => ({ anchor: injectPopperRootContext().anchor }),
+    template: '<span />',
+  })
+
+  async function mountSwapped() {
+    const swapped = ref(false)
+    const onUpdateOpen = vi.fn()
+    const wrapper = mount(defineComponent({
+      components: { AnchorProbe, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger },
+      setup: () => ({ swapped, onUpdateOpen }),
+      template: `
+        <PopoverRoot @update:open="onUpdateOpen">
+          <PopoverTrigger as-child>
+            <button v-if="!swapped" id="a">A</button>
+            <button v-else id="b">B</button>
+          </PopoverTrigger>
+          <AnchorProbe />
+          <PopoverPortal>
+            <PopoverContent>Content</PopoverContent>
+          </PopoverPortal>
+        </PopoverRoot>
+      `,
+    }), { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    await flushPromises()
+    const probe = wrapper.findComponent(AnchorProbe)
+    expect(probe.vm.anchor).toBe(wrapper.find('#a').element)
+
+    swapped.value = true
+    await flushPromises()
+    return { probe, onUpdateOpen, trigger: wrapper.find<HTMLElement>('#b').element }
+  }
+
+  it('should anchor the content to the new element', async () => {
+    const { probe, trigger } = await mountSwapped()
+    expect(probe.vm.anchor).toBe(trigger)
+  })
+
+  it('should close from the new element and return focus to it', async () => {
+    const { trigger, onUpdateOpen } = await mountSwapped()
+    const content = () => document.querySelector('[role="dialog"]')
+    async function press() {
+      trigger.focus()
+      trigger.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      await flushPromises()
+      trigger.click()
+      await flushPromises()
+    }
+
+    await press()
+    await vi.waitFor(() => expect(content()).not.toBeNull())
+    await press()
+    await vi.waitFor(() => expect(content()).toBeNull())
+    // Not closed as an outside press and opened again by the click
+    expect(onUpdateOpen.mock.calls.map(([open]) => open)).toEqual([true, false])
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
   })
 })
 

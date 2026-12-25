@@ -1,6 +1,6 @@
 import type { ComponentInternalInstance, ComponentPublicInstance, ComputedRef, Ref, ShallowRef } from 'vue'
 import type { MergeableRef } from './useMergedRefs'
-import { getCurrentInstance, getCurrentScope, markRaw, onScopeDispose, proxyRefs, shallowRef, watch } from 'vue'
+import { getCurrentInstance, getCurrentScope, markRaw, onScopeDispose, onUpdated, proxyRefs, shallowRef, triggerRef, watch } from 'vue'
 import { isElement, resolveRefTarget, useMergedRefs } from './useMergedRefs'
 
 /**
@@ -154,7 +154,9 @@ function exposeElementSource<E extends Element>(
  * bound on a component (a linked child part, or any other component through
  * Vue's proxies) it is a few property reads down the child's `element` chain,
  * tracked by the reader, so a root swap inside the child re-resolves here even
- * though Vue never re-invokes our ref callback.
+ * though Vue never re-invokes our ref callback. A component that exposes no
+ * `element` is not reactive about its root: its updates are followed instead
+ * (see `follow`).
  */
 class ElementSource<E extends Element> implements ElementRefSource<E> {
   // Ref markers as prototype getters: no per-instance slots.
@@ -175,6 +177,13 @@ class ElementSource<E extends Element> implements ElementRefSource<E> {
    * `useForwardElement`). Declared, not initialized: other parts have no slot for it.
    */
   declare mirror?: (el: unknown) => void
+  /**
+   * The components whose updates are followed, and the element resolved after
+   * the last one. Declared, not initialized: only a source bound on a component
+   * that exposes no `element` has slots for them.
+   */
+  declare followed?: WeakSet<ComponentInternalInstance>
+  declare last?: Element | null
 
   /** The reactive raw-value cell (created on first read). */
   get cell(): ShallowRef<unknown> {
@@ -209,6 +218,34 @@ class ElementSource<E extends Element> implements ElementRefSource<E> {
     return resolveRefTarget<E>(raw)
   }
 
+  /**
+   * Follows the root of a component that exposes no `element` (an app's own
+   * component under `asChild`), whose `$el` is not reactive. It can be replaced
+   * by an update of the component or of one at its root, neither of which
+   * updates the owner. The hooks live on those instances and go away with them;
+   * the set keeps it to one hook each.
+   */
+  follow(component: ComponentInternalInstance | null | undefined) {
+    // A Vapor component has no `subTree`.
+    for (; component?.subTree; component = component.subTree.component) {
+      this.followed ??= new WeakSet()
+      if (!this.followed.has(component)) {
+        this.followed.add(component)
+        onUpdated(() => this.sync(), component)
+      }
+    }
+    this.last = resolveRefTarget(this.raw)
+  }
+
+  sync() {
+    const { raw, last } = this
+    if (!isUnmarkedComponent(raw))
+      return
+    this.follow(raw.$)
+    if (this.ref && this.last !== last)
+      triggerRef(this.ref)
+  }
+
   get element(): Readonly<Ref<E | null>> {
     return this as unknown as Readonly<Ref<E | null>>
   }
@@ -231,8 +268,15 @@ class ElementSource<E extends Element> implements ElementRefSource<E> {
     this.raw = el
     if (this.ref)
       this.ref.value = el
+    if (isUnmarkedComponent(el))
+      this.follow(el.$)
     this.mirror?.(el)
   }
+}
+
+/** Whether `el` is a component's public instance without the `element` key of the reka part contract. */
+function isUnmarkedComponent(el: unknown): el is ComponentPublicInstance {
+  return el !== null && typeof el === 'object' && !isElement(el) && !('element' in el) && '$' in el
 }
 
 type LinkableInstance = ComponentInternalInstance & { exposeProxy: unknown }

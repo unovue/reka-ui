@@ -77,6 +77,8 @@ export type TooltipRootEmits = {
 }
 
 export interface TooltipContext {
+  /** Identifies this root in its own `TOOLTIP_OPEN` event. */
+  openEventId: symbol
   /** `<baseId>-content`, populated up-front by `useTooltip()` (#2723) — never back-filled by a descendant. */
   contentId: string
   open: ComputedRef<boolean>
@@ -175,7 +177,7 @@ watch(open, (isOpen) => {
     providerContext.onOpen()
     // as `onChange` is called within a lifecycle method we
     // avoid dispatching via `dispatchDiscreteCustomEvent`.
-    document.dispatchEvent(new CustomEvent(TOOLTIP_OPEN))
+    document.dispatchEvent(new CustomEvent(TOOLTIP_OPEN, { detail: context.openEventId }))
   }
   else {
     providerContext.onClose()

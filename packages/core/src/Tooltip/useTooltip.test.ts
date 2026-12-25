@@ -407,6 +407,7 @@ describe('useTooltip — context', () => {
       'onTriggerEnter',
       'onTriggerLeave',
       'open',
+      'openEventId',
       'stateAttribute',
       'trigger',
     ])

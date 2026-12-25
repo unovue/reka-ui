@@ -20,7 +20,7 @@
   {
     "path": "dist/index.js",
     "import": "{ ComboboxRoot, ComboboxInput, ComboboxContent, ComboboxItem, ComboboxVirtualizer }",
-    "limit": "48 KB",
+    "limit": "49 KB",
     "name": "Combobox"
   },
   {
@@ -50,7 +50,7 @@
   {
     "path": "dist/index.js",
     "import": "{ TooltipProvider, TooltipRoot, TooltipTrigger, TooltipContent }",
-    "limit": "24 KB",
+    "limit": "25 KB",
     "name": "Tooltip"
   },
   {
@@ -62,13 +62,13 @@
   {
     "path": "dist/elements.js",
     "import": "{ defineRekaElements, dialogElements }",
-    "limit": "31 KB",
+    "limit": "32 KB",
     "name": "Elements: Dialog"
   },
   {
     "path": "dist/elements.js",
     "import": "{ defineRekaElements, rekaElementFamilies }",
-    "limit": "222 KB",
+    "limit": "224 KB",
     "name": "Elements: all supported families"
   },
   {
@@ -80,19 +80,19 @@
   {
     "path": "dist/index.js",
     "import": "*",
-    "limit": "237 KB",
+    "limit": "238 KB",
     "name": "Full library"
   },
   {
     "path": "dist/vapor/index.js",
     "import": "{ DialogRoot, DialogContent, DialogOverlay, DialogTrigger }",
-    "limit": "21 KB",
+    "limit": "22 KB",
     "name": "Vapor: Dialog (reka-ui/vapor)"
   },
   {
     "path": "dist/vapor/index.js",
     "import": "*",
-    "limit": "160 KB",
+    "limit": "162 KB",
     "name": "Vapor: full entry (reka-ui/vapor)"
   }
 ]

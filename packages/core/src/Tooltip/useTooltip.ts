@@ -383,6 +383,7 @@ export function useTooltip(props: UseTooltipProps = {}): UseTooltipReturn {
 
   // `contentId` follows the id the content rendered (`useContentElement`).
   const context = defineReactiveIds<TooltipContext, 'contentId'>({
+    openEventId: Symbol('tooltip.open'),
     open,
     stateAttribute,
     isDelayed,

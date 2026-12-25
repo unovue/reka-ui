@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from '.'
 
 function mountPopover(contentProps: Record<string, unknown> = {}, rootProps: Record<string, unknown> = {}, content: () => unknown = () => 'Content') {
@@ -46,6 +46,39 @@ describe('given a Popover, in a real browser', () => {
     const content = get('content')!.getBoundingClientRect()
     // Centre-aligned by default.
     expect(Math.round(content.left + content.width / 2)).toBe(Math.round(trigger.left + trigger.width / 2))
+  })
+
+  it('moves the content to the new element when the asChild trigger is swapped', async () => {
+    const swapped = ref(false)
+    mount(() => h(PopoverRoot, { defaultOpen: true }, () => [
+      h(PopoverTrigger, { asChild: true }, () => swapped.value
+        ? h('button', { 'key': 'b', 'data-testid': 'b', 'style': 'position: fixed; left: 300px; top: 200px;' }, 'B')
+        : h('button', { 'key': 'a', 'data-testid': 'a', 'style': 'position: fixed; left: 200px; top: 100px;' }, 'A')),
+      h(PopoverPortal, null, () => h(PopoverContent, { 'data-testid': 'content', 'align': 'start' }, () => 'Content')),
+    ]), { attachTo: document.body })
+    const rect = (id: string) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect()
+    await expect.poll(() => [rect('content')?.left, rect('content')?.top]).toEqual([rect('a')!.left, rect('a')!.bottom])
+
+    swapped.value = true
+    await nextTick()
+    await expect.poll(() => [rect('content')?.left, rect('content')?.top]).toEqual([300, rect('b')!.bottom])
+  })
+
+  it('moves the content when the component in the asChild trigger replaces its element', async () => {
+    const swapped = ref(false)
+    const Swapped = defineComponent(() => () => swapped.value
+      ? h('button', { 'key': 'b', 'data-testid': 'b', 'style': 'position: fixed; left: 300px; top: 200px;' }, 'B')
+      : h('button', { 'key': 'a', 'data-testid': 'a', 'style': 'position: fixed; left: 200px; top: 100px;' }, 'A'))
+    mount(() => h(PopoverRoot, { defaultOpen: true }, () => [
+      h(PopoverTrigger, { asChild: true }, () => h(Swapped)),
+      h(PopoverPortal, null, () => h(PopoverContent, { 'data-testid': 'content', 'align': 'start' }, () => 'Content')),
+    ]), { attachTo: document.body })
+    const rect = (id: string) => document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect()
+    await expect.poll(() => rect('content')?.left).toBe(200)
+
+    swapped.value = true
+    await nextTick()
+    await expect.poll(() => [rect('content')?.left, rect('content')?.top]).toEqual([300, rect('b')!.bottom])
   })
 
   it('closes on an outside click and on Escape', async () => {

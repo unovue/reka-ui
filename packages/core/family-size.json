@@ -17,7 +17,7 @@
   {
     "name": "Combobox",
     "import": "{ ComboboxRoot, ComboboxInput, ComboboxContent, ComboboxItem, ComboboxVirtualizer }",
-    "limit": "45 kB"
+    "limit": "47 kB"
   },
   {
     "name": "Calendar",
@@ -97,6 +97,6 @@
   {
     "name": "Full library",
     "import": "*",
-    "limit": "205 kB"
+    "limit": "207 kB"
   }
 ]

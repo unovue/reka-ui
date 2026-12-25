@@ -134,14 +134,7 @@ export function useToastProvider(props: UseToastProviderProps = {}): UseToastPro
     watch(() => toValue(props.toastManager), (manager, _, onCleanup) => {
       if (!manager)
         return
-      const unsubscribe = manager[TOAST_MANAGER_SUBSCRIBE]((event) => {
-        if (event.action === 'add')
-          toastStore.add(event.options)
-        else if (event.action === 'close')
-          toastStore.close(event.id)
-        else
-          toastStore.update(event.id, event.updates)
-      })
+      const unsubscribe = manager[TOAST_MANAGER_SUBSCRIBE](toastStore.onManagerEvent)
       onCleanup(unsubscribe)
     }, { immediate: true })
   })
@@ -930,14 +923,17 @@ export function useToastViewport(options: UseToastViewportOptions): UseToastView
         const isWindowBlur = providerContext.disableWindowBlurPause.value && viewport.contains(getActiveElement())
         if (isFocusMovingOutside && !isWindowBlur) {
           providerContext.focused.value = false
-          handleResume()
+          if (!shouldPause())
+            handleResume()
         }
       }
 
       const handlePointerLeaveResume = () => {
         pendingPointerLeave.value = true
         const isFocusInside = viewport.contains(getActiveElement())
-        if (!isFocusInside && !isPressed)
+        // A blurred window keeps its pause until it is focused again.
+        const isWindowBlurPause = !providerContext.disableWindowBlurPause.value && windowBlurred.value
+        if (!isFocusInside && !isPressed && !isWindowBlurPause)
           handleResume()
       }
 

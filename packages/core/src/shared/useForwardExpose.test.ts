@@ -1,7 +1,7 @@
 import type { ComponentInternalInstance } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, Fragment, getCurrentInstance, h, nextTick, ref, watchPostEffect } from 'vue'
+import { computed, defineComponent, Fragment, getCurrentInstance, h, KeepAlive, nextTick, ref, watchPostEffect } from 'vue'
 
 import { Primitive } from '../Primitive'
 import { useForwardExpose } from './useForwardExpose'
@@ -740,6 +740,90 @@ describe('useForwardRef', async () => {
     toggle.value = !toggle.value
     await flushPromises()
     expect(renderNode).toBe('span')
+  })
+})
+
+describe('given a forwarded component whose element is replaced without an update of this one', () => {
+  /** Forward an as-child `Primitive` around `slot`, which only the `Primitive` runs. */
+  function mountOwner(slot: () => any) {
+    let forwarded!: ReturnType<typeof useForwardExpose>
+    const render = vi.fn(() => h(Primitive, { ref: forwarded.forwardRef, asChild: true }, { default: () => [slot()] }))
+    mount(defineComponent({
+      setup() {
+        forwarded = useForwardExpose()
+        return render
+      },
+    }))
+    return { render, id: () => forwarded.currentElement.value?.id }
+  }
+
+  it('should follow the as-child slot content', async () => {
+    const swapped = ref(false)
+    const { id, render } = mountOwner(() => swapped.value ? h('a', { id: 'b' }) : h('button', { id: 'a' }))
+    expect(id()).toBe('a')
+
+    swapped.value = true
+    await flushPromises()
+    expect(id()).toBe('b')
+
+    swapped.value = false
+    await flushPromises()
+    expect(id()).toBe('a')
+    // The new element must not render the owner, which would run an unstable slot in a loop
+    expect(render).toHaveBeenCalledTimes(1)
+  })
+
+  it('should follow a component in the slot that replaces its own root', async () => {
+    const swapped = ref(false)
+    const Child = defineComponent({ setup: () => () => swapped.value ? h('a', { id: 'b' }) : h('button', { id: 'a' }) })
+    const { id } = mountOwner(() => h(Child))
+    expect(id()).toBe('a')
+
+    swapped.value = true
+    await flushPromises()
+    expect(id()).toBe('b')
+  })
+
+  it('should follow a component that replaces the first one in the slot', async () => {
+    const useSecond = ref(false)
+    const swapped = ref(false)
+    const First = defineComponent({ setup: () => () => h('button', { id: 'first' }) })
+    const Second = defineComponent({ setup: () => () => swapped.value ? h('a', { id: 'second-b' }) : h('button', { id: 'second-a' }) })
+    const { id } = mountOwner(() => useSecond.value ? h(Second) : h(First))
+    expect(id()).toBe('first')
+
+    useSecond.value = true
+    await flushPromises()
+    expect(id()).toBe('second-a')
+
+    swapped.value = true
+    await flushPromises()
+    expect(id()).toBe('second-b')
+  })
+
+  it('should not add another hook when a kept-alive component comes back', async () => {
+    const swapped = ref(false)
+    const instances = new Set<ComponentInternalInstance>()
+    function define(id: string) {
+      return defineComponent({
+        setup() {
+          instances.add(getCurrentInstance()!)
+          return () => h('button', { id })
+        },
+      })
+    }
+    const First = define('first')
+    const Second = define('second')
+    const { id } = mountOwner(() => h(KeepAlive, null, { default: () => h(swapped.value ? Second : First) }))
+
+    for (let i = 0; i < 6; i++) {
+      swapped.value = !swapped.value
+      await flushPromises()
+      expect(id()).toBe(swapped.value ? 'second' : 'first')
+    }
+
+    // `u`: the `updated` hooks of an instance
+    expect(Array.from(instances, instance => (instance as any).u.length)).toEqual([1, 1])
   })
 })
 

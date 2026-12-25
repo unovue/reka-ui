@@ -211,8 +211,12 @@ const popperContentProps = computed(() => {
 useAncestorScroll(rootContext.trigger, () => rootContext.onClose())
 
 onMounted(() => {
-  // Close this tooltip if another one opens
-  useEventListener(document, TOOLTIP_OPEN, () => rootContext.onClose())
+  // Close this tooltip if another one opens. Force-mounted content already
+  // listens when its own root opens, so that event is ignored.
+  useEventListener(document, TOOLTIP_OPEN, (event: CustomEvent<unknown>) => {
+    if (event.detail !== rootContext.openEventId)
+      rootContext.onClose()
+  })
 })
 
 // `focusOutside` is prevented below, so the layer only dismisses for
