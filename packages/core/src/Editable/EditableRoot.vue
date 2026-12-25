@@ -76,7 +76,7 @@ export const [injectEditableRootContext, provideEditableRootContext]
 <script setup lang="ts">
 import type { Ref } from 'vue'
 import { useVModel } from '@vueuse/core'
-import { computed, ref, shallowRef, toRefs, watch, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, toRefs, watch, watchEffect } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 
@@ -156,6 +156,13 @@ watch(() => modelValue.value, () => {
 // Whether a focus move out of the editable was let through for the pressed trigger's `click` to end
 // the edit.
 let isDismissHeld = false
+// The settling of a held focus move, after the press that held it ended without its `click`.
+let settleTimerId: number | undefined
+
+function dropHeldDismiss() {
+  isDismissHeld = false
+  window.clearTimeout(settleTimerId)
+}
 
 function cancel() {
   isEditing.value = false
@@ -168,7 +175,7 @@ function edit() {
   isEditing.value = true
   inputValue.value = modelValue.value
   // A press held back the focus move of an earlier edit: it is not this edit's to settle.
-  isDismissHeld = false
+  dropHeldDismiss()
 
   emits('update:state', 'edit')
 }
@@ -201,7 +208,8 @@ function isComposedAncestor(ancestor: Node, node: Node) {
   return false
 }
 
-// The cancel or submit trigger pressed last. Its press is tracked with `trackTriggerPress`.
+// The cancel or submit trigger being pressed, while this editable's own `trackTriggerPress` record
+// lasts. Another component tracking the same element replaces that record: the press is not held then.
 const pressedTrigger = shallowRef<Element>()
 
 // Whether the focus is in the editable or in a layer above it, as `useFocusOutside` tells.
@@ -212,16 +220,28 @@ function isFocusInLayer(rootElement: HTMLElement) {
 }
 
 function onTriggerPointerDown(event: PointerEvent) {
+  const trigger = event.currentTarget as Element
   trackTriggerPress(event, () => {
+    pressedTrigger.value = undefined
+    if (!isDismissHeld)
+      return
+    isDismissHeld = false
     // The press ended without its `click` ending the edit (e.g. the pointer left the trigger): settle
     // the focus move it held back, unless the focus came back or went to a layer above the editable.
-    const rootElement = currentElement.value
-    if (isDismissHeld && rootElement && !isFocusInLayer(rootElement))
-      handleDismiss()
-    isDismissHeld = false
+    // In the next task: a press that ended the record moves the focus once its `pointerdown` is done,
+    // and a press outside dismisses the edit itself.
+    window.clearTimeout(settleTimerId)
+    settleTimerId = window.setTimeout(() => {
+      const rootElement = currentElement.value
+      if (rootElement && !isFocusInLayer(rootElement))
+        handleDismiss()
+    })
   })
-  pressedTrigger.value = event.currentTarget as Element
+  // Not tracked for a press other than the primary one.
+  pressedTrigger.value = isTriggerPressInFlight(trigger) ? trigger : undefined
 }
+
+onBeforeUnmount(dropHeldDismiss)
 
 // The element each `focusin` focused, recorded as it is dispatched: `useFocusOutside` reports the
 // event ticks later, when the focus may have moved on. Listened for on the root's own document or
@@ -242,7 +262,7 @@ const focusOutside = useFocusOutside((event) => {
   // the trigger's own `click` does, as the focus moving out of the editable would.
   const rootElement = currentElement.value
   const trigger = pressedTrigger.value
-  if (rootElement && trigger && isTriggerPressInFlight(trigger) && rootElement.contains(trigger)) {
+  if (rootElement && trigger && rootElement.contains(trigger)) {
     // Not recorded when the focus left the root's shadow tree: the document's target is right then.
     const originalEvent = event.detail.originalEvent
     const focused = focusTargets.get(originalEvent) ?? originalEvent.target as Node | null

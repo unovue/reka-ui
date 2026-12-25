@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { DialogContent, DialogPortal, DialogRoot, DialogTitle } from '@/Dialog'
+import { trackTriggerPress } from '@/DismissableLayer/utils'
 import { useTestKbd } from '@/shared'
 import { EditableArea, EditableCancelTrigger, EditableEditTrigger, EditableInput, EditablePreview, EditableRoot, EditableSubmitTrigger } from '.'
 import Editable from './story/_Editable.vue'
@@ -548,7 +549,8 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
       await new Promise(resolve => setTimeout(resolve, 0))
       await beforeEnd?.()
       await end()
-      // Past the release, in the task after the press ends.
+      // Past the release, in the task after the press ends, and the settling, in the task after that.
+      await new Promise(resolve => setTimeout(resolve, 0))
       await new Promise(resolve => setTimeout(resolve, 0))
       await check()
     }
@@ -619,5 +621,36 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
       end: () => fireEvent.pointerCancel(getByTestId('cancel')),
       check: () => expect(states).toEqual(['edit', 'cancel', 'edit']),
     })
+  })
+
+  it('keeps editing when a held trigger press is ended by a press back into the input', async () => {
+    const { getByTestId, states } = setupInAncestor('container', 'blur')
+    await startEditing(getByTestId)
+
+    await heldPress(getByTestId, {
+      end: async () => {
+        await fireEvent.pointerDown(getByTestId('input'), { button: 0 })
+        getByTestId('input').focus()
+      },
+      check: () => expect(states).toEqual(['edit']),
+    })
+  })
+
+  it('still submits on blur when another component tracks a press on the same trigger after the editable', async () => {
+    const { getByTestId, states } = setupInAncestor('container', 'blur')
+    await startEditing(getByTestId)
+    // E.g. a menu trigger the cancel trigger renders `asChild`: its record replaces the editable's.
+    const cancel = getByTestId('cancel')
+    cancel.addEventListener('pointerdown', event => trackTriggerPress(event))
+
+    try {
+      await fireEvent.pointerDown(cancel, { button: 0 })
+      getByTestId('ancestor').focus()
+
+      await vi.waitFor(() => expect(states).toEqual(['edit', 'submit']))
+    }
+    finally {
+      await fireEvent.pointerCancel(cancel)
+    }
   })
 })
