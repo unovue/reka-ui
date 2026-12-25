@@ -72,6 +72,15 @@ describe('normalizeColor', () => {
     expect(isValidColor(color)).toBe(false)
   })
 
+  it.each([
+    'rgb(-., 20, 30)',
+    'rgba(1, 2, 3, .)',
+    'hsl(-., 100%, 50%)',
+    'hsla(120, 100%, 50%, .)',
+  ])('rejects %s, as one of the channels has no digits', (color) => {
+    expect(isValidColor(color)).toBe(false)
+  })
+
   it('rejects trailing or leading junk around functional notation', () => {
     expect(isValidColor('rgb(1, 2, 3) junk')).toBe(false)
     expect(isValidColor('xrgb(1, 2, 3)')).toBe(false)

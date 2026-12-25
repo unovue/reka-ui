@@ -104,3 +104,22 @@ it('navigates into the new time segments of a DateRangeField after granularity c
   expect(document.activeElement).toBe(wrapper.get('[data-testid="start-hour"]').element)
   wrapper.unmount()
 })
+
+it('shows an hour typed in 24-hour mode with its day period once the hour cycle becomes 12', async () => {
+  const hourCycle = ref<12 | 24>(24)
+  const wrapper = mount(() => h(TimeFieldRoot, { hourCycle: hourCycle.value, locale: 'en-GB' }, {
+    default: ({ segments }: { segments: { part: SegmentPart, value: string }[] }) =>
+      segments.filter(item => item.part !== 'literal').map(item => h(TimeFieldInput, { key: item.part, part: item.part }, () => item.value)),
+  }), { attachTo: document.body })
+
+  // The minute stays empty, so no value is committed that would set the day period.
+  const hour = wrapper.get<HTMLElement>('[data-reka-time-field-segment="hour"]')
+  await hour.trigger('keydown', { key: '1' })
+  await hour.trigger('keydown', { key: '3' })
+  hourCycle.value = 12
+  await nextTick()
+
+  expect(wrapper.get('[data-reka-time-field-segment="hour"]').text()).toBe('1')
+  expect(wrapper.get('[data-reka-time-field-segment="dayPeriod"]').text()).toBe('PM')
+  wrapper.unmount()
+})

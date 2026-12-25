@@ -59,7 +59,6 @@ export interface UseDateFieldProps {
   locale?: MaybeRefOrGetter<string | undefined>
   /** Reading direction. Falls back to the nearest `ConfigProvider`, then `'ltr'`. */
   dir?: MaybeRefOrGetter<Direction | undefined>
-  /** Read once, when the field is created. */
   hourCycle?: MaybeRefOrGetter<HourCycle | undefined>
   step?: MaybeRefOrGetter<DateStep | undefined>
   stepSnapping?: MaybeRefOrGetter<boolean | undefined>
@@ -231,7 +230,7 @@ export function useDateField(props: UseDateFieldProps = {}): UseDateFieldReturn 
     segmentAttributes: ['data-reka-date-field-segment'],
   })
 
-  watchSegmentFieldLocale(locale, formatter, navigation.refreshSegmentElements, () => segments.value)
+  watchSegmentFieldLocale(locale, formatter, navigation.refreshSegmentElements)
 
   function setPlaceholder(value: DateValue, reason: DateFieldChangeReason | BaseChangeReason = 'imperative-action', event?: Event) {
     return setPlaceholderState(value, reason, event)

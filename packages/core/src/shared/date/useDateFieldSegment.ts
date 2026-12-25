@@ -302,7 +302,8 @@ export type SegmentFieldChangeReason
 
 export type UseDateFieldSegmentProps = {
   placeholder: Ref<DateValue>
-  hourCycle: HourCycle
+  /** The field's context, read for its hour cycle: an accessor per segment would cost each of them memory. */
+  context: { readonly hourCycle: HourCycle }
   step: Ref<DateStep>
   stepSnapping?: Ref<boolean>
   formatter: Formatter
@@ -696,7 +697,7 @@ export class DateFieldSegmentController {
     return segmentBuilders[toValue(props.part)]?.attrs({
       disabled: props.disabled.value,
       placeholder: props.placeholder.value,
-      hourCycle: props.hourCycle,
+      hourCycle: props.context.hourCycle,
       segmentValues: props.segmentValues.value,
       formatter: props.formatter,
       t: props.translate ?? messagesTranslate(dateFieldMessages),
@@ -813,8 +814,9 @@ export class DateFieldSegmentController {
 
     if (isNumberString(e.key)) {
       const num = Number.parseInt(e.key)
-      const is12Hour = this.props.hourCycle !== undefined
-        ? this.props.hourCycle === 12
+      const { hourCycle } = this.props.context
+      const is12Hour = hourCycle !== undefined
+        ? hourCycle === 12
         : this.uses12HourFormat(this.props.formatter.getLocale())
       const max = is12Hour ? 12 : 24
 
@@ -837,6 +839,10 @@ export class DateFieldSegmentController {
         else {
           internalValue = period === 'PM' ? value + 12 : value
         }
+      }
+      else if (value !== null && 'dayPeriod' in this.props.segmentValues.value) {
+        // Not shown now, but it is once the hour cycle becomes 12.
+        this.props.segmentValues.value.dayPeriod = value >= 12 ? 'PM' : 'AM'
       }
 
       this.props.segmentValues.value.hour = internalValue

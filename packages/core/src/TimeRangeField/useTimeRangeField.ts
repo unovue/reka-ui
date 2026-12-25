@@ -58,7 +58,6 @@ export interface UseTimeRangeFieldProps {
   locale?: MaybeRefOrGetter<string | undefined>
   /** Reading direction. Falls back to the nearest `ConfigProvider`, then `'ltr'`. */
   dir?: MaybeRefOrGetter<Direction | undefined>
-  /** Read once, when the field is created. */
   hourCycle?: MaybeRefOrGetter<HourCycle | undefined>
   step?: MaybeRefOrGetter<DateStep | undefined>
   stepSnapping?: MaybeRefOrGetter<boolean | undefined>
@@ -297,7 +296,7 @@ export function useTimeRangeField(props: UseTimeRangeFieldProps = {}): UseTimeRa
     segmentAttributes: ['data-reka-time-field-segment', 'data-reka-time-range-field-segment-type'],
   })
 
-  watchSegmentFieldLocale(locale, formatter, navigation.refreshSegmentElements, () => [...segments.value.start, ...segments.value.end])
+  watchSegmentFieldLocale(locale, formatter, navigation.refreshSegmentElements)
 
   function setPlaceholder(value: TimeValue, reason: TimeRangeFieldChangeReason | BaseChangeReason = 'imperative-action', event?: Event) {
     return setPlaceholderState(value, reason, event)
