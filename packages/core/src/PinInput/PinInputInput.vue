@@ -91,7 +91,9 @@ function handleInput(event: InputEvent) {
   target.value = event.data || target.value.slice(-1)
   updateModelValueAt(props.index, target.value)
 
-  focusNextInput()
+  // Removing the value (e.g. cutting it) keeps the focus on this input
+  if (target.value)
+    focusNextInput()
 }
 
 function updatePlaceholder() {
