@@ -1,7 +1,7 @@
 import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
 import { fireEvent } from '@testing-library/vue'
 import { mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { nextTick } from 'vue'
 import { handleSubmit, sleep } from '@/test'
@@ -29,6 +29,15 @@ describe('given a default RadioGroup', () => {
 
   it('should render icons', () => {
     expect(radios[0].find('span').exists()).toBeTruthy()
+  })
+
+  it('should let the click reach its parent elements', async () => {
+    const onClick = vi.fn()
+    wrapper.element.addEventListener('click', onClick)
+    await radios[2].trigger('click')
+
+    expect(radios[2].attributes('data-state')).toBe('checked')
+    expect(onClick).toHaveBeenCalledTimes(1)
   })
 
   describe('on keyboard navigation', () => {
@@ -221,6 +230,14 @@ describe('given radio in a form', async () => {
 
   it('should not nest the hidden input inside the interactive control', () => {
     expect(wrapper.find('button input').exists()).toBe(false)
+  })
+
+  it('should let the click reach the form once', async () => {
+    const onClick = vi.fn()
+    wrapper.element.addEventListener('click', onClick)
+    await wrapper.find('button').trigger('click')
+
+    expect(onClick).toHaveBeenCalledTimes(1)
   })
 
   describe('after clicking submit button', () => {
