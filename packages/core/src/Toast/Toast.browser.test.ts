@@ -102,14 +102,12 @@ async function swipe(target: HTMLElement, dx: number) {
 
 describe('given a Toast with a short duration, in a real browser', () => {
   it('pauses while the pointer is over the viewport and times out after it leaves', async () => {
-    // Long enough for a slow machine to move the pointer over the toast before it closes.
-    const duration = 4000
     const events: string[] = []
     const updates: Details[] = []
     mount(defineComponent({
       setup: () => () => h('div', [
         h('button', { 'data-testid': 'outside' }, 'Outside'),
-        h(ToastProvider, { duration }, () => [
+        h(ToastProvider, { duration: 1000 }, () => [
           h(ToastRoot, {
             'data-testid': 'toast',
             'onPause': () => events.push('pause'),
@@ -125,11 +123,11 @@ describe('given a Toast with a short duration, in a real browser', () => {
     await userEvent.hover(document.querySelector<HTMLElement>('[data-testid="toast"]')!)
     await expect.poll(() => events).toEqual(['pause'])
     // Paused well past the duration: still open.
-    await new Promise(resolve => setTimeout(resolve, duration + 300))
+    await new Promise(resolve => setTimeout(resolve, 1300))
     expect(updates).toHaveLength(0)
 
     await userEvent.hover(document.querySelector<HTMLElement>('[data-testid="outside"]')!)
-    await expect.poll(() => updates.map(d => d.reason), { timeout: duration + 2000 }).toEqual(['timeout'])
+    await expect.poll(() => updates.map(d => d.reason), { timeout: 3000 }).toEqual(['timeout'])
     expect(events).toEqual(['pause', 'resume'])
   })
 })
