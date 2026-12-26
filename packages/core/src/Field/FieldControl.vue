@@ -25,7 +25,7 @@ import { computed, onBeforeUnmount, onMounted, useAttrs, watch } from 'vue'
 import { renderAsEmpty, rendersChildren } from '@/Primitive/renderAs'
 import { createChangeEventDetails, useForwardElement } from '@/shared'
 import { injectFieldRootContext } from './FieldRoot.vue'
-import { provideFieldControlOwner } from './useFieldBinding'
+import { injectFieldForControl, provideFieldControlOwner } from './useFieldBinding'
 
 defineOptions({
   inheritAttrs: false,
@@ -39,6 +39,10 @@ const props = withDefaults(defineProps<FieldControlProps>(), {
 const emits = defineEmits<FieldControlEmits>()
 
 const fieldContext = injectFieldRootContext()
+// Inside another control of the field (e.g. around a `NumberFieldInput`), that
+// control owns the field: this only renders its element, or the form would hold
+// the name twice and the aria ids would be doubled.
+const ownsField = injectFieldForControl() !== null
 // The field's control: a Reka control composed inside it (as its child) leaves
 // the field alone. A void element (the default `input`) has no children, so
 // it skips the per-instance `provide`.
@@ -71,6 +75,9 @@ function mergeIds(consumerValue: unknown, fieldValue: string | undefined) {
 // and a disabled control is never invalid. The rest of the consumer's
 // attributes pass through untouched.
 function getBindings() {
+  // An `id: undefined` would erase the id the owning control gives its input.
+  if (!ownsField)
+    return { ...attrs, ...valueBinding.value, ...(props.id === undefined ? undefined : { id: props.id }) }
   const {
     'aria-describedby': describedBy,
     'aria-labelledby': labelledBy,
@@ -85,6 +92,7 @@ function getBindings() {
     ...fieldContext.dataAttributes.value,
     ...rest,
     ...valueBinding.value,
+    'id': controlId.value,
     'name': fieldContext.name.value ?? name as string | undefined,
     'disabled': isDisabled || undefined,
     'required': (fieldContext.required.value || isAttrSet(required)) || undefined,
@@ -124,6 +132,8 @@ function handleInput(event: Event) {
   const element = getElement()
   if (element)
     emits('update:modelValue', element.value, createChangeEventDetails<BaseChangeReason>('none', event))
+  if (!ownsField)
+    return
   // A controlled value reaches the field through the `modelValue` watcher
   // instead, so a value the consumer rejects or rewrites never does.
   if (!isControlled.value) {
@@ -139,7 +149,7 @@ function handleInput(event: Event) {
 // Flushed after render, so the element's value (and validity) is up to date.
 // A parent-driven change (a reset, a server value) only updates `filled`.
 watch(() => props.modelValue, (value, previous) => {
-  if (value === undefined || value === previous)
+  if (!ownsField || value === undefined || value === previous)
     return
   if (inputPending) {
     inputPending = false
@@ -152,6 +162,8 @@ watch(() => props.modelValue, (value, previous) => {
 
 let unregister: (() => void) | undefined
 onMounted(() => {
+  if (!ownsField)
+    return
   unregister = fieldContext.registerControl({
     id: () => controlId.value,
     element: () => currentElement.value as HTMLElement | undefined,
@@ -167,11 +179,10 @@ onBeforeUnmount(() => unregister?.())
 <template>
   <component
     :is="renderAsEmpty(as, asChild)"
-    :id="controlId"
     :ref="forwardRef"
     v-bind="getBindings()"
-    @focus="fieldContext.handleControlFocus()"
-    @blur="fieldContext.handleControlBlur()"
+    @focus="ownsField && fieldContext.handleControlFocus()"
+    @blur="ownsField && fieldContext.handleControlBlur()"
     @input="handleInput"
   >
     <template

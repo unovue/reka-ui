@@ -7,9 +7,10 @@ import { DateFieldInput, DateFieldRoot } from '@/DateField'
 import { DatePickerContent, DatePickerField, DatePickerInput, DatePickerRoot } from '@/DatePicker'
 import { FormRoot } from '@/Form'
 import { ListboxContent, ListboxItem, ListboxRoot } from '@/Listbox'
+import { NumberFieldInput, NumberFieldRoot } from '@/NumberField'
 import { SelectContent, SelectItem, SelectPortal, SelectRoot, SelectTrigger, SelectViewport } from '@/Select'
 import { TagGroupItem, TagGroupRoot } from '@/TagGroup'
-import { FieldLabel, FieldRoot } from '.'
+import { FieldControl, FieldDescription, FieldLabel, FieldRoot } from '.'
 
 // Older controls (Checkbox, Select, DateField, TagGroup) composed inside
 // another control of the same field: the outer control owns the field, and
@@ -123,6 +124,43 @@ describe('older controls composed inside a Field-wrapped Listbox', () => {
     expect(document.querySelectorAll('[name="fruits"]').length).toBe(1)
     await wrapper.find('button[type="submit"]').trigger('submit')
     expect(onFormSubmit.mock.calls[0][0]).toEqual({ fruits: 'a' })
+    wrapper.unmount()
+  })
+})
+
+describe('a FieldControl around the input of a Field-wrapped control', () => {
+  it.each([
+    {
+      name: 'NumberField',
+      value: 1234,
+      render: () => h(NumberFieldRoot, { defaultValue: 1234 }, () =>
+        h(FieldControl, { asChild: true }, () => h(NumberFieldInput, { 'data-testid': 'input' }))),
+    },
+    {
+      name: 'Combobox',
+      value: 'a',
+      render: () => h(ComboboxRoot, { defaultValue: 'a' }, () => h(ComboboxAnchor, () =>
+        h(FieldControl, { asChild: true }, () => h(ComboboxInput, { 'data-testid': 'input' })))),
+    },
+  ])('leaves the field to the $name', async ({ value, render }) => {
+    const { wrapper, onFormSubmit, fieldIdCount } = mountInField(() =>
+      h('div', [render(), h(FieldDescription, { id: 'help' }, () => 'Help')]))
+    await flushPromises()
+
+    const input = wrapper.get<HTMLInputElement>('[data-testid="input"]')
+    expect([...new FormData(wrapper.get('form').element).entries()]).toEqual([['fruits', String(value)]])
+    expect(input.attributes('aria-describedby')).toBe('help')
+    expect(input.attributes('aria-labelledby')?.split(' ')).toHaveLength(1)
+    expect(fieldIdCount()).toBe(1)
+    expect(wrapper.get('label').element.control).toBe(input.element)
+
+    input.element.focus()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="field"]').attributes('data-focused')).toBe('')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(onFormSubmit.mock.calls[0][0]).toEqual({ fruits: value })
     wrapper.unmount()
   })
 })
