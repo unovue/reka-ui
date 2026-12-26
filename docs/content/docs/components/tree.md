@@ -158,7 +158,7 @@ Some `Tree` component might want to show `toggled/indeterminate` checkbox. We ca
 
 We set `propagateSelect` to `true` because we want the parent checkbox to select/deselect it's descendants. Then, we add a checkbox that triggers `select` event.
 
-```vue line=10-11,17-25,27-30
+```vue line=10-11,17-21,28-30
 <script setup lang="ts">
 import { TreeItem, TreeRoot } from 'reka-ui'
 import { ref } from 'vue'
@@ -180,10 +180,6 @@ import { ref } from 'vue'
         if (event.detail.originalEvent.type === 'click')
           event.preventDefault()
       }"
-      @toggle="(event) => {
-        if (event.detail.originalEvent.type === 'keydown')
-          event.preventDefault()
-      }"
     >
       <Icon
         v-if="item.hasChildren"
@@ -192,8 +188,7 @@ import { ref } from 'vue'
 
       <button
         tabindex="-1"
-        @click.stop
-        @change="handleSelect"
+        @click.stop="handleSelect"
       >
         <Icon
           v-if="isSelected"
