@@ -12,6 +12,7 @@ import {
   NavigationMenuLink,
   NavigationMenuList,
   NavigationMenuRoot,
+  NavigationMenuSub,
   NavigationMenuTrigger,
   NavigationMenuViewport,
 } from '.'
@@ -474,4 +475,177 @@ describe('given an open NavigationMenu inside a modal Dialog, in a real browser'
     await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
     expect(document.activeElement).toBe(get('second'))
   })
+})
+
+// The content stays while the viewport animates out, whoever closed the menu.
+it.each(['link', 'parent'])('keeps the content in the viewport until its exit animation ends when the %s closes the menu', async (closedBy) => {
+  const value = ref('one')
+  const wrapper = mount(() => h(NavigationMenuRoot, {
+    'modelValue': value.value,
+    'onUpdate:modelValue': (next: string) => { value.value = next },
+  }, () => [
+    h('style', `
+      @keyframes fadeOut { to { opacity: 0 } }
+      .viewport[data-state="closed"] { animation: fadeOut 1s paused }
+    `),
+    h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'one' }, () => [
+      h(NavigationMenuTrigger, () => 'One'),
+      h(NavigationMenuContent, () => h(NavigationMenuLink, { href: '#link' }, () => 'Link')),
+    ])),
+    h(NavigationMenuViewport, { class: 'viewport' }),
+  ]), { attachTo: document.body })
+  await expect.poll(() => document.querySelector('.viewport')?.textContent).toBe('Link')
+  const viewport = document.querySelector('.viewport')!
+  if (closedBy === 'link')
+    await userEvent.click(viewport.querySelector('a')!)
+  else
+    value.value = ''
+  await expect.poll(() => viewport.getAttribute('data-state')).toBe('closed')
+
+  expect(viewport.textContent).toBe('Link')
+  viewport.getAnimations()[0].finish()
+  await expect.poll(() => viewport.isConnected).toBe(false)
+  wrapper.unmount()
+})
+
+// Closed but still animating out, the content leaves Escape to whatever is below it.
+it.each(['link', 'parent'])('does not take Escape during the exit animation when the %s closed the menu', async (closedBy) => {
+  const value = ref('')
+  const isDialogOpen = ref(true)
+  const wrapper = mount(() => h(DialogRoot, {
+    'open': isDialogOpen.value,
+    'onUpdate:open': (next: boolean) => { isDialogOpen.value = next },
+  }, () => h(DialogPortal, () => h(DialogContent, { 'aria-describedby': undefined }, () => [
+    h(DialogTitle, () => 'Dialog'),
+    h('button', { 'data-testid': 'outside' }, 'Outside'),
+    h(NavigationMenuRoot, {
+      'modelValue': value.value,
+      'onUpdate:modelValue': (next: string) => { value.value = next },
+    }, () => [
+      h('style', `
+        @keyframes fadeOut { to { opacity: 0 } }
+        .viewport[data-state="closed"] { animation: fadeOut 1s paused }
+      `),
+      h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'one' }, () => [
+        h(NavigationMenuTrigger, () => 'One'),
+        h(NavigationMenuContent, () => h(NavigationMenuLink, { href: '#link' }, () => 'Link')),
+      ])),
+      h(NavigationMenuViewport, { class: 'viewport' }),
+    ]),
+  ]))), { attachTo: document.body })
+  await expect.poll(() => document.querySelector('[data-testid="outside"]')).toBeTruthy()
+  value.value = 'one'
+  await expect.poll(() => document.querySelector('.viewport')?.textContent).toBe('Link')
+  const viewport = document.querySelector('.viewport')!
+  if (closedBy === 'link')
+    await userEvent.click(viewport.querySelector('a')!)
+  else
+    value.value = ''
+  await expect.poll(() => viewport.getAttribute('data-state')).toBe('closed')
+  expect(viewport.textContent).toBe('Link')
+
+  const outside = document.querySelector<HTMLElement>('[data-testid="outside"]')!
+  outside.focus()
+  const focused: (EventTarget | null)[] = []
+  document.addEventListener('focusin', event => focused.push(event.target), { once: true })
+  await userEvent.keyboard('{Escape}')
+
+  await expect.poll(() => isDialogOpen.value).toBe(false)
+  expect(focused.filter(target => (target as HTMLElement).textContent === 'One')).toEqual([])
+  wrapper.unmount()
+})
+
+it('does not take Escape in an open sub menu while the root viewport closes, and does again once reopened', async () => {
+  const value = ref('')
+  const subValue = ref('sub')
+  const isDialogOpen = ref(true)
+  const wrapper = mount(() => h(DialogRoot, {
+    'open': isDialogOpen.value,
+    'onUpdate:open': (next: boolean) => { isDialogOpen.value = next },
+  }, () => h(DialogPortal, () => h(DialogContent, { 'aria-describedby': undefined }, () => [
+    h(DialogTitle, () => 'Dialog'),
+    h('button', { 'data-testid': 'outside' }, 'Outside'),
+    h(NavigationMenuRoot, {
+      'modelValue': value.value,
+      'onUpdate:modelValue': (next: string) => { value.value = next },
+    }, () => [
+      h('style', `
+        @keyframes fadeOut { to { opacity: 0 } }
+        .viewport[data-state="closed"] { animation: fadeOut 1s paused }
+      `),
+      h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'one' }, () => [
+        h(NavigationMenuTrigger, () => 'One'),
+        h(NavigationMenuContent, () => h(NavigationMenuSub, {
+          'modelValue': subValue.value,
+          'onUpdate:modelValue': (next: string) => { subValue.value = next },
+        }, () => h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'sub' }, () => [
+          h(NavigationMenuTrigger, { 'data-testid': 'sub-trigger' }, () => 'Sub'),
+          h(NavigationMenuContent, () => h(NavigationMenuLink, { href: '#link' }, () => 'Link')),
+        ])))),
+      ])),
+      h(NavigationMenuViewport, { class: 'viewport' }),
+    ]),
+  ]))), { attachTo: document.body })
+  await expect.poll(() => document.querySelector('[data-testid="outside"]')).toBeTruthy()
+  value.value = 'one'
+  await expect.poll(() => document.querySelector('.viewport')?.textContent).toContain('Link')
+  const viewport = document.querySelector('.viewport')!
+  value.value = ''
+  await expect.poll(() => viewport.getAttribute('data-state')).toBe('closed')
+  expect(viewport.textContent).toContain('Link')
+
+  // Open again before the exit ends: the sub menu is still open, and takes Escape.
+  value.value = 'one'
+  await expect.poll(() => viewport.getAttribute('data-state')).toBe('open')
+  await userEvent.keyboard('{Escape}')
+  await expect.poll(() => subValue.value).toBe('')
+  expect(isDialogOpen.value).toBe(true)
+
+  subValue.value = 'sub'
+  await expect.poll(() => viewport.textContent).toContain('Link')
+  value.value = ''
+  await expect.poll(() => viewport.getAttribute('data-state')).toBe('closed')
+  document.querySelector<HTMLElement>('[data-testid="outside"]')!.focus()
+  await userEvent.keyboard('{Escape}')
+  await expect.poll(() => isDialogOpen.value).toBe(false)
+  expect(subValue.value).toBe('sub')
+  wrapper.unmount()
+})
+
+it('takes Escape in a menu of its own, in a dialog under the content of a closed menu', async () => {
+  const outer = ref('')
+  const inner = ref('')
+  const isDialogOpen = ref(true)
+  const wrapper = mount(() => h(NavigationMenuRoot, { modelValue: outer.value, unmountOnHide: false }, () => [
+    h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'outer' }, () => [
+      h(NavigationMenuTrigger, () => 'Outer'),
+      h(NavigationMenuContent, () => h(DialogRoot, {
+        'open': isDialogOpen.value,
+        'onUpdate:open': (next: boolean) => { isDialogOpen.value = next },
+      }, () => h(DialogPortal, () => h(DialogContent, { 'aria-describedby': undefined }, () => [
+        h(DialogTitle, () => 'Dialog'),
+        h(NavigationMenuRoot, {
+          'modelValue': inner.value,
+          'onUpdate:modelValue': (next: string) => { inner.value = next },
+        }, () => h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'inner' }, () => [
+          h(NavigationMenuTrigger, () => 'Inner'),
+          h(NavigationMenuContent, { 'data-testid': 'inner' }, () => h(NavigationMenuLink, { href: '#link' }, () => 'Link')),
+        ]))),
+      ])))),
+    ])),
+    h(NavigationMenuViewport, { class: 'viewport' }),
+  ]), { attachTo: document.body })
+  await expect.poll(() => document.querySelector('.viewport, [role="dialog"]')).toBeTruthy()
+  outer.value = 'outer'
+  await nextTick()
+  await expect.poll(() => document.querySelector('[role="dialog"]')).toBeTruthy()
+  outer.value = ''
+  await nextTick()
+  inner.value = 'inner'
+  await expect.poll(() => document.querySelector('[data-testid="inner"]')).toBeTruthy()
+
+  await userEvent.keyboard('{Escape}')
+  await expect.poll(() => inner.value).toBe('')
+  expect(isDialogOpen.value).toBe(true)
+  wrapper.unmount()
 })

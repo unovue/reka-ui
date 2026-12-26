@@ -141,6 +141,34 @@ const combo = ref<any>()
   <span id="virtual">{{ virtual }}</span>
 
   <ListboxRoot
+    v-for="dir in (['ltr', 'rtl'] as const)"
+    :key="dir"
+    orientation="horizontal"
+    :dir="dir"
+  >
+    <ListboxContent
+      :aria-label="`Horizontal options ${dir}`"
+      style="width: 300px; height: 40px; overflow: auto"
+      :dir="dir"
+    >
+      <ListboxVirtualizer
+        v-slot="{ option }"
+        :options="many"
+        :text-content="(o: string) => o"
+        :estimate-size="100"
+      >
+        <ListboxItem
+          :id="`h-${dir}-${option}`"
+          :value="option"
+          style="width: 100px; height: 28px"
+        >
+          {{ option }}
+        </ListboxItem>
+      </ListboxVirtualizer>
+    </ListboxContent>
+  </ListboxRoot>
+
+  <ListboxRoot
     v-model="range"
     multiple
     selection-behavior="replace"

@@ -6,11 +6,11 @@ import type { DateSegmentPart, EditableSegmentPart, SegmentPart, TimeSegmentPart
 
 export const DATE_SEGMENT_PARTS = ['day', 'month', 'year'] as const
 export const TIME_SEGMENT_PARTS = ['hour', 'minute', 'second', 'dayPeriod'] as const
-export const NON_EDITABLE_SEGMENT_PARTS = ['literal', 'timeZoneName'] as const
+export const NON_EDITABLE_SEGMENT_PARTS = ['literal', 'timeZoneName', 'era'] as const
 // Written out rather than spread from the lists above: a spread is an iteration
 // a bundler cannot prove free of side effects, so an unused one stays in the bundle.
 export const EDITABLE_SEGMENT_PARTS = ['day', 'month', 'year', 'hour', 'minute', 'second', 'dayPeriod'] as const
-export const ALL_SEGMENT_PARTS = ['day', 'month', 'year', 'hour', 'minute', 'second', 'dayPeriod', 'literal', 'timeZoneName'] as const
+export const ALL_SEGMENT_PARTS = ['day', 'month', 'year', 'hour', 'minute', 'second', 'dayPeriod', 'literal', 'timeZoneName', 'era'] as const
 
 export function isDateSegmentPart(part: unknown): part is DateSegmentPart {
   return DATE_SEGMENT_PARTS.includes(part as DateSegmentPart)

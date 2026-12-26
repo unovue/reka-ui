@@ -707,3 +707,17 @@ describe('a typed date the month doesn\'t have, completed on the last segment', 
     expect(emitted.map(String)).toEqual(['2026-11-30'])
   })
 })
+
+describe('autocomplete', () => {
+  it('sets `autocomplete` on the hidden native input of the field', () => {
+    const { container } = setup({ datePickerProps: { name: 'birthday', autocomplete: 'bday' } })
+    const input = container.querySelector('input')!
+    expect(input).toHaveAttribute('name', 'birthday')
+    expect(input).toHaveAttribute('autocomplete', 'bday')
+  })
+
+  it('leaves `autocomplete` off the hidden native input by default', () => {
+    const { container } = setup()
+    expect(container.querySelector('input')).not.toHaveAttribute('autocomplete')
+  })
+})

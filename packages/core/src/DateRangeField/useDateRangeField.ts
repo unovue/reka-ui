@@ -308,7 +308,15 @@ export function useDateRangeField(props: UseDateRangeFieldProps = {}): UseDateRa
     return setModelValue(type === 'start' ? { start: value, end: current.end } : { start: current.start, end: value }, reason, event)
   }
 
+  // Kept apart from the watcher's previous range, which a parent may have edited in place.
+  let lastStart = modelValue.value.start
   watch(modelValue, (value) => {
+    const previousStart = lastStart
+    lastStart = value.start
+    // Only a new start moves the placeholder, so a DateRangePicker calendar stays on the month
+    // where the end date was picked.
+    if (isSameTemporalValue(value.start, previousStart))
+      return
     // Exact equality, as in DateField: a same-instant change of zone must still move the placeholder.
     if (value.start && !isSameTemporalValue(placeholder.value, value.start))
       setPlaceholder(value.start)
