@@ -364,7 +364,8 @@ export function trackTriggerPress(event: PointerEvent) {
   startTriggerPress(event.currentTarget as Element | null, event)
 }
 
-function startTriggerPress(trigger: Element | null | undefined, event: PointerEvent) {
+/** `trackTriggerPress` for a delegated listener. `onRelease` runs when the record is dropped. */
+export function startTriggerPress(trigger: Element | null | undefined, event: PointerEvent, onRelease?: () => void) {
   endTrackedPress()
   if (!isClient || !trigger || event.button !== 0)
     return
@@ -387,6 +388,7 @@ function startTriggerPress(trigger: Element | null | undefined, event: PointerEv
     if (pressedTrigger === trigger)
       pressedTrigger = undefined
     endTrackedPress = () => {}
+    onRelease?.()
   }
   ownerDocument.addEventListener('click', handleEnd, true)
   ownerDocument.addEventListener('pointercancel', handleEnd, true)

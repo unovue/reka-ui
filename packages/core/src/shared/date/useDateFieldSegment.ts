@@ -6,12 +6,13 @@ import type { Translate } from '@/shared/translations'
 import { toValue } from 'vue'
 import { getDaysInMonth } from '@/date/comparators'
 import { cycleField, getFieldValue, setFields } from '@/date/temporal'
-import { getActiveElement, snapValueToStep, useKbd } from '@/shared'
+import { snapValueToStep, useKbd } from '@/shared'
 import { dateFieldMessages, messagesTranslate } from '@/shared/translations'
+import { clearPendingInputKey, consumePendingInputKey, dispatchReplayedKeydown, getDedupKey, getReplayTarget, isReplayingInput, recordPendingInputKey, registerPendingInputScope, replaySegmentChars } from './inputReplay'
 import { isSegmentDayValid } from './parser'
 import { isAcceptableSegmentKey, isNumberString, isSegmentNavigationKey } from './segment'
 
-const DIGIT_REG = /^\d$/
+const BEFORE_INPUT_DELETE_REG = /^delete(?:Content|Word|SoftLine)Backward$/
 
 /** The length of the longest month in the date's calendar year: 31 in the Gregorian calendar, 30 in the Islamic ones. */
 function getDaysInLongestMonth(date: DateValue) {
@@ -961,12 +962,26 @@ export class DateFieldSegmentController {
   }
 
   handleSegmentKeydown(e: KeyboardEvent) {
-    // A genuine composition keydown sets `isComposing` or reports `key === 'Process'`.
-    // Don't use `keyCode === 229` alone: a CJK IME (e.g. Pinyin) keeps that flag set
-    // while passing a directly-typed key through, so a real digit (`key === '1'`)
-    // would be dropped and leak into the contenteditable as raw text.
-    if (e.isComposing || e.key === 'Process')
-      return
+    const replayed = isReplayingInput()
+    if (!replayed) {
+      // A genuine composition keydown sets `isComposing` or reports `key === 'Process'`.
+      // Mobile virtual keyboards (notably Android Chromium/Edge) report `key === 'Unidentified'`
+      // and deliver the actual text or deletion via `beforeinput` / `compositionend`.
+      // Don't use `keyCode === 229` alone: a CJK IME (e.g. Pinyin) keeps that flag set
+      // while passing a directly-typed key through, so a real digit (`key === '1'`)
+      // would be dropped and leak into the contenteditable as raw text.
+      if (e.isComposing || e.key === 'Process' || e.key === 'Unidentified') {
+        clearPendingInputKey(this.props.focusNext)
+        return
+      }
+
+      if (e.keyCode === 229 && consumePendingInputKey(this.props.focusNext, false, e.key)) {
+        e.preventDefault()
+        return
+      }
+
+      clearPendingInputKey(this.props.focusNext)
+    }
 
     const disabled = this.props.disabled.value
     const readonly = this.props.readonly.value
@@ -1026,6 +1041,12 @@ export class DateFieldSegmentController {
       }
     }
 
+    if (!replayed && e.keyCode === 229) {
+      const dedupKey = getDedupKey(e.key, part === 'dayPeriod')
+      if (dedupKey)
+        recordPendingInputKey(this.props.focusNext, true, dedupKey, (e.target as Node | null)?.ownerDocument)
+    }
+
     if (this.shouldFocusNext)
       this.props.focusNext()
   }
@@ -1068,23 +1089,54 @@ export class DateFieldSegmentController {
   private preCompositionNodes: { node: ChildNode, value: string | null }[] | null = null
 
   handleSegmentBeforeInput(e: InputEvent) {
-    // The segment's text is driven programmatically (keydown -> segmentValues ->
-    // Vue render), so the contenteditable must never be edited directly. Safari
-    // dispatches `beforeinput`/`input` BEFORE `keydown` while an IME is active,
-    // so a passed-through key (e.g. a digit typed while Pinyin is selected) would
-    // leak into the DOM as raw text before `handleSegmentKeydown` can prevent it.
     // Composition input keeps `isComposing` true, so let it through and reconcile
     // on `compositionend`.
-    if (!e.isComposing)
-      e.preventDefault()
+    if (e.isComposing)
+      return
+
+    // The segment's text is driven programmatically (keydown -> segmentValues ->
+    // Vue render), so the contenteditable must never be edited directly.
+    e.preventDefault()
+
+    if (this.props.disabled.value || this.props.readonly.value)
+      return
+
+    const { focusNext } = this.props
+    const doc = (e.target as Node | null)?.ownerDocument
+
+    if (e.inputType === 'insertText' || e.inputType === 'insertReplacementText') {
+      const data = e.data ?? e.dataTransfer?.getData('text/plain')
+      if (data) {
+        if (data.length === 1 && consumePendingInputKey(focusNext, true, data))
+          return
+        clearPendingInputKey(focusNext)
+        const handled = replaySegmentChars(data, e.target)
+        if (handled && data.length === 1)
+          recordPendingInputKey(focusNext, false, handled.toLowerCase(), doc)
+      }
+      return
+    }
+
+    if (BEFORE_INPUT_DELETE_REG.test(e.inputType)) {
+      if (consumePendingInputKey(focusNext, true, kbd.BACKSPACE))
+        return
+      clearPendingInputKey(focusNext)
+      const target = getReplayTarget(e.target)
+      if (target) {
+        dispatchReplayedKeydown(target, kbd.BACKSPACE)
+        recordPendingInputKey(focusNext, false, kbd.BACKSPACE, doc)
+      }
+    }
   }
 
   handleSegmentCompositionStart(e: CompositionEvent) {
+    clearPendingInputKey(this.props.focusNext)
     const el = e.target as HTMLElement
     this.preCompositionNodes = Array.from(el.childNodes, node => ({ node, value: node.nodeValue }))
   }
 
   handleSegmentCompositionEnd(e: CompositionEvent) {
+    clearPendingInputKey(this.props.focusNext)
     const el = e.target as HTMLElement
     const original = this.preCompositionNodes
     this.preCompositionNodes = null
@@ -1102,22 +1154,7 @@ export class DateFieldSegmentController {
     if (!data)
       return
 
-    for (const char of data) {
-      if (!DIGIT_REG.test(char))
-        continue
-
-      // Dispatch to the focused segment so subsequent digits follow focus
-      // after `focusNext()` advances to the next segment (e.g. "34" → 3 in day, 4 in month).
-      const target = getActiveElement()
-      if (!(target instanceof HTMLElement))
-        break
-
-      target.dispatchEvent(new KeyboardEvent('keydown', {
-        key: char,
-        bubbles: true,
-        cancelable: true,
-      }))
-    }
+    replaySegmentChars(data, el)
   }
 
   /**
@@ -1155,5 +1192,6 @@ export class DateFieldSegmentController {
  * @internal
  */
 export function useDateFieldSegment(props: UseDateFieldSegmentProps): DateFieldSegmentController {
+  registerPendingInputScope(props.focusNext)
   return new DateFieldSegmentController(props)
 }

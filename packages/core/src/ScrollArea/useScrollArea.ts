@@ -59,6 +59,7 @@ export function useScrollArea(props: UseScrollAreaProps = {}): UseScrollAreaRetu
   const scrollbarY = ref<HTMLElement>()
   const scrollbarXEnabled = ref(false)
   const scrollbarYEnabled = ref(false)
+  const focused = ref(false)
 
   const type = computed(() => toValue(props.type) ?? 'hover')
   const dir = resolveDirection(props.dir)
@@ -106,6 +107,7 @@ export function useScrollArea(props: UseScrollAreaProps = {}): UseScrollAreaRetu
     onCornerHeightChange: (height) => {
       cornerHeight.value = height
     },
+    focused,
   }
 
   // Built on first read: `ScrollAreaRoot` never reads them (its Viewport part

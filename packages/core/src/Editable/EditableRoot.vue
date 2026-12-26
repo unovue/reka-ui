@@ -109,6 +109,7 @@ export const [injectEditableFieldControl, provideEditableFieldControl]
 <script setup lang="ts">
 import { mergeProps, ref, shallowRef, watch } from 'vue'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
+import { isTriggerPressInFlight, startTriggerPress } from '@/DismissableLayer/utils'
 import { createPendingFieldInput } from '@/Field/pendingFieldInput'
 import { useFieldBinding } from '@/Field/useFieldBinding'
 import { useFieldFocusWithin } from '@/Field/useFieldFocusWithin'
@@ -249,7 +250,69 @@ function getRootAttrs(attrs: Record<string, unknown>) {
 
 // Outside detection is DOM-bound (DismissableLayer utilities), so it stays in the shell.
 const pointerDownOutside = usePointerDownOutside(event => dismiss('outside-press', event), currentElement, isEditing)
-useFocusOutside(event => dismiss('focus-outside', event), currentElement, isEditing)
+
+// WebKit does not focus a pressed button but its focusable ancestor (#3360): pressing the cancel or
+// submit trigger inside e.g. a dialog focuses the dialog. That focus move is held back while the
+// trigger is pressed, so the trigger's own `click` ends the edit, not the focus leaving it.
+let isTriggerPressed = false
+let heldDismiss: Parameters<typeof dismiss>[1]
+
+// `sync`: a `submit` handler can start the next edit in the same tick. A focus move held back
+// by a trigger press belongs to the edit before that one.
+watch(isEditing, (editing) => {
+  if (editing)
+    heldDismiss = undefined
+}, { flush: 'sync' })
+
+// A submit the user asks for answers the press: a focus move held back for it is dropped, so that
+// a vetoed submit leaves the editor open.
+const submitContext = context.submit
+context.submit = (reason, event) => {
+  heldDismiss = undefined
+  return submitContext(reason, event)
+}
+
+// Handled on the root, so that the triggers carry no listener of their own.
+function onTriggerPointerDown(event: PointerEvent) {
+  const path = event.composedPath().filter((target): target is Element => target instanceof Element)
+  const trigger = path.find(element => element.hasAttribute('data-editable-press-trigger'))
+  // A trigger of a nested editable is that editable's to handle.
+  if (!trigger || path.find(element => element.hasAttribute('data-editable-root')) !== currentElement.value)
+    return
+  startTriggerPress(trigger, event, () => {
+    isTriggerPressed = false
+    // The press ended without its `click` ending the edit (e.g. the pointer left the trigger):
+    // settle the focus move it held back, unless the focus came back.
+    const rootElement = currentElement.value
+    if (heldDismiss && rootElement && !rootElement.contains((rootElement.getRootNode() as Document | ShadowRoot).activeElement))
+      dismiss('focus-outside', heldDismiss)
+    heldDismiss = undefined
+  })
+  // Not tracked for a press other than the primary one.
+  isTriggerPressed = isTriggerPressInFlight(trigger)
+}
+
+function onPointerDownCapture(event: PointerEvent) {
+  pointerDownOutside.onPointerDownCapture()
+  onTriggerPointerDown(event)
+}
+
+// Whether `ancestor` contains `node`, across shadow roots.
+function isComposedAncestor(ancestor: Node, node: Node) {
+  for (let current: Node | null = node; current; current = current.parentNode ?? (current as ShadowRoot).host ?? null) {
+    if (current === ancestor)
+      return true
+  }
+  return false
+}
+
+useFocusOutside((event) => {
+  const focused = event.detail.originalEvent.target as Node
+  if (isTriggerPressed && currentElement.value && isComposedAncestor(focused, currentElement.value))
+    heldDismiss = event
+  else
+    dismiss('focus-outside', event)
+}, currentElement, isEditing)
 
 // Takes only an event, never a reason: called bare (a template ref) it reports
 // `'imperative-action'`; bound as a listener (`@click="submit"` in the slot) it
@@ -277,6 +340,9 @@ provideEditableRootContext(context)
 function onFormReset(event: Event) {
   // The press on a reset button takes the focus: its blur must not mark the reset field as touched.
   clearTimeout(blurTimer)
+  // A focus move held back by a trigger press belongs to the draft that the reset replaces.
+  if (!event.defaultPrevented)
+    heldDismiss = undefined
   resetControllableState(isControlled, event)
   context.inputValue.value = modelValue.value
 }
@@ -293,7 +359,7 @@ const bindFormReset = formResetBinder(onFormReset)
     data-dismissable-layer
     data-editable-root
     @vue:mounted="bindFormReset"
-    @pointerdown.capture="pointerDownOutside.onPointerDownCapture"
+    @pointerdown.capture="onPointerDownCapture"
   >
     <slot
       :model-value="modelValue"
