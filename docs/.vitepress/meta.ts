@@ -9,11 +9,17 @@ export const rekaDescription
 /* CDN fonts and styles */
 export const googleapis = 'https://fonts.googleapis.com'
 export const gstatic = 'https://fonts.gstatic.com'
-export const font = `${googleapis}/css2?family=Inter:wght@100..900&display=swap`
 
 /* vitepress head */
 export const ogUrl = 'https://reka-ui.com/'
 export const ogImage = `${ogUrl}og.jpg`
+
+/* The branch these docs are written on, for the "Edit this page" links */
+export const repoBranch = 'v3'
+
+/* The stable major, while v3 is a prerelease */
+export const stableVersion = 'v2 docs (stable)'
+export const stableLink = 'https://github.com/unovue/reka-ui/tree/v2/docs/content/docs'
 
 /* Legacy Radix Vue */
 export const legacyVersion = 'Radix Vue v1.9.x'

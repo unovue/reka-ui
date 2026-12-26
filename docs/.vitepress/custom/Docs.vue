@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DefaultTheme } from 'vitepress/theme'
+import { Icon } from '@iconify/vue'
 import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger } from 'reka-ui'
 import { Content, useData, useRoute } from 'vitepress'
 import { computed, toRefs } from 'vue'
@@ -8,81 +8,71 @@ import DocCommunity from '../components/DocCommunity.vue'
 import DocFooter from '../components/DocFooter.vue'
 import DocOutline from '../components/DocOutline.vue'
 import DocSidebar from '../components/DocSidebar.vue'
-import DocTopbar from '../components/DocTopbar.vue'
-import { flatten } from '../functions/flatten'
+import { useDocSections } from '../composables/sections'
 
-const { theme, frontmatter } = useData()
+const { frontmatter } = useData()
 const { path } = toRefs(useRoute())
 
-const sidebar = computed(() => theme.value.sidebar as DefaultTheme.SidebarItem[])
-const activeSection = computed(() => sidebar.value.find(section => flatten(section.items ?? [], 'items')?.find(item => item.link === path.value.replace('.html', ''))))
+// Galleries and examples use the full width: no outline, community links or pager.
+const isWide = computed(() => path.value.startsWith('/examples') || !!frontmatter.value.gallery)
 
-const isExamplePage = computed(() => path.value.includes('examples'))
+// The section the page is in, unless the page is that section's own index.
+const { activeSection } = useDocSections()
+const label = computed(() => activeSection.value?.text === frontmatter.value.title ? undefined : activeSection.value?.text)
 </script>
 
 <template>
-  <div class="w-full">
-    <div
-      class="z-0 w-full h-max absolute top-0 left-0 inset-0 pointer-events-none flex justify-center overflow-hidden"
-    >
-      <div class="w-[108rem] flex-none flex justify-end">
-        <img
-          class="w-[90rem] flex-none max-w-none"
-          decoding="async"
-          src="/new-bg.png"
-          alt="backdrop"
-        >
-      </div>
-    </div>
+  <div class="mx-auto flex w-full max-w-[108rem] gap-8 px-4 md:px-6 xl:gap-10">
+    <aside class="enter-left sticky top-32 hidden h-[calc(100vh-9rem)] w-64 shrink-0 self-start mt-4 lg:block">
+      <DocSidebar />
+    </aside>
 
-    <DocTopbar />
-
-    <main class="flex">
-      <aside class="hidden md:block w-[17rem] flex-shrink-0 py-4 pl-4 pr-4 sticky top-[7.25rem] h-full overflow-y-auto max-h-[calc(100vh-7.25rem)]">
-        <div
-          v-if="activeSection"
-          class="h-full"
-        >
-          <DocSidebar :items="activeSection.items ?? []" />
-        </div>
-        <div class="h-6 w-full" />
-      </aside>
-
-      <div class="px-6 md:px-24 py-6 md:py-12 overflow-x-hidden flex-1 ">
-        <CollapsibleRoot
-          :key="path"
-          class="block xl:hidden mb-4"
-        >
-          <CollapsibleTrigger class="text-sm rounded-lg border border-muted px-4 py-2 mb-2 bg-card data-[state=open]:bg-muted">
-            On this page
-          </CollapsibleTrigger>
-
-          <CollapsibleContent class="ml-4 data-[state=open]:animate-slideDown data-[state=closed]:animate-slideUp overflow-hidden">
-            <DocOutline collapsible />
-          </CollapsibleContent>
-        </CollapsibleRoot>
-
-        <div class="font-bold text-primary mb-2 text-sm">
-          {{ activeSection?.text }}
-        </div>
-        <article class="w-full prose prose-stone dark:prose-invert max-w-none">
-          <Content />
-        </article>
-
-        <DocFooter v-if="!isExamplePage" />
-      </div>
+    <div class="min-w-0 flex-1 pb-16 pt-6 lg:pt-8">
+      <CollapsibleRoot
+        v-if="!isWide"
+        :key="path"
+        class="group mb-8 rounded-xl bg-card xl:hidden"
+      >
+        <CollapsibleTrigger class="flex h-10 w-full items-center justify-between px-4 text-sm text-muted-foreground hover:text-foreground">
+          On this page
+          <Icon
+            icon="lucide:chevron-down"
+            class="transition-transform group-data-[state=open]:rotate-180"
+          />
+        </CollapsibleTrigger>
+        <CollapsibleContent class="overflow-hidden data-[state=closed]:animate-slideUp data-[state=open]:animate-slideDown">
+          <DocOutline
+            collapsible
+            class="mx-4 mb-4"
+          />
+        </CollapsibleContent>
+      </CollapsibleRoot>
 
       <div
-        v-if="!isExamplePage"
-        class="hidden xl:flex w-64 flex-shrink-0 py-12 pl-2 sticky top-[7.25rem] overflow-y-auto md:overflow-x-hidden h-[calc(100vh-7.25rem)] flex-col space-y-6 no-scrollbar"
+        v-if="label"
+        class="mb-2 text-sm font-semibold text-primary"
       >
-        <DocOutline />
-        <DocCommunity />
-        <div class="grow" />
-        <DocCarbonAds />
-
-        <div class="fixed bottom-0 z-10 w-64 h-12 bg-gradient-to-b from-transparent to-background" />
+        {{ label }}
       </div>
-    </main>
+
+      <article
+        :key="path"
+        class="enter-up prose relative prose-stone w-full max-w-none dark:prose-invert"
+      >
+        <Content />
+      </article>
+
+      <DocFooter v-if="!isWide" />
+    </div>
+
+    <aside
+      v-if="!isWide"
+      class="enter-fade no-scrollbar sticky top-28 hidden h-[calc(100vh-7rem)] w-52 shrink-0 flex-col gap-8 overflow-y-auto pb-4 pt-8 xl:flex"
+    >
+      <DocOutline />
+      <DocCommunity />
+      <div class="grow" />
+      <DocCarbonAds />
+    </aside>
   </div>
 </template>

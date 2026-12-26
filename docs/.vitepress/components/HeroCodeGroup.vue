@@ -57,11 +57,11 @@ watch(open, () => {
 <template>
   <TabsRoot
     v-model="currentTab"
-    class="bg-[hsl(141_17%_5%)] border border-[hsl(0_0%_15%)] rounded-xl overflow-hidden"
+    class="bg-code border border-[hsl(150_5%_16%)] rounded-2xl overflow-hidden"
     :unmount-on-hide="false"
     @update:model-value="open = true"
   >
-    <div class="bg-[hsl(141_17%_5%)]  border-b-2 border-[hsl(0_0%_15%)] flex pr-2">
+    <div class="bg-code  border-b border-[hsl(150_5%_16%)] flex pr-2">
       <div class="flex justify-between items-center w-full text-[13px]">
         <TabsList class="flex">
           <TabsTrigger
@@ -80,7 +80,7 @@ watch(open, () => {
             @update:model-value="currentTab = 'index.vue'"
           >
             <SelectTrigger
-              class="flex items-center justify-between text-white hover:bg-code rounded w-32 text-xs py-1.5 px-2 disabled:opacity-50"
+              class="flex items-center justify-between text-white hover:bg-white/5 rounded-lg w-32 text-xs py-1.5 px-2 disabled:opacity-50"
               aria-label="Select CSS framework"
             >
               <div class="inline-flex items-center gap-2">

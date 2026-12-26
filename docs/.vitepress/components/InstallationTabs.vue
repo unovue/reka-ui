@@ -7,9 +7,9 @@ import { store } from '../store'
 <template>
   <TabsRoot
     v-model="store.packageManager"
-    class="bg-[hsl(141_17%_5%)] border border-[hsl(0_0%_15%)] rounded-xl overflow-hidden"
+    class="bg-code border border-[hsl(150_5%_16%)] rounded-2xl overflow-hidden"
   >
-    <div class="bg-[hsl(141_17%_5%)] border-b border-[hsl(0_0%_15%)] flex pr-2">
+    <div class="bg-code border-b border-[hsl(150_5%_16%)] flex pr-2">
       <div class="flex justify-between items-center w-full text-[13px]">
         <TabsList class="flex">
           <TabsTrigger

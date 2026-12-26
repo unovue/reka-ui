@@ -27,7 +27,7 @@ const showFooter = computed(
 <template>
   <footer
     v-if="showFooter"
-    class="my-28"
+    class="mb-16 mt-24"
   >
     <div
       v-if="hasEditLink || hasLastUpdated"
@@ -57,7 +57,7 @@ const showFooter = computed(
 
     <nav
       v-if="control.prev?.link || control.next?.link"
-      class="flex flex-col md:flex-row items-center justify-between gap-4 mt-8"
+      class="flex flex-col md:flex-row items-center justify-between gap-3 mt-8"
       aria-labelledby="doc-footer-aria-label"
     >
       <span
@@ -70,26 +70,25 @@ const showFooter = computed(
       <div class="w-full group">
         <a
           v-if="control.prev?.link"
-          class="inline-flex flex-col bg-transparent rounded-lg border border-muted hover:border-primary w-full px-4 py-6"
+          class="flex w-full flex-col rounded-2xl bg-card px-5 py-4 transition-colors hover:bg-muted"
           :href="control.prev.link"
         >
           <span
             class="text-xs text-muted-foreground group-hover:text-foreground"
             v-html="theme.docFooter?.prev || 'Previous page'"
           />
-          <p class="inline-flex items-center gap-1 mt-2 ">
+          <p class="inline-flex items-center gap-1 mt-1">
             <Icon icon="lucide:arrow-left" />
             <span
               class="text-sm font-semibold"
-              v-html="control.prev.text"
-            />
+            >{{ control.prev.text }}</span>
           </p>
         </a>
       </div>
       <div class="w-full group">
         <a
           v-if="control.next?.link"
-          class="inline-flex flex-col bg-transparent items-end rounded-lg border border-muted hover:border-primary w-full px-4 py-6"
+          class="flex w-full flex-col items-end rounded-2xl bg-card px-5 py-4 transition-colors hover:bg-muted"
           :href="control.next.link"
         >
           <span
@@ -97,11 +96,10 @@ const showFooter = computed(
             v-html="theme.docFooter?.next || 'Next page'"
           />
 
-          <p class="inline-flex items-center gap-1 mt-2 ">
+          <p class="inline-flex items-center gap-1 mt-1">
             <span
               class="text-sm font-semibold"
-              v-html="control.next.text"
-            />
+            >{{ control.next.text }}</span>
             <Icon icon="lucide:arrow-right" />
           </p>
         </a>

@@ -24,7 +24,11 @@ export interface SidebarControl {
   toggle: () => void
 }
 
-export interface SidebarItem extends DefaultTheme.SidebarItem {}
+export interface SidebarItem extends DefaultTheme.SidebarItem {
+  items?: SidebarItem[]
+  /** Short status shown next to the title, such as `Alpha`. */
+  badge?: string
+}
 
 export function useSidebar() {
   const { frontmatter, theme } = useData()

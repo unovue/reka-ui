@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useData } from 'vitepress'
 import CardLink from '../components/CardLink.vue'
+import { github, repoBranch } from '../meta'
 
 const { frontmatter } = useData()
 </script>
@@ -19,7 +20,7 @@ const { frontmatter } = useData()
         <a
           class="w-max text-sm mt-4 flex items-center justify-center gap-2 whitespace-nowrap rounded-lg py-2.5 px-4 bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
           target="_blank"
-          href="https://github.com/unovue/reka-ui/edit/v2/docs/content/showcase.md"
+          :href="`${github}/edit/${repoBranch}/docs/content/showcase.md`"
         >
           Add Showcase
         </a>

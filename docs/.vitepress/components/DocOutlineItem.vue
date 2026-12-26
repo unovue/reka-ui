@@ -21,7 +21,6 @@ function onClick({ target: el }: Event) {
     >
       <a
         class="outline-link text-muted-foreground w-full"
-        :class="{ 'font-medium': root }"
         :href="link"
         :title="title"
         @click="onClick"
@@ -53,7 +52,7 @@ function onClick({ target: el }: Event) {
   overflow: hidden;
   text-overflow: ellipsis;
   /* transition: color 0.5s; */
-  @apply text-sm leading-8;
+  @apply text-[13px] leading-7;
 }
 
 .outline-link:hover,

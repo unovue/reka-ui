@@ -7,7 +7,6 @@ import { version } from '../../package.json'
 import { teamMembers } from './contributors'
 import {
   discord,
-  font,
   github,
   legacyLink,
   legacyVersion,
@@ -17,21 +16,19 @@ import {
   rekaName,
   rekaShortName,
   releases,
+  repoBranch,
+  stableLink,
+  stableVersion,
 } from './meta'
 import ComponentPreviewPlugin from './plugins/ComponentPreview'
 import { createHoverTransformer } from './plugins/HoverTransformer'
 import InstallationTabsPlugin from './plugins/InstallationTabs'
 
-function BadgeHTML(text: string, translucent = false) {
-  return `<div class="inline-flex items-center rounded-full border border-muted px-2 py-[1px] ml-2 text-[11px] transition-colors bg-primary/30 ${translucent ? '!bg-transparent' : ''} text-foreground">
-${text}
-</div>
-`
-}
-
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
   cleanUrls: true,
+  // Keeps an anchored heading clear of the sticky header and section bar.
+  scrollOffset: 136,
   title: rekaName,
   description: rekaDescription,
   titleTemplate: rekaShortName,
@@ -50,20 +47,6 @@ export default defineConfig({
     ['meta', { name: 'twitter:description', content: rekaDescription }],
     ['meta', { name: 'twitter:image', content: ogImage }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
-    [
-      'link',
-      {
-        rel: 'preload',
-        as: 'style',
-        onload: 'this.onload=null;this.rel=\'stylesheet\'',
-        href: font,
-      },
-    ],
-    [
-      'noscript',
-      {},
-      `<link rel="stylesheet" crossorigin="anonymous" href="${font}" />`,
-    ],
     ['link', { rel: 'mask-icon', href: '/logo.svg', color: '#ffffff' }],
     [
       'link',
@@ -79,13 +62,15 @@ export default defineConfig({
   themeConfig: {
     // https://vitepress.dev/reference/default-theme-config
     nav: [
-      { text: 'Docs', link: '/docs/overview/getting-started' },
-      { text: 'Examples', link: '/examples/checkbox-group' },
-      { text: 'Showcase', link: '/showcase' },
+      { text: 'Docs', link: '/docs/overview/getting-started', match: '/docs/(overview|guides|utilities)/' },
+      { text: 'Components', link: '/docs/components/', match: '/docs/components' },
+      { text: 'Examples', link: '/examples', match: '/examples' },
+      { text: 'Showcase', link: '/showcase', match: '/showcase' },
       {
         text: `v${version}`,
         items: [
-          { text: 'Release Notes ', link: releases },
+          { text: 'Release notes', link: releases },
+          { text: stableVersion, link: stableLink },
           { text: legacyVersion, link: legacyLink },
         ],
       },
@@ -114,56 +99,33 @@ export default defineConfig({
           { text: 'Styling', link: '/docs/guides/styling' },
           { text: 'Animation/Transition', link: '/docs/guides/animation' },
           { text: 'Composition', link: '/docs/guides/composition' },
-          { text: `Controlled State ${BadgeHTML('New')}`, link: '/docs/guides/controlled-state' },
-          { text: `Headless composables ${BadgeHTML('New')}`, link: '/docs/guides/composables' },
-          { text: `Forms and validation ${BadgeHTML('New')}`, link: '/docs/guides/forms' },
+          { text: 'Controlled State', link: '/docs/guides/controlled-state' },
+          { text: 'Headless composables', link: '/docs/guides/composables', badge: 'New' },
+          { text: 'Forms and validation', link: '/docs/guides/forms', badge: 'New' },
           {
             text: 'Server side rendering',
             link: '/docs/guides/server-side-rendering',
           },
           { text: 'Namespaced', link: '/docs/guides/namespaced-components' },
-          { text: `Custom elements ${BadgeHTML('Alpha', true)}`, link: '/docs/guides/custom-elements' },
+          { text: 'Custom elements', link: '/docs/guides/custom-elements', badge: 'Alpha' },
           { text: 'Dates', link: '/docs/guides/dates' },
           { text: 'Internationalization (RTL)', link: '/docs/guides/i18n' },
-          {
-            text: `Inject Context ${BadgeHTML('New')}`,
-            link: '/docs/guides/inject-context',
-          },
-          {
-            text: `Virtualization ${BadgeHTML('New')}`,
-            link: '/docs/guides/virtualization',
-          },
-          {
-            text: `Shadow DOM ${BadgeHTML('New')}`,
-            link: '/docs/guides/shadow-dom',
-          },
-          {
-            text: `Vapor Mode ${BadgeHTML('Experimental')}`,
-            link: '/docs/guides/vapor',
-          },
-          {
-            text: `Migration ${BadgeHTML('New')}`,
-            link: '/docs/guides/migration',
-          },
-          {
-            text: `Migration to v3 ${BadgeHTML('New')}`,
-            link: '/docs/guides/migration-v3',
-          },
-          {
-            text: `Migrate with an AI agent ${BadgeHTML('New')}`,
-            link: '/docs/guides/migration-v3-agent',
-          },
-          {
-            text: `Agents & WebMCP ${BadgeHTML('New')}`,
-            link: '/docs/guides/agents',
-          },
+          { text: 'Inject Context', link: '/docs/guides/inject-context' },
+          { text: 'Virtualization', link: '/docs/guides/virtualization' },
+          { text: 'Shadow DOM', link: '/docs/guides/shadow-dom', badge: 'New' },
+          { text: 'Vapor Mode', link: '/docs/guides/vapor', badge: 'Experimental' },
+          { text: 'Migration to v3', link: '/docs/guides/migration-v3', badge: 'New' },
+          { text: 'Migrate with an AI agent', link: '/docs/guides/migration-v3-agent', badge: 'New' },
+          { text: 'Migration from Radix Vue', link: '/docs/guides/migration' },
+          { text: 'Agents & WebMCP', link: '/docs/guides/agents' },
 
-          { text: `llms.txt ${BadgeHTML('New')}`, link: '/llms.txt' },
+          { text: 'llms.txt', link: '/llms.txt' },
         ],
       },
       {
         text: 'Components',
         icon: 'lucide:box',
+        link: '/docs/components/',
         items: [
           {
             text: 'Form',
@@ -171,20 +133,20 @@ export default defineConfig({
               { text: 'Autocomplete', link: '/docs/components/autocomplete' },
               { text: 'Checkbox', link: '/docs/components/checkbox' },
               { text: 'Combobox', link: '/docs/components/combobox' },
-              { text: `Editable`, link: '/docs/components/editable' },
-              { text: `Field ${BadgeHTML('Alpha', true)}`, link: '/docs/components/field' },
-              { text: `Form ${BadgeHTML('Alpha', true)}`, link: '/docs/components/form' },
-              { text: `Listbox`, link: '/docs/components/listbox' },
-              { text: `Number Field`, link: '/docs/components/number-field' },
+              { text: 'Editable', link: '/docs/components/editable' },
+              { text: 'Field', link: '/docs/components/field', badge: 'Alpha' },
+              { text: 'Form', link: '/docs/components/form', badge: 'Alpha' },
+              { text: 'Listbox', link: '/docs/components/listbox' },
+              { text: 'Number Field', link: '/docs/components/number-field' },
               { text: 'Label', link: '/docs/components/label' },
               { text: 'Pin Input', link: '/docs/components/pin-input' },
               { text: 'Radio Group', link: '/docs/components/radio-group' },
-              { text: `Rating ${BadgeHTML('Alpha', true)}`, link: '/docs/components/rating' },
+              { text: 'Rating', link: '/docs/components/rating', badge: 'Alpha' },
               { text: 'Select', link: '/docs/components/select' },
               { text: 'Slider Area', link: '/docs/components/slider-area' },
               { text: 'Slider', link: '/docs/components/slider' },
               { text: 'Switch', link: '/docs/components/switch' },
-              { text: `Tag Group ${BadgeHTML('Alpha', true)}`, link: '/docs/components/tag-group' },
+              { text: 'Tag Group', link: '/docs/components/tag-group', badge: 'Alpha' },
               { text: 'Tags Input', link: '/docs/components/tags-input' },
               { text: 'Toggle', link: '/docs/components/toggle' },
               { text: 'Toggle Group', link: '/docs/components/toggle-group' },
@@ -220,7 +182,7 @@ export default defineConfig({
               { text: 'Alert Dialog', link: '/docs/components/alert-dialog' },
               { text: 'Aspect Ratio', link: '/docs/components/aspect-ratio' },
               { text: 'Avatar', link: '/docs/components/avatar' },
-              { text: `Carousel ${BadgeHTML('Alpha', true)}`, link: '/docs/components/carousel' },
+              { text: 'Carousel', link: '/docs/components/carousel', badge: 'Alpha' },
               { text: 'Collapsible', link: '/docs/components/collapsible' },
               { text: 'Context Menu', link: '/docs/components/context-menu' },
               { text: 'Dialog', link: '/docs/components/dialog' },
@@ -305,7 +267,7 @@ export default defineConfig({
       {
         text: 'Examples',
         icon: 'lucide:square-dashed-mouse-pointer',
-        link: '/examples/checkbox-group',
+        link: '/examples',
         items: [
           {
             text: 'Avatar',
@@ -496,7 +458,7 @@ export default defineConfig({
       provider: 'local',
     },
     editLink: {
-      pattern: 'https://github.com/unovue/reka-ui/edit/v2/docs/content/:path',
+      pattern: `${github}/edit/${repoBranch}/docs/content/:path`,
     },
     carbonAds: {
       code: 'CW7DP2JW',
@@ -518,7 +480,7 @@ export default defineConfig({
         // set tw `group` modifier to heading element
         token.attrSet(
           'class',
-          'group relative border-none mb-4 lg:-ml-2 lg:pl-2 lg:pr-2 w-max',
+          'group relative border-none mb-4 lg:-ml-2 lg:pl-2 lg:pr-2 w-fit max-w-full',
         )
       },
       permalink: anchor.permalink.linkInsideHeader({

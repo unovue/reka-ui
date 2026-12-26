@@ -8,7 +8,7 @@ import DocOutline from '../.vitepress/components/DocOutline.vue'
       <slot />
     </div>
 
-    <div class="hidden xl:block w-64 flex-shrink-0 py-12 pl-2 sticky top-[7.25rem] h-full overflow-y-auto md:overflow-x-hidden max-h-[calc(100vh-7.25rem)]">
+    <div class="hidden xl:block w-64 flex-shrink-0 py-12 pl-2 sticky top-32 h-full overflow-y-auto md:overflow-x-hidden max-h-[calc(100vh-8rem)]">
       <DocOutline />
     </div>
   </div>

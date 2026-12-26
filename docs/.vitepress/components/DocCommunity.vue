@@ -16,28 +16,24 @@ const links = computed(() => [
 
 <template>
   <div>
-    <div class="pt-4">
-      <div class="font-bold text-sm mb-2">
+    <div>
+      <div class="text-xs font-medium text-muted-foreground">
         Community
       </div>
 
-      <div class="space-y-3 lg:space-y-2 mt-4">
+      <div class="mt-2 flex flex-col gap-1">
         <a
           v-for="link in links"
           :key="link.label"
           :href="link.url"
           target="_blank"
-          class="inline-flex gap-2 items-center font-medium text-muted-foreground hover:text-foreground text-sm"
+          class="inline-flex h-7 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           <Icon
-            class="text-xl"
+            class="text-base"
             :icon="link.icon"
           />
           <span>{{ link.label }}</span>
-          <Icon
-            class="text-base"
-            icon="lucide:arrow-up-right"
-          />
         </a>
       </div>
     </div>
