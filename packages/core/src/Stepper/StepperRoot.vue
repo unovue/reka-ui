@@ -7,7 +7,7 @@ import type { BaseChangeReason, ChangeEventDetails } from '@/shared'
 import { Primitive } from '@/Primitive'
 import { createRekaContext, mergeExpose, useDirection, useForwardElement, useTranslations } from '@/shared'
 import { SharedMutationObserver, vnodeElement } from '@/shared/SharedMutationObserver'
-import { useStepper } from './useStepper'
+import { getOrderedStepperItems, useStepper } from './useStepper'
 
 export interface StepperRootContext {
   /** Read-only: call `changeModelValue` to change the step. */
@@ -139,8 +139,7 @@ const { forwardRef, currentElement, expose } = useForwardElement()
 
 // Announce the current step by its position among the rendered steps, not by its value.
 function announcementText() {
-  const orderedItems = [...context.totalStepperItems.value]
-    .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)
+  const orderedItems = getOrderedStepperItems(context)
   const step = orderedItems.findIndex(item => context.stepperItemValues.get(item)?.value === modelValue.value) + 1
   if (!step || props.announce === false)
     return ''

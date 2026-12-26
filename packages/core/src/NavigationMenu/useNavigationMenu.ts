@@ -6,7 +6,7 @@ import type { FocusOutsideEvent, PointerDownOutsideEvent } from '@/DismissableLa
 import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface } from '@/shared'
 import { useDebounceFn, useEventListener, useResizeObserver } from '@vueuse/core'
 import { computed, getCurrentScope, mergeProps, nextTick, ref, toValue, watch, watchEffect } from 'vue'
-import { getTabStopsAfter } from '@/FocusScope/utils'
+import { focus, getTabStopsAfter } from '@/FocusScope/utils'
 import {
   createPartSurface,
   defineReactiveIds,
@@ -564,7 +564,7 @@ export function useNavigationMenuItem(options: UseNavigationMenuItemOptions): Us
   function handleClose(event: KeyboardEvent) {
     // A cancelled close keeps the content open: leave focus where it is.
     if (context.onItemDismiss('trigger-press', event))
-      itemContext.triggerRef.value?.focus()
+      focus(itemContext.triggerRef.value)
   }
 
   function handleKeydown(ev: KeyboardEvent) {
@@ -958,7 +958,7 @@ export function useNavigationMenuContent(options: UseNavigationMenuContentOption
           return
         itemContext.onRootContentClose()
         if (content.contains(getActiveElement()))
-          itemContext.triggerRef.value?.focus()
+          focus(itemContext.triggerRef.value)
       }
       content.addEventListener(EVENT_ROOT_CONTENT_DISMISS, handleClose)
 
@@ -974,7 +974,7 @@ export function useNavigationMenuContent(options: UseNavigationMenuContentOption
     if (!ev.defaultPrevented) {
       if (wasCancelled(menuContext.onItemDismiss('escape-key', ev)))
         return
-      itemContext.triggerRef?.value?.focus()
+      focus(itemContext.triggerRef?.value)
       itemContext.wasEscapeCloseRef.value = true
     }
   }

@@ -1531,3 +1531,38 @@ describe('clearing a field that has no `modelValue` bound', () => {
     expect(emitted).toEqual([undefined])
   })
 })
+
+describe('backspace on the hour', () => {
+  it.each([
+    ['23:30', 12, '1', '13:30:00'],
+    ['12:30', 12, '1', '13:30:00'],
+    ['00:30', 12, '1', '01:30:00'],
+    ['10:30', undefined, '1', '01:30:00'],
+    ['15:30', 24, undefined, '01:30:00'],
+  ] as const)('removes the last digit on screen (%s, hourCycle %s)', async (from, hourCycle, left, committed) => {
+    const emitted: string[] = []
+    const { user, hour } = setup({
+      timeFieldProps: { defaultValue: Temporal.PlainTime.from(from), hourCycle, locale: 'en' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(String(data)) },
+    })
+    await user.click(hour)
+    await user.keyboard('{Backspace}')
+    if (left)
+      expect(hour).toHaveTextContent(left)
+    expect(emitted).toEqual([committed])
+  })
+
+  it.each([12, undefined] as const)('empties a one-digit afternoon hour and keeps PM (hourCycle %s)', async (hourCycle) => {
+    const emitted: string[] = []
+    const { user, hour, getByTestId } = setup({
+      timeFieldProps: { defaultValue: Temporal.PlainTime.from('15:30'), hourCycle, locale: 'en' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(String(data)) },
+    })
+    await user.click(hour)
+    await user.keyboard('{Backspace}')
+    expect(hour).toHaveAttribute('data-placeholder')
+    expect(getByTestId('dayPeriod')).toHaveTextContent('PM')
+    await user.keyboard('4')
+    expect(emitted.at(-1)).toBe('16:30:00')
+  })
+})

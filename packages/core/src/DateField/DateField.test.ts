@@ -2093,3 +2093,43 @@ describe('a root that renders a new element', () => {
     expect(container.querySelector('[data-testid="month"]')).toHaveFocus()
   })
 })
+
+describe('day width', () => {
+  it.each([
+    ['pl-PL', '01', '05'],
+    ['lv', '01', '05'],
+    ['en-US', '1', '5'],
+    ['de-DE', '1', '5'],
+    ['en-GB', '01', '05'],
+  ])('pads the day in %s only where the month is padded', (locale, day, month) => {
+    for (const modelValue of [Temporal.PlainDate.from('2016-05-01'), Temporal.PlainDateTime.from('2016-05-01T12:30')]) {
+      const field = setup({ dateFieldProps: { modelValue, locale } })
+      expect(field.day.textContent).toBe(day)
+      expect(field.month.textContent).toBe(month)
+      field.unmount()
+    }
+  })
+
+  it('keeps typing a padded day', async () => {
+    const { user, day } = setup({ dateFieldProps: { locale: 'pl-PL' } })
+    await user.click(day)
+    await user.keyboard('1')
+    expect(day).toHaveTextContent('01')
+    await user.keyboard('7')
+    expect(day).toHaveTextContent('17')
+  })
+})
+
+it.each([['00:30', 'AM', '01:30'], ['12:30', 'PM', '13:30']])('shows %s as 12 %s in a 12-hour field, and Backspace removes its last digit', async (time, period, left) => {
+  const emitted: string[] = []
+  const { user, getByTestId } = setup({
+    dateFieldProps: { defaultValue: Temporal.PlainDateTime.from(`2024-01-20T${time}`), hourCycle: 12, locale: 'en' },
+    emits: { 'onUpdate:modelValue': data => emitted.push(String(data)) },
+  })
+  expect(getByTestId('hour')).toHaveTextContent('12')
+  await user.click(getByTestId('hour'))
+  await user.keyboard('{Backspace}')
+  expect(getByTestId('hour').textContent).toBe('1')
+  expect(getByTestId('dayPeriod')).toHaveTextContent(period)
+  expect(emitted).toEqual([`2024-01-20T${left}:00`])
+})

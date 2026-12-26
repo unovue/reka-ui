@@ -797,6 +797,14 @@ export class DateFieldSegmentController {
     return hourCycle !== undefined ? hourCycle === 12 : this.uses12HourFormat(this.props.formatter.getLocale())
   }
 
+  /** The 24-hour value of an hour as the segment shows it. */
+  toInternalHour(value: number | null) {
+    if (value === null || !this.is12Hour())
+      return value
+    const values = this.props.segmentValues.value
+    return value % 12 + ('dayPeriod' in values && values.dayPeriod === 'PM' ? 12 : 0)
+  }
+
   /** In 24-hour mode the day period follows the hour: it isn't shown, but it is once the hour cycle becomes 12. */
   syncHiddenDayPeriod() {
     const values = this.props.segmentValues.value
@@ -838,19 +846,7 @@ export class DateFieldSegmentController {
 
       const { value, moveToNext } = this.updateHour(max, num, displayPrev)
 
-      // Convert display hour back to internal 24-hour format
-      let internalValue = value
-      if (is12Hour && value !== null) {
-        const period = this.props.segmentValues.value.dayPeriod || 'AM'
-        if (value === 12) {
-          internalValue = period === 'AM' ? 0 : 12
-        }
-        else {
-          internalValue = period === 'PM' ? value + 12 : value
-        }
-      }
-
-      this.props.segmentValues.value.hour = internalValue
+      this.props.segmentValues.value.hour = this.toInternalHour(value)
       this.syncHiddenDayPeriod()
 
       if (moveToNext)
@@ -859,7 +855,9 @@ export class DateFieldSegmentController {
 
     if (e.key === kbd.BACKSPACE) {
       this.hasLeftFocus = false
-      this.props.segmentValues.value.hour = this.deleteValue(prevValue, e)
+      // Delete from the hour on screen: 3 PM is stored as 15, but has a single digit to remove.
+      const displayPrev = this.is12Hour() && prevValue !== null ? prevValue % 12 || 12 : prevValue
+      this.props.segmentValues.value.hour = this.toInternalHour(this.deleteValue(displayPrev, e))
       this.syncHiddenDayPeriod()
     }
   }

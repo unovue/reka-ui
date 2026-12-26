@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { PrimitiveProps } from '@/Primitive'
-import { computed, mergeProps, onBeforeUnmount, watch } from 'vue'
+import { computed, mergeProps, onBeforeUnmount, onMounted, watch } from 'vue'
 import { injectEditableFieldControl, injectEditableRootContext } from './EditableRoot.vue'
 
 export interface EditablePreviewProps extends PrimitiveProps {}
@@ -27,6 +27,15 @@ const placeholder = computed(() => context.placeholder.value?.preview)
 
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
+
+const getElement = () => currentElement.value as HTMLElement | undefined
+onMounted(() => {
+  context.focusTargets.preview = getElement
+})
+onBeforeUnmount(() => {
+  if (context.focusTargets.preview === getElement)
+    context.focusTargets.preview = undefined
+})
 
 // Inside a `FieldRoot`, the preview is what the field focuses while previewing.
 const fieldControl = injectEditableFieldControl(null)

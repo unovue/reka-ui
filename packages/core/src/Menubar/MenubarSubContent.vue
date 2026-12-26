@@ -28,7 +28,7 @@ const { getItems } = useCollection({ key: 'Menubar' })
 const rootContext = injectMenubarRootContext()
 const menuContext = injectMenubarMenuContext()
 
-// ArrowRight from a plain item switches to the next menu of the bar.
+// The arrow key pointing to the next menu switches to it, from a plain item.
 const handleArrowNavigation = createMenubarSubContentKeydown(rootContext, menuContext, { getItems })
 </script>
 
