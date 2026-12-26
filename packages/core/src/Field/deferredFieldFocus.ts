@@ -12,10 +12,11 @@ import { getActiveElement } from '@/shared'
 export function createDeferredFieldFocus(field: FieldControlBinding) {
   // Bumped by every focus and blur, so only the latest blur is reported.
   let generation = 0
-  // The input went away before its blur was reported: the field may have another
-  // control by now. A blur the removal itself fires comes later, and still counts.
+  // The whole control went away before its blur was reported: the field may have
+  // another one by now. A blur the removal itself fires comes later, and still counts.
   onBeforeUnmount(() => {
-    generation++
+    if (field.isUnmounted())
+      generation++
   })
   return {
     onFocus() {

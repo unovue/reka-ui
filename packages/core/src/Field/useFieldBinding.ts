@@ -59,6 +59,8 @@ export interface FieldControlBinding {
   ariaAttrs: (attrs: Record<string, unknown>, disabled?: boolean) => FieldControlAriaAttrs
   onFocus: () => void
   onBlur: () => void
+  /** Whether the control itself is going away, not just a part of it. */
+  isUnmounted: () => boolean
   /** A user-driven value change: marks the field dirty and runs on-change validation. */
   input: (value: unknown) => void
   /**
@@ -179,6 +181,7 @@ function bindField(context: FieldRootContext, ownField: FieldRootContext | null,
   // Only a part that reports focus without registering clears it itself: a
   // registered control's focus is cleared on unregister.
   let hasFocus = false
+  let isUnmounted = false
   let unregister: (() => void) | undefined
 
   onMounted(() => {
@@ -187,6 +190,7 @@ function bindField(context: FieldRootContext, ownField: FieldRootContext | null,
       unregister = context.registerControl({ ...registration, id: () => ownId?.() ?? context.fieldId.value })
   })
   onBeforeUnmount(() => {
+    isUnmounted = true
     unregister?.()
     // Not every browser fires `blur` for a removed element.
     if (hasFocus && !isControl)
@@ -228,6 +232,7 @@ function bindField(context: FieldRootContext, ownField: FieldRootContext | null,
       else
         context.reportControlState({ focused: false, touched: true })
     },
+    isUnmounted: () => isUnmounted,
     input: (value) => {
       if (isControl)
         context.handleControlInput({ value })

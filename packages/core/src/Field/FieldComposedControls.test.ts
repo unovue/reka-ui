@@ -275,6 +275,25 @@ describe('focus that comes back right after a blur', () => {
     wrapper.unmount()
   })
 
+  it.each([
+    { name: 'NumberField', root: (slot: any) => h(NumberFieldRoot, { defaultValue: 1 }, slot), input: NumberFieldInput },
+    { name: 'ColorField', root: (slot: any) => h(ColorFieldRoot, { defaultValue: '#ff0000' }, slot), input: ColorFieldInput },
+  ])('reports the blur of a $name input that is removed while the control stays', async ({ root, input }) => {
+    const validate = vi.fn(() => null)
+    const isEditing = ref(true)
+    const wrapper = mount(() => h(FieldRoot, { 'data-testid': 'field', validate, 'validationMode': 'onBlur' }, () =>
+      root(() => isEditing.value ? h(input, { 'data-testid': 'input', 'onBlur': () => { isEditing.value = false } }) : null)), { attachTo: document.body })
+    const element = wrapper.get<HTMLInputElement>('[data-testid="input"]').element
+    element.focus()
+    element.blur()
+    await flushPromises()
+    expect(element.isConnected).toBe(false)
+    expect(wrapper.get('[data-testid="field"]').attributes('data-touched')).toBe('')
+    expect(wrapper.get('[data-testid="field"]').attributes('data-focused')).toBeUndefined()
+    expect(validate).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
   it('does not touch or validate a control that replaces the blurred one', async () => {
     const validate = vi.fn(() => null)
     const key = ref(0)
