@@ -114,8 +114,6 @@ type CreateContentArrProps = SharedContentProps & {
   contentObj: SegmentContentObj
 }
 
-const TWO_DIGITS = /^\p{Decimal_Number}{2}$/u
-const ONE_DIGIT = /^\p{Decimal_Number}$/u
 const padsOnlyMonth = new Map<string, boolean>()
 
 /**
@@ -126,10 +124,10 @@ const padsOnlyMonth = new Map<string, boolean>()
 function getDayOptions(locale: string): Intl.DateTimeFormatOptions {
   let isMixed = padsOnlyMonth.get(locale)
   if (isMixed === undefined) {
-    const parts = new Intl.DateTimeFormat(locale, { calendar: 'gregory', day: 'numeric', month: 'numeric', year: 'numeric' })
+    const parts = new Intl.DateTimeFormat(locale, { calendar: 'gregory', numberingSystem: 'latn', day: 'numeric', month: 'numeric', year: 'numeric' })
       .formatToParts(new Date(2016, 4, 1))
     const get = (type: string) => parts.find(part => part.type === type)?.value ?? ''
-    isMixed = TWO_DIGITS.test(get('month')) && ONE_DIGIT.test(get('day'))
+    isMixed = get('month').length === 2 && get('day').length === 1
     padsOnlyMonth.set(locale, isMixed)
   }
   return isMixed ? { day: '2-digit' } : {}
