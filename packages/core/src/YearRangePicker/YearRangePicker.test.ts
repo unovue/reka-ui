@@ -202,6 +202,49 @@ describe('year range picker', () => {
     expect(endValue).toHaveTextContent('1983')
   })
 
+  it('resets to latest externally controlled complete range when pressing Escape', async () => {
+    const { getByTestId, picker, user, rerender } = setup({
+      pickerProps: { modelValue: calendarDateRange },
+      emits: { 'onUpdate:modelValue': data => rerender({ pickerProps: { modelValue: data } }) },
+    })
+
+    await rerender({ pickerProps: { modelValue: { start: new CalendarDate(1986, 1, 20), end: new CalendarDate(1988, 3, 25) } } })
+    await user.click(getByTestId('year-1981'))
+    expect(getSelectedYears(picker)).toHaveLength(1)
+
+    await user.keyboard(kbd.ESCAPE)
+
+    expect(picker.querySelector('[data-selection-start]')).toHaveTextContent('1986')
+    expect(picker.querySelector('[data-selection-end]')).toHaveTextContent('1988')
+  })
+
+  it('does not bring back a range that the parent cleared when pressing Escape', async () => {
+    const { getByTestId, picker, user, rerender } = setup({
+      pickerProps: { modelValue: calendarDateRange },
+      emits: { 'onUpdate:modelValue': data => rerender({ pickerProps: { modelValue: data } }) },
+    })
+
+    await rerender({ pickerProps: { modelValue: { start: undefined, end: undefined } } })
+    await user.click(getByTestId('year-1985'))
+    expect(getSelectedYears(picker)).toHaveLength(1)
+
+    await user.keyboard(kbd.ESCAPE)
+    expect(getSelectedYears(picker)).toHaveLength(0)
+  })
+
+  it('keeps a start value that the parent set when pressing Escape', async () => {
+    const { getByTestId, picker, user, rerender } = setup({
+      pickerProps: { modelValue: calendarDateRange },
+      emits: { 'onUpdate:modelValue': data => rerender({ pickerProps: { modelValue: data } }) },
+    })
+
+    await rerender({ pickerProps: { modelValue: { start: new CalendarDate(1986, 1, 20), end: undefined } } })
+    getByTestId('year-1986').focus()
+    await user.keyboard(kbd.ESCAPE)
+    expect(getSelectedYears(picker)).toHaveLength(1)
+    expect(picker.querySelector('[data-selection-start]')).toHaveTextContent('1986')
+  })
+
   it('navigates pages forward using the next button', async () => {
     const { getByTestId, user } = setup({ pickerProps: { modelValue: calendarDateRange } })
 

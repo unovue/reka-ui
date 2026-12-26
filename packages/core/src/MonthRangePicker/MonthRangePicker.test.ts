@@ -261,6 +261,33 @@ describe('month range picker', () => {
     expect(endValue).toHaveTextContent('Jun')
   })
 
+  it('does not bring back a range that the parent cleared when pressing Escape', async () => {
+    const { getByTestId, picker, user, rerender } = setup({
+      pickerProps: { modelValue: calendarDateRange },
+      emits: { 'onUpdate:modelValue': data => rerender({ pickerProps: { modelValue: data } }) },
+    })
+
+    await rerender({ pickerProps: { modelValue: { start: undefined, end: undefined } } })
+    await user.click(getByTestId('month-5'))
+    expect(getSelectedMonths(picker)).toHaveLength(1)
+
+    await user.keyboard(kbd.ESCAPE)
+    expect(getSelectedMonths(picker)).toHaveLength(0)
+  })
+
+  it('keeps a start value that the parent set when pressing Escape', async () => {
+    const { getByTestId, picker, user, rerender } = setup({
+      pickerProps: { modelValue: calendarDateRange },
+      emits: { 'onUpdate:modelValue': data => rerender({ pickerProps: { modelValue: data } }) },
+    })
+
+    await rerender({ pickerProps: { modelValue: { start: new CalendarDate(1980, 6, 20), end: undefined } } })
+    getByTestId('month-6').focus()
+    await user.keyboard(kbd.ESCAPE)
+    expect(getSelectedMonths(picker)).toHaveLength(1)
+    expect(picker.querySelector('[data-selection-start]')).toHaveTextContent('Jun')
+  })
+
   it('navigates years forward using the next button', async () => {
     const { getByTestId, user } = setup({ pickerProps: { modelValue: calendarDateRange } })
 
