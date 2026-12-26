@@ -1,4 +1,5 @@
 import type { VueWrapper } from '@vue/test-utils'
+import userEvent from '@testing-library/user-event'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -506,4 +507,16 @@ describe('invalid input (validated on commit)', () => {
     expect(input.attributes('aria-invalid')).toBe('true')
     expect(await axe(wrapper.element, { rules: { label: { enabled: false } } })).toHaveNoViolations()
   })
+})
+
+it.each(['{Backspace}', '{Delete}'])('clears a selected channel value with %s', async (key) => {
+  const wrapper = mount(ColorField, { attachTo: document.body, props: { defaultValue: '#ff0000', channel: 'saturation' } })
+  const input = wrapper.find('input').element
+  input.focus()
+  input.select()
+  await userEvent.keyboard(key)
+  expect(input.value).toBe('')
+  await userEvent.keyboard('40')
+  expect(input.value).toBe('40')
+  wrapper.unmount()
 })

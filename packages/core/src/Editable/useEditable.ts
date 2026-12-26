@@ -71,6 +71,13 @@ export interface UseEditableProps {
   onUpdate?: (value: string, details: ChangeEventDetails<EditableChangeReason>) => void
   /** Called after every submit, with the submitted draft (also when it equals the current value). */
   onSubmit?: (value: string | null | undefined) => void
+  /**
+   * Called when an edit is submitted or cancelled other than by `dismiss`, before the events of it
+   * are emitted, with the user's event if there is one. `EditableRoot` returns the focus from here.
+   *
+   * @internal
+   */
+  onEditEnd?: (event?: Event) => void
   /** Called whenever edit mode is entered, cancelled or submitted. */
   onStateChange?: (state: EditableState) => void
 }
@@ -141,7 +148,7 @@ export function getEditablePreviewSurface(context: EditableRootContext): PartSur
           }
         : undefined,
       onFocusin: () => {
-        if (context.activationMode.value === 'focus')
+        if (context.activationMode.value === 'focus' && !context.focusTargets.isRestoring)
           context.edit()
       },
       onDblclick: () => {
@@ -264,14 +271,25 @@ export function useEditable(props: UseEditableProps = {}): UseEditableReturn {
     props.emit?.('update:state', state)
   }
 
-  function cancel() {
+  const focusTargets: EditableRootContext['focusTargets'] = {}
+
+  // An outside press or focus move leaves the focus where the user sent it.
+  function endEdit(isDismiss: boolean, event?: Event) {
+    const wasEditing = isEditing.value
     isEditing.value = false
+    if (wasEditing && !isDismiss)
+      props.onEditEnd?.(event)
+  }
+
+  function cancel() {
+    endEdit(false)
     emitState('cancel')
   }
 
   function edit() {
     if (disabled.value)
       return
+    focusTargets.cancel?.()
     isEditing.value = true
     inputValue.value = modelValue.value
     emitState('edit')
@@ -289,7 +307,7 @@ export function useEditable(props: UseEditableProps = {}): UseEditableReturn {
     // only a cancelled change keeps the editor open.
     if (!Object.is(draft, toRaw(modelValue.value)) && !setState(draft, reason, event))
       return false
-    isEditing.value = false
+    endEdit(reason === 'outside-press' || reason === 'focus-outside', event)
     emitState('submit')
     props.onSubmit?.(inputValue.value)
     props.emit?.('submit', inputValue.value)
@@ -328,7 +346,8 @@ export function useEditable(props: UseEditableProps = {}): UseEditableReturn {
       }
     }
     else {
-      cancel()
+      endEdit(true)
+      emitState('cancel')
     }
   }
 
@@ -354,6 +373,7 @@ export function useEditable(props: UseEditableProps = {}): UseEditableReturn {
     isEmpty,
     readonly,
     autoResize,
+    focusTargets,
   }
 
   const root = createPartSurface<Record<string, never>>(() => ({ dir: dir.value }), () => ({}))

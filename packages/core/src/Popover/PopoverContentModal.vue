@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PopoverContentImplEmits, PopoverContentImplProps } from './PopoverContentImpl.vue'
 import { computed, ref, watch } from 'vue'
-import { hasFocusLeftScope } from '@/FocusScope/utils'
+import { focus, hasFocusLeftScope } from '@/FocusScope/utils'
 import { containsComposed, useForwardElement, useForwardPropsEmits, useHideOthers } from '@/shared'
 import { useBodyScrollLock } from '@/shared/useBodyScrollLock'
 import PopoverContentImpl from './PopoverContentImpl.vue'
@@ -32,7 +32,7 @@ useHideOthers(computed(() => isActive.value ? currentElement.value : undefined))
 watch(() => props.present, (isPresent, wasPresent) => {
   if (!isPresent && wasPresent) {
     if (!isRightClickOutsideRef.value && !hasFocusLeftScope(currentElement.value ?? null))
-      rootContext.triggerElement.value?.focus()
+      focus(rootContext.triggerElement.value)
     isRightClickOutsideRef.value = false
   }
 })
@@ -52,7 +52,7 @@ watch(() => props.present, (isPresent, wasPresent) => {
           event.preventDefault();
           // Hidden kept-mounted content returned focus when it hid; its final unmount leaves focus alone.
           // Focus that something else took meanwhile, e.g. a layer opened by the same click, stays there.
-          if (!isRightClickOutsideRef && present && !hasFocusLeftScope(event.target)) rootContext.triggerElement.value?.focus();
+          if (!isRightClickOutsideRef && present && !hasFocusLeftScope(event.target)) focus(rootContext.triggerElement.value);
         }
       }
     "

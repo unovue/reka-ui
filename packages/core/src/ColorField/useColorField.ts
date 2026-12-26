@@ -416,7 +416,7 @@ export function createColorFieldInputSurface(rootContext: ColorFieldRootContext)
       + target.value.slice(target.selectionEnd ?? undefined)
 
     // Allow empty or partial values while typing
-    if (nextValue === '-' || nextValue === '.' || nextValue === '-.')
+    if (nextValue === '' || nextValue === '-' || nextValue === '.' || nextValue === '-.')
       return
 
     const numValue = parseFloat(nextValue)

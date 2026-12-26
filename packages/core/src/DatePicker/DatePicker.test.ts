@@ -707,3 +707,25 @@ describe('a typed date the month doesn\'t have, completed on the last segment', 
     expect(emitted.map(String)).toEqual(['2026-11-30'])
   })
 })
+
+describe('focus when the calendar opens', () => {
+  it.each<[string, DatePickerRootProps, string]>([
+    ['the first enabled day when today is before `minValue`', { minValue: Temporal.PlainDate.from('2024-01-11') }, 'date-1-11'],
+    ['the first enabled day when today is disabled', { isDateDisabled: date => date.day === 10 }, 'date-1-1'],
+    ['today when the selected day is disabled', { modelValue: Temporal.PlainDate.from('2024-01-05'), isDateDisabled: date => date.day === 5 }, 'date-1-10'],
+    ['the next button when every day in view is disabled', { minValue: Temporal.PlainDate.from('2024-02-01') }, 'next-button'],
+  ])('focuses %s', async (_, datePickerProps, target) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2024, 0, 10))
+    const now = vi.spyOn(Temporal.Now, 'plainDateISO').mockImplementation(() => Temporal.PlainDate.from('2024-01-10'))
+    try {
+      const { user, trigger } = setup({ datePickerProps })
+      await user.click(trigger)
+      await vi.waitFor(() => expect(screen.getByTestId(target)).toHaveFocus())
+    }
+    finally {
+      now.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+})

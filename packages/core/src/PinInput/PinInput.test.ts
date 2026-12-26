@@ -704,3 +704,16 @@ it.each([2, 3])('checks only mounted values after removing populated slot %i', a
     wrapper.unmount()
   }
 })
+
+it('keeps the focus on an input whose value is cut', async () => {
+  const wrapper = mount(PinInput, { attachTo: document.body })
+  const inputs = wrapper.findAll<HTMLInputElement>('input').map(i => i.element).filter(i => i.getAttribute('aria-hidden') !== 'true' && i.type !== 'hidden')
+  inputs[0].focus()
+  await userEvent.keyboard('test')
+  inputs[1].focus()
+  inputs[1].select()
+  await userEvent.cut()
+  expect(inputs.slice(0, 4).map(i => i.value)).toEqual(['t', '', 's', 't'])
+  expect(document.activeElement).toBe(inputs[1])
+  wrapper.unmount()
+})

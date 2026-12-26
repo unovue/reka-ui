@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PopoverContentImplEmits, PopoverContentImplProps } from './PopoverContentImpl.vue'
 import { ref, watch } from 'vue'
-import { findVisible, getTabbableCandidates, hasFocusLeftScope } from '@/FocusScope/utils'
+import { findVisible, focus, getTabbableCandidates, hasFocusLeftScope } from '@/FocusScope/utils'
 import { injectPopperRootContext } from '@/Popper/PopperRootContext'
 import { containsComposed, getActiveElement, useForwardElement, useForwardPropsEmits } from '@/shared'
 import { getPopupRootStore } from '@/shared/popupHandle'
@@ -48,7 +48,7 @@ defineExpose(expose)
 watch(() => props.present, (isPresent, wasPresent) => {
   if (!isPresent && wasPresent) {
     if (!hasInteractedOutsideRef.value && !hasFocusLeftScope(currentElement.value ?? null))
-      rootContext.triggerElement.value?.focus()
+      focus(rootContext.triggerElement.value)
     hasInteractedOutsideRef.value = false
     hasPointerDownOutsideRef.value = false
   }
@@ -71,7 +71,7 @@ watch(() => props.present, (isPresent, wasPresent) => {
         if (!event.defaultPrevented) {
           // Hidden kept-mounted content returned focus when it hid; its final unmount leaves focus alone.
           // Focus that something else took meanwhile, e.g. a layer opened by the same click, stays there.
-          if (!hasInteractedOutsideRef && present && !hasFocusLeftScope(event.target)) rootContext.triggerElement.value?.focus();
+          if (!hasInteractedOutsideRef && present && !hasFocusLeftScope(event.target)) focus(rootContext.triggerElement.value);
           // Always prevent auto focus because we either focus manually or want user agent focus
           event.preventDefault();
         }

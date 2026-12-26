@@ -495,3 +495,22 @@ describe('stepper trigger accessibility', () => {
     expect(getByTestId('item-1')).not.toHaveAttribute('aria-current')
   })
 })
+
+it('moves with the arrow keys in page order when a step is added between others', async () => {
+  const { getByTestId, rerender } = render(defineComponent({
+    components: { StepperRoot, StepperItem, StepperTrigger },
+    props: { steps: { type: Array, required: true } },
+    template: `<StepperRoot :linear="false">
+      <StepperItem v-for="step in steps" :key="step" :step="step">
+        <StepperTrigger :data-testid="'trigger-' + step">{{ step }}</StepperTrigger>
+      </StepperItem>
+    </StepperRoot>`,
+  }), { props: { steps: [1, 3] } })
+  await rerender({ steps: [1, 2, 3] })
+
+  getByTestId('trigger-1').focus()
+  for (const [key, step] of [['ArrowRight', 2], ['ArrowRight', 3], ['ArrowLeft', 2]]) {
+    await userEvent.keyboard(`{${key}}`)
+    expect(getByTestId(`trigger-${step}`)).toHaveFocus()
+  }
+})

@@ -39,10 +39,9 @@ provideFieldControlOwner(injectFieldForControl())
       :ref="forwardRef"
       v-bind="{ ...forwarded, ...$attrs }"
       @open-auto-focus="event => {
-        if (!event.defaultPrevented && event.target) {
-          handleCalendarInitialFocus(event.target as HTMLElement)
+        // With no day to focus, the popover focuses its first control
+        if (!event.defaultPrevented && event.target && handleCalendarInitialFocus(event.target as HTMLElement))
           event.preventDefault()
-        }
       }"
     >
       <slot />
