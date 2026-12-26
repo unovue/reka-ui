@@ -2,7 +2,7 @@ import type { VNode } from 'vue'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { defineComponent, h, vShow, withDirectives } from 'vue'
+import { defineComponent, h, ref, vShow, withDirectives } from 'vue'
 import { FocusScope } from '.'
 import { getTabbableCandidates } from './utils'
 
@@ -307,6 +307,143 @@ describe('given a trapped FocusScope with a disabled fieldset, in a real browser
     expect(document.activeElement).toBe(get('a'))
     await userEvent.keyboard('{Tab}')
     expect(document.activeElement).toBe(get('button'))
+  })
+})
+
+// Tab pressed inside an iframe never reaches the scope's own `keydown` handler (#2128).
+describe('given a trapped FocusScope with an iframe at its edge, in a real browser', () => {
+  function frame() {
+    return h('iframe', { 'srcdoc': '<input>', 'title': 'Frame', 'data-testid': 'frame' })
+  }
+
+  async function mountFrame(children: () => VNode[], after: VNode[] = []) {
+    const Fixture = defineComponent({
+      setup() {
+        return () => h('div', [button('before'), h(FocusScope, { loop: true, trapped: true }, children), ...after])
+      },
+    })
+    wrapper = mount(Fixture, { attachTo: document.body })
+    const get = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+    const input = () => (get('frame') as HTMLIFrameElement).contentDocument?.querySelector('input')
+    await expect.poll(input).toBeTruthy()
+    return { get, input }
+  }
+
+  async function expectFocusInFrame({ get, input }: Awaited<ReturnType<typeof mountFrame>>) {
+    await expect.poll(() => document.activeElement).toBe(get('frame'))
+    await expect.poll(() => input()!.ownerDocument.activeElement).toBe(input())
+  }
+
+  it.each([
+    ['nothing', []],
+    ['a button', [button('after')]],
+  ])('wraps Tab from an iframe that is last to the first element, with %s after the scope', async (_, after) => {
+    const fixture = await mountFrame(() => [button('first'), button('second'), frame()], after)
+    const { get } = fixture
+    await expect.poll(() => document.activeElement).toBe(get('first'))
+
+    // Twice, so that the second lap starts from what the first one left behind
+    for (let lap = 0; lap < 2; lap++) {
+      await userEvent.keyboard('{Tab}')
+      expect(document.activeElement).toBe(get('second'))
+      await userEvent.keyboard('{Tab}')
+      await expectFocusInFrame(fixture)
+      await userEvent.keyboard('{Tab}')
+      await expect.poll(() => document.activeElement).toBe(get('first'))
+    }
+  })
+
+  it('wraps Shift+Tab from an iframe that is first to the last element', async () => {
+    const fixture = await mountFrame(() => [frame(), button('second'), button('last')])
+    const { get } = fixture
+    get('second')!.focus()
+
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await expectFocusInFrame(fixture)
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await expect.poll(() => document.activeElement).toBe(get('last'))
+  })
+
+  it('leaves nothing in the document once focus is out of the iframe, or the scope unmounts', async () => {
+    const fixture = await mountFrame(() => [button('first'), frame(), button('last')])
+    const { get } = fixture
+    await expect.poll(() => document.activeElement).toBe(get('first'))
+    const count = document.querySelectorAll('*').length
+
+    await userEvent.keyboard('{Tab}')
+    await expectFocusInFrame(fixture)
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(() => document.activeElement).toBe(get('last'))
+    expect(document.querySelectorAll('*').length).toBe(count)
+
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+    await expectFocusInFrame(fixture)
+    wrapper!.unmount()
+    wrapper = undefined
+    expect(document.querySelectorAll('body span').length).toBe(0)
+  })
+
+  it('drops the guards while another scope is on top, and restores them once it is gone', async () => {
+    const showSecond = ref(false)
+    const prevent = (event: Event) => event.preventDefault()
+    const Fixture = defineComponent({
+      setup() {
+        return () => h('div', [
+          h(FocusScope, { loop: true, trapped: true }, () => [button('first'), frame()]),
+          button('after'),
+          showSecond.value && h(FocusScope, { onMountAutoFocus: prevent, onUnmountAutoFocus: prevent }, () => [button('other')]),
+        ])
+      },
+    })
+    wrapper = mount(Fixture, { attachTo: document.body })
+    const get = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+    const input = () => (get('frame') as HTMLIFrameElement).contentDocument?.querySelector('input')
+    const guards = () => document.querySelectorAll('[data-reka-focus-scope-guard]').length
+    await expect.poll(input).toBeTruthy()
+    await expect.poll(() => document.activeElement).toBe(get('first'))
+    await userEvent.keyboard('{Tab}')
+    await expectFocusInFrame({ get, input })
+    await expect.poll(guards).toBe(2)
+
+    // The second scope leaves the focus in the iframe of the first one, which is now paused.
+    showSecond.value = true
+    await expect.poll(guards).toBe(0)
+    expect(document.activeElement).toBe(get('frame'))
+
+    showSecond.value = false
+    await expect.poll(guards).toBe(2)
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(() => document.activeElement).toBe(get('first'))
+
+    await userEvent.keyboard('{Tab}')
+    await expectFocusInFrame({ get, input })
+    showSecond.value = true
+    await expect.poll(() => get('other')).toBeTruthy()
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(() => document.activeElement).toBe(get('after'))
+  })
+
+  it.each([true, false])('keeps focus in a scope that becomes trapped while its iframe has the focus, with loop %s', async (loop) => {
+    const trapped = ref(false)
+    const Fixture = defineComponent({
+      setup() {
+        return () => h('div', [
+          h(FocusScope, { loop, trapped: trapped.value, onMountAutoFocus: (event: Event) => event.preventDefault() }, () => [button('first'), frame()]),
+          button('after'),
+        ])
+      },
+    })
+    wrapper = mount(Fixture, { attachTo: document.body })
+    const get = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+    const input = () => (get('frame') as HTMLIFrameElement).contentDocument?.querySelector('input')
+    await expect.poll(input).toBeTruthy()
+    input()!.focus()
+    await expectFocusInFrame({ get, input })
+
+    trapped.value = true
+    await expect.poll(() => document.querySelectorAll('[data-reka-focus-scope-guard]').length).toBe(2)
+    await userEvent.keyboard('{Tab}')
+    await expect.poll(() => document.activeElement).toBe(get(loop ? 'first' : 'frame'))
   })
 })
 

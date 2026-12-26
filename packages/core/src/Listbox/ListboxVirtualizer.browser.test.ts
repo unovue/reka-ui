@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 import { ListboxContent, ListboxItem, ListboxRoot, ListboxVirtualizer } from '.'
@@ -191,5 +191,66 @@ describe('a horizontal virtualized Listbox', () => {
     const bounds = viewport.getBoundingClientRect()
     expect(last.left).toBeGreaterThanOrEqual(bounds.left)
     expect(last.right).toBeLessThanOrEqual(bounds.right)
+  })
+})
+
+describe('given a virtualized Listbox with a border and a selected option below the view, in a real browser', () => {
+  it.each([
+    { orientation: 'vertical', index: 50 },
+    { orientation: 'vertical', index: 419 },
+    { orientation: 'horizontal', index: 50 },
+    { orientation: 'horizontal', index: 419 },
+    { orientation: 'horizontal', index: 50, dir: 'rtl' },
+    { orientation: 'horizontal', index: 419, dir: 'rtl' },
+  ] as const)('shows the whole option $index of a $orientation list', async ({ orientation, index, ...props }) => {
+    const horizontal = orientation === 'horizontal'
+    const size = horizontal ? { width: '100px', height: '30px' } : { height: `${ROW_HEIGHT}px` }
+    mount(defineComponent({
+      setup() {
+        return () => h(ListboxRoot, { modelValue: `Option ${index}`, orientation, ...props }, () => h(ListboxContent, {
+          'data-testid': 'content',
+          'style': { boxSizing: 'border-box', width: '300px', height: '200px', overflow: 'auto', border: '10px solid', padding: '4px' },
+        }, () => h(ListboxVirtualizer, { options, estimateSize: horizontal ? 100 : ROW_HEIGHT }, {
+          default: ({ option }: { option: string }) => h(ListboxItem, { value: option, style: size }, () => option),
+        })))
+      },
+    }), { attachTo: document.body })
+    const row = () => document.querySelector<HTMLElement>('[role="option"][data-state="checked"]')
+    await expect.poll(row).toBeTruthy()
+    await settle()
+
+    const bounds = content().getBoundingClientRect()
+    const rect = row()!.getBoundingClientRect()
+    const [start, end, viewStart, viewEnd] = horizontal
+      ? [rect.left, rect.right, bounds.left + 10, bounds.left + 10 + content().clientWidth]
+      : [rect.top, rect.bottom, bounds.top + 10, bounds.top + 10 + content().clientHeight]
+    expect(start).toBeGreaterThanOrEqual(viewStart)
+    expect(end).toBeLessThanOrEqual(viewEnd)
+  })
+
+  it('shows the whole option above a horizontal scrollbar, and leaves the page where it is', async () => {
+    // Playwright hides the scrollbars in headless mode, so take their 15px off the visible height here.
+    const { get } = Object.getOwnPropertyDescriptor(Element.prototype, 'clientHeight')!
+    const clientHeight = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+      return get!.call(this) - (this === content() ? 15 : 0)
+    })
+    const wrapper = mount(defineComponent({
+      setup() {
+        return () => h('div', { style: { paddingTop: '3000px' } }, h(ListboxRoot, { modelValue: 'Option 50' }, () => h(ListboxContent, {
+          'data-testid': 'content',
+          'style': { width: '300px', height: '200px', overflow: 'auto' },
+        }, () => h(ListboxVirtualizer, { options, estimateSize: ROW_HEIGHT }, {
+          default: ({ option }: { option: string }) => h(ListboxItem, { value: option, style: { width: '600px', height: `${ROW_HEIGHT}px` } }, () => option),
+        }))))
+      },
+    }), { attachTo: document.body })
+    const row = () => document.querySelector<HTMLElement>('[role="option"][data-state="checked"]')
+    await expect.poll(row).toBeTruthy()
+    await settle()
+
+    expect(row()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(content().getBoundingClientRect().top + content().clientHeight)
+    expect(window.scrollY).toBe(0)
+    wrapper.unmount()
+    clientHeight.mockRestore()
   })
 })

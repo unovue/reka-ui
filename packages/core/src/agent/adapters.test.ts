@@ -320,8 +320,9 @@ describe('popups', () => {
     expect(byKind(agent.snapshot(), 'popover')).toMatchObject({ label: 'Dimensions', open: false })
     expect((await agent.act({ steps: [{ ref: 'Dimensions', action: 'setOpen', args: [true] }] })).ok).toBe(true)
     expect(wrapper.findComponent(PopoverRoot).emitted('update:open')).toEqual([[true]])
+    // `PopoverContent` loads its implementation lazily, which can take a while on a busy machine.
+    await vi.waitFor(() => expect(byKind(agent.snapshot(), 'popover')).toMatchObject({ open: true, buttons: ['Apply'] }), { timeout: 4000 })
     const open = agent.snapshot()
-    expect(byKind(open, 'popover')).toMatchObject({ open: true, buttons: ['Apply'] })
     expect(byKind(open, 'input')).toMatchObject({ label: 'Width', value: '100' })
     expect(open.some(component => component.component === 'button')).toBe(false)
   })

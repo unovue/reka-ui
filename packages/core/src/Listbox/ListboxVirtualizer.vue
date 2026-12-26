@@ -46,6 +46,8 @@ rootContext.isVirtual.value = true
 
 const horizontal = computed(() => rootContext.orientation.value === 'horizontal')
 const horizontalRtl = computed(() => horizontal.value && rootContext.dir.value === 'rtl')
+// The virtualizer measures the border box of the scroll element, while the options scroll inside its
+// borders. The end padding includes both borders, so that the last visible option isn't cut off.
 const padding = computed(() => {
   const el = parentEl.value
   if (!el) {
@@ -53,15 +55,18 @@ const padding = computed(() => {
   }
   else {
     const styles = window.getComputedStyle(el)
+    const width = (value: string) => Number.parseFloat(value) || 0
     if (horizontal.value) {
       return {
         start: Number.parseFloat(styles.paddingInlineStart || (horizontalRtl.value ? styles.paddingRight : styles.paddingLeft)),
-        end: Number.parseFloat(styles.paddingInlineEnd || (horizontalRtl.value ? styles.paddingLeft : styles.paddingRight)),
+        end: Number.parseFloat(styles.paddingInlineEnd || (horizontalRtl.value ? styles.paddingLeft : styles.paddingRight))
+          + width(styles.borderLeftWidth) + width(styles.borderRightWidth),
       }
     }
     return {
       start: Number.parseFloat(styles.paddingBlockStart || styles.paddingTop),
-      end: Number.parseFloat(styles.paddingBlockEnd || styles.paddingBottom),
+      end: Number.parseFloat(styles.paddingBlockEnd || styles.paddingBottom)
+        + width(styles.borderTopWidth) + width(styles.borderBottomWidth),
     }
   }
 })
@@ -197,6 +202,33 @@ const virtualizedItems = computed(() => virtualizer.value.getVirtualItems().map(
   }
 }))
 
+// The virtualizer takes the border box as the visible area, so a row that it scrolls to can end behind a
+// scrollbar or the border. `scrollIntoView` would scroll the page too, so scroll only the list here.
+function revealRow(row: HTMLElement) {
+  const el = parentEl.value
+  if (!el)
+    return
+  const view = el.getBoundingClientRect()
+  const rect = row.getBoundingClientRect()
+  // The rects include a transform, such as the scale of an opening animation. The scroll offset doesn't.
+  const distance = (rowStart: number, rowEnd: number, viewStart: number, viewSize: number, scale: number) => {
+    const start = (rowStart - viewStart) / scale
+    const end = (rowEnd - viewStart) / scale - viewSize
+    // A row larger than the view keeps its start visible.
+    return start < 0 ? start : Math.max(0, Math.min(start, end))
+  }
+  if (horizontal.value) {
+    const scale = view.width / el.offsetWidth || 1
+    el.scrollLeft += horizontalRtl.value
+      ? -distance(-rect.right, -rect.left, -(view.left + (el.clientLeft + el.clientWidth) * scale), el.clientWidth, scale)
+      : distance(rect.left, rect.right, view.left + el.clientLeft * scale, el.clientWidth, scale)
+  }
+  else {
+    const scale = view.height / el.offsetHeight || 1
+    el.scrollTop += distance(rect.top, rect.bottom, view.top + el.clientTop * scale, el.clientHeight, scale)
+  }
+}
+
 rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
   // `scroll` is `false` only for the initial mount highlight. There we set the
   // roving-tabindex target without focusing or scrolling, so a virtualized
@@ -212,8 +244,9 @@ rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
     event?.preventDefault()
 
     // Bringing the checked item into the (internal) scroll viewport is safe — it
-    // only scrolls the listbox container, never the page.
-    virtualizer.value.scrollToIndex(index, { align: 'start' })
+    // only scrolls the listbox container, never the page. `'auto'` scrolls only as far as needed,
+    // like the `scrollIntoView({ block: 'nearest' })` of a non-virtual list.
+    virtualizer.value.scrollToIndex(index, { align: 'auto' })
     requestAnimationFrame(() => {
       // A later value change under `keepFocusOnValueChange` has queued its own highlight.
       if (isStale?.())
@@ -221,6 +254,8 @@ rootContext.virtualFocusHook.on(({ event, scroll, keepFocus, isStale }) => {
       const item = queryCheckedElement(parentEl.value)
       if (item) {
         const focus = event ? true : scroll ? undefined : false
+        if (!scroll)
+          revealRow(item)
         rootContext.changeHighlight(item, scroll, focus)
       }
     })

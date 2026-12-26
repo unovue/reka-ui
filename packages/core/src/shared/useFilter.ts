@@ -1,6 +1,25 @@
 import type { MaybeRef } from 'vue'
 import { computed, unref } from 'vue'
 
+const PRINTABLE_ASCII = /^[\x20-\x7E]*$/
+const MARKS = /\p{M}/gu
+const PUNCTUATION_OR_SPACE = /[\p{P}\s]/u
+const CONSECUTIVE_DIGITS = /\p{Decimal_Number}{2}/u
+
+function canChangeLength(text: string, options?: Intl.CollatorOptions) {
+  if (options?.ignorePunctuation && PUNCTUATION_OR_SPACE.test(text))
+    return true
+  if (options?.numeric && CONSECUTIVE_DIGITS.test(text))
+    return true
+  if (PRINTABLE_ASCII.test(text))
+    return false
+
+  // Only rule out expansions when every NFC character is a single printable
+  // ASCII character with optional accents. Compare the original text below.
+  const bases = text.normalize('NFD').replace(MARKS, '')
+  return bases.length !== text.length || !PRINTABLE_ASCII.test(bases)
+}
+
 /**
  * Provides locale-aware string filtering functions.
  * Uses `Intl.Collator` for comparison to ensure proper Unicode handling.
@@ -19,54 +38,101 @@ import { computed, unref } from 'vue'
 export function useFilter(options?: MaybeRef<Intl.CollatorOptions>) {
   const computedOptions = computed(() => unref(options))
   const collator = computed(() => new Intl.Collator('en', { usage: 'search', ...computedOptions.value }))
+  const prefixCompare = computed(() => {
+    const compare = collator.value.compare
+    if (computedOptions.value?.usage !== 'sort')
+      return compare
 
-  const startsWith = (string: string, substring: string) => {
+    // Sort collation can reorder a prefix when the next character is added
+    // (e.g. Thai vowels). Use search order for navigation, never for equality.
+    const search = new Intl.Collator('en', { ...computedOptions.value, usage: 'search' }).compare
+    return (a: string, b: string) => {
+      const result = compare(a, b)
+      return result === 0 ? 0 : search(a, b) || result
+    }
+  })
+
+  function matches(string: string, substring: string, method: 'startsWith' | 'endsWith' | 'includes') {
     if (substring.length === 0)
       return true
 
     string = string.normalize('NFC')
     substring = substring.normalize('NFC')
-    return collator.value.compare(string.slice(0, substring.length), substring) === 0
-  }
 
-  const endsWith = (string: string, substring: string) => {
-    if (substring.length === 0)
+    // Track reactive collator options even when the exact match succeeds.
+    const compare = collator.value.compare
+    if (string[method](substring))
       return true
 
-    string = string.normalize('NFC')
-    substring = substring.normalize('NFC')
-    return collator.value.compare(string.slice(-substring.length), substring) === 0
-  }
-
-  const contains = (string: string, substring: string) => {
-    if (substring.length === 0)
-      return true
-
-    string = string.normalize('NFC')
-    substring = substring.normalize('NFC')
-
-    if (substring.length > string.length)
+    if (!string.length)
       return false
 
-    // Read before the fast path below, so callers inside an effect keep tracking the collator.
-    const compare = collator.value.compare
-
-    // Identical strings always collate equal, so an exact match short-circuits the scan.
-    if (string.includes(substring))
-      return true
-
-    const sliceLen = substring.length
-    for (let scan = 0; scan + sliceLen <= string.length; scan++) {
-      if (compare(substring, string.slice(scan, scan + sliceLen)) === 0)
+    // Try the query length first, or the whole label if it's shorter.
+    const length = Math.min(string.length, substring.length)
+    const last = string.length - length
+    const first = method === 'endsWith' ? last : 0
+    const stop = method === 'startsWith' ? 0 : last
+    for (let start = first; start <= stop; start++) {
+      if (compare(string.slice(start, start + length), substring) === 0)
         return true
     }
 
+    const options = computedOptions.value
+    if (!canChangeLength(string, options) && !canChangeLength(substring, options))
+      return false
+
+    // Search nonempty prefixes at each possible start. Keep surrogate pairs
+    // together, since a lone surrogate can sort after the complete character.
+    const offsets = [0]
+    for (const char of string)
+      offsets.push(offsets.at(-1)! + char.length)
+
+    const probe = prefixCompare.value
+    const starts = method === 'startsWith' ? 1 : offsets.length - 1
+    // Ignored punctuation can change how a following mark collates. In that
+    // case compare the full suffix, even if its first character is ignored.
+    const skipIgnored = method !== 'startsWith' && string.search(MARKS) < 0 && substring.search(MARKS) < 0
+    for (let i = 0; i < starts; i++) {
+      const start = offsets[i]
+      const char = string.slice(start, offsets[i + 1])
+      if (skipIgnored && i + 1 < starts && compare(char, '') === 0) {
+        if (method === 'includes' && compare(char, substring) === 0)
+          return true
+        continue
+      }
+
+      const longest = probe(string.slice(start), substring)
+      if (longest === 0)
+        return true
+      if (method === 'endsWith' || i + 2 === offsets.length)
+        continue
+
+      // Narrow the end position by collation order instead of testing every
+      // length. Ignored characters can make several adjacent ends match.
+      const shortest = probe(char, substring)
+      if (shortest === 0)
+        return true
+      if (shortest > 0 || longest < 0)
+        continue
+      let low = i + 2
+      let high = offsets.length - 2
+      while (low <= high) {
+        const mid = Math.floor((low + high) / 2)
+        const result = probe(string.slice(start, offsets[mid]), substring)
+        if (result === 0)
+          return true
+        if (result < 0)
+          low = mid + 1
+        else
+          high = mid - 1
+      }
+    }
     return false
   }
 
   return {
-    startsWith,
-    endsWith,
-    contains,
+    startsWith: (string: string, substring: string) => matches(string, substring, 'startsWith'),
+    endsWith: (string: string, substring: string) => matches(string, substring, 'endsWith'),
+    contains: (string: string, substring: string) => matches(string, substring, 'includes'),
   }
 }
