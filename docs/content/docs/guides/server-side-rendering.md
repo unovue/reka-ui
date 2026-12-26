@@ -59,7 +59,7 @@ Parts that reference each other (a trigger's `aria-controls`, a dialog's `aria-l
 2. the `useId` function given to `ConfigProvider`;
 3. Vue's [`useId()`](https://vuejs.org/api/composition-api-helpers.html#useid).
 
-Vue's `useId()` derives the id from the component's position in the tree, so the server and the client produce the same ids as long as they render the same tree. Reka UI requires Vue 3.5 or later, which provides it.
+Vue's `useId()` derives the id from the component's position in the tree, so the server and the client produce the same ids as long as they render the same tree. Reka UI requires Vue 3.5.22 or later, which provides it.
 
 If the server and the client produce Vue ids with different prefixes, for example when a framework prerenders a page with another app id prefix than the client hydrates with, pass an id source that is stable across both to `ConfigProvider`. Reka UI then uses it before Vue's own `useId()`. See [Config Provider](/docs/utilities/config-provider#hydration-issue).
 
