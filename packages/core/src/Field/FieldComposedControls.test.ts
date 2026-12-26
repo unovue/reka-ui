@@ -181,6 +181,17 @@ describe('a FieldControl around the input of a Field-wrapped control', () => {
     expect([...new FormData(wrapper.get('form').element).entries()]).toEqual([['fruits', '1234']])
     wrapper.unmount()
   })
+
+  it.each([
+    { owner: 'amount', entries: [['amount', '1234']] },
+    { owner: undefined, entries: [['other', '1,234']] },
+  ])('submits one value in a field without a name when the control is named $owner', async ({ owner, entries }) => {
+    const wrapper = mount(() => h('form', h(FieldRoot, () => h(NumberFieldRoot, { name: owner, defaultValue: 1234 }, () =>
+      h(FieldControl, { asChild: true, name: 'other' }, () => h(NumberFieldInput))))), { attachTo: document.body })
+    await flushPromises()
+    expect([...new FormData(wrapper.get('form').element).entries()]).toEqual(entries)
+    wrapper.unmount()
+  })
 })
 
 describe('focus that comes back right after a blur', () => {
@@ -203,6 +214,49 @@ describe('focus that comes back right after a blur', () => {
     await flushPromises()
     expect(field.attributes('data-focused')).toBeUndefined()
     expect(field.attributes('data-touched')).toBe('')
+    wrapper.unmount()
+  })
+
+  it.each([
+    { name: 'NumberField', render: (onBlur: any) => h(NumberFieldRoot, () => h(NumberFieldInput, { 'data-testid': 'input', onBlur })) },
+    { name: 'ColorField', render: (onBlur: any) => h(ColorFieldRoot, () => h(ColorFieldInput, { 'data-testid': 'input', onBlur })) },
+  ])('keeps the field of a $name focused when its own blur handler moves focus back', async ({ render }) => {
+    let isRefocused = false
+    const { wrapper } = mountInField(() => render((event: FocusEvent) => {
+      if (isRefocused)
+        return
+      isRefocused = true
+      ;(event.target as HTMLElement).focus()
+    }))
+    const field = wrapper.get('[data-testid="field"]')
+    const input = wrapper.get<HTMLInputElement>('[data-testid="input"]').element
+    input.focus()
+    input.blur()
+    await flushPromises()
+    expect(document.activeElement).toBe(input)
+    expect(field.attributes('data-focused')).toBe('')
+    expect(field.attributes('data-touched')).toBeUndefined()
+
+    input.blur()
+    await flushPromises()
+    expect(field.attributes('data-focused')).toBeUndefined()
+    expect(field.attributes('data-touched')).toBe('')
+    wrapper.unmount()
+  })
+
+  it('does not touch or validate a control that replaces the blurred one', async () => {
+    const validate = vi.fn(() => null)
+    const key = ref(0)
+    const wrapper = mount(() => h(FieldRoot, { 'data-testid': 'field', validate, 'validationMode': 'onBlur' }, () =>
+      h(NumberFieldRoot, { key: key.value, defaultValue: 1 }, () =>
+        h(NumberFieldInput, { onBlur: () => { key.value++ } }))), { attachTo: document.body })
+    const input = wrapper.get<HTMLInputElement>('input[role="spinbutton"]').element
+    input.focus()
+    input.blur()
+    await flushPromises()
+    expect(input.isConnected).toBe(false)
+    expect(wrapper.get('[data-testid="field"]').attributes('data-touched')).toBeUndefined()
+    expect(validate).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 

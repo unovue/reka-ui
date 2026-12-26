@@ -1,6 +1,6 @@
 import type { InjectionKey } from 'vue'
 import type { FieldControlRegistration, FieldDataAttributes, FieldRootContext } from './FieldRoot.vue'
-import { inject, onBeforeUnmount, onMounted, provide } from 'vue'
+import { getCurrentInstance, inject, onBeforeUnmount, onMounted, provide } from 'vue'
 import { injectFieldRootContext } from './fieldRootContext'
 import { isProgrammaticChange } from './pendingFieldInput'
 import { trackFieldFocusWithin } from './useFieldFocusWithin'
@@ -70,8 +70,13 @@ export interface FieldControlBinding {
   sync: (value: unknown) => void
 }
 
-// The field whose control an ancestor component already is.
-const FIELD_CONTROL_OWNER: InjectionKey<FieldRootContext> = Symbol('FieldControlOwner')
+interface FieldControlOwner {
+  /** The field whose control an ancestor component already is. */
+  context: FieldRootContext
+  /** The `name` set on that component, which it submits when the field has none. */
+  name: () => string | undefined
+}
+const FIELD_CONTROL_OWNER: InjectionKey<FieldControlOwner> = Symbol('FieldControlOwner')
 
 const never = () => false
 
@@ -87,7 +92,7 @@ function mergeIds(consumerValue: unknown, fieldValue: string | undefined) {
  */
 export function injectFieldForControl(): FieldRootContext | null {
   const context = injectFieldRootContext(null)
-  return context && inject(FIELD_CONTROL_OWNER, null) !== context ? context : null
+  return context && inject(FIELD_CONTROL_OWNER, null)?.context !== context ? context : null
 }
 
 /**
@@ -97,8 +102,23 @@ export function injectFieldForControl(): FieldRootContext | null {
  * @internal
  */
 export function provideFieldControlOwner(context: FieldRootContext | null) {
-  if (context)
-    provide(FIELD_CONTROL_OWNER, context)
+  if (!context)
+    return
+  const instance = getCurrentInstance()!
+  provide(FIELD_CONTROL_OWNER, {
+    context,
+    name: () => (instance.props.name ?? instance.attrs.name) as string | undefined,
+  })
+}
+
+/**
+ * The name the control that owns `context` submits, for a `FieldControl` around
+ * that control's input.
+ * @internal
+ */
+export function injectFieldControlOwnerName(context: FieldRootContext): () => string | undefined {
+  const owner = inject(FIELD_CONTROL_OWNER, null)
+  return () => context.name.value ?? (owner?.context === context ? owner.name() : undefined)
 }
 
 /**
@@ -151,6 +171,7 @@ function bindField(context: FieldRootContext, ownField: FieldRootContext | null,
   // Only a part that reports focus without registering clears it itself: a
   // registered control's focus is cleared on unregister.
   let hasFocus = false
+  let isUnmounted = false
   let unregister: (() => void) | undefined
 
   onMounted(() => {
@@ -159,6 +180,7 @@ function bindField(context: FieldRootContext, ownField: FieldRootContext | null,
       unregister = context.registerControl({ ...registration, id: () => ownId?.() ?? context.fieldId.value })
   })
   onBeforeUnmount(() => {
+    isUnmounted = true
     unregister?.()
     // Not every browser fires `blur` for a removed element.
     if (hasFocus && !isControl)
@@ -193,7 +215,8 @@ function bindField(context: FieldRootContext, ownField: FieldRootContext | null,
     },
     onBlur: () => {
       hasFocus = false
-      if (!ownField)
+      // A blur reported late, by a control that is gone: the field may have another one by now.
+      if (!ownField || isUnmounted)
         return
       if (isControl)
         context.handleControlBlur()

@@ -1,5 +1,6 @@
 import type { FieldControlBinding } from './useFieldBinding'
 import { nextTick } from 'vue'
+import { getActiveElement } from '@/shared'
 
 /**
  * The focus reporting of an input that commits its typed text on blur. The blur
@@ -16,7 +17,12 @@ export function createDeferredFieldFocus(field: FieldControlBinding) {
       generation++
       field.onFocus()
     },
-    onBlur() {
+    onBlur(event?: FocusEvent) {
+      // A blur handler that ran before this one moved focus back to the input. (When
+      // the window loses focus, the input stays the active element of its document.)
+      const input = event?.target as HTMLElement | null | undefined
+      if (input?.ownerDocument?.hasFocus() && getActiveElement(input) === input)
+        return
       const current = ++generation
       nextTick(() => {
         if (current === generation)

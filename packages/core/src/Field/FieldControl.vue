@@ -25,7 +25,7 @@ import { computed, onBeforeUnmount, onMounted, useAttrs, watch } from 'vue'
 import { renderAsEmpty, rendersChildren } from '@/Primitive/renderAs'
 import { createChangeEventDetails, useForwardElement } from '@/shared'
 import { injectFieldRootContext } from './FieldRoot.vue'
-import { injectFieldForControl, provideFieldControlOwner } from './useFieldBinding'
+import { injectFieldControlOwnerName, injectFieldForControl, provideFieldControlOwner } from './useFieldBinding'
 
 defineOptions({
   inheritAttrs: false,
@@ -43,6 +43,7 @@ const fieldContext = injectFieldRootContext()
 // control owns the field: this only renders its element, or the form would hold
 // the name twice and the aria ids would be doubled.
 const ownsField = injectFieldForControl() !== null
+const ownerName = injectFieldControlOwnerName(fieldContext)
 // The field's control: a Reka control composed inside it (as its child) leaves
 // the field alone. A void element (the default `input`) has no children, so
 // it skips the per-instance `provide`.
@@ -68,14 +69,15 @@ function mergeIds(consumerValue: unknown, fieldValue: string | undefined) {
 
 // Around the input of the owning control: a key that is present, even as
 // `undefined` or `false`, would replace what that control sets on its input.
-// The field's name still wins, and the owner is what submits it.
+// A name is only passed on when the owner submits nothing: with one from the field
+// or its own, the form would also hold the displayed text.
 function getForwardedBindings() {
   const { name, disabled, required, ...rest } = attrs
   return {
     ...rest,
     ...valueBinding.value,
     ...(props.id !== undefined && { id: props.id }),
-    ...(name !== undefined && fieldContext.name.value === undefined && { name }),
+    ...(name !== undefined && !ownerName() && { name }),
     ...((fieldContext.disabled.value || isAttrSet(disabled)) && { disabled: true }),
     ...(isAttrSet(required) && { required: true }),
   }
