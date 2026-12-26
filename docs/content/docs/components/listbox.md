@@ -1,7 +1,7 @@
 ---
 
 title: Listbox
-description: A control that allows the user to toggle between checked and not checked.
+description: A list of options from which the user can select one or more.
 name: listbox
 aria: https://www.w3.org/WAI/ARIA/apg/patterns/listbox
 ---
@@ -9,7 +9,7 @@ aria: https://www.w3.org/WAI/ARIA/apg/patterns/listbox
 # Listbox
 
 <Description>
-A control that allows the user to toggle between checked and not checked.
+A list of options from which the user can select one or more.
 </Description>
 
 <ComponentPreview name="Listbox" />

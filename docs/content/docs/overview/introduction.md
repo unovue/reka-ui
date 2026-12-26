@@ -16,21 +16,26 @@ design systems and web apps using <a href="https://vuejs.org" target="_blank" re
 
 </Description>
 
-## ✨ Rebrand: Reka UI ✨
+<Callout type="warning" title="You are reading the v3 docs">
 
-Presenting **Reka UI**, the new identity of [Radix Vue](https://www.radix-vue.com/) in its v2 evolution.
-
-**Reka** (pronounced `/ree·kuh/`) means "design" in [Malay](https://translate.google.com/?hl=en&sl=ms&tl=en&text=reka&op=translate), and also evokes "Eureka."
-
-Reka UI strives to deliver a low-level UI component library centered on accessibility, customization, and developer experience. Use these components as the foundation of your design system or integrate them progressively.
-
-Check out the release note [here](/docs/overview/releases#_2-0-changes)
-
-<Callout type="tip">
-
-Curious about the rebrand? See the announcement in [this discussion](https://github.com/unovue/reka-ui/issues/908).
+Reka UI v3 is in alpha: APIs can still change before the stable release. For production, stay on v2 (`npm install reka-ui`), documented in the [v2 docs](https://github.com/unovue/reka-ui/tree/v2/docs/content/docs).
 
 </Callout>
+
+## What's new in v3
+
+- **[Headless composables](../guides/composables)**: every stateful component is also a public `useX()` you can render yourself.
+- **[Forms](../guides/forms)**: `Field` and `Form` connect labels, descriptions, errors and submission to every form control.
+- **[Change details](../guides/controlled-state#change-details)**: updates say why they happened, and can be cancelled.
+- **[One calendar](../components/calendar)**: days, months and years in the same component, built on Temporal.
+- **[Per-component imports](./installation#importing-components)**: load `reka-ui/dialog` alone, or keep importing from the root.
+- **[Vapor Mode](../guides/vapor)** and **[custom elements](../guides/custom-elements)**: early support for both.
+
+Read the [release notes](./releases#v3-0-alpha), or follow the [migration guide](../guides/migration-v3) to move from v2.
+
+## About the name
+
+**Reka** (pronounced `/ree·kuh/`) means "design" in [Malay](https://translate.google.com/?hl=en&sl=ms&tl=en&text=reka&op=translate), and also evokes "Eureka." The project was called [Radix Vue](https://www.radix-vue.com/) until v2. If you are still on it, see [Migration from Radix Vue](../guides/migration).
 
 ## Our Principles
 
@@ -56,7 +61,7 @@ We prioritize developer experience by maintaining a consistent and predictable A
 
 ### Performance & Tree-Shaking
 
-Our library is designed with performance in mind. All components are compiled into a single package, making installation straightforward and ensuring that any unused components won’t add to your bundle size thanks to tree-shaking.
+Our library is designed with performance in mind. All components ship in a single ESM package, so installation is straightforward and unused components are tree-shaken out of your bundle.
 
 <Callout type="tip">
 
@@ -66,11 +71,11 @@ Reka UI is inspired by the principles and goals of [Radix UI](https://www.radix-
 
 ---
 
-# Built by Vue lovers 💚
+## Built by Vue lovers 💚
 
 <Contributors />
 
-# Credits
+## Credits
 
 All credits go to these open-source works and resources
 

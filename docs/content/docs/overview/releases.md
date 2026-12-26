@@ -13,6 +13,31 @@ Discover the latest release of Reka UI.
 
 ---
 
+## v3.0 alpha
+
+v3 is a prerelease, installed with `reka-ui@alpha`. Every breaking change, with its rewrite, is in the [migration guide](../guides/migration-v3).
+
+### ✨ New Features
+
+- **Composables**: Public [headless composables](../guides/composables) behind the stateful components, such as `useDialog`, `useSwitch`, `useTabs` and `useCombobox`
+- **Forms**: Every form control works inside `FieldRoot`; new `useField`, `useFieldControl` and `useForm`. See [Forms and validation](../guides/forms)
+- **Change events**: Updates carry [change details](../guides/controlled-state#change-details) with the reason, and can be cancelled
+- **Calendar**: One [Calendar](../components/calendar) for days, months and years, replacing the separate month and year pickers
+- **Dates**: Date components use native `Temporal` objects instead of `@internationalized/date`
+- **Carousel**: New [Carousel](../components/carousel) primitives <Badge>Alpha</Badge>
+- **Checkbox**: Parent checkboxes that select nested groups
+- **Imports**: A [subpath export](./installation#per-component-entry-points) for every component, such as `reka-ui/dialog`
+- **Vapor Mode**: Experimental [`reka-ui/vapor`](../guides/vapor) entry
+- **Custom elements**: Early support for [using the parts as custom elements](../guides/custom-elements)
+
+### ⚠️ Breaking Changes
+
+- Requires Vue 3.5.22 and Node.js 22, and ships as ESM only
+- `data-state` uses one vocabulary across components, and popup triggers expose `data-popup-open`
+- Deprecated aliases from v2 are removed
+
+---
+
 ## v2.11
 
 ### ✨ New Features
