@@ -265,7 +265,8 @@ rootContext.virtualKeydownHook.on(({ event, intent: resolvedIntent }) => {
   // Meta + A, select all feature
   if (isMetaKey && event.key === 'a' && rootContext.multiple.value) {
     event.preventDefault()
-    rootContext.modelValue.value = [...options.value]
+    const isDisabled = list.createDisabledLookup(slots as any)
+    rootContext.modelValue.value = options.value.filter(option => !isDisabled(option as T))
     // purposely make the focus to last
     intent = 'last'
   }
