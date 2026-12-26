@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { CheckboxRoot } from '@/Checkbox'
+import { ColorFieldInput, ColorFieldRoot } from '@/ColorField'
 import { ComboboxAnchor, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxRoot, ComboboxTrigger, ComboboxViewport } from '@/Combobox'
 import { DateFieldInput, DateFieldRoot } from '@/DateField'
 import { DatePickerContent, DatePickerField, DatePickerInput, DatePickerRoot } from '@/DatePicker'
@@ -161,6 +162,30 @@ describe('a FieldControl around the input of a Field-wrapped control', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(onFormSubmit.mock.calls[0][0]).toEqual({ fruits: value })
+    wrapper.unmount()
+  })
+})
+
+describe('focus that comes back right after a blur', () => {
+  it.each([
+    { name: 'NumberField', render: () => h(NumberFieldRoot, () => h(NumberFieldInput, { 'data-testid': 'input' })) },
+    { name: 'ColorField', render: () => h(ColorFieldRoot, () => h(ColorFieldInput, { 'data-testid': 'input' })) },
+  ])('keeps the field of a $name focused', async ({ render }) => {
+    const { wrapper } = mountInField(render)
+    const field = wrapper.get('[data-testid="field"]')
+    const input = wrapper.get<HTMLInputElement>('[data-testid="input"]').element
+    input.focus()
+    input.addEventListener('blur', () => input.focus(), { once: true })
+    input.blur()
+    await flushPromises()
+    expect(document.activeElement).toBe(input)
+    expect(field.attributes('data-focused')).toBe('')
+    expect(field.attributes('data-touched')).toBeUndefined()
+
+    input.blur()
+    await flushPromises()
+    expect(field.attributes('data-focused')).toBeUndefined()
+    expect(field.attributes('data-touched')).toBe('')
     wrapper.unmount()
   })
 })

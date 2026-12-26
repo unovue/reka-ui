@@ -5,7 +5,8 @@ export interface ColorFieldInputProps extends PrimitiveProps {}
 </script>
 
 <script setup lang="ts">
-import { mergeProps, nextTick, onBeforeUnmount, useAttrs } from 'vue'
+import { mergeProps, onBeforeUnmount, useAttrs } from 'vue'
+import { createDeferredFieldFocus } from '@/Field/deferredFieldFocus'
 import { renderAsEmpty, rendersChildren } from '@/Primitive/renderAs'
 import { disabledAttr, useForwardElement } from '@/shared'
 import { injectColorFieldFieldControl, injectColorFieldRootContext } from './ColorFieldRoot.vue'
@@ -63,8 +64,7 @@ function renderAttrs(attrs: Record<string, unknown>) {
       ...aria,
       'id': field.id(),
       'aria-invalid': aria['aria-invalid'] ?? input.attrs.value['aria-invalid'],
-      'onFocus': field.onFocus,
-      'onBlur': handleFieldBlur,
+      ...fieldFocus,
     },
     disabledBinding,
   )
@@ -73,9 +73,7 @@ function renderAttrs(attrs: Record<string, unknown>) {
 // A blur commits the typed text first (the surface's own `onBlur`). Report
 // the blur once that change has rendered, so on-blur validation reads the
 // committed value from a controlled parent.
-function handleFieldBlur() {
-  nextTick(field!.onBlur)
-}
+const fieldFocus = field && createDeferredFieldFocus(field)
 </script>
 
 <template>
