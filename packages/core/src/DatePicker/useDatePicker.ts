@@ -41,6 +41,8 @@ export interface UseDatePickerProps {
   dir?: MaybeRefOrGetter<Direction | undefined>
   id?: MaybeRefOrGetter<string | undefined>
   name?: MaybeRefOrGetter<string | undefined>
+  /** The `autocomplete` attribute of the field's hidden native input. */
+  autocomplete?: MaybeRefOrGetter<string | undefined>
   required?: MaybeRefOrGetter<boolean | undefined>
   disabled?: MaybeRefOrGetter<boolean | undefined>
   readonly?: MaybeRefOrGetter<boolean | undefined>
@@ -230,6 +232,7 @@ export function useDatePicker(props: UseDatePickerProps = {}): UseDatePickerRetu
   const context: DatePickerRootContext = {
     id: getterRef(() => toValue(props.id)),
     name: getterRef(() => toValue(props.name)),
+    autocomplete: getterRef(() => toValue(props.autocomplete)),
     minValue: getterRef(() => toValue(props.minValue)),
     maxValue: getterRef(() => toValue(props.maxValue)),
     hourCycle: getterRef(() => toValue(props.hourCycle)),

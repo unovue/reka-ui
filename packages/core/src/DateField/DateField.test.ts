@@ -2122,3 +2122,27 @@ describe('a root that renders a new element', () => {
     expect(container.querySelector('[data-testid="month"]')).toHaveFocus()
   })
 })
+
+describe('autocomplete', () => {
+  it('sets `autocomplete` on the hidden native input', () => {
+    const { container } = render({
+      components: { DateFieldRoot, DateFieldInput },
+      template: `
+        <DateFieldRoot v-slot="{ segments }" name="birthday" autocomplete="bday">
+          <DateFieldInput v-for="item in segments" :key="item.part" :part="item.part">
+            {{ item.value }}
+          </DateFieldInput>
+        </DateFieldRoot>
+      `,
+    })
+    const input = container.querySelector('input')!
+    expect(input).toHaveAttribute('name', 'birthday')
+    expect(input).toHaveAttribute('type', 'date')
+    expect(input).toHaveAttribute('autocomplete', 'bday')
+  })
+
+  it('leaves `autocomplete` off the hidden native input by default', () => {
+    const { container } = render(DateField)
+    expect(container.querySelector('input')).not.toHaveAttribute('autocomplete')
+  })
+})
