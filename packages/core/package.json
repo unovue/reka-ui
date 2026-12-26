@@ -1,7 +1,7 @@
 {
   "name": "reka-ui",
   "type": "module",
-  "version": "2.13.0",
+  "version": "2.13.1",
   "description": "Craft accessible web apps with Vue. Unstyled, accessible Vue components and primitives.",
   "author": "UnoVue Contributors (https://github.com/unovue)",
   "license": "MIT",
