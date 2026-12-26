@@ -74,6 +74,33 @@ describe('scroll area focus in a real browser', () => {
     host.remove()
   })
 
+  it('keeps the scrollbar for a slotted input when content is added', async () => {
+    const host = document.body.appendChild(document.createElement('div'))
+    const target = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'))
+    const input = host.appendChild(document.createElement('input'))
+    const items = ref(1)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { type: 'scroll', scrollHideDelay: 0, style: 'width: 200px; height: 200px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h('div', { style: 'height: 2000px;' }, [
+          h('slot'),
+          Array.from({ length: items.value }, (_, index) => h('span', { key: index })),
+        ])),
+        h(ScrollAreaScrollbar, { orientation: 'vertical', style: 'width: 10px; height: 200px;' }, () => h(ScrollAreaThumb)),
+      ]),
+    }), { attachTo: target })
+    const scrollbar = () => wrapper.element.querySelector('[data-orientation=vertical]')
+    input.focus()
+    await expect.poll(scrollbar).not.toBeNull()
+
+    items.value = 2
+    // Past the hide delay.
+    await new Promise(resolve => setTimeout(resolve, 100))
+
+    expect(scrollbar()).not.toBeNull()
+    wrapper.unmount()
+    host.remove()
+  })
+
   it('tracks the focus on an element that replaces the root', async () => {
     const { wrapper, as, input, scrollbar } = setup()
     as.value = 'section'

@@ -1,9 +1,10 @@
 import type { Ref } from 'vue'
-import { containsComposed } from '@/shared'
+import { containsComposed, getActiveElement } from '@/shared'
 
-// Read from the element's own root: from the document, a closed shadow root only gives its host.
+// The element's own root comes first, as the document only gives the host of a closed shadow root.
+// That root has none when the focus is outside its tree, such as on an input assigned to a slot.
 function focusedElement(element: Element) {
-  return (element.getRootNode() as Document | ShadowRoot).activeElement
+  return (element.getRootNode() as Document | ShadowRoot).activeElement ?? getActiveElement(element)
 }
 
 const tracked = new WeakMap<EventTarget, (value: boolean) => void>()
