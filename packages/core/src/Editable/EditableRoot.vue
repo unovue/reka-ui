@@ -34,16 +34,18 @@ export type EditableRootContext = {
   readonly: Ref<boolean>
   autoResize: Ref<boolean>
   /**
-   * What takes the focus once an edit ends, registered by the parts on mount. Not reactive: it is
-   * only read at that moment.
+   * What takes the focus once an edit ends, set by the parts. Not reactive: it is only read at that
+   * moment.
    *
    * @internal
    */
   focusTargets: {
-    editTrigger?: () => HTMLElement | undefined
-    preview?: () => HTMLElement | undefined
+    editTrigger?: Readonly<Ref<HTMLElement | undefined>>
+    preview?: Readonly<Ref<HTMLElement | undefined>>
     /** Set while the preview gets the focus back, which must not start a new edit. */
     isRestoring?: boolean
+    /** Drops a return of the focus that has not happened yet. */
+    cancel?: () => void
   }
   /** The nearest `ConfigProvider`'s translate function, for the built-in labels. */
   t: Translate
@@ -105,16 +107,16 @@ export const [injectEditableFieldControl, provideEditableFieldControl]
 </script>
 
 <script setup lang="ts">
-import { mergeProps, nextTick, ref, shallowRef, watch } from 'vue'
+import { mergeProps, ref, shallowRef, watch } from 'vue'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
 import { createPendingFieldInput } from '@/Field/pendingFieldInput'
 import { useFieldBinding } from '@/Field/useFieldBinding'
 import { useFieldFocusWithin } from '@/Field/useFieldFocusWithin'
-import { focus } from '@/FocusScope/utils'
 import { Primitive } from '@/Primitive'
 import { formResetBinder } from '@/shared/formReset'
 import { resetControllableState } from '@/shared/useControllableState'
 import { VisuallyHidden, VisuallyHiddenInput } from '@/VisuallyHidden'
+import { returnFocus } from './returnFocus'
 import { useEditable } from './useEditable'
 
 defineOptions({
@@ -192,7 +194,7 @@ const { modelValue, isEditing, isEmpty, edit, cancel, submit, dismiss, root, con
   id: () => field ? field.id() : props.id,
   name: resolvedName,
   emit: emits,
-  onEditEnd: restoreFocus,
+  onEditEnd: event => currentElement.value && returnFocus(context, currentElement.value as HTMLElement, event),
   // A submit by the user (a part, Enter, a dismiss, a slot `submit` bound to
   // a click) is input; a programmatic one (`submit()` from a ref) and a
   // parent-driven change are reported through the watcher below as `filled`.
@@ -201,63 +203,21 @@ const { modelValue, isEditing, isEmpty, edit, cancel, submit, dismiss, root, con
     : undefined,
 })
 
-// The focused element in the root's own document or shadow root, `null` when the focus is on nothing.
-function getFocusedElement(root: HTMLElement) {
-  const { body, documentElement } = root.ownerDocument
-  const { activeElement } = root.getRootNode() as Document | ShadowRoot
-  return activeElement === body || activeElement === documentElement ? null : activeElement
-}
-
-// The input and the cancel/submit triggers are hidden once an edit ends, and the focus is lost with
-// them: move it to the edit trigger, or to the preview where that cannot take it. A control that a
-// listener of the edit's events focuses keeps the focus.
-function restoreFocus(event?: Event) {
-  const root = currentElement.value as HTMLElement | undefined
-  if (!root)
-    return
-  const focusedOnEnd = getFocusedElement(root)
-  // Focus elsewhere on the page, e.g. a programmatic `submit()`, is not ours to move.
-  if (focusedOnEnd ? !root.contains(focusedOnEnd) : !isFocusLost(root))
-    return
-  const restore = () => {
-    const focused = getFocusedElement(root)
-    if (isEditing.value || (focused ? focused !== focusedOnEnd : !isFocusLost(root)))
-      return
-    const { focusTargets } = context
-    focusTargets.isRestoring = true
-    for (const target of [focusTargets.editTrigger?.(), focusTargets.preview?.()]) {
-      focus(target)
-      if (target && getFocusedElement(root) === target)
-        break
-    }
-    focusTargets.isRestoring = false
-  }
-  // The rest of an Enter press would click the edit trigger if that had the focus already, and start
-  // a new edit. Not `preventDefault()`: a held key repeats, and the repeats would click it as well.
-  if (event?.type === 'keydown')
-    root.ownerDocument.addEventListener('keyup', restore, { once: true, capture: true })
-  else
-    nextTick(restore)
-}
-
-// Inside a shadow root, "nothing focused" there can still mean something outside it is.
-function isFocusLost({ ownerDocument }: HTMLElement) {
-  const { activeElement, body, documentElement } = ownerDocument
-  return !activeElement || activeElement === body || activeElement === documentElement
-}
-
 // The value of a user's submit, reported once the hidden input has rendered it.
 const pendingInput = field ? createPendingFieldInput<string | null | undefined>() : undefined
 // Touched once focus leaves the whole editable, not when it moves from the
 // preview to the input. A blur can submit the draft (`submitMode`), through a
 // focus-outside check that settles a couple of ticks later, so the blur is
 // reported after that: on-blur validation then reads the submitted value.
+let blurTimer: ReturnType<typeof setTimeout> | undefined
 const focusWithin = useFieldFocusWithin(field && {
   ...field,
-  onBlur: () => setTimeout(() => {
-    if (!focusWithin!.isFocusWithin())
-      field.onBlur()
-  }),
+  onBlur: () => {
+    blurTimer = setTimeout(() => {
+      if (!focusWithin!.isFocusWithin())
+        field.onBlur()
+    })
+  },
 }, currentElement as Ref<HTMLElement | undefined>)
 
 if (field) {
@@ -315,6 +275,8 @@ provideEditableRootContext(context)
 // A native reset of the owning form puts the value back to `defaultValue`,
 // and a draft being edited back to the value.
 function onFormReset(event: Event) {
+  // The press on a reset button takes the focus: its blur must not mark the reset field as touched.
+  clearTimeout(blurTimer)
   resetControllableState(isControlled, event)
   context.inputValue.value = modelValue.value
 }

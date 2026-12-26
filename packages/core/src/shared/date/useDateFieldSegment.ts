@@ -787,14 +787,24 @@ export class DateFieldSegmentController {
     }
   }
 
-  uses12HourFormat(locale: string): boolean {
-    const hourCycle = new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hourCycle
-    return hourCycle === 'h11' || hourCycle === 'h12'
+  getLocaleHourCycle() {
+    return new Intl.DateTimeFormat(this.props.formatter.getLocale(), { hour: 'numeric' }).resolvedOptions().hourCycle
   }
 
   is12Hour() {
     const { hourCycle } = this.props.context
-    return hourCycle !== undefined ? hourCycle === 12 : this.uses12HourFormat(this.props.formatter.getLocale())
+    if (hourCycle !== undefined)
+      return hourCycle === 12
+    const localeHourCycle = this.getLocaleHourCycle()
+    return localeHourCycle === 'h11' || localeHourCycle === 'h12'
+  }
+
+  /** The hour as the segment shows it: 3 PM is stored as 15. An `h11` locale starts at 0. */
+  toDisplayHour(value: number | null) {
+    if (value === null || !this.is12Hour())
+      return value
+    const isZeroBased = this.props.context.hourCycle === undefined && this.getLocaleHourCycle() === 'h11'
+    return value % 12 || (isZeroBased ? 0 : 12)
   }
 
   /** The 24-hour value of an hour as the segment shows it. */
@@ -855,9 +865,7 @@ export class DateFieldSegmentController {
 
     if (e.key === kbd.BACKSPACE) {
       this.hasLeftFocus = false
-      // Delete from the hour on screen: 3 PM is stored as 15, but has a single digit to remove.
-      const displayPrev = this.is12Hour() && prevValue !== null ? prevValue % 12 || 12 : prevValue
-      this.props.segmentValues.value.hour = this.toInternalHour(this.deleteValue(displayPrev, e))
+      this.props.segmentValues.value.hour = this.toInternalHour(this.deleteValue(this.toDisplayHour(prevValue), e))
       this.syncHiddenDayPeriod()
     }
   }

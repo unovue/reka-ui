@@ -72,6 +72,18 @@ describe('focus once an edit ends, in a real browser', () => {
     expect(input.hidden).toBe(true)
   })
 
+  it('waits for the key that ended the edit', async () => {
+    const { get, input, focused } = setup({ activationMode: 'none' })
+    get('edit').focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(focused).toBe(input)
+    await userEvent.keyboard('{Control>}{Enter>}{/Control}')
+    expect(focused()).not.toBe(get('edit'))
+    await userEvent.keyboard('{/Enter}')
+    await expect.poll(focused).toBe(get('edit'))
+    expect(input.hidden).toBe(true)
+  })
+
   it('returns to the preview without an edit trigger, and does not start a new edit', async () => {
     const { get, input, focused } = setup({}, false)
     get('preview').focus()

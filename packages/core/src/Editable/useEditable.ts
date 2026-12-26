@@ -151,11 +151,6 @@ export function getEditablePreviewSurface(context: EditableRootContext): PartSur
         if (context.activationMode.value === 'focus' && !context.focusTargets.isRestoring)
           context.edit()
       },
-      // After an edit ends the focus can already be on the preview: pressing it again fires no `focusin`.
-      onClick: () => {
-        if (context.activationMode.value === 'focus' && !context.isEditing.value)
-          context.edit()
-      },
       onDblclick: () => {
         if (context.activationMode.value === 'dblclick')
           context.edit()
@@ -276,6 +271,8 @@ export function useEditable(props: UseEditableProps = {}): UseEditableReturn {
     props.emit?.('update:state', state)
   }
 
+  const focusTargets: EditableRootContext['focusTargets'] = {}
+
   // An outside press or focus move leaves the focus where the user sent it.
   function endEdit(isDismiss: boolean, event?: Event) {
     const wasEditing = isEditing.value
@@ -292,6 +289,7 @@ export function useEditable(props: UseEditableProps = {}): UseEditableReturn {
   function edit() {
     if (disabled.value)
       return
+    focusTargets.cancel?.()
     isEditing.value = true
     inputValue.value = modelValue.value
     emitState('edit')
@@ -375,7 +373,7 @@ export function useEditable(props: UseEditableProps = {}): UseEditableReturn {
     isEmpty,
     readonly,
     autoResize,
-    focusTargets: {},
+    focusTargets,
   }
 
   const root = createPartSurface<Record<string, never>>(() => ({ dir: dir.value }), () => ({}))

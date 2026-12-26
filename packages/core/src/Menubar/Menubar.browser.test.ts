@@ -31,6 +31,8 @@ describe.each([
     ])))), { attachTo: document.body })
     onTestFinished(() => wrapper.unmount())
 
+    // Vue ignores an event fired in the same millisecond its listener was attached.
+    await new Promise(resolve => setTimeout(resolve, 20))
     document.querySelector<HTMLElement>('[data-testid="edit-trigger"]')!.focus()
     await userEvent.keyboard('{Enter}')
     await expect.poll(active).toBe('edit-subtrigger')

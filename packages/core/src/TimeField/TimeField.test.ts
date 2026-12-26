@@ -1552,6 +1552,16 @@ describe('backspace on the hour', () => {
     expect(emitted).toEqual([committed])
   })
 
+  it('empties the midnight hour of a locale that shows it as 0', async () => {
+    const { user, hour } = setup({
+      timeFieldProps: { defaultValue: Temporal.PlainTime.from('00:30'), locale: 'en-US-u-hc-h11' },
+    })
+    expect(hour).toHaveTextContent('0')
+    await user.click(hour)
+    await user.keyboard('{Backspace}')
+    expect(hour).toHaveAttribute('data-placeholder')
+  })
+
   it.each([12, undefined] as const)('empties a one-digit afternoon hour and keeps PM (hourCycle %s)', async (hourCycle) => {
     const emitted: string[] = []
     const { user, hour, getByTestId } = setup({

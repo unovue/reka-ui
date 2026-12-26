@@ -5,7 +5,6 @@ export interface EditableEditTriggerProps extends PrimitiveProps {}
 </script>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
 import { Primitive } from '@/Primitive'
 import { disabledAttr, useForwardElement } from '@/shared'
 import { injectEditableRootContext } from './EditableRoot.vue'
@@ -19,15 +18,7 @@ const trigger = getEditableTriggerSurface(context, 'edit')
 
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
-
-const getElement = () => currentElement.value as HTMLElement | undefined
-onMounted(() => {
-  context.focusTargets.editTrigger = getElement
-})
-onBeforeUnmount(() => {
-  if (context.focusTargets.editTrigger === getElement)
-    context.focusTargets.editTrigger = undefined
-})
+context.focusTargets.editTrigger = currentElement
 </script>
 
 <template>
