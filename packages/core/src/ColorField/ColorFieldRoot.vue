@@ -148,6 +148,10 @@ function updateValue(value: string) {
 function commit() {
   isEditing.value = false
 
+  // The text is a rounded value, so committing it unedited would change the color
+  if (inputValue.value === formatValue(color.value))
+    return
+
   if (channel.value) {
     // Channel mode - parse as number
     const numValue = parseFloat(inputValue.value)

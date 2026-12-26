@@ -1,4 +1,5 @@
 import type { VueWrapper } from '@vue/test-utils'
+import userEvent from '@testing-library/user-event'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -135,6 +136,43 @@ describe('given ColorField in channel mode', () => {
     })
     const input = wrapper.find('input')
     expect(input.element.value).toBe('50')
+  })
+
+  it.each(['{Backspace}', '{Delete}'])('should clear the selected value with %s', async (key) => {
+    const wrapper = mount(ColorField, {
+      attachTo: document.body,
+      props: {
+        defaultValue: '#ff0000',
+        channel: 'saturation',
+      },
+    })
+    const input = wrapper.find('input').element
+    input.focus()
+    input.select()
+
+    await userEvent.keyboard(key)
+    expect(input.value).toBe('')
+
+    await userEvent.keyboard('40')
+    expect(input.value).toBe('40')
+    wrapper.unmount()
+  })
+
+  it.each(['hue', 'saturation', 'lightness'] as const)('should not change the color when the %s input is left without an edit', async (channel) => {
+    const wrapper = mount(ColorField, {
+      props: { defaultValue: '#3b82f6', channel },
+    })
+    const root = wrapper.findComponent({ name: 'ColorFieldRoot' })
+    const input = wrapper.find('input')
+
+    await input.trigger('focus')
+    await input.trigger('blur')
+    expect(root.emitted('update:modelValue')).toBeUndefined()
+
+    await input.setValue('40')
+    await input.trigger('blur')
+    expect(root.emitted('update:modelValue')).toHaveLength(1)
+    wrapper.unmount()
   })
 
   it('should have numeric inputmode', () => {
