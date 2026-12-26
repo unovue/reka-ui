@@ -44,7 +44,7 @@ export type EditableRootContext = {
     preview?: Readonly<Ref<HTMLElement | undefined>>
     /** Set while the preview gets the focus back, which must not start a new edit. */
     isRestoring?: boolean
-    /** Drops a return of the focus that has not happened yet. */
+    /** Drops a return of the focus that has not happened yet, and the listeners of one that has. */
     cancel?: () => void
   }
   /** The nearest `ConfigProvider`'s translate function, for the built-in labels. */

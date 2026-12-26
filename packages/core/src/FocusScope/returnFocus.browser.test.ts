@@ -66,7 +66,7 @@ it.each(Object.keys(cases))('%s returns focus to its trigger without scrolling',
   await userEvent.keyboard('{Enter}')
   await expect.poll(() => get('content')).not.toBeNull()
   if (name === 'NavigationMenu')
-    get('content')!.querySelector('button')!.focus()
+    get('content')!.querySelector('button')!.focus({ preventScroll: true })
   await expect.poll(() => get('content')?.contains(document.activeElement)).toBe(true)
   get('scroller')!.scrollTop = 0
 

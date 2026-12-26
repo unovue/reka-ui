@@ -60,28 +60,38 @@ describe('focus once an edit ends, in a real browser', () => {
     expect(input.hidden).toBe(true)
   })
 
-  it('does not start a new edit while Enter is held', async () => {
+  it.each(['input', 'submit', 'cancel'])('does not start a new edit while Enter is held on the %s', async (id) => {
     const { get, input, focused } = setup({ activationMode: 'none' })
     get('edit').focus()
     await userEvent.keyboard('{Enter}')
     await expect.poll(focused).toBe(input)
+    if (id !== 'input')
+      get(id).focus()
     await userEvent.keyboard('{Enter>4}')
+    expect(focused()).toBe(get('edit'))
     expect(input.hidden).toBe(true)
     await userEvent.keyboard('{/Enter}')
-    await expect.poll(focused).toBe(get('edit'))
     expect(input.hidden).toBe(true)
+
+    // A new press does.
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(focused).toBe(input)
   })
 
-  it('waits for the key that ended the edit', async () => {
-    const { get, input, focused } = setup({ activationMode: 'none' })
-    get('edit').focus()
-    await userEvent.keyboard('{Enter}')
-    await expect.poll(focused).toBe(input)
-    await userEvent.keyboard('{Control>}{Enter>}{/Control}')
-    expect(focused()).not.toBe(get('edit'))
-    await userEvent.keyboard('{/Enter}')
-    await expect.poll(focused).toBe(get('edit'))
-    expect(input.hidden).toBe(true)
+  it('returns to a preview that is only rendered between edits', async () => {
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(EditableRoot, { defaultValue: 'Hello' }, {
+        default: ({ isEditing }: { isEditing: boolean }) => h(EditableArea, () => [
+          isEditing ? null : h(EditablePreview, { 'data-testid': 'preview' }),
+          h(EditableInput),
+        ]),
+      }),
+    }), { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    wrapper.get<HTMLElement>('[data-testid="preview"]').element.focus()
+    await expect.poll(() => document.activeElement).toBe(wrapper.get('input').element)
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(() => (document.activeElement as HTMLElement).dataset.testid).toBe('preview')
   })
 
   it('returns to the preview without an edit trigger, and does not start a new edit', async () => {

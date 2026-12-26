@@ -28,47 +28,47 @@ export function returnFocus(context: EditableRootContext, root: HTMLElement, eve
   if (focusedOnEnd ? !root.contains(focusedOnEnd) : !isFocusLost(root))
     return
 
+  // The rest of an Enter press would click the edit trigger once that has the focus, and start a new
+  // edit. A trigger's own press is over by now.
+  if (event?.type === 'keydown')
+    event.preventDefault()
+
   const { focusTargets } = context
-  const preview = focusTargets.preview?.value
-  const doc = root.ownerDocument
   let isCancelled = false
+  let target: HTMLElement | undefined
   function cancel() {
     isCancelled = true
-    doc.removeEventListener('keyup', onKeyup, true)
-    preview?.removeEventListener('click', onPreviewClick)
+    target?.removeEventListener('keydown', onKeydown)
+    target?.removeEventListener('click', onClick)
   }
-  function restore() {
-    const focused = getFocusedElement(root)
-    if (isCancelled || (focused ? focused !== focusedOnEnd : !isFocusLost(root)))
-      return cancel()
-    cancel()
-    focusTargets.isRestoring = true
-    for (const target of [focusTargets.editTrigger?.value, preview]) {
-      focus(target)
-      if (target && getFocusedElement(root) === target)
-        break
-    }
-    focusTargets.isRestoring = false
-    if (preview && getFocusedElement(root) === preview)
-      preview.addEventListener('click', onPreviewClick)
+  // The repeats of an Enter that is still held would click the edit trigger as well.
+  function onKeydown(event: KeyboardEvent) {
+    if (event.repeat && event.key === 'Enter')
+      event.preventDefault()
   }
-  // The preview has the focus already, so pressing it fires no `focusin` to start an edit. Listened
-  // for only from here to the next edit, which calls `cancel`.
-  function onPreviewClick() {
-    if (context.activationMode.value === 'focus')
+  // The preview has the focus already, so pressing it fires no `focusin` to start an edit.
+  function onClick() {
+    if (target === focusTargets.preview?.value && context.activationMode.value === 'focus')
       context.edit()
   }
-  function onKeyup({ key }: KeyboardEvent) {
-    if (key === (event as KeyboardEvent).key)
-      restore()
-  }
 
+  // The next edit cancels, which also removes the listeners.
   focusTargets.cancel?.()
   focusTargets.cancel = cancel
-  // The rest of an Enter press would click the edit trigger if that had the focus already, and start
-  // a new edit. Not `preventDefault()`: a held key repeats, and the repeats would click it as well.
-  if (event?.type === 'keydown')
-    doc.addEventListener('keyup', onKeyup, true)
-  else
-    nextTick(restore)
+  nextTick(() => {
+    const focused = getFocusedElement(root)
+    if (isCancelled || (focused ? focused !== focusedOnEnd : !isFocusLost(root)))
+      return
+    focusTargets.isRestoring = true
+    for (const element of [focusTargets.editTrigger?.value, focusTargets.preview?.value]) {
+      focus(element)
+      if (element && getFocusedElement(root) === element) {
+        target = element
+        element.addEventListener('keydown', onKeydown)
+        element.addEventListener('click', onClick)
+        break
+      }
+    }
+    focusTargets.isRestoring = false
+  })
 }
