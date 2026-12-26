@@ -469,4 +469,116 @@ describe('useHideOthers opt-in modalInert', () => {
     expect(bg.closest('[inert]')).toBeNull()
     expect(portalHost.hasAttribute('inert')).toBe(false)
   })
+
+  it('preserves app-owned inert="false" when modalInert releases', async () => {
+    const appInertFalse = document.createElement('div')
+    appInertFalse.setAttribute('inert', 'false')
+    document.body.append(appInertFalse)
+    onTestFinished(() => appInertFalse.remove())
+
+    const open = shallowRef(false)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
+        h(DialogRoot, { 'open': open.value, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
+          h(DialogPortal, () => [
+            h(DialogContent, { 'aria-describedby': undefined }, () => h(DialogTitle, () => 'Modal')),
+          ]),
+        ]),
+      ]),
+    }), { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+
+    open.value = true
+    await expect.poll(() => appInertFalse.hasAttribute('data-inert-ed')).toBe(true)
+
+    open.value = false
+    await nextTick()
+    expect(appInertFalse.getAttribute('inert')).toBe('false')
+    expect(appInertFalse.hasAttribute('data-inert-ed')).toBe(false)
+  })
+
+  it('refreshes inert exemptions when an aria-live region mounts or toggles while a Dialog is open', async () => {
+    const host = document.createElement('div')
+    host.setAttribute('data-testid', 'live-host')
+    const plain = document.createElement('div')
+    plain.setAttribute('data-testid', 'plain')
+    host.append(plain)
+    document.body.append(host)
+    onTestFinished(() => host.remove())
+
+    const open = shallowRef(false)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
+        h(DialogRoot, { 'open': open.value, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
+          h(DialogPortal, () => [
+            h(DialogContent, { 'aria-describedby': undefined }, () => h(DialogTitle, () => 'Modal')),
+          ]),
+        ]),
+      ]),
+    }), { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+
+    open.value = true
+    await expect.poll(() => host.hasAttribute('inert')).toBe(true)
+
+    const inserted = document.createElement('div')
+    inserted.setAttribute('aria-live', 'polite')
+    host.append(inserted)
+    await expect.poll(() => host.hasAttribute('inert')).toBe(false)
+
+    inserted.remove()
+    await expect.poll(() => host.hasAttribute('inert')).toBe(true)
+
+    plain.setAttribute('aria-live', 'assertive')
+    await expect.poll(() => host.hasAttribute('inert')).toBe(false)
+
+    plain.removeAttribute('aria-live')
+    await expect.poll(() => host.hasAttribute('inert')).toBe(true)
+
+    open.value = false
+    await nextTick()
+    expect(host.hasAttribute('inert')).toBe(false)
+  })
+
+  it('autofocuses a reopened retained Dialog inside an inert host', async () => {
+    const portalHost = document.createElement('div')
+    document.body.append(portalHost)
+    onTestFinished(() => portalHost.remove())
+
+    const firstOpen = shallowRef(false)
+    const secondOpen = shallowRef(false)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
+        h(DialogRoot, { 'open': firstOpen.value, 'unmountOnHide': false, 'onUpdate:open': (v: boolean) => { firstOpen.value = v } }, () => [
+          h(DialogPortal, () => [
+            h(DialogContent, { 'aria-describedby': undefined, 'data-testid': 'first' }, () => h(DialogTitle, () => 'First')),
+          ]),
+        ]),
+        h(DialogRoot, { 'open': secondOpen.value, 'unmountOnHide': false, 'onUpdate:open': (v: boolean) => { secondOpen.value = v } }, () => [
+          h(DialogPortal, { to: portalHost }, () => [
+            h(DialogContent, { 'aria-describedby': undefined, 'data-testid': 'second' }, () => [
+              h(DialogTitle, () => 'Second'),
+              h('button', { 'data-testid': 'second-btn' }, 'Focus me'),
+            ]),
+          ]),
+        ]),
+      ]),
+    }), { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+
+    firstOpen.value = true
+    await expect.poll(() => portalHost.hasAttribute('inert')).toBe(true)
+
+    secondOpen.value = true
+    await expect.poll(() => {
+      const second = document.querySelector<HTMLElement>('[data-testid="second"]')
+      return !!second && second.contains(document.activeElement)
+    }).toBe(true)
+
+    secondOpen.value = false
+    await nextTick()
+    firstOpen.value = false
+    await nextTick()
+    expect(portalHost.hasAttribute('inert')).toBe(false)
+  })
 })

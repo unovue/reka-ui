@@ -25,6 +25,7 @@ interface DocumentState {
   layers: LayerEntry[]
   inert: AttrState
   ariaHidden: AttrState
+  liveRegionObserver?: MutationObserver
 }
 
 const documentStates = new Map<HTMLElement, DocumentState>()
@@ -85,7 +86,9 @@ function reconcileAttr(state: AttrState, nextNodes: Set<Element>) {
       continue
     try {
       const value = node.getAttribute(state.attr)
-      const alreadySet = value !== null && value !== 'false'
+      const alreadySet = state.attr === 'aria-hidden'
+        ? value !== null && value !== 'false'
+        : value !== null
       if (alreadySet)
         state.uncontrolled.add(node)
       else
@@ -145,8 +148,51 @@ function syncDocument(body: HTMLElement) {
   reconcileAttr(docState.inert, collectForMode('inert'))
   reconcileAttr(docState.ariaHidden, collectForMode('aria-hidden'))
 
-  if (layers.length === 0)
+  if (layers.length === 0) {
+    docState.liveRegionObserver?.disconnect()
+    docState.liveRegionObserver = undefined
     documentStates.delete(body)
+  }
+}
+
+function hasLiveRegion(node: Node): boolean {
+  if (!(node instanceof Element))
+    return false
+  return node.matches('[aria-live]') || node.querySelector('[aria-live]') !== null
+}
+
+function updateLiveRegionObserver(body: HTMLElement, docState: DocumentState) {
+  const hasInertLayer = docState.layers.some(layer => layer.mode === 'inert')
+  if (hasInertLayer && !docState.liveRegionObserver) {
+    const observer = new MutationObserver((mutations) => {
+      const shouldSync = mutations.some((mutation) => {
+        if (mutation.type === 'attributes')
+          return true
+        for (const node of mutation.addedNodes) {
+          if (hasLiveRegion(node))
+            return true
+        }
+        for (const node of mutation.removedNodes) {
+          if (hasLiveRegion(node))
+            return true
+        }
+        return false
+      })
+      if (shouldSync)
+        syncDocument(body)
+    })
+    observer.observe(body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['aria-live'],
+    })
+    docState.liveRegionObserver = observer
+  }
+  else if (!hasInertLayer && docState.liveRegionObserver) {
+    docState.liveRegionObserver.disconnect()
+    docState.liveRegionObserver = undefined
+  }
 }
 
 function updateBranchWatcher() {
@@ -192,6 +238,7 @@ export function useHideOthers(target: MaybeElementRef) {
     if (entry.mode === 'inert') {
       inertLayerCount--
       updateBranchWatcher()
+      updateLiveRegionObserver(body, docState)
     }
     syncDocument(body)
   }
@@ -203,7 +250,26 @@ export function useHideOthers(target: MaybeElementRef) {
       return
 
     let cancelled = false
-    onCleanup(() => { cancelled = true })
+    let clearedAncestorInert = false
+    const body = el.ownerDocument?.body
+    const earlyDocState = body ? documentStates.get(body) : undefined
+    if (body && earlyDocState && config?.modalInert?.value && supportsInert()) {
+      let current = resolveTarget(body, el)
+      while (current && current !== body) {
+        if (earlyDocState.inert.applied.has(current) && !earlyDocState.inert.uncontrolled.has(current)) {
+          current.removeAttribute('inert')
+          current.removeAttribute(earlyDocState.inert.marker)
+          earlyDocState.inert.applied.delete(current)
+          clearedAncestorInert = true
+        }
+        current = current.parentElement
+      }
+    }
+    onCleanup(() => {
+      cancelled = true
+      if (clearedAncestorInert && body && documentStates.has(body))
+        syncDocument(body)
+    })
     // This synchronous watcher can run before descendants receive their props.
     // Let them render, then let FocusScope's nextTick auto-focus move focus inside.
     await nextTick()
@@ -218,7 +284,6 @@ export function useHideOthers(target: MaybeElementRef) {
     }
     catch {}
     if (!isInsideClosedPopover) {
-      const body = el.ownerDocument.body
       if (!body)
         return
       const mode: SuppressionMode = config?.modalInert?.value && supportsInert() ? 'inert' : 'aria-hidden'
@@ -239,8 +304,14 @@ export function useHideOthers(target: MaybeElementRef) {
       if (mode === 'inert') {
         inertLayerCount++
         updateBranchWatcher()
+        updateLiveRegionObserver(body, docState)
       }
       syncDocument(body)
+      clearedAncestorInert = false
+    }
+    else if (clearedAncestorInert && body && documentStates.has(body)) {
+      syncDocument(body)
+      clearedAncestorInert = false
     }
   }, { flush: 'sync' })
 
