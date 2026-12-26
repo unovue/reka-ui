@@ -1,22 +1,36 @@
 <script lang="ts">
 import type { PrimitiveProps } from '@/Primitive'
-import { computed } from 'vue'
-import { injectEditableRootContext } from './EditableRoot.vue'
 
 export interface EditablePreviewProps extends PrimitiveProps {}
 </script>
 
 <script setup lang="ts">
-import { Primitive } from '@/Primitive'
+import { computed, onMounted, onUnmounted } from 'vue'
+import { Primitive, usePrimitiveElement } from '@/Primitive'
+import { resolveElement } from '@/shared/resolveElement'
+import { injectEditableRootContext } from './EditableRoot.vue'
 
 const props = withDefaults(defineProps<EditablePreviewProps>(), { as: 'span' })
 
 const context = injectEditableRootContext()
+const { primitiveElement } = usePrimitiveElement()
+const registeredResolver = () => resolveElement(primitiveElement.value)
+
+onMounted(() => {
+  context.previewRef.value = registeredResolver
+})
+
+onUnmounted(() => {
+  if (context.previewRef.value === registeredResolver)
+    context.previewRef.value = undefined
+})
 
 const placeholder = computed(() => context.placeholder.value?.preview)
 
-function handleFocus() {
-  if (context.activationMode.value === 'focus')
+// A click activates too: after an edit ends, the focus may already be back on the preview, and
+// clicking it again then fires no `focusin`.
+function handleFocusActivation() {
+  if (context.activationMode.value === 'focus' && !context.isEditing.value && !context.isRestoringFocus.value)
     context.edit()
 }
 function handleDoubleClick() {
@@ -28,6 +42,7 @@ function handleDoubleClick() {
 <template>
   <Primitive
     v-bind="props"
+    ref="primitiveElement"
     :tabindex="context.disabled.value ? -1 : 0"
     :data-placeholder-shown="context.isEditing.value ? undefined : ''"
     :hidden="context.autoResize.value ? undefined : context.isEditing.value"
@@ -39,7 +54,8 @@ function handleDoubleClick() {
       overflow: 'hidden',
       textOverflow: 'ellipsis',
     } : undefined"
-    @focusin="handleFocus"
+    @focusin="handleFocusActivation"
+    @click="handleFocusActivation"
     @dblclick="handleDoubleClick"
   >
     <slot>

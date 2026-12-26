@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { Ref } from 'vue'
 import type { PrimitiveProps } from '@/Primitive'
 import type { Direction, FormFieldProps } from '@/shared/types'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
@@ -27,6 +28,9 @@ type EditableRootContext = {
   isEmpty: Ref<boolean>
   readonly: Ref<boolean>
   autoResize: Ref<boolean>
+  editTriggerRef: Ref<(() => HTMLElement | undefined) | undefined>
+  previewRef: Ref<(() => HTMLElement | undefined) | undefined>
+  isRestoringFocus: Ref<boolean>
 }
 
 export interface EditableRootProps extends PrimitiveProps, FormFieldProps {
@@ -72,9 +76,8 @@ export const [injectEditableRootContext, provideEditableRootContext]
 </script>
 
 <script setup lang="ts">
-import type { Ref } from 'vue'
 import { useVModel } from '@vueuse/core'
-import { computed, ref, toRefs, watch } from 'vue'
+import { computed, nextTick, ref, toRefs, watch } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 
@@ -151,9 +154,78 @@ watch(() => modelValue.value, () => {
   inputValue.value = modelValue.value
 }, { immediate: true, deep: true })
 
-function cancel() {
+// The focused element in the root's own document or shadow root, so focus inside a nested shadow
+// root reads as its host. `null` when nothing there has focus.
+function getFocusedElement(rootElement: HTMLElement) {
+  const ownerDocument = rootElement.ownerDocument
+  const activeElement = (rootElement.getRootNode() as Document | ShadowRoot).activeElement
+  return activeElement && activeElement !== ownerDocument.body && activeElement !== ownerDocument.documentElement
+    ? activeElement
+    : null
+}
+
+// Nothing in the page has focus: the focused input or trigger was just hidden, or the browser did not
+// focus the clicked trigger (Safari).
+function isFocusLost(ownerDocument: Document) {
+  const activeElement = ownerDocument.activeElement
+  return (!activeElement || activeElement === ownerDocument.body || activeElement === ownerDocument.documentElement)
+    && ownerDocument.hasFocus()
+}
+
+function isDisabledElement(element: HTMLElement) {
+  return element.matches(':disabled') || element.hasAttribute('disabled') || element.getAttribute('aria-disabled') === 'true'
+}
+
+// Once an edit ends, the input and the cancel/submit triggers are hidden: move the focus to the edit
+// trigger, or to the preview when there is no enabled edit trigger, so a keyboard user keeps their place.
+// Called before the `update:state` and `submit` emits: a control that a listener focuses, inside the
+// editable or outside, keeps the focus.
+function restoreFocusAfterEdit() {
+  const rootElement = currentElement.value
+  if (!rootElement)
+    return
+
+  const focusedOnEnd = getFocusedElement(rootElement)
+  nextTick(() => {
+    const focused = getFocusedElement(rootElement)
+    // Still on the element focused when the edit ended (the input or trigger now hidden), or on nothing.
+    const shouldRestore = focused
+      ? focused === focusedOnEnd && rootElement.contains(focused)
+      : isFocusLost(rootElement.ownerDocument)
+    if (!shouldRestore)
+      return
+
+    const editTrigger = editTriggerRef.value?.()
+    const preview = previewRef.value?.()
+    const target = (disabled.value || !editTrigger || isDisabledElement(editTrigger)) ? preview : editTrigger
+    if (!target)
+      return
+
+    // With `activationMode: 'focus'`, focusing the preview must not start a new edit.
+    isRestoringFocus.value = target === preview
+    target.focus({ preventScroll: true })
+    isRestoringFocus.value = false
+  })
+}
+
+// `restoreFocus` is false when the edit ends because the focus or a pointer went outside
+// (`handleDismiss`): the focus then stays where the user sent it.
+function endEdit(state: 'submit' | 'cancel', restoreFocus: boolean) {
+  const wasEditing = isEditing.value
+  if (state === 'submit')
+    modelValue.value = inputValue.value
   isEditing.value = false
-  emits('update:state', 'cancel')
+
+  if (restoreFocus && wasEditing)
+    restoreFocusAfterEdit()
+
+  emits('update:state', state)
+  if (state === 'submit')
+    emits('submit', inputValue.value)
+}
+
+function cancel() {
+  endEdit('cancel', true)
 }
 
 function edit() {
@@ -166,19 +238,15 @@ function edit() {
 }
 
 function submit() {
-  modelValue.value = inputValue.value
-  isEditing.value = false
-
-  emits('update:state', 'submit')
-  emits('submit', inputValue.value)
+  endEdit('submit', true)
 }
 
 function handleDismiss() {
   if (isEditing.value) {
     if (submitMode.value === 'blur' || submitMode.value === 'both')
-      submit()
+      endEdit('submit', false)
     else
-      cancel()
+      endEdit('cancel', false)
   }
 }
 
@@ -186,6 +254,9 @@ const pointerDownOutside = usePointerDownOutside(() => handleDismiss(), currentE
 const focusOutside = useFocusOutside(() => handleDismiss(), currentElement, isEditing)
 
 const isEmpty = computed(() => modelValue.value === '')
+const editTriggerRef = ref<(() => HTMLElement | undefined)>()
+const previewRef = ref<(() => HTMLElement | undefined)>()
+const isRestoringFocus = ref(false)
 
 defineExpose({
   /** Function to submit the value of the editable */
@@ -216,6 +287,9 @@ provideEditableRootContext({
   isEmpty,
   readonly,
   autoResize,
+  editTriggerRef,
+  previewRef,
+  isRestoringFocus,
 })
 </script>
 
