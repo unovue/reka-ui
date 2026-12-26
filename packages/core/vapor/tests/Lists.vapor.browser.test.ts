@@ -75,6 +75,15 @@ describe('select, listbox, combobox (Vapor)', () => {
     await until(() => expect(highlighted('vlistbox')).toBe('v-delta-3'))
   })
 
+  it.each(['ltr', 'rtl'] as const)('listbox virtualizer: lays out a horizontal list in %s', async (dir) => {
+    await mount(Fixture)
+    await until(() => expect(document.getElementById(`h-${dir}-bravo-1`)).not.toBeNull())
+    const first = byId(`h-${dir}-alpha-0`).getBoundingClientRect()
+    const second = byId(`h-${dir}-bravo-1`).getBoundingClientRect()
+    expect(second.left - first.left).toBe(dir === 'rtl' ? -100 : 100)
+    expect(second.top).toBe(first.top)
+  })
+
   it('listbox virtualizer: a range leaves out disabled options and groups', async () => {
     await mount(Fixture)
     await until(() => expect(document.getElementById('r-a1')).not.toBeNull())
