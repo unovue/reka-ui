@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, h } from 'vue'
 import { useTestKbd } from '@/shared'
-import { RangeCalendarHeader, RangeCalendarHeading, RangeCalendarNext, RangeCalendarPrev, RangeCalendarRoot } from '..'
+import { RangeCalendarCellTrigger, RangeCalendarHeader, RangeCalendarHeading, RangeCalendarNext, RangeCalendarPrev, RangeCalendarRoot } from '..'
 import RangeCalendar from './story/_RangeCalendar.vue'
 
 it('should pass axe accessibility tests', async () => {
@@ -267,6 +267,44 @@ describe('rangeCalendar', () => {
 
     expect(startValue).toHaveTextContent(String(calendarDateRange.start.day))
     expect(endValue).toHaveTextContent(String(calendarDateRange.end.day))
+  })
+
+  it('resets to latest externally controlled complete range when pressing Escape', async () => {
+    const { getByTestId, calendar, user, rerender } = setup({
+      calendarProps: { modelValue: calendarDateRange },
+      emits: { 'onUpdate:modelValue': data => rerender({ calendarProps: { modelValue: data } }) },
+    })
+
+    await rerender({ calendarProps: { modelValue: { start: new CalendarDate(1980, 1, 10), end: new CalendarDate(1980, 1, 12) } } })
+    await user.click(getByTestId('date-1-5'))
+    expect(getSelectedDays(calendar)).toHaveLength(1)
+
+    await user.keyboard(kbd.ESCAPE)
+
+    expect(calendar.querySelector('[data-selection-start]')).toHaveTextContent('10')
+    expect(calendar.querySelector('[data-selection-end]')).toHaveTextContent('12')
+  })
+
+  it('emits `update:validModelValue` once for each new complete range', async () => {
+    const { getByTestId, rerender, emitted } = render(RangeCalendarRoot, {
+      props: { 'modelValue': calendarDateRange, 'onUpdate:modelValue': (data: any) => rerender({ modelValue: data }) },
+      slots: {
+        default: ({ grid }: any) => grid[0].rows.flat().map((day: DateValue) => h(RangeCalendarCellTrigger, {
+          'key': day.toString(),
+          day,
+          'month': grid[0].value,
+          'data-testid': day.toString(),
+        })),
+      },
+    }) as any
+    const events = () => (emitted()['update:validModelValue'] ?? []).map(([range]: any) => [range.start.day, range.end.day])
+
+    await rerender({ modelValue: { start: new CalendarDate(1980, 1, 10), end: new CalendarDate(1980, 1, 12) } })
+    expect(events()).toEqual([[10, 12]])
+
+    await fireEvent.click(getByTestId('1980-01-05'))
+    await fireEvent.click(getByTestId('1980-01-07'))
+    expect(events()).toEqual([[10, 12], [5, 7]])
   })
 
   it('caps highlighted range to maximumDays (forward)', async () => {

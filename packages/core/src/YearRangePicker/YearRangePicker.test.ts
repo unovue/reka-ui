@@ -202,6 +202,22 @@ describe('year range picker', () => {
     expect(endValue).toHaveTextContent('1983')
   })
 
+  it('resets to latest externally controlled complete range when pressing Escape', async () => {
+    const { getByTestId, picker, user, rerender } = setup({
+      pickerProps: { modelValue: calendarDateRange },
+      emits: { 'onUpdate:modelValue': data => rerender({ pickerProps: { modelValue: data } }) },
+    })
+
+    await rerender({ pickerProps: { modelValue: { start: new CalendarDate(1986, 1, 20), end: new CalendarDate(1988, 3, 25) } } })
+    await user.click(getByTestId('year-1981'))
+    expect(getSelectedYears(picker)).toHaveLength(1)
+
+    await user.keyboard(kbd.ESCAPE)
+
+    expect(picker.querySelector('[data-selection-start]')).toHaveTextContent('1986')
+    expect(picker.querySelector('[data-selection-end]')).toHaveTextContent('1988')
+  })
+
   it('navigates pages forward using the next button', async () => {
     const { getByTestId, user } = setup({ pickerProps: { modelValue: calendarDateRange } })
 

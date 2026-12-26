@@ -334,6 +334,15 @@ watch(modelValue, (_modelValue) => {
   if (!isEndSynced) {
     endValue.value = next.end?.copy?.()
   }
+
+  // Escape goes back to this range. A range selected here is already stored, so it isn't emitted twice.
+  const { start, end } = validModelValue.value
+  if (next.start && next.end && !(start && end && isEqualDay(next.start, start) && isEqualDay(next.end, end))) {
+    validModelValue.value = {
+      start: next.start.copy(),
+      end: next.end.copy(),
+    }
+  }
 })
 
 watch(startValue, (_startValue) => {
