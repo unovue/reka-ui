@@ -9,19 +9,18 @@ import { nextTick } from 'vue'
  * @internal
  */
 export function createDeferredFieldFocus(field: FieldControlBinding) {
-  let blurPending = false
+  // Bumped by every focus and blur, so only the latest blur is reported.
+  let generation = 0
   return {
     onFocus() {
-      blurPending = false
+      generation++
       field.onFocus()
     },
     onBlur() {
-      blurPending = true
+      const current = ++generation
       nextTick(() => {
-        if (!blurPending)
-          return
-        blurPending = false
-        field.onBlur()
+        if (current === generation)
+          field.onBlur()
       })
     },
   }

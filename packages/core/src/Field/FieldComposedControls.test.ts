@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { CheckboxRoot } from '@/Checkbox'
 import { ColorFieldInput, ColorFieldRoot } from '@/ColorField'
 import { ComboboxAnchor, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxRoot, ComboboxTrigger, ComboboxViewport } from '@/Combobox'
@@ -203,6 +203,35 @@ describe('focus that comes back right after a blur', () => {
     await flushPromises()
     expect(field.attributes('data-focused')).toBeUndefined()
     expect(field.attributes('data-touched')).toBe('')
+    wrapper.unmount()
+  })
+
+  it('validates the last committed value when the input is edited and blurred again', async () => {
+    const validate = vi.fn(() => null)
+    const value = ref(1)
+    let edited = false
+    const wrapper = mount(() => h(FieldRoot, { validate, validationMode: 'onBlur' }, () =>
+      h(NumberFieldRoot, { 'modelValue': value.value, 'onUpdate:modelValue': (next: any) => { value.value = next } }, () =>
+        h(NumberFieldInput, {
+          onBlur: (event: FocusEvent) => {
+            if (edited)
+              return
+            edited = true
+            const input = event.target as HTMLInputElement
+            nextTick(() => {
+              input.focus()
+              input.value = '5'
+              input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+              input.blur()
+            })
+          },
+        }))), { attachTo: document.body })
+    const input = wrapper.get<HTMLInputElement>('input[role="spinbutton"]').element
+    input.focus()
+    input.blur()
+    await flushPromises()
+    expect(value.value).toBe(5)
+    expect(validate.mock.calls.map(([validated]: any[]) => validated)).toEqual([5])
     wrapper.unmount()
   })
 })
