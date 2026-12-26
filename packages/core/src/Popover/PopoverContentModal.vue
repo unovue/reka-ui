@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PopoverContentImplEmits, PopoverContentImplProps } from './PopoverContentImpl.vue'
 import { computed, ref, watch } from 'vue'
-import { hasFocusLeftScope } from '@/FocusScope/utils'
+import { focus, hasFocusLeftScope } from '@/FocusScope/utils'
 import { useForwardExpose, useForwardPropsEmits, useHideOthers } from '@/shared'
 import { useBodyScrollLock } from '@/shared/useBodyScrollLock'
 import PopoverContentImpl from './PopoverContentImpl.vue'
@@ -33,7 +33,7 @@ useHideOthers(computed(() => rootContext.open.value && props.present ? currentEl
 watch(() => props.present, (isPresent, wasPresent) => {
   if (!isPresent && wasPresent) {
     if (!isRightClickOutsideRef.value && !hasFocusLeftScope(currentElement.value ?? null))
-      rootContext.triggerElement.value?.focus()
+      focus(rootContext.triggerElement.value)
     isRightClickOutsideRef.value = false
   }
 })
@@ -50,7 +50,7 @@ watch(() => props.present, (isPresent, wasPresent) => {
         if (!event.defaultPrevented) {
           event.preventDefault();
           // Focus that something else took meanwhile, e.g. a layer opened by the same click, stays there
-          if (!isRightClickOutsideRef && !hasFocusLeftScope(event.target)) rootContext.triggerElement.value?.focus();
+          if (!isRightClickOutsideRef && !hasFocusLeftScope(event.target)) focus(rootContext.triggerElement.value);
         }
       }
     "

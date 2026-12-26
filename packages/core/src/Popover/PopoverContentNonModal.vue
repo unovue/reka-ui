@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PopoverContentImplEmits, PopoverContentImplProps } from './PopoverContentImpl.vue'
 import { ref, watch } from 'vue'
-import { hasFocusLeftScope } from '@/FocusScope/utils'
+import { focus, hasFocusLeftScope } from '@/FocusScope/utils'
 import { injectPopperRootContext } from '@/Popper/PopperRootContext'
 import { useForwardExpose, useForwardPropsEmits } from '@/shared'
 import PopoverContentImpl from './PopoverContentImpl.vue'
@@ -31,7 +31,7 @@ const { forwardRef, currentElement } = useForwardExpose()
 watch(() => props.present, (isPresent, wasPresent) => {
   if (!isPresent && wasPresent) {
     if (!hasInteractedOutsideRef.value && !hasFocusLeftScope(currentElement.value ?? null))
-      rootContext.triggerElement.value?.focus()
+      focus(rootContext.triggerElement.value)
     hasInteractedOutsideRef.value = false
     hasPointerDownOutsideRef.value = false
   }
@@ -48,7 +48,7 @@ watch(() => props.present, (isPresent, wasPresent) => {
       (event) => {
         if (!event.defaultPrevented) {
           // Focus that something else took meanwhile, e.g. a layer opened by the same click, stays there
-          if (!hasInteractedOutsideRef && !hasFocusLeftScope(event.target)) rootContext.triggerElement.value?.focus();
+          if (!hasInteractedOutsideRef && !hasFocusLeftScope(event.target)) focus(rootContext.triggerElement.value);
           // Always prevent auto focus because we either focus manually or want user agent focus
           event.preventDefault();
         }
