@@ -1,7 +1,7 @@
 import type { DateValue } from '@internationalized/date'
 import type { Component } from 'vue'
 import type { CalendarRootProps } from './CalendarRoot.vue'
-import { CalendarDate, CalendarDateTime, toZoned } from '@internationalized/date'
+import { CalendarDate, CalendarDateTime, GregorianCalendar, IslamicUmalquraCalendar, toCalendar, toZoned } from '@internationalized/date'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
@@ -155,6 +155,75 @@ describe('calendar', async () => {
     await user.click(nextBtn)
 
     expect(heading).toHaveTextContent('January 1990')
+  })
+
+  it.each([
+    ['CalendarDate', new CalendarDate(2026, 5, 10)],
+    ['CalendarDateTime', new CalendarDateTime(2026, 5, 10, 9)],
+    ['ZonedDateTime', toZoned(new CalendarDateTime(2026, 5, 10, 9), 'America/New_York')],
+  ])('moves one month when `nextPage` and `prevPage` step by a month - `%s`', async (_, modelValue) => {
+    const { getByTestId, user } = setup({ calendarProps: {
+      modelValue,
+      nextPage: (date: DateValue) => date.add({ months: 1 }),
+      prevPage: (date: DateValue) => date.subtract({ months: 1 }),
+    } })
+
+    await user.click(getByTestId('next-button'))
+    expect(getByTestId('heading')).toHaveTextContent('June 2026')
+
+    await user.click(getByTestId('prev-button'))
+    await user.click(getByTestId('prev-button'))
+    expect(getByTestId('heading')).toHaveTextContent('April 2026')
+  })
+
+  it('disables the page buttons at the limits when `nextPage` and `prevPage` step by a month', async () => {
+    const { getByTestId, rerender } = setup()
+    const pagingProps = {
+      placeholder: new CalendarDate(2026, 5, 10),
+      nextPage: (date: DateValue) => date.add({ months: 1 }),
+      prevPage: (date: DateValue) => date.subtract({ months: 1 }),
+    }
+
+    await rerender({ calendarProps: { ...pagingProps, minValue: new CalendarDate(2026, 5, 1), maxValue: new CalendarDate(2026, 5, 31) } })
+    expect(getByTestId('prev-button')).toBeDisabled()
+    expect(getByTestId('next-button')).toBeDisabled()
+
+    await rerender({ calendarProps: { ...pagingProps, minValue: new CalendarDate(2026, 4, 30), maxValue: new CalendarDate(2026, 6, 1) } })
+    expect(getByTestId('prev-button')).toBeEnabled()
+    expect(getByTestId('next-button')).toBeEnabled()
+  })
+
+  it('keeps the page buttons enabled when a year step reaches a year with selectable days', async () => {
+    const { getByTestId, rerender } = setup()
+    const pagingProps = {
+      nextPage: (date: DateValue) => date.add({ years: 1 }),
+      prevPage: (date: DateValue) => date.subtract({ years: 1 }),
+    }
+
+    for (const calendar of [new GregorianCalendar(), new IslamicUmalquraCalendar()]) {
+      const placeholder = toCalendar(new CalendarDate(2026, 5, 10), calendar)
+      await rerender({ calendarProps: {
+        ...pagingProps,
+        placeholder,
+        minValue: placeholder.subtract({ years: 1 }).set({ month: 12, day: 1 }),
+        maxValue: placeholder.add({ years: 1 }).set({ month: 1, day: 10 }),
+      } })
+      expect(getByTestId('prev-button')).toBeEnabled()
+      expect(getByTestId('next-button')).toBeEnabled()
+    }
+  })
+
+  it('moves to `maxValue` with Shift+PageDown when it is less than a year away', async () => {
+    const { getByTestId, user } = setup({ calendarProps: {
+      modelValue: new CalendarDate(2026, 5, 10),
+      maxValue: new CalendarDate(2027, 3, 20),
+    } })
+
+    getByTestId('date-5-10').focus()
+    await user.keyboard('{Shift>}{PageDown}{/Shift}')
+
+    expect(getByTestId('heading')).toHaveTextContent('March 2027')
+    expect(getByTestId('date-3-20')).toHaveFocus()
   })
 
   it('navigates the months backwards using the prev button', async () => {

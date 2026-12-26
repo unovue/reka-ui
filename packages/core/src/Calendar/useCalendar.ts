@@ -6,7 +6,7 @@ import type { DateFields, DateValue } from '@internationalized/date'
 import type { Ref } from 'vue'
 import type { Grid, Matcher, WeekDayFormat, WeekStartsOn } from '@/date'
 import type { DateFormatterOptions } from '@/shared/useDateFormatter'
-import { isEqualMonth, isSameDay, isSameMonth } from '@internationalized/date'
+import { isEqualMonth, isSameDay, isSameMonth, toCalendarDate } from '@internationalized/date'
 import { computed, ref, watch } from 'vue'
 import { createMonths, getDaysInMonth, isAfter, isBefore, toDate } from '@/date'
 import { useDateFormatter, useTranslations } from '@/shared'
@@ -94,23 +94,33 @@ export function useCalendarState(props: UseCalendarStateProps) {
   }
 }
 
+/** Counts the days from `start` to `end`. `compare` returns milliseconds for a `ZonedDateTime`. */
+function getDaysFrom(start: DateValue, end: DateValue) {
+  return toCalendarDate(end).compare(toCalendarDate(start))
+}
+
+/** Whether `end` is in the same month of the next year, or later. */
+function isYearApart(start: DateValue, end: DateValue) {
+  return getDaysFrom(start.set({ day: 1 }).add({ years: 1 }), end) >= 0
+}
+
 function handleNextDisabled(lastPeriodInView: DateValue, nextPageFunc: (date: DateValue) => DateValue): DateValue {
   const firstPeriodOfNextPage = nextPageFunc(lastPeriodInView)
-  const diff = firstPeriodOfNextPage.compare(lastPeriodInView)
+  const diff = getDaysFrom(lastPeriodInView, firstPeriodOfNextPage)
   const duration: DateFields = {}
   if (diff >= 7)
     duration.day = 1
-  if (diff >= getDaysInMonth(lastPeriodInView))
+  if (isYearApart(lastPeriodInView, firstPeriodOfNextPage))
     duration.month = 1
   return firstPeriodOfNextPage.set({ ...duration })
 }
 function handlePrevDisabled(firstPeriodInView: DateValue, prevPageFunc: (date: DateValue) => DateValue): DateValue {
   const lastPeriodOfPrevPage = prevPageFunc(firstPeriodInView)
-  const diff = firstPeriodInView.compare(lastPeriodOfPrevPage)
+  const diff = getDaysFrom(lastPeriodOfPrevPage, firstPeriodInView)
   const duration: DateFields = {}
   if (diff >= 7)
     duration.day = 35
-  if (diff >= getDaysInMonth(firstPeriodInView))
+  if (isYearApart(lastPeriodOfPrevPage, firstPeriodInView))
     duration.month = 13
   return lastPeriodOfPrevPage.set({ ...duration })
 }
@@ -245,7 +255,7 @@ export function useCalendar(props: UseCalendarProps) {
 
     // Do not adjust the placeholder if the nextPageFunc is defined (overwrite)
     if (!nextPageFunc) {
-      const diff = newGrid[0].value.compare(firstDate)
+      const diff = getDaysFrom(firstDate, newGrid[0].value)
       if (diff >= getDaysInMonth(firstDate))
         duration.day = 1
 
@@ -291,7 +301,7 @@ export function useCalendar(props: UseCalendarProps) {
 
     // Do not adjust the placeholder if the prevPageFunc is defined (overwrite)
     if (!prevPageFunc) {
-      const diff = firstDate.compare(newGrid[0].value)
+      const diff = getDaysFrom(newGrid[0].value, firstDate)
       if (diff >= getDaysInMonth(firstDate))
         duration.day = 1
 
