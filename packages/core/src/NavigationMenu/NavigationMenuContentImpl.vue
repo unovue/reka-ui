@@ -73,9 +73,10 @@ const layerWrapper = computed(() => splitWrapperAttrs(mergeProps(mergeConsumerLi
 }), DISMISSABLE_LAYER_WRAPPER))
 const layerOptions = dismissableLayerOptions(currentElement as Ref<HTMLElement | undefined>, () => layerWrapper.value)
 // The last active content stays mounted while the viewport animates out, with the sub
-// menus open in it: Escape and outside interactions are not theirs to take then.
+// menus open in it: Escape and outside interactions are not theirs to take then. A
+// menu of its own in there (e.g. in a Dialog the content opened) stays active.
 const isAncestorExiting = inject(CONTENT_EXITING, undefined)
-const isExiting = computed(() => isLastActiveValue.value || !!isAncestorExiting?.value)
+const isExiting = computed(() => isLastActiveValue.value || (!menuContext.isRootMenu && !!isAncestorExiting?.value))
 provide(CONTENT_EXITING, isExiting)
 const layer = useDismissableLayer({
   ...layerOptions,

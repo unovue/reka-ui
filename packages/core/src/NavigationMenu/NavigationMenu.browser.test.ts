@@ -611,3 +611,41 @@ it('does not take Escape in an open sub menu while the root viewport closes, and
   expect(subValue.value).toBe('sub')
   wrapper.unmount()
 })
+
+it('takes Escape in a menu of its own, in a dialog under the content of a closed menu', async () => {
+  const outer = ref('')
+  const inner = ref('')
+  const isDialogOpen = ref(true)
+  const wrapper = mount(() => h(NavigationMenuRoot, { modelValue: outer.value, unmountOnHide: false }, () => [
+    h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'outer' }, () => [
+      h(NavigationMenuTrigger, () => 'Outer'),
+      h(NavigationMenuContent, () => h(DialogRoot, {
+        'open': isDialogOpen.value,
+        'onUpdate:open': (next: boolean) => { isDialogOpen.value = next },
+      }, () => h(DialogPortal, () => h(DialogContent, { 'aria-describedby': undefined }, () => [
+        h(DialogTitle, () => 'Dialog'),
+        h(NavigationMenuRoot, {
+          'modelValue': inner.value,
+          'onUpdate:modelValue': (next: string) => { inner.value = next },
+        }, () => h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'inner' }, () => [
+          h(NavigationMenuTrigger, () => 'Inner'),
+          h(NavigationMenuContent, { 'data-testid': 'inner' }, () => h(NavigationMenuLink, { href: '#link' }, () => 'Link')),
+        ]))),
+      ])))),
+    ])),
+    h(NavigationMenuViewport, { class: 'viewport' }),
+  ]), { attachTo: document.body })
+  await expect.poll(() => document.querySelector('.viewport, [role="dialog"]')).toBeTruthy()
+  outer.value = 'outer'
+  await nextTick()
+  await expect.poll(() => document.querySelector('[role="dialog"]')).toBeTruthy()
+  outer.value = ''
+  await nextTick()
+  inner.value = 'inner'
+  await expect.poll(() => document.querySelector('[data-testid="inner"]')).toBeTruthy()
+
+  await userEvent.keyboard('{Escape}')
+  await expect.poll(() => inner.value).toBe('')
+  expect(isDialogOpen.value).toBe(true)
+  wrapper.unmount()
+})
