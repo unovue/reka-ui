@@ -285,6 +285,33 @@ describe('rangeCalendar', () => {
     expect(calendar.querySelector('[data-selection-end]')).toHaveTextContent('12')
   })
 
+  it('does not bring back a range that the parent cleared when pressing Escape', async () => {
+    const { getByTestId, calendar, user, rerender } = setup({
+      calendarProps: { modelValue: calendarDateRange },
+      emits: { 'onUpdate:modelValue': data => rerender({ calendarProps: { modelValue: data } }) },
+    })
+
+    await rerender({ calendarProps: { modelValue: { start: undefined, end: undefined } } })
+    await user.click(getByTestId('date-1-5'))
+    expect(getSelectedDays(calendar)).toHaveLength(1)
+
+    await user.keyboard(kbd.ESCAPE)
+    expect(getSelectedDays(calendar)).toHaveLength(0)
+  })
+
+  it('keeps a start value that the parent set when pressing Escape', async () => {
+    const { getByTestId, calendar, user, rerender } = setup({
+      calendarProps: { modelValue: calendarDateRange },
+      emits: { 'onUpdate:modelValue': data => rerender({ calendarProps: { modelValue: data } }) },
+    })
+
+    await rerender({ calendarProps: { modelValue: { start: new CalendarDate(1980, 1, 10), end: undefined } } })
+    getByTestId('date-1-10').focus()
+    await user.keyboard(kbd.ESCAPE)
+    expect(getSelectedDays(calendar)).toHaveLength(1)
+    expect(calendar.querySelector('[data-selection-start]')).toHaveTextContent('10')
+  })
+
   it('emits `update:validModelValue` once for each new complete range', async () => {
     const { getByTestId, rerender, emitted } = render(RangeCalendarRoot, {
       props: { 'modelValue': calendarDateRange, 'onUpdate:modelValue': (data: any) => rerender({ modelValue: data }) },
@@ -305,6 +332,13 @@ describe('rangeCalendar', () => {
     await fireEvent.click(getByTestId('1980-01-05'))
     await fireEvent.click(getByTestId('1980-01-07'))
     expect(events()).toEqual([[10, 12], [5, 7]])
+
+    await fireEvent.click(getByTestId('1980-01-22'))
+    await fireEvent.click(getByTestId('1980-01-20'))
+    expect(events()).toEqual([[10, 12], [5, 7], [20, 22]])
+
+    await rerender({ modelValue: { start: undefined, end: undefined } })
+    expect(events()).toHaveLength(3)
   })
 
   it('caps highlighted range to maximumDays (forward)', async () => {

@@ -237,7 +237,8 @@ const normalizedModelValue = computed(() => normalizeRange(modelValue.value))
 const validModelValue = ref(normalizeRange(modelValue.value)) as Ref<DateRange>
 
 watch(validModelValue, (value) => {
-  emits('update:validModelValue', value)
+  if (value.start && value.end)
+    emits('update:validModelValue', value)
 })
 
 const defaultDate = getDefaultDate({
@@ -335,13 +336,14 @@ watch(modelValue, (_modelValue) => {
     endValue.value = next.end?.copy?.()
   }
 
-  // Escape goes back to this range. A range selected here is already stored, so it isn't emitted twice.
-  const { start, end } = validModelValue.value
-  if (next.start && next.end && !(start && end && isEqualDay(next.start, start) && isEqualDay(next.end, end))) {
-    validModelValue.value = {
-      start: next.start.copy(),
-      end: next.end.copy(),
-    }
+  // The parent changed the value, so Escape goes back to this value.
+  if (!isStartSynced || !isEndSynced) {
+    const { start, end } = validModelValue.value
+    // A range that was selected backwards also gets here, but it is already stored.
+    const isStored = !!next.start && !!next.end && !!start && !!end && isEqualDay(next.start, start) && isEqualDay(next.end, end)
+
+    if (!isStored)
+      validModelValue.value = { start: next.start?.copy(), end: next.end?.copy() }
   }
 })
 
