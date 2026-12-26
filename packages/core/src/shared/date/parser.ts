@@ -114,8 +114,8 @@ type CreateContentArrProps = SharedContentProps & {
   contentObj: SegmentContentObj
 }
 
-const TWO_DIGITS = /^\p{Nd}{2}$/u
-const ONE_DIGIT = /^\p{Nd}$/u
+const TWO_DIGITS = /^\p{Decimal_Number}{2}$/u
+const ONE_DIGIT = /^\p{Decimal_Number}$/u
 const padsOnlyMonth = new Map<string, boolean>()
 
 /**
