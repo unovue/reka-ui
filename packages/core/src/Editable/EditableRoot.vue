@@ -92,10 +92,7 @@ export type EditableRootEmits = {
 }
 
 export const [injectEditableRootContext, provideEditableRootContext]
-  = createRekaContext<EditableRootContext & {
-    /** @internal */
-    onTriggerPointerDown: (event: PointerEvent) => void
-  }>('EditableRoot')
+  = createRekaContext<EditableRootContext>('EditableRoot')
 
 /** @internal The root's Field binding, for the parts. Only provided inside a `FieldRoot`. */
 export interface EditableFieldControl {
@@ -112,7 +109,7 @@ export const [injectEditableFieldControl, provideEditableFieldControl]
 <script setup lang="ts">
 import { mergeProps, ref, shallowRef, watch } from 'vue'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
-import { isTriggerPressInFlight, trackTriggerPress } from '@/DismissableLayer/utils'
+import { isTriggerPressInFlight, startTriggerPress } from '@/DismissableLayer/utils'
 import { createPendingFieldInput } from '@/Field/pendingFieldInput'
 import { useFieldBinding } from '@/Field/useFieldBinding'
 import { useFieldFocusWithin } from '@/Field/useFieldFocusWithin'
@@ -267,8 +264,14 @@ watch(isEditing, (editing) => {
     heldDismiss = undefined
 }, { flush: 'sync' })
 
+// Handled on the root, so that the triggers carry no listener of their own.
 function onTriggerPointerDown(event: PointerEvent) {
-  trackTriggerPress(event, () => {
+  const path = event.composedPath().filter((target): target is Element => target instanceof Element)
+  const trigger = path.find(element => element.hasAttribute('data-editable-press-trigger'))
+  // A trigger of a nested editable is that editable's to handle.
+  if (!trigger || path.find(element => element.hasAttribute('data-editable-root')) !== currentElement.value)
+    return
+  startTriggerPress(trigger, event, () => {
     isTriggerPressed = false
     // The press ended without its `click` ending the edit (e.g. the pointer left the trigger):
     // settle the focus move it held back, unless the focus came back.
@@ -278,7 +281,12 @@ function onTriggerPointerDown(event: PointerEvent) {
     heldDismiss = undefined
   })
   // Not tracked for a press other than the primary one.
-  isTriggerPressed = isTriggerPressInFlight(event.currentTarget as Element)
+  isTriggerPressed = isTriggerPressInFlight(trigger)
+}
+
+function onPointerDownCapture(event: PointerEvent) {
+  pointerDownOutside.onPointerDownCapture()
+  onTriggerPointerDown(event)
 }
 
 // Whether `ancestor` contains `node`, across shadow roots.
@@ -317,7 +325,7 @@ defineExpose(mergeExpose(expose, {
   edit,
 }))
 
-provideEditableRootContext({ ...context, onTriggerPointerDown })
+provideEditableRootContext(context)
 
 // A native reset of the owning form puts the value back to `defaultValue`,
 // and a draft being edited back to the value.
@@ -340,7 +348,7 @@ const bindFormReset = formResetBinder(onFormReset)
     data-dismissable-layer
     data-editable-root
     @vue:mounted="bindFormReset"
-    @pointerdown.capture="pointerDownOutside.onPointerDownCapture"
+    @pointerdown.capture="onPointerDownCapture"
   >
     <slot
       :model-value="modelValue"

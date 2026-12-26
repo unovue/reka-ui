@@ -61,15 +61,6 @@ export function useScrollArea(props: UseScrollAreaProps = {}): UseScrollAreaRetu
   const scrollbarYEnabled = ref(false)
   const focused = ref(false)
 
-  function handleFocusOut(event: FocusEvent) {
-    const root = event.currentTarget as HTMLElement
-    const next = event.relatedTarget as Node | null
-    // Without a `relatedTarget` the focus can still be inside, e.g. in a shadow root.
-    const active = next ?? (root.getRootNode() as Document | ShadowRoot).activeElement
-    if (!active || !root.contains(active))
-      focused.value = false
-  }
-
   const type = computed(() => toValue(props.type) ?? 'hover')
   const dir = resolveDirection(props.dir)
   const scrollHideDelay = computed(() => toValue(props.scrollHideDelay) ?? 600)
@@ -130,10 +121,6 @@ export function useScrollArea(props: UseScrollAreaProps = {}): UseScrollAreaRetu
     scrollTopLeft,
     root: createPartSurface(() => ({
       dir: dir.value,
-      onFocusin: () => {
-        focused.value = true
-      },
-      onFocusout: handleFocusOut,
       style: {
         'position': 'relative',
         // Pass corner sizes as CSS vars to reduce re-renders of context consumers

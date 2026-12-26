@@ -49,8 +49,9 @@ export interface ScrollAreaRootProps extends PrimitiveProps {
 </script>
 
 <script setup lang="ts">
-import { toRef } from 'vue'
+import { onMounted, toRef } from 'vue'
 import { Primitive } from '@/Primitive'
+import { trackFocusWithin } from './trackFocusWithin'
 import { useScrollArea } from './useScrollArea'
 
 const props = withDefaults(defineProps<ScrollAreaRootProps>(), {
@@ -78,6 +79,11 @@ defineExpose(mergeExpose(expose, {
 }))
 
 provideScrollAreaRootContext(context)
+
+onMounted(() => {
+  if (scrollArea.value)
+    trackFocusWithin(scrollArea.value as HTMLElement, context.focused)
+})
 </script>
 
 <template>
