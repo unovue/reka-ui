@@ -448,3 +448,13 @@ describe('a typed day the month doesn\'t have', () => {
     expect(String(emitted[0].end)).toBe('2026-12-05')
   })
 })
+
+it('moves the placeholder to a start that was edited in place before the range was replaced', async () => {
+  const range = { start: new Temporal.PlainDate(2022, 1, 1), end: new Temporal.PlainDate(2022, 12, 1) }
+  const onPlaceholder = vi.fn()
+  const { rerender } = render(DateRangePickerRoot, { props: { 'modelValue': range, 'onUpdate:placeholder': onPlaceholder } })
+
+  range.start = new Temporal.PlainDate(2022, 9, 23)
+  await rerender({ modelValue: { ...range } })
+  expect(onPlaceholder.mock.lastCall?.[0]?.toString()).toBe('2022-09-23')
+})

@@ -209,12 +209,16 @@ export function useDateRangePicker(props: UseDateRangePickerProps = {}): UseDate
       setView(props.defaultView ?? 'day')
   })
 
-  watch(modelValue, (value, previous) => {
+  // Kept apart from the watcher's previous range, which a parent may have edited in place.
+  let lastStart = modelValue.value.start
+  watch(modelValue, (value) => {
+    const previousStart = lastStart
+    lastStart = value.start
     if (!isSameTemporalValue(value.start, anchor.value))
       anchor.value = value.start
     // Only a new start moves the calendar: picking the end date in a later month keeps that
     // month in view. Compare the exact value, so a same-day time or zone change still syncs.
-    if (value.start && !isSameTemporalValue(value.start, previous.start) && compareDateValues(value.start, placeholder.value) !== 0)
+    if (value.start && !isSameTemporalValue(value.start, previousStart) && compareDateValues(value.start, placeholder.value) !== 0)
       setPlaceholder(value.start)
     if (value.start && value.end && closeOnSelect.value)
       setOpen(false, 'date-select')
