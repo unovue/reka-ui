@@ -264,6 +264,14 @@ watch(isEditing, (editing) => {
     heldDismiss = undefined
 }, { flush: 'sync' })
 
+// A submit the user asks for answers the press: a focus move held back for it is dropped, so that
+// a vetoed submit leaves the editor open.
+const submitContext = context.submit
+context.submit = (reason, event) => {
+  heldDismiss = undefined
+  return submitContext(reason, event)
+}
+
 // Handled on the root, so that the triggers carry no listener of their own.
 function onTriggerPointerDown(event: PointerEvent) {
   const path = event.composedPath().filter((target): target is Element => target instanceof Element)
@@ -332,6 +340,9 @@ provideEditableRootContext(context)
 function onFormReset(event: Event) {
   // The press on a reset button takes the focus: its blur must not mark the reset field as touched.
   clearTimeout(blurTimer)
+  // A focus move held back by a trigger press belongs to the draft that the reset replaces.
+  if (!event.defaultPrevented)
+    heldDismiss = undefined
   resetControllableState(isControlled, event)
   context.inputValue.value = modelValue.value
 }

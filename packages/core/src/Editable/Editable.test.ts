@@ -314,7 +314,7 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     container: '<div data-testid="ancestor" tabindex="-1"><slot /></div>',
   }
 
-  function setupInAncestor(container: keyof typeof containers, submitMode: EditableRootProps['submitMode'], extra = '', onSubmit?: (edit: () => void) => void) {
+  function setupInAncestor(container: keyof typeof containers, submitMode: EditableRootProps['submitMode'], extra = '', onSubmit?: (edit: () => void) => void, onBeforeUpdate?: (value: unknown, details: { cancel: () => void }) => void) {
     const states: string[] = []
     const value = ref('Hello')
     const root = ref<{ edit: () => void }>()
@@ -324,10 +324,10 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     })
     const returned = render(defineComponent({
       components: { Ancestor, EditableRoot, EditableArea, EditablePreview, EditableInput, EditableEditTrigger, EditableCancelTrigger, EditableSubmitTrigger },
-      setup: () => ({ states, value, submitMode, root, handleSubmit: () => onSubmit?.(root.value!.edit) }),
+      setup: () => ({ states, value, submitMode, root, handleBeforeUpdate: onBeforeUpdate ?? (() => {}), handleSubmit: () => onSubmit?.(root.value!.edit) }),
       template: `
         <Ancestor>
-          <EditableRoot ref="root" v-model="value" :submit-mode="submitMode" activation-mode="none" @update:state="state => states.push(state)" @submit="handleSubmit">
+          <EditableRoot ref="root" v-model="value" :submit-mode="submitMode" activation-mode="none" @update:state="state => states.push(state)" @submit="handleSubmit" @before-update:model-value="handleBeforeUpdate">
             <EditableArea>
               <EditablePreview />
               <EditableInput data-testid="input" />
@@ -514,5 +514,16 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     await webkitPress(getByTestId('submit'), getByTestId('ancestor'))
 
     expect(states).toEqual(['edit', 'submit', 'edit'])
+  })
+
+  it('keeps editing when the submit of a press that held the focus move is vetoed', async () => {
+    const { getByTestId, states } = setupInAncestor('container', 'enter', '', undefined, (_, details) => details.cancel())
+    await startEditing(getByTestId)
+    await fireEvent.update(getByTestId('input'), 'Rejected')
+
+    await webkitPress(getByTestId('submit'), getByTestId('ancestor'))
+
+    expect(states).toEqual(['edit'])
+    expect(getByTestId('input')).toHaveValue('Rejected')
   })
 })
