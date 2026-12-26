@@ -49,6 +49,31 @@ describe('scroll area focus in a real browser', () => {
     wrapper.unmount()
   })
 
+  it('keeps the scrollbar in a closed shadow root when content is added', async () => {
+    const host = document.body.appendChild(document.createElement('div'))
+    const target = host.attachShadow({ mode: 'closed' }).appendChild(document.createElement('div'))
+    const items = ref(1)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { type: 'scroll', scrollHideDelay: 0, style: 'width: 200px; height: 200px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h('div', { style: 'height: 2000px;' }, [
+          Array.from({ length: items.value }, (_, index) => h('input', { key: index })),
+        ])),
+        h(ScrollAreaScrollbar, { orientation: 'vertical', style: 'width: 10px; height: 200px;' }, () => h(ScrollAreaThumb)),
+      ]),
+    }), { attachTo: target })
+    const scrollbar = () => wrapper.element.querySelector('[data-orientation=vertical]')
+    wrapper.element.querySelector('input').focus()
+    await expect.poll(scrollbar).not.toBeNull()
+
+    items.value = 2
+    // Past the hide delay.
+    await new Promise(resolve => setTimeout(resolve, 100))
+
+    expect(scrollbar()).not.toBeNull()
+    wrapper.unmount()
+    host.remove()
+  })
+
   it('tracks the focus on an element that replaces the root', async () => {
     const { wrapper, as, input, scrollbar } = setup()
     as.value = 'section'

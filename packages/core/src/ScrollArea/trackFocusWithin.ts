@@ -1,5 +1,10 @@
 import type { Ref } from 'vue'
-import { containsComposed, getActiveElement } from '@/shared'
+import { containsComposed } from '@/shared'
+
+// Read from the element's own root: from the document, a closed shadow root only gives its host.
+function focusedElement(element: Element) {
+  return (element.getRootNode() as Document | ShadowRoot).activeElement
+}
 
 const tracked = new WeakMap<EventTarget, (value: boolean) => void>()
 const listening = new WeakSet<Node>()
@@ -16,7 +21,7 @@ function handleFocusOut(event: Event) {
       continue
     const element = target as Element
     // Without a `relatedTarget` the focus can still be inside.
-    const next = (event as FocusEvent).relatedTarget as Node | null ?? getActiveElement(element)
+    const next = (event as FocusEvent).relatedTarget as Node | null ?? focusedElement(element)
     set(containsComposed(element, next))
   }
 }
@@ -35,7 +40,7 @@ export function trackFocusWithin(element: Element, focused: Ref<boolean>): () =>
     focused.value = value
     if (value && !observer && typeof MutationObserver !== 'undefined') {
       observer = new MutationObserver(() => {
-        if (!containsComposed(element, getActiveElement(element)))
+        if (!containsComposed(element, focusedElement(element)))
           set(false)
       })
       observer.observe(element, { childList: true, subtree: true })
@@ -54,7 +59,7 @@ export function trackFocusWithin(element: Element, focused: Ref<boolean>): () =>
     node.addEventListener('focusout', handleFocusOut)
   }
   // A child can take the focus before the element is tracked.
-  if (containsComposed(element, getActiveElement(element)))
+  if (containsComposed(element, focusedElement(element)))
     set(true)
 
   return () => {
