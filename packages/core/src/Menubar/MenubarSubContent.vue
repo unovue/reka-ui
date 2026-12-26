@@ -33,8 +33,10 @@ function handleArrowNavigation(event: KeyboardEvent) {
     'data-reka-menubar-subtrigger',
   )
 
+  // The opposite key closes the submenu, which `MenuSubContent` handles
+  const nextMenuKey = rootContext.dir.value === 'rtl' ? 'ArrowLeft' : 'ArrowRight'
   // Prevent navigation when we're opening a submenu
-  if (targetIsSubTrigger)
+  if (event.key !== nextMenuKey || targetIsSubTrigger)
     return
 
   let candidateValues = getItems().filter(i => i.ref.dataset.disabled !== '').map(i => i.ref.dataset.value)
@@ -64,7 +66,7 @@ function handleArrowNavigation(event: KeyboardEvent) {
       '--reka-menubar-trigger-width': 'var(--reka-popper-anchor-width)',
       '--reka-menubar-trigger-height': 'var(--reka-popper-anchor-height)',
     }"
-    @keydown.arrow-right="handleArrowNavigation"
+    @keydown.arrow-right.arrow-left="handleArrowNavigation"
   >
     <slot />
   </MenuSubContent>
