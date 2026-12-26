@@ -1,0 +1,63 @@
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import { defineComponent, h, nextTick, onMounted, ref } from 'vue'
+import { ScrollAreaRoot, ScrollAreaScrollbar, ScrollAreaThumb, ScrollAreaViewport } from '.'
+
+const Child = defineComponent({
+  props: { autofocus: Boolean },
+  setup(props) {
+    const input = ref<HTMLInputElement>()
+    onMounted(() => props.autofocus && input.value!.focus())
+    return () => h('input', { 'ref': input, 'data-testid': 'inside' })
+  },
+})
+
+function setup(options: { autofocus?: boolean } = {}) {
+  const as = ref('div')
+  const removed = ref(false)
+  const wrapper = mount(defineComponent({
+    setup: () => () => h(ScrollAreaRoot, { as: as.value, type: 'scroll', scrollHideDelay: 0, style: 'width: 200px; height: 200px;' }, () => [
+      h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h('div', { style: 'height: 2000px;' }, removed.value ? [] : [h(Child, options)])),
+      h(ScrollAreaScrollbar, { orientation: 'vertical', style: 'width: 10px; height: 200px;' }, () => h(ScrollAreaThumb)),
+    ]),
+  }), { attachTo: document.body })
+  return {
+    wrapper,
+    as,
+    removed,
+    input: () => wrapper.get('[data-testid=inside]').element as HTMLInputElement,
+    scrollbar: () => wrapper.element.querySelector('[data-orientation=vertical]'),
+  }
+}
+
+describe('scroll area focus in a real browser', () => {
+  it('shows the scrollbar for a child that takes the focus while mounting', async () => {
+    const { wrapper, scrollbar } = setup({ autofocus: true })
+
+    await expect.poll(scrollbar).not.toBeNull()
+    wrapper.unmount()
+  })
+
+  it('hides the scrollbar once the focused element is removed', async () => {
+    const { wrapper, removed, input, scrollbar } = setup()
+    input().focus()
+    await expect.poll(scrollbar).not.toBeNull()
+
+    removed.value = true
+
+    await expect.poll(scrollbar).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('tracks the focus on an element that replaces the root', async () => {
+    const { wrapper, as, input, scrollbar } = setup()
+    as.value = 'section'
+    await nextTick()
+    expect(wrapper.element.tagName).toBe('SECTION')
+
+    input().focus()
+
+    await expect.poll(scrollbar).not.toBeNull()
+    wrapper.unmount()
+  })
+})

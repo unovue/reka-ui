@@ -1,40 +1,64 @@
 import type { Ref } from 'vue'
+import { containsComposed, getActiveElement } from '@/shared'
 
-const tracked = new WeakMap<EventTarget, Ref<boolean>>()
+const tracked = new WeakMap<EventTarget, (value: boolean) => void>()
 const listening = new WeakSet<Node>()
 
 function handleFocusIn(event: Event) {
-  for (const target of event.composedPath()) {
-    const focused = tracked.get(target)
-    if (focused)
-      focused.value = true
-  }
+  for (const target of event.composedPath())
+    tracked.get(target)?.(true)
 }
 
 function handleFocusOut(event: Event) {
   for (const target of event.composedPath()) {
-    const focused = tracked.get(target)
-    if (!focused)
+    const set = tracked.get(target)
+    if (!set)
       continue
     const element = target as Element
     // Without a `relatedTarget` the focus can still be inside.
-    const next = (event as FocusEvent).relatedTarget as Node | null
-      ?? (element.getRootNode() as Document | ShadowRoot).activeElement
-    if (!next || !element.contains(next))
-      focused.value = false
+    const next = (event as FocusEvent).relatedTarget as Node | null ?? getActiveElement(element)
+    set(containsComposed(element, next))
   }
 }
 
 /**
- * Keeps `focused` true while the focus is on `element` or inside it. The listeners are shared by
- * every element of a document or shadow root, so that an element carries none of its own.
+ * Keeps `focused` true while the focus is on `element` or inside it, and returns a function that
+ * stops tracking. It behaves like `useFocusWithin`, but the listeners are shared by every element
+ * of a document or shadow root, so that an element carries none of its own.
  */
-export function trackFocusWithin(element: Element, focused: Ref<boolean>) {
-  tracked.set(element, focused)
+export function trackFocusWithin(element: Element, focused: Ref<boolean>): () => void {
+  let observer: MutationObserver | undefined
+
+  // Firefox and WebKit fire no `focusout` for a focused element that is removed, so while the focus
+  // is inside, it is read again after each removal.
+  function set(value: boolean) {
+    focused.value = value
+    if (value && !observer && typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(() => {
+        if (!containsComposed(element, getActiveElement(element)))
+          set(false)
+      })
+      observer.observe(element, { childList: true, subtree: true })
+    }
+    else if (!value) {
+      observer?.disconnect()
+      observer = undefined
+    }
+  }
+
+  tracked.set(element, set)
   const node = element.getRootNode()
-  if (listening.has(node))
-    return
-  listening.add(node)
-  node.addEventListener('focusin', handleFocusIn)
-  node.addEventListener('focusout', handleFocusOut)
+  if (!listening.has(node)) {
+    listening.add(node)
+    node.addEventListener('focusin', handleFocusIn)
+    node.addEventListener('focusout', handleFocusOut)
+  }
+  // A child can take the focus before the element is tracked.
+  if (containsComposed(element, getActiveElement(element)))
+    set(true)
+
+  return () => {
+    tracked.delete(element)
+    set(false)
+  }
 }
