@@ -171,7 +171,6 @@ function bindField(context: FieldRootContext, ownField: FieldRootContext | null,
   // Only a part that reports focus without registering clears it itself: a
   // registered control's focus is cleared on unregister.
   let hasFocus = false
-  let isUnmounted = false
   let unregister: (() => void) | undefined
 
   onMounted(() => {
@@ -180,7 +179,6 @@ function bindField(context: FieldRootContext, ownField: FieldRootContext | null,
       unregister = context.registerControl({ ...registration, id: () => ownId?.() ?? context.fieldId.value })
   })
   onBeforeUnmount(() => {
-    isUnmounted = true
     unregister?.()
     // Not every browser fires `blur` for a removed element.
     if (hasFocus && !isControl)
@@ -215,8 +213,7 @@ function bindField(context: FieldRootContext, ownField: FieldRootContext | null,
     },
     onBlur: () => {
       hasFocus = false
-      // A blur reported late, by a control that is gone: the field may have another one by now.
-      if (!ownField || isUnmounted)
+      if (!ownField)
         return
       if (isControl)
         context.handleControlBlur()

@@ -1,5 +1,5 @@
 import type { FieldControlBinding } from './useFieldBinding'
-import { nextTick } from 'vue'
+import { nextTick, onBeforeUnmount } from 'vue'
 import { getActiveElement } from '@/shared'
 
 /**
@@ -12,6 +12,11 @@ import { getActiveElement } from '@/shared'
 export function createDeferredFieldFocus(field: FieldControlBinding) {
   // Bumped by every focus and blur, so only the latest blur is reported.
   let generation = 0
+  // The input went away before its blur was reported: the field may have another
+  // control by now. A blur the removal itself fires comes later, and still counts.
+  onBeforeUnmount(() => {
+    generation++
+  })
   return {
     onFocus() {
       generation++
