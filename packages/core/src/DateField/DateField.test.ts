@@ -1415,6 +1415,33 @@ describe('temporal regressions (#3088 review)', () => {
     expect(onUpdate.mock.lastCall![0].toString()).toBe('2024-03-10T03:30:00-04:00[America/New_York]')
   })
 
+  it('keeps the Japanese era read-only and allows keyboard navigation through it', async () => {
+    const date = Temporal.PlainDate.from('2024-11-15').withCalendar('japanese')
+    const updates: (DateValue | undefined)[] = []
+    const errorHandler = vi.fn()
+    const user = userEvent.setup()
+    const { getByTestId } = render(DateField, {
+      props: { dateFieldProps: { modelValue: date, locale: 'ja-JP-u-ca-japanese' }, emits: { 'onUpdate:modelValue': value => updates.push(value) } },
+      global: { config: { errorHandler } },
+    })
+    const era = getByTestId('era')
+    const year = getByTestId('year')
+    expect(era).toHaveAttribute('role', 'textbox')
+
+    era.focus()
+    await user.keyboard('2{ArrowUp}{ArrowRight}')
+    expect(year).toHaveFocus()
+    await user.keyboard('{ArrowLeft}')
+    expect(era).toHaveFocus()
+    await user.tab()
+    expect(year).toHaveFocus()
+    expect(era).toHaveAttribute('contenteditable', 'false')
+    expect(era).toHaveAttribute('aria-readonly', 'true')
+    expect(era).not.toHaveAttribute('aria-valuenow')
+    expect(updates).toEqual([])
+    expect(errorHandler).not.toHaveBeenCalled()
+  })
+
   it('wraps the year within a Japanese era', async () => {
     const onUpdate = vi.fn()
     const heisei1 = Temporal.PlainDate.from('1989-04-30').withCalendar('japanese')
@@ -1445,10 +1472,12 @@ describe('temporal regressions (#3088 review)', () => {
     expect(wrapped.withCalendar('iso8601').year).toBe(9999)
   })
 
-  it('reads the era segment\'s value as its label, not its Temporal code', () => {
+  it('shows the era segment\'s label, not its Temporal code', () => {
     const reiwa6 = Temporal.PlainDate.from({ calendar: 'japanese', era: 'reiwa', eraYear: 6, month: 5, day: 1 })
     const { getByTestId } = setup({ dateFieldProps: { modelValue: reiwa6, locale: 'en-US' } })
-    expect(getByTestId('era')).toHaveAttribute('aria-valuetext', 'Reiwa')
+    // A read-only textbox: its value is the text it shows.
+    expect(getByTestId('era').textContent?.trim()).toBe('R')
+    expect(getByTestId('era')).not.toHaveAttribute('aria-valuetext')
   })
 
   it('ignores keys on the era segment', async () => {

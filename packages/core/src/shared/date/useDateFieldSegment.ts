@@ -9,6 +9,7 @@ import { cycleField, getFieldValue, setFields } from '@/date/temporal'
 import { getActiveElement, snapValueToStep, useKbd } from '@/shared'
 import { dateFieldMessages, messagesTranslate } from '@/shared/translations'
 import { isSegmentDayValid } from './parser'
+import { isSegmentPart } from './parts'
 import { isAcceptableSegmentKey, isNumberString, isSegmentNavigationKey } from './segment'
 
 const DIGIT_REG = /^\d$/
@@ -231,23 +232,11 @@ function timeZoneSegmentAttrs(props: SegmentAttrProps) {
   }
 }
 
+// The era follows the year, so it is read-only like the time zone.
 function eraSegmentAttrs(props: SegmentAttrProps) {
-  const { placeholder, formatter } = props
-
-  const valueMin = 0
-  const valueMax = 0
-  const valueNow = 0
-  // The era as the segment shows it ("R", "Heisei", "AD"), not Temporal's era
-  // code (`reiwa`, `ce`), which is an identifier rather than a label.
-  const valueText = formatter.part(placeholder, 'era', { era: 'short' }) || placeholder.era
-
   return {
-    ...commonSegmentAttrs(props),
+    ...timeZoneSegmentAttrs(props),
     'aria-label': props.t('dateFieldEra'),
-    'aria-valuemin': valueMin,
-    'aria-valuemax': valueMax,
-    'aria-valuenow': valueNow,
-    'aria-valuetext': valueText,
   }
 }
 
@@ -976,6 +965,8 @@ export class DateFieldSegmentController {
     if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE)
       e.preventDefault()
     const part = toValue(this.props.part)
+    if (!isSegmentPart(part))
+      return
     this.shouldFocusNext = false
     switch (part) {
       case 'day':
@@ -999,7 +990,6 @@ export class DateFieldSegmentController {
       case 'dayPeriod':
         this.handleDayPeriodSegmentKeydown(e)
         break
-      // `timeZoneName` has no keys, and the era follows the year: neither has keys of its own.
     }
 
     if (![kbd.ARROW_LEFT, kbd.ARROW_RIGHT].includes(e.key) && e.key !== kbd.TAB && e.key !== kbd.SHIFT && isAcceptableSegmentKey(e.key)) {
@@ -1029,6 +1019,8 @@ export class DateFieldSegmentController {
       return
 
     const part = toValue(this.props.part)
+    if (!isSegmentPart(part))
+      return
     if (part === 'hour' && 'hour' in this.props.segmentValues.value && this.props.segmentValues.value.hour !== null && this.props.step.value.hour && this.props.step.value.hour > 1) {
       this.props.segmentValues.value.hour = snapValueToStep(this.props.segmentValues.value.hour, 0, 23, this.props.step.value.hour)
       if ('dayPeriod' in this.props.segmentValues.value) {

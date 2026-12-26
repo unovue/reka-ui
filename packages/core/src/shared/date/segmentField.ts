@@ -25,14 +25,14 @@ export type SegmentFieldRootState = { disabled: boolean, readonly: boolean, inva
 
 /**
  * Semantic state of one segment. `placeholder` is set while an editable segment
- * is empty, `segment` names the non-editable kinds (`literal`, `timeZoneName`),
- * and `readonly` marks the time zone segment, which is never editable.
+ * is empty, `segment` names the non-editable kinds (`literal`, `timeZoneName`, `era`),
+ * and `readonly` marks the time zone and era segments, which are never editable.
  */
 export type SegmentFieldSegmentState = {
   disabled: boolean
   invalid: boolean
   placeholder: boolean
-  segment: 'literal' | 'timeZoneName' | undefined
+  segment: 'literal' | 'timeZoneName' | 'era' | undefined
   readonly: boolean
 }
 
@@ -130,7 +130,8 @@ export function createSegmentFieldSegmentSurface(options: CreateSegmentFieldSegm
     () => {
       const currentPart = toValue(part)
       const disabled = context.disabled.value
-      const readonly = context.readonly.value
+      const isReadonlyPart = currentPart === 'timeZoneName' || currentPart === 'era'
+      const readonly = context.readonly.value || isReadonlyPart
       const invalid = context.isInvalid.value
       return {
         ...segment.attributes(),
@@ -151,8 +152,8 @@ export function createSegmentFieldSegmentSurface(options: CreateSegmentFieldSegm
         placeholder: (EMPTY_TRACKED_PARTS as readonly string[]).includes(currentPart)
           && currentPart in values
           && values[currentPart] === null,
-        segment: currentPart === 'literal' || currentPart === 'timeZoneName' ? currentPart : undefined,
-        readonly: currentPart === 'timeZoneName',
+        segment: currentPart === 'literal' || currentPart === 'timeZoneName' || currentPart === 'era' ? currentPart : undefined,
+        readonly: currentPart === 'timeZoneName' || currentPart === 'era',
       }
     },
   )
