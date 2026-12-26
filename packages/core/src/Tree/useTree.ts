@@ -429,7 +429,6 @@ export function useTree<T extends Record<string, any> = Record<string, any>>(pro
   // warn once, at the first press where the flag is ignored.
   let hasWarnedSelectWithoutMultiple = false
   function warnSelectWithoutMultiple() {
-    // eslint-disable-next-line node/prefer-global/process
     if (process.env.NODE_ENV === 'production' || hasWarnedSelectWithoutMultiple || multiple.value)
       return
     const flags = [propagateSelect.value && '`propagateSelect`', bubbleSelect.value && '`bubbleSelect`'].filter(Boolean)
@@ -479,8 +478,7 @@ export function useTree<T extends Record<string, any> = Record<string, any>>(pro
     const value = modelValue.value
     if (Array.isArray(value))
       return multiple.value ? value.map(i => getKey(i)) : []
-    // v2 passed an empty object to `getKey` for an empty single selection.
-    return [getKey(value ?? ({} as T))]
+    return value == null ? [] : [getKey(value)]
   })
 
   function flattenItems(items: T[], level: number = 1, parentItem?: T): FlattenedItem<T>[] {
@@ -573,7 +571,7 @@ export function useTree<T extends Record<string, any> = Record<string, any>>(pro
   function select(val: T, reason: TreeChangeReason | BaseChangeReason = 'imperative-action', event?: Event) {
     warnSelectWithoutMultiple()
     const current = toRaw(modelValue.value)
-    const condition = (baseValue: T | undefined) => getKey(baseValue ?? ({} as T)) === getKey(val)
+    const condition = (baseValue: T | undefined) => baseValue != null && getKey(baseValue) === getKey(val)
     const exist = multiple.value && Array.isArray(current) ? current.findIndex(condition) !== -1 : undefined
     const { value, anchor } = nextSelection(current, val, condition)
     let next = value

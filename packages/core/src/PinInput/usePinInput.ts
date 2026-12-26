@@ -303,6 +303,10 @@ export interface PinInputInputSurface extends PartSurface<PinInputInputState> {
   updatePlaceholder: () => void
 }
 
+function isDisabledInput(input: HTMLInputElement) {
+  return input.matches(':disabled, [data-disabled]')
+}
+
 /**
  * The per-input surface: attributes plus every input/keyboard/paste/IME
  * handler. A once-per-input factory (it owns the input's composition state).
@@ -475,7 +479,7 @@ export function createPinInputInputSurface(
     else {
       const previousPosition = position.value - 1
       const prevEl = inputElements.value[previousPosition]
-      if (prevEl) {
+      if (prevEl && !isDisabledInput(prevEl)) {
         prevEl.focus()
         writeAt(getInputModelIndex(prevEl, previousPosition), '', 'backspace-key', event)
       }
@@ -548,6 +552,9 @@ export function createPinInputInputSurface(
     let lastFilled: HTMLInputElement | undefined
     for (let i = initialIndex; i < lastIndex; i++) {
       const input = inputElements.value[i]
+      // A disabled input keeps its digit.
+      if (isDisabledInput(input))
+        continue
       const modelIndex = getInputModelIndex(input, i)
       const value = values[i - initialIndex]
       if (context.isNumericMode.value) {

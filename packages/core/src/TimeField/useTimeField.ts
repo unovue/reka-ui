@@ -82,8 +82,7 @@ export interface UseTimeFieldProps {
   locale?: MaybeRefOrGetter<string | undefined>
   /** Reading direction. Falls back to the nearest `ConfigProvider`, then `'ltr'`. */
   dir?: MaybeRefOrGetter<Direction | undefined>
-  /** Read once, when the field is created. */
-  hourCycle?: HourCycle
+  hourCycle?: MaybeRefOrGetter<HourCycle | undefined>
   step?: MaybeRefOrGetter<DateStep | undefined>
   stepSnapping?: MaybeRefOrGetter<boolean | undefined>
   /** @default 'minute' */
@@ -166,7 +165,7 @@ export function useTimeField(props: UseTimeFieldProps = {}): UseTimeFieldReturn 
   const parentElement = props.parentElement ?? ref<HTMLElement>()
 
   const formatter = useDateFormatter(locale.value, {
-    hourCycle: normalizeHourCycle(props.hourCycle),
+    hourCycle: normalizeHourCycle(toValue(props.hourCycle)),
   })
 
   const { state: rawModelValue, setState, lastChangeDetails, isControlled } = useControllableState<TimeValue | null | undefined, TimeFieldChangeReason>({
@@ -222,7 +221,7 @@ export function useTimeField(props: UseTimeFieldProps = {}): UseTimeFieldReturn 
     dateRef: convertedPlaceholder.value,
     formatter,
     hideTimeZone: toValue(props.hideTimeZone) ?? false,
-    hourCycle: props.hourCycle,
+    hourCycle: toValue(props.hourCycle),
     segmentValues: segmentValues.value,
     locale,
     isTimeValue: true,
@@ -231,7 +230,7 @@ export function useTimeField(props: UseTimeFieldProps = {}): UseTimeFieldReturn 
   const segments = computed(() => {
     const contents = allSegments.value
     // Convert hour values for 12-hour display
-    if (props.hourCycle !== 12)
+    if (toValue(props.hourCycle) !== 12)
       return contents
     return contents.map((segment) => {
       if (segment.part === 'hour' && 'hour' in segmentValues.value) {
@@ -308,7 +307,7 @@ export function useTimeField(props: UseTimeFieldProps = {}): UseTimeFieldReturn 
     }),
     disabled,
     formatter,
-    hourCycle: props.hourCycle,
+    get hourCycle() { return toValue(props.hourCycle) },
     step,
     stepSnapping,
     readonly,

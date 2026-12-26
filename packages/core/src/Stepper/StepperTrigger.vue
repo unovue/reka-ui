@@ -22,7 +22,7 @@ withDefaults(defineProps<StepperTriggerProps>(), {
 const rootContext = injectStepperRootContext()
 const itemContext = injectStepperItemContext()
 
-// data-state/tabindex/aria and the mousedown/keydown handlers come from the
+// data-state/tabindex/aria and the mousedown/click/keydown handlers come from the
 // shared surface builder (single source with `useStepper().getItem`); the
 // tag-dependent `type` and the trigger registration stay in the SFC.
 // The attrs are read in render, and a change of them re-renders the trigger: no tracking needed.

@@ -58,8 +58,7 @@ export interface UseTimeRangeFieldProps {
   locale?: MaybeRefOrGetter<string | undefined>
   /** Reading direction. Falls back to the nearest `ConfigProvider`, then `'ltr'`. */
   dir?: MaybeRefOrGetter<Direction | undefined>
-  /** Read once, when the field is created. */
-  hourCycle?: HourCycle
+  hourCycle?: MaybeRefOrGetter<HourCycle | undefined>
   step?: MaybeRefOrGetter<DateStep | undefined>
   stepSnapping?: MaybeRefOrGetter<boolean | undefined>
   /** @default 'minute' */
@@ -196,7 +195,7 @@ export function useTimeRangeField(props: UseTimeRangeFieldProps = {}): UseTimeRa
   const parentElement = props.parentElement ?? ref<HTMLElement>()
 
   const formatter = useDateFormatter(locale.value, {
-    hourCycle: normalizeHourCycle(props.hourCycle),
+    hourCycle: normalizeHourCycle(toValue(props.hourCycle)),
   })
 
   const { state: rawModelValue, setState, lastChangeDetails, isControlled } = useControllableState<TimeRange | null | undefined, TimeRangeFieldChangeReason>({
@@ -277,7 +276,7 @@ export function useTimeRangeField(props: UseTimeRangeFieldProps = {}): UseTimeRa
       dateRef: convertedPlaceholder.value,
       formatter,
       hideTimeZone: toValue(props.hideTimeZone) ?? false,
-      hourCycle: props.hourCycle,
+      hourCycle: toValue(props.hourCycle),
       segmentValues: segmentValues[type].value,
       locale,
       isTimeValue: true,
@@ -366,7 +365,7 @@ export function useTimeRangeField(props: UseTimeRangeFieldProps = {}): UseTimeRa
     }),
     disabled,
     formatter,
-    hourCycle: props.hourCycle,
+    get hourCycle() { return toValue(props.hourCycle) },
     step,
     stepSnapping,
     readonly,

@@ -85,7 +85,7 @@ export function createSegmentFieldSegmentSurface(options: CreateSegmentFieldSegm
 
   const segment = useDateFieldSegment({
     placeholder: context.placeholder,
-    hourCycle: context.hourCycle,
+    context,
     step: context.step,
     stepSnapping: context.stepSnapping,
     segmentValues,
@@ -197,7 +197,7 @@ export interface UseSegmentFieldNavigationOptions {
  * The DOM-bound part every field repeats: the ordered set of focusable
  * segments, ArrowLeft / ArrowRight navigation, and auto-advance. Segments are
  * collected on mount; call `refreshSegmentElements()` after the segment order
- * changes (a locale change or a new root element does it for you).
+ * changes (a locale change, a new root element or moving between segments does it for you).
  *
  * @lifecycle setup — collects the segments `onMounted` when called inside a component.
  * @internal
@@ -208,14 +208,13 @@ export function useSegmentFieldNavigation(options: UseSegmentFieldNavigationOpti
   const kbd = useKbd()
 
   function refreshSegmentElements() {
-    const parent = options.parentElement.value
-    segmentElements.value.clear()
-    if (!parent)
+    const found = Array.from(options.parentElement.value?.querySelectorAll<HTMLElement>(`[${options.segmentAttribute}]`) ?? [])
+      .filter(item => item.getAttribute(options.segmentAttribute) !== 'literal')
+    const current = Array.from(segmentElements.value)
+    if (found.length === current.length && found.every((item, index) => item === current[index]))
       return
-    parent.querySelectorAll(`[${options.segmentAttribute}]`).forEach((item) => {
-      if (item.getAttribute(options.segmentAttribute) !== 'literal')
-        segmentElements.value.add(item as HTMLElement)
-    })
+    segmentElements.value.clear()
+    found.forEach(item => segmentElements.value.add(item))
   }
 
   if (getCurrentInstance())
@@ -235,12 +234,19 @@ export function useSegmentFieldNavigation(options: UseSegmentFieldNavigationOpti
     collectedIn = element
   }, { flush: 'sync', immediate: true })
 
-  const { nextFocusableSegment, prevFocusableSegment, focusNext } = useSegmentNavigation({
+  const { nextFocusableSegment, prevFocusableSegment, focusNext: focusNextSegment } = useSegmentNavigation({
     segmentElements,
     currentFocusedElement,
     dir: options.dir,
     segmentAttributes: options.segmentAttributes,
   })
+
+  // The granularity, the hour cycle, a hidden time zone and the type of the value add or
+  // remove segments, so they are collected again before moving between them.
+  function focusNext() {
+    refreshSegmentElements()
+    focusNextSegment()
+  }
 
   function onKeydown(e: KeyboardEvent) {
     // Don't navigate between segments mid-composition, arrow keys are used for IME candidate navigation
@@ -248,6 +254,7 @@ export function useSegmentFieldNavigation(options: UseSegmentFieldNavigationOpti
       return
     if (!isSegmentNavigationKey(e.key))
       return
+    refreshSegmentElements()
     if (e.key === kbd.ARROW_LEFT)
       prevFocusableSegment.value?.focus()
     if (e.key === kbd.ARROW_RIGHT)

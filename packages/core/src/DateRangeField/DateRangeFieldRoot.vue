@@ -170,7 +170,7 @@ const { root, context, modelValue, segments, isInvalid, segmentElements, setFocu
   defaultPlaceholder: props.defaultPlaceholder,
   locale,
   dir,
-  hourCycle: props.hourCycle,
+  hourCycle: () => props.hourCycle,
   step: () => props.step,
   stepSnapping: () => props.stepSnapping,
   granularity: () => props.granularity,
