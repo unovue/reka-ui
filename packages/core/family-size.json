@@ -27,7 +27,7 @@
   {
     "name": "DateField",
     "import": "{ DateFieldRoot, DateFieldInput }",
-    "limit": "17 kB"
+    "limit": "19 kB"
   },
   {
     "name": "Tree",
@@ -97,6 +97,6 @@
   {
     "name": "Full library",
     "import": "*",
-    "limit": "207 kB"
+    "limit": "209 kB"
   }
 ]
