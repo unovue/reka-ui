@@ -124,10 +124,11 @@ const padsOnlyMonth = new Map<string, boolean>()
 function getDayOptions(locale: string): Intl.DateTimeFormatOptions {
   let isMixed = padsOnlyMonth.get(locale)
   if (isMixed === undefined) {
-    const parts = new Intl.DateTimeFormat(locale, { calendar: 'gregory', numberingSystem: 'latn', day: 'numeric', month: 'numeric', year: 'numeric' })
-      .formatToParts(new Date(2016, 4, 1))
+    const formatter = new Intl.DateTimeFormat(locale, { numberingSystem: 'latn', day: 'numeric', month: 'numeric', year: 'numeric' })
+    const parts = formatter.formatToParts(new Date(2016, 4, 1))
     const get = (type: string) => parts.find(part => part.type === type)?.value ?? ''
-    isMixed = get('month').length === 2 && get('day').length === 1
+    // 1 May is only a one-digit day and month in the Gregorian calendar.
+    isMixed = formatter.resolvedOptions().calendar === 'gregory' && get('month').length === 2 && get('day').length === 1
     padsOnlyMonth.set(locale, isMixed)
   }
   return isMixed ? { day: '2-digit' } : {}
