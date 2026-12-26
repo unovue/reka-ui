@@ -193,6 +193,39 @@ describe('calendar', async () => {
     expect(getByTestId('next-button')).toBeEnabled()
   })
 
+  it.each([
+    // [months per step, minValue, maxValue, is prev disabled, is next disabled], May and June are in view
+    [2, new CalendarDate(2026, 4, 10), new CalendarDate(2026, 7, 31), false, false],
+    [2, new CalendarDate(2026, 5, 1), new CalendarDate(2026, 6, 30), true, true],
+    [1, new CalendarDate(2026, 5, 1), new CalendarDate(2026, 6, 30), true, true],
+    [1, new CalendarDate(2026, 4, 30), new CalendarDate(2026, 7, 1), false, false],
+    [6, new CalendarDate(2025, 12, 31), new CalendarDate(2026, 11, 1), false, false],
+    [6, new CalendarDate(2026, 1, 1), new CalendarDate(2026, 10, 31), true, true],
+  ])('checks the page buttons with two months in view and a step of %i - %s to %s', async (step, minValue, maxValue, isPrevDisabled, isNextDisabled) => {
+    const { getByTestId, rerender } = setup()
+    await rerender({ calendarProps: {
+      placeholder: new CalendarDate(2026, 5, 10),
+      numberOfMonths: 2,
+      minValue,
+      maxValue,
+      nextPage: (date: DateValue) => date.add({ months: step }),
+      prevPage: (date: DateValue) => date.subtract({ months: step }),
+    } })
+
+    expect(getByTestId('prev-button').hasAttribute('disabled')).toBe(isPrevDisabled)
+    expect(getByTestId('next-button').hasAttribute('disabled')).toBe(isNextDisabled)
+  })
+
+  it('goes to the first month of the year for a year step in the Islamic calendar', async () => {
+    const { getByTestId, user } = setup({ calendarProps: {
+      modelValue: toCalendar(new CalendarDate(2026, 5, 10), new IslamicUmalquraCalendar()),
+      nextPage: (date: DateValue) => date.add({ years: 1 }),
+    } })
+
+    await user.click(getByTestId('next-button'))
+    expect(getByTestId('heading')).toHaveTextContent('Muharram 1448')
+  })
+
   it('keeps the page buttons enabled when a year step reaches a year with selectable days', async () => {
     const { getByTestId, rerender } = setup()
     const pagingProps = {

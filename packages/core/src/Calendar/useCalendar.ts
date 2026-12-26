@@ -104,26 +104,31 @@ function isYearApart(start: DateValue, end: DateValue) {
   return getDaysFrom(start.set({ day: 1 }).add({ years: 1 }), end) >= 0
 }
 
-function handleNextDisabled(lastPeriodInView: DateValue, nextPageFunc: (date: DateValue) => DateValue): DateValue {
-  const firstPeriodOfNextPage = nextPageFunc(lastPeriodInView)
-  const diff = getDaysFrom(lastPeriodInView, firstPeriodOfNextPage)
-  const duration: DateFields = {}
-  if (diff >= 7)
-    duration.day = 1
-  if (isYearApart(lastPeriodInView, firstPeriodOfNextPage))
-    duration.month = 1
-  return firstPeriodOfNextPage.set({ ...duration })
+/** Returns the start of the first month that the next page adds to the view, or January for a step of a year. */
+function handleNextDisabled(view: DateValue[], nextPageFunc: (date: DateValue) => DateValue): DateValue {
+  const nextPageStart = nextPageFunc(view[0]).set({ day: 1 })
+  if (isYearApart(view[0], nextPageStart))
+    return nextPageStart.set({ month: 1 })
+  if (isEqualMonth(nextPageStart, view[0]))
+    return nextPageStart
+
+  const firstMonthAfterView = view.at(-1)!.add({ months: 1 }).set({ day: 1 })
+  return getDaysFrom(firstMonthAfterView, nextPageStart) > 0 ? nextPageStart : firstMonthAfterView
 }
-function handlePrevDisabled(firstPeriodInView: DateValue, prevPageFunc: (date: DateValue) => DateValue): DateValue {
-  const lastPeriodOfPrevPage = prevPageFunc(firstPeriodInView)
-  const diff = getDaysFrom(lastPeriodOfPrevPage, firstPeriodInView)
-  const duration: DateFields = {}
-  if (diff >= 7)
-    duration.day = 35
-  if (isYearApart(lastPeriodOfPrevPage, firstPeriodInView))
-    duration.month = 13
-  return lastPeriodOfPrevPage.set({ ...duration })
+
+/** Returns the end of the last month that the previous page adds to the view, or December for a step of a year. */
+function handlePrevDisabled(view: DateValue[], prevPageFunc: (date: DateValue) => DateValue): DateValue {
+  const prevPageStart = prevPageFunc(view[0])
+  if (isYearApart(prevPageStart, view[0]))
+    return prevPageStart.set({ day: 35, month: 13 })
+  if (isEqualMonth(prevPageStart, view[0]))
+    return prevPageStart.set({ day: 35 })
+
+  const prevPageEnd = prevPageStart.add({ months: view.length - 1 }).set({ day: 35 })
+  const lastMonthBeforeView = view[0].subtract({ months: 1 }).set({ day: 35 })
+  return getDaysFrom(prevPageEnd, lastMonthBeforeView) > 0 ? prevPageEnd : lastMonthBeforeView
 }
+
 function handleNextPage(date: DateValue, nextPageFunc: (date: DateValue) => DateValue): DateValue {
   return nextPageFunc(date)
 }
@@ -176,7 +181,7 @@ export function useCalendar(props: UseCalendarProps) {
       return isAfter(firstPeriodOfNextPage, props.maxValue.value)
     }
 
-    const firstPeriodOfNextPage = handleNextDisabled(lastPeriodInView, nextPageFunc || props.nextPage.value!)
+    const firstPeriodOfNextPage = handleNextDisabled(visibleView.value, nextPageFunc || props.nextPage.value!)
     return isAfter(firstPeriodOfNextPage, props.maxValue.value)
   }
 
@@ -192,7 +197,7 @@ export function useCalendar(props: UseCalendarProps) {
       return isBefore(lastPeriodOfPrevPage, props.minValue.value)
     }
 
-    const lastPeriodOfPrevPage = handlePrevDisabled(firstPeriodInView, prevPageFunc || props.prevPage.value!)
+    const lastPeriodOfPrevPage = handlePrevDisabled(visibleView.value, prevPageFunc || props.prevPage.value!)
     return isBefore(lastPeriodOfPrevPage, props.minValue.value)
   }
 
@@ -259,7 +264,7 @@ export function useCalendar(props: UseCalendarProps) {
       if (diff >= getDaysInMonth(firstDate))
         duration.day = 1
 
-      if (diff >= 365)
+      if (isYearApart(firstDate, newGrid[0].value))
         duration.month = 1
     }
 
@@ -305,7 +310,7 @@ export function useCalendar(props: UseCalendarProps) {
       if (diff >= getDaysInMonth(firstDate))
         duration.day = 1
 
-      if (diff >= 365)
+      if (isYearApart(newGrid[0].value, firstDate))
         duration.month = 1
     }
 
