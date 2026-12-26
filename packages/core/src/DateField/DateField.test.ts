@@ -1873,3 +1873,29 @@ describe('autocomplete', () => {
     expect(container.querySelector('input')).not.toHaveAttribute('autocomplete')
   })
 })
+
+describe('day width', () => {
+  it.each([
+    ['pl-PL', '01', '05'],
+    ['lv', '01', '05'],
+    ['en-US', '1', '5'],
+    ['de-DE', '1', '5'],
+    ['en-GB', '01', '05'],
+  ])('pads the day in %s only where the month is padded', (locale, day, month) => {
+    for (const modelValue of [new CalendarDate(2016, 5, 1), new CalendarDateTime(2016, 5, 1, 12, 30)]) {
+      const field = setup({ dateFieldProps: { modelValue, locale } })
+      expect(field.day.textContent).toBe(day)
+      expect(field.month.textContent).toBe(month)
+      field.unmount()
+    }
+  })
+
+  it('keeps typing a padded day', async () => {
+    const { user, day } = setup({ dateFieldProps: { locale: 'pl-PL' } })
+    await user.click(day)
+    await user.keyboard('1')
+    expect(day).toHaveTextContent('01')
+    await user.keyboard('7')
+    expect(day).toHaveTextContent('17')
+  })
+})
