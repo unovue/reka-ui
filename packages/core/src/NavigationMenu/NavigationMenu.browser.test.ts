@@ -475,3 +475,34 @@ describe('given an open NavigationMenu inside a modal Dialog, in a real browser'
     expect(document.activeElement).toBe(get('second'))
   })
 })
+
+// The content stays while the viewport animates out, whoever closed the menu.
+it.each(['link', 'parent'])('keeps the content in the viewport until its exit animation ends when the %s closes the menu', async (closedBy) => {
+  const value = ref('one')
+  const wrapper = mount(() => h(NavigationMenuRoot, {
+    'modelValue': value.value,
+    'onUpdate:modelValue': (next: string) => { value.value = next },
+  }, () => [
+    h('style', `
+      @keyframes fadeOut { to { opacity: 0 } }
+      .viewport[data-state="closed"] { animation: fadeOut 1s paused }
+    `),
+    h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'one' }, () => [
+      h(NavigationMenuTrigger, () => 'One'),
+      h(NavigationMenuContent, () => h(NavigationMenuLink, { href: '#link' }, () => 'Link')),
+    ])),
+    h(NavigationMenuViewport, { class: 'viewport' }),
+  ]), { attachTo: document.body })
+  await expect.poll(() => document.querySelector('.viewport')?.textContent).toBe('Link')
+  const viewport = document.querySelector('.viewport')!
+  if (closedBy === 'link')
+    await userEvent.click(viewport.querySelector('a')!)
+  else
+    value.value = ''
+  await expect.poll(() => viewport.getAttribute('data-state')).toBe('closed')
+
+  expect(viewport.textContent).toBe('Link')
+  viewport.getAnimations()[0].finish()
+  await expect.poll(() => viewport.isConnected).toBe(false)
+  wrapper.unmount()
+})

@@ -256,15 +256,12 @@ export function useNavigationMenu(props: UseNavigationMenuProps = {}): UseNaviga
   const viewport = ref<HTMLElement>()
   const activeTrigger = useActiveTrigger(modelValue, props.getItems)
 
-  // Every write goes through here so `previousValue` only moves when the
-  // change commits; a cancelled change leaves both values untouched.
-  function setValue(value: string, reason?: ChangeReason, event?: Event): boolean {
-    const previous = modelValue.value
-    const changed = setState(value, reason, event)
-    if (changed)
-      previousValue.value = previous
-    return changed
-  }
+  // Follows the value itself, so a parent that closes the menu counts too, and a
+  // cancelled change leaves both values untouched. Synchronous, as the content reads
+  // it in the render of the same change.
+  watch(modelValue, (_, previous) => {
+    previousValue.value = previous
+  }, { flush: 'sync' })
 
   const isDelaySkipped = autoResetRef(false, skipDelayDuration)
   const skipNextClose = ref(false)
@@ -287,7 +284,7 @@ export function useNavigationMenu(props: UseNavigationMenuProps = {}): UseNaviga
         skipNextClose.value = false
         return
       }
-      const changed = setValue(val, pendingReason, pendingEvent)
+      const changed = setState(val, pendingReason, pendingEvent)
       // A cancelled pointer-leave close keeps the menu open: no skip window.
       if (val === '' && (changed || modelValue.value === ''))
         isDelaySkipped.value = true
@@ -301,10 +298,10 @@ export function useNavigationMenu(props: UseNavigationMenuProps = {}): UseNaviga
   }
 
   function onItemSelect(value: string, reason: ChangeReason = 'imperative-action', event?: Event) {
-    return setValue(value, reason, event)
+    return setState(value, reason, event)
   }
   function onItemDismiss(reason: ChangeReason = 'imperative-action', event?: Event) {
-    return setValue('', reason, event)
+    return setState('', reason, event)
   }
 
   const context: NavigationMenuContext = {
@@ -330,7 +327,7 @@ export function useNavigationMenu(props: UseNavigationMenuProps = {}): UseNaviga
     onTriggerEnter: (val, event) => {
       if (modelValue.value !== '') {
         skipNextClose.value = true
-        setValue(val, 'trigger-hover', event)
+        setState(val, 'trigger-hover', event)
       }
       else {
         schedule(val, 'trigger-hover', event)
