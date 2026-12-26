@@ -42,6 +42,18 @@ describe('parseColor', () => {
     expect(isValidColor(color)).toBe(false)
   })
 
+  it.each([
+    ['rgb(., 0, 0)', 'RGB'],
+    ['rgb(0, 1.2.3, 0)', 'RGB'],
+    ['rgba(0, 0, 0, .)', 'RGB'],
+    ['hsl(., 50%, 50%)', 'HSL'],
+    ['hsl(120, 50%, 1.2.3%)', 'HSL'],
+    ['hsla(120, 50%, 50%, .)', 'HSL'],
+  ])('rejects %s, as one of the channels is not a number', (color, space) => {
+    expect(() => parseColor(color)).toThrow(`Invalid ${space} color`)
+    expect(isValidColor(color)).toBe(false)
+  })
+
   it('keeps accepting whitespace, uppercase and text after functional notation', () => {
     expect(isValidColor('rgb(1, 2, 3)')).toBe(true)
     expect(isValidColor('  RGB(1,2,3)  ')).toBe(true)
