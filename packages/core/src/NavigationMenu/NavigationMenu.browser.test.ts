@@ -12,6 +12,7 @@ import {
   NavigationMenuLink,
   NavigationMenuList,
   NavigationMenuRoot,
+  NavigationMenuSub,
   NavigationMenuTrigger,
   NavigationMenuViewport,
 } from '.'
@@ -551,5 +552,62 @@ it.each(['link', 'parent'])('does not take Escape during the exit animation when
 
   await expect.poll(() => isDialogOpen.value).toBe(false)
   expect(focused.filter(target => (target as HTMLElement).textContent === 'One')).toEqual([])
+  wrapper.unmount()
+})
+
+it('does not take Escape in an open sub menu while the root viewport closes, and does again once reopened', async () => {
+  const value = ref('')
+  const subValue = ref('sub')
+  const isDialogOpen = ref(true)
+  const wrapper = mount(() => h(DialogRoot, {
+    'open': isDialogOpen.value,
+    'onUpdate:open': (next: boolean) => { isDialogOpen.value = next },
+  }, () => h(DialogPortal, () => h(DialogContent, { 'aria-describedby': undefined }, () => [
+    h(DialogTitle, () => 'Dialog'),
+    h('button', { 'data-testid': 'outside' }, 'Outside'),
+    h(NavigationMenuRoot, {
+      'modelValue': value.value,
+      'onUpdate:modelValue': (next: string) => { value.value = next },
+    }, () => [
+      h('style', `
+        @keyframes fadeOut { to { opacity: 0 } }
+        .viewport[data-state="closed"] { animation: fadeOut 1s paused }
+      `),
+      h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'one' }, () => [
+        h(NavigationMenuTrigger, () => 'One'),
+        h(NavigationMenuContent, () => h(NavigationMenuSub, {
+          'modelValue': subValue.value,
+          'onUpdate:modelValue': (next: string) => { subValue.value = next },
+        }, () => h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'sub' }, () => [
+          h(NavigationMenuTrigger, { 'data-testid': 'sub-trigger' }, () => 'Sub'),
+          h(NavigationMenuContent, () => h(NavigationMenuLink, { href: '#link' }, () => 'Link')),
+        ])))),
+      ])),
+      h(NavigationMenuViewport, { class: 'viewport' }),
+    ]),
+  ]))), { attachTo: document.body })
+  await expect.poll(() => document.querySelector('[data-testid="outside"]')).toBeTruthy()
+  value.value = 'one'
+  await expect.poll(() => document.querySelector('.viewport')?.textContent).toContain('Link')
+  const viewport = document.querySelector('.viewport')!
+  value.value = ''
+  await expect.poll(() => viewport.getAttribute('data-state')).toBe('closed')
+  expect(viewport.textContent).toContain('Link')
+
+  // Open again before the exit ends: the sub menu is still open, and takes Escape.
+  value.value = 'one'
+  await expect.poll(() => viewport.getAttribute('data-state')).toBe('open')
+  await userEvent.keyboard('{Escape}')
+  await expect.poll(() => subValue.value).toBe('')
+  expect(isDialogOpen.value).toBe(true)
+
+  subValue.value = 'sub'
+  await expect.poll(() => viewport.textContent).toContain('Link')
+  value.value = ''
+  await expect.poll(() => viewport.getAttribute('data-state')).toBe('closed')
+  document.querySelector<HTMLElement>('[data-testid="outside"]')!.focus()
+  await userEvent.keyboard('{Escape}')
+  await expect.poll(() => isDialogOpen.value).toBe(false)
+  expect(subValue.value).toBe('sub')
   wrapper.unmount()
 })

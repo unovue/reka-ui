@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { ComputedRef, InjectionKey, Ref } from 'vue'
 import type {
   DismissableLayerEmits,
   DismissableLayerProps,
@@ -8,12 +9,14 @@ import { useCollection } from '@/Collection'
 export type NavigationMenuContentImplEmits = DismissableLayerEmits
 
 export interface NavigationMenuContentImplProps extends DismissableLayerProps {}
+
+/** Whether the content is animating out, by itself or inside one that is. */
+const CONTENT_EXITING: InjectionKey<ComputedRef<boolean>> = Symbol('NavigationMenuContentExiting')
 </script>
 
 <script setup lang="ts">
-import type { Ref } from 'vue'
 import type { PrimitiveProps } from '@/Primitive'
-import { computed, getCurrentInstance, mergeProps } from 'vue'
+import { computed, getCurrentInstance, inject, mergeProps, provide } from 'vue'
 import { DISMISSABLE_LAYER_WRAPPER, dismissableLayerOptions, useDismissableLayer } from '@/DismissableLayer/useDismissableLayer'
 import { renderAs } from '@/Primitive/renderAs'
 import { useContentId, useContentMounted, useForwardElement } from '@/shared'
@@ -69,11 +72,14 @@ const layerWrapper = computed(() => splitWrapperAttrs(mergeProps(mergeConsumerLi
   onDismiss,
 }), DISMISSABLE_LAYER_WRAPPER))
 const layerOptions = dismissableLayerOptions(currentElement as Ref<HTMLElement | undefined>, () => layerWrapper.value)
-// The last active content stays mounted while the viewport animates out: Escape
-// and outside interactions are not its to take then.
+// The last active content stays mounted while the viewport animates out, with the sub
+// menus open in it: Escape and outside interactions are not theirs to take then.
+const isAncestorExiting = inject(CONTENT_EXITING, undefined)
+const isExiting = computed(() => isLastActiveValue.value || !!isAncestorExiting?.value)
+provide(CONTENT_EXITING, isExiting)
 const layer = useDismissableLayer({
   ...layerOptions,
-  exiting: () => isLastActiveValue.value || layerOptions.exiting?.(),
+  exiting: () => isExiting.value || layerOptions.exiting?.(),
 })
 </script>
 
