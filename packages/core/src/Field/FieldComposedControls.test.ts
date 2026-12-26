@@ -164,6 +164,23 @@ describe('a FieldControl around the input of a Field-wrapped control', () => {
     expect(onFormSubmit.mock.calls[0][0]).toEqual({ fruits: value })
     wrapper.unmount()
   })
+
+  it('keeps the input of a disabled field disabled', async () => {
+    const wrapper = mount(() => h(FieldRoot, { name: 'amount', disabled: true }, () =>
+      h(NumberFieldRoot, { defaultValue: 1 }, () =>
+        h(FieldControl, { asChild: true, disabled: false }, () => h(NumberFieldInput)))))
+    await flushPromises()
+    expect(wrapper.get<HTMLInputElement>('input[role="spinbutton"]').element.disabled).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('does not submit the displayed text under a name of its own', async () => {
+    const { wrapper } = mountInField(() => h(NumberFieldRoot, { defaultValue: 1234 }, () =>
+      h(FieldControl, { asChild: true, name: 'other' }, () => h(NumberFieldInput))))
+    await flushPromises()
+    expect([...new FormData(wrapper.get('form').element).entries()]).toEqual([['fruits', '1234']])
+    wrapper.unmount()
+  })
 })
 
 describe('focus that comes back right after a blur', () => {

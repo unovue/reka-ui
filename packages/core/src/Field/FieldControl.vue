@@ -66,6 +66,21 @@ function mergeIds(consumerValue: unknown, fieldValue: string | undefined) {
   return [consumerValue as string | undefined, fieldValue].filter(Boolean).join(' ') || undefined
 }
 
+// Around the input of the owning control: a key that is present, even as
+// `undefined` or `false`, would replace what that control sets on its input.
+// The field's name still wins, and the owner is what submits it.
+function getForwardedBindings() {
+  const { name, disabled, required, ...rest } = attrs
+  return {
+    ...rest,
+    ...valueBinding.value,
+    ...(props.id !== undefined && { id: props.id }),
+    ...(name !== undefined && fieldContext.name.value === undefined && { name }),
+    ...((fieldContext.disabled.value || isAttrSet(disabled)) && { disabled: true }),
+    ...(isAttrSet(required) && { required: true }),
+  }
+}
+
 // `attrs` isn't reactive, so everything derived from it is computed during
 // render (which re-runs whenever the parent passes new attributes) rather
 // than cached in a `computed`.
@@ -75,9 +90,8 @@ function mergeIds(consumerValue: unknown, fieldValue: string | undefined) {
 // and a disabled control is never invalid. The rest of the consumer's
 // attributes pass through untouched.
 function getBindings() {
-  // An `id: undefined` would erase the id the owning control gives its input.
   if (!ownsField)
-    return { ...attrs, ...valueBinding.value, ...(props.id === undefined ? undefined : { id: props.id }) }
+    return getForwardedBindings()
   const {
     'aria-describedby': describedBy,
     'aria-labelledby': labelledBy,
