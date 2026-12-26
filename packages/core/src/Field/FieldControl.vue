@@ -46,9 +46,10 @@ const ownsField = injectFieldForControl() !== null
 const ownerName = injectFieldControlOwnerName(fieldContext)
 // The field's control: a Reka control composed inside it (as its child) leaves
 // the field alone. A void element (the default `input`) has no children, so
-// it skips the per-instance `provide`.
-if (rendersChildren(props.as, props.asChild))
-  provideFieldControlOwner(fieldContext)
+// it skips the per-instance `provide`. It submits through that child, so the child
+// keeps its name.
+if (ownsField && rendersChildren(props.as, props.asChild))
+  provideFieldControlOwner(fieldContext, null)
 const attrs = useAttrs()
 
 const { forwardRef, currentElement, expose } = useForwardElement()
@@ -69,8 +70,8 @@ function mergeIds(consumerValue: unknown, fieldValue: string | undefined) {
 
 // Around the input of the owning control: a key that is present, even as
 // `undefined` or `false`, would replace what that control sets on its input.
-// A name is only passed on when the owner submits nothing: with one from the field
-// or its own, the form would also hold the displayed text.
+// A name is only passed on when the owner submits nothing by itself: otherwise the
+// form would also hold the displayed text.
 function getForwardedBindings() {
   const { name, disabled, required, ...rest } = attrs
   return {

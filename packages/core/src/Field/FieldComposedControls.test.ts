@@ -11,7 +11,7 @@ import { ListboxContent, ListboxItem, ListboxRoot } from '@/Listbox'
 import { NumberFieldInput, NumberFieldRoot } from '@/NumberField'
 import { SelectContent, SelectItem, SelectPortal, SelectRoot, SelectTrigger, SelectViewport } from '@/Select'
 import { TagGroupItem, TagGroupRoot } from '@/TagGroup'
-import { FieldControl, FieldDescription, FieldLabel, FieldRoot } from '.'
+import { FieldControl, FieldDescription, FieldLabel, FieldRoot, useFieldControl } from '.'
 
 // Older controls (Checkbox, Select, DateField, TagGroup) composed inside
 // another control of the same field: the outer control owns the field, and
@@ -190,6 +190,37 @@ describe('a FieldControl around the input of a Field-wrapped control', () => {
       h(FieldControl, { asChild: true, name: 'other' }, () => h(NumberFieldInput))))), { attachTo: document.body })
     await flushPromises()
     expect([...new FormData(wrapper.get('form').element).entries()]).toEqual(entries)
+    wrapper.unmount()
+  })
+
+  it('does not submit a second value through two wrappers', async () => {
+    const wrapper = mount(() => h('form', h(FieldRoot, () => h(NumberFieldRoot, { name: 'amount', defaultValue: 1234 }, () =>
+      h(FieldControl, { asChild: true }, () => h(FieldControl, { asChild: true, name: 'other' }, () => h(NumberFieldInput)))))))
+    await flushPromises()
+    expect([...new FormData(wrapper.get('form').element).entries()]).toEqual([['amount', '1234']])
+    wrapper.unmount()
+  })
+
+  it.each([
+    { field: 'email', own: undefined },
+    { field: undefined, own: 'email' },
+  ])('keeps the name on a FieldControl inside another one (field: $field, own: $own)', async ({ field, own }) => {
+    const wrapper = mount(() => h('form', h(FieldRoot, { name: field }, () =>
+      h(FieldControl, { asChild: true, name: own }, () => h(FieldControl, { defaultValue: 'a@b.c' })))))
+    await flushPromises()
+    expect([...new FormData(wrapper.get('form').element).entries()]).toEqual([['email', 'a@b.c']])
+    wrapper.unmount()
+  })
+
+  it('does not submit a second value in a control that names itself with `useFieldControl`', async () => {
+    const Custom = defineComponent((_, { slots }) => {
+      const { name } = useFieldControl({ value: 'raw', element: null, name: () => 'derived' })
+      return () => h('div', [h('input', { type: 'hidden', name: name.value, value: 'raw' }), slots.default?.()])
+    })
+    const wrapper = mount(() => h('form', h(FieldRoot, () => h(Custom, () =>
+      h(FieldControl, { name: 'other', defaultValue: 'shown' })))))
+    await flushPromises()
+    expect([...new FormData(wrapper.get('form').element).entries()]).toEqual([['derived', 'raw']])
     wrapper.unmount()
   })
 })

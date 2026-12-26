@@ -22,6 +22,8 @@ export interface UseFieldBindingOptions extends Omit<FieldControlRegistration, '
    * participates, and reports nothing: the group reports focus and changes.
    */
   groupField?: FieldRootContext | null
+  /** The control's own `name`. Its `name` prop or attribute is used when left out. */
+  name?: () => string | undefined
 }
 
 export interface FieldControlAriaAttrs {
@@ -73,8 +75,11 @@ export interface FieldControlBinding {
 interface FieldControlOwner {
   /** The field whose control an ancestor component already is. */
   context: FieldRootContext
-  /** The `name` set on that component, which it submits when the field has none. */
-  name: () => string | undefined
+  /**
+   * The name that component submits its value under, apart from the input composed
+   * inside it. `undefined` when it submits nothing, or through that input.
+   */
+  submittedName: () => string | undefined
 }
 const FIELD_CONTROL_OWNER: InjectionKey<FieldControlOwner> = Symbol('FieldControlOwner')
 
@@ -98,27 +103,30 @@ export function injectFieldForControl(): FieldRootContext | null {
 /**
  * Marks this component as `context`'s control for its descendants, so a
  * control composed inside it (e.g. a Checkbox in a Combobox item) leaves the
- * field alone. Does nothing for `null`.
+ * field alone. Does nothing for `null`. `ownName` is the name the component
+ * submits under when the field has none; pass `null` when it submits through the
+ * control composed inside it.
  * @internal
  */
-export function provideFieldControlOwner(context: FieldRootContext | null) {
+export function provideFieldControlOwner(context: FieldRootContext | null, ownName?: (() => string | undefined) | null) {
   if (!context)
     return
   const instance = getCurrentInstance()!
+  const name = ownName ?? (() => (instance.props.name ?? instance.attrs.name) as string | undefined)
   provide(FIELD_CONTROL_OWNER, {
     context,
-    name: () => (instance.props.name ?? instance.attrs.name) as string | undefined,
+    submittedName: () => ownName === null ? undefined : context.name.value ?? name(),
   })
 }
 
 /**
- * The name the control that owns `context` submits, for a `FieldControl` around
- * that control's input.
+ * The name the control that owns `context` submits by itself, for a `FieldControl`
+ * around that control's input.
  * @internal
  */
 export function injectFieldControlOwnerName(context: FieldRootContext): () => string | undefined {
   const owner = inject(FIELD_CONTROL_OWNER, null)
-  return () => context.name.value ?? (owner?.context === context ? owner.name() : undefined)
+  return () => owner?.context === context ? owner.submittedName() : undefined
 }
 
 /**
@@ -152,7 +160,7 @@ export function installFieldRuntime() {
 export function useFieldBinding(options: UseFieldBindingOptions): FieldControlBinding | null {
   // The field this component is the control of, claimed for its descendants.
   const ownField = injectFieldForControl()
-  provideFieldControlOwner(ownField)
+  provideFieldControlOwner(ownField, options.name)
   const context = ownField ?? options.groupField
   if (!context)
     return null
@@ -160,7 +168,7 @@ export function useFieldBinding(options: UseFieldBindingOptions): FieldControlBi
 }
 
 function bindField(context: FieldRootContext, ownField: FieldRootContext | null, options: UseFieldBindingOptions): FieldControlBinding {
-  const { id: ownId, participates: ownParticipates = () => true, groupField: _groupField, ...registration } = options
+  const { id: ownId, participates: ownParticipates = () => true, groupField: _groupField, name: _name, ...registration } = options
   // A part reading its group's field is never that field's control.
   const participates = ownField ? ownParticipates : never
   const isFilled = (value: unknown) => registration.isFilled
