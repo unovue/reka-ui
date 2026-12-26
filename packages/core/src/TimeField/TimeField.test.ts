@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { render } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
+import { nextTick } from 'vue'
 import { useTestKbd } from '@/shared'
 import TimeField from './story/_TimeField.vue'
 
@@ -1470,5 +1471,66 @@ describe('timeField dayPeriod across locales', () => {
 
     expect(getByTestId('value').textContent).toBe(afternoon.set({ hour: 15 }).toString())
     expect(getByTestId('dayPeriod')).toHaveTextContent('PM')
+  })
+})
+
+describe('mobile virtual keyboard input (#3622)', () => {
+  function dispatchBeforeInput(target: HTMLElement, init: InputEventInit, isComposing = false) {
+    const event = new InputEvent('beforeinput', { cancelable: true, bubbles: true, ...init })
+    Object.defineProperty(event, 'isComposing', { value: isComposing })
+    target.dispatchEvent(event)
+    return event
+  }
+
+  function dispatchMobileKey(target: HTMLElement, init: InputEventInit) {
+    const keydown = new KeyboardEvent('keydown', { key: 'Unidentified', keyCode: 229, bubbles: true, cancelable: true })
+    target.dispatchEvent(keydown)
+    const beforeInput = dispatchBeforeInput(target, init)
+    return { keydown, beforeInput }
+  }
+
+  it('updates hour, minute, and dayPeriod from mobile virtual keyboard events', async () => {
+    const { user, hour, getByTestId } = setup({
+      timeFieldProps: { defaultValue: time, hourCycle: 12 },
+    })
+    const minute = getByTestId('minute')
+    const dayPeriod = getByTestId('dayPeriod')
+
+    await user.click(hour)
+    dispatchMobileKey(hour, { inputType: 'insertText', data: '5' })
+    await nextTick()
+    expect(hour.textContent?.trim()).toBe('5')
+    expect(minute).toHaveFocus()
+
+    dispatchMobileKey(minute, { inputType: 'insertText', data: '4' })
+    await nextTick()
+    dispatchMobileKey(minute, { inputType: 'insertText', data: '2' })
+    await nextTick()
+    expect(minute.textContent?.trim()).toBe('42')
+    // The second digit completed the minute and moved focus on; input goes to the focused segment.
+    expect(dayPeriod).toHaveFocus()
+
+    await user.click(minute)
+    dispatchMobileKey(minute, { inputType: 'deleteContentBackward' })
+    await nextTick()
+    expect(minute.textContent?.trim()).toBe('04')
+
+    await user.click(dayPeriod)
+    expect(dayPeriod.textContent?.trim()).toBe('AM')
+    dispatchMobileKey(dayPeriod, { inputType: 'insertText', data: 'p' })
+    await nextTick()
+    expect(dayPeriod.textContent?.trim()).toBe('PM')
+
+    dayPeriod.dispatchEvent(new CompositionEvent('compositionend', { data: 'a' }))
+    await nextTick()
+    expect(dayPeriod.textContent?.trim()).toBe('AM')
+
+    // keydown(229) followed by beforeinput on dayPeriod does not double-apply or break follow-up input.
+    dayPeriod.dispatchEvent(new KeyboardEvent('keydown', { key: 'P', keyCode: 229, bubbles: true, cancelable: true }))
+    const periodBeforeInput = dispatchBeforeInput(dayPeriod, { inputType: 'insertText', data: 'p' })
+    dayPeriod.dispatchEvent(new KeyboardEvent('keyup', { key: 'P', keyCode: 229, bubbles: true }))
+    expect(periodBeforeInput.defaultPrevented).toBe(true)
+    await nextTick()
+    expect(dayPeriod.textContent?.trim()).toBe('PM')
   })
 })

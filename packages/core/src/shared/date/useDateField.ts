@@ -5,7 +5,7 @@ import type { Formatter, Translate } from '@/shared'
 import {
   DateFormatter,
 } from '@internationalized/date'
-import { computed } from 'vue'
+import { computed, getCurrentScope, onScopeDispose } from 'vue'
 import { getDaysInMonth, toDate } from '@/date'
 import { getActiveElement, snapValueToStep, useKbd, useTranslations } from '@/shared'
 import { isSegmentDayValid } from './parser'
@@ -13,6 +13,115 @@ import { isSegmentPart } from './parts'
 import { isAcceptableSegmentKey, isNumberString, isSegmentNavigationKey } from './segment'
 
 const DIGIT_REG = /^\d$/
+const DAY_PERIOD_REG = /^[ap]$/i
+const BEFORE_INPUT_DELETE_REG = /^delete(?:Content|Word|SoftLine)Backward$/
+
+interface PendingInputKey {
+  fromKeydown: boolean
+  key: string
+  doc?: Document | null
+  onKeyUp: (e: KeyboardEvent) => void
+}
+
+// Track a single in-flight IME keystroke per field root (keyed by `focusNext`,
+// shared by all segments of a root including both halves of range fields).
+// Browsers with an active IME can emit both `keydown` (keyCode 229) and a
+// non-composing `beforeinput` for the same press in either order, and the first
+// event may advance focus to the next segment before the paired event arrives.
+// Clearing on `keyup`, consumption, or the next keydown avoids fixed timeouts
+// across async input delivery.
+const pendingInputKeys = new WeakMap<() => void, PendingInputKey>()
+const pendingInputScopeCounts = new WeakMap<() => void, number>()
+
+// Distinguishes synthetic `keydown` events dispatched by `beforeinput` /
+// `compositionend` replay from browser-originated `keydown` events.
+let isReplayingInput = false
+
+function getDedupKey(key: string, allowDayPeriod = true): string | null {
+  if (key === 'Backspace' || DIGIT_REG.test(key))
+    return key
+  return allowDayPeriod && DAY_PERIOD_REG.test(key) ? key.toLowerCase() : null
+}
+
+function clearPendingInputKey(scope: () => void) {
+  const existing = pendingInputKeys.get(scope)
+  if (!existing)
+    return
+  existing.doc?.removeEventListener('keyup', existing.onKeyUp, true)
+  pendingInputKeys.delete(scope)
+}
+
+function registerPendingInputScope(scope: () => void) {
+  if (!getCurrentScope())
+    return
+  pendingInputScopeCounts.set(scope, (pendingInputScopeCounts.get(scope) ?? 0) + 1)
+  onScopeDispose(() => {
+    const remaining = (pendingInputScopeCounts.get(scope) ?? 0) - 1
+    if (remaining > 0) {
+      pendingInputScopeCounts.set(scope, remaining)
+    }
+    else {
+      pendingInputScopeCounts.delete(scope)
+      clearPendingInputKey(scope)
+    }
+  })
+}
+
+function recordPendingInputKey(scope: () => void, fromKeydown: boolean, key: string, doc?: Document | null) {
+  clearPendingInputKey(scope)
+  // The release of another key (the previous digit, when two are rolled) says nothing about this one.
+  const onKeyUp = (e: KeyboardEvent) => {
+    const released = getDedupKey(e.key)
+    if (!released || released === key)
+      clearPendingInputKey(scope)
+  }
+  doc?.addEventListener('keyup', onKeyUp, true)
+  pendingInputKeys.set(scope, { fromKeydown, key, doc, onKeyUp })
+}
+
+function consumePendingInputKey(scope: () => void, expectKeydown: boolean, key: string): boolean {
+  const pending = pendingInputKeys.get(scope)
+  if (!pending || pending.fromKeydown !== expectKeydown)
+    return false
+  clearPendingInputKey(scope)
+  return pending.key === getDedupKey(key)
+}
+
+function isDayPeriodSegment(el: HTMLElement): boolean {
+  return el.dataset.rekaDateFieldSegment === 'dayPeriod' || el.dataset.rekaTimeFieldSegment === 'dayPeriod'
+}
+
+function dispatchReplayedKeydown(target: HTMLElement, key: string) {
+  isReplayingInput = true
+  try {
+    target.dispatchEvent(new KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      cancelable: true,
+    }))
+  }
+  finally {
+    isReplayingInput = false
+  }
+}
+
+function replaySegmentChars(data: string): string | null {
+  let lastDispatched: string | null = null
+  for (const char of data) {
+    // Dispatch to the focused segment so subsequent digits follow focus
+    // after `focusNext()` advances to the next segment (e.g. "34" → 3 in day, 4 in month).
+    const target = getActiveElement()
+    if (!(target instanceof HTMLElement))
+      break
+
+    if (!DIGIT_REG.test(char) && !(isDayPeriodSegment(target) && DAY_PERIOD_REG.test(char)))
+      continue
+
+    dispatchReplayedKeydown(target, char)
+    lastDispatched = char
+  }
+  return lastDispatched
+}
 
 /** The length of the longest month in the date's calendar year: 31 in the Gregorian calendar, 30 in the Islamic ones. */
 function getDaysInLongestMonth(date: DateValue) {
@@ -625,6 +734,8 @@ export function useDateField(props: UseDateFieldProps) {
 
   const readonly = computed(() => props.readonly.value || (props.part !== 'literal' && !isSegmentPart(props.part)))
 
+  registerPendingInputScope(props.focusNext)
+
   const attributes = computed(() => segmentBuilders[props.part]?.attrs({
     disabled: props.disabled.value,
     placeholder: props.placeholder.value,
@@ -878,12 +989,25 @@ export function useDateField(props: UseDateFieldProps) {
   }
 
   function handleSegmentKeydown(e: KeyboardEvent) {
-    // A genuine composition keydown sets `isComposing` or reports `key === 'Process'`.
-    // Don't use `keyCode === 229` alone: a CJK IME (e.g. Pinyin) keeps that flag set
-    // while passing a directly-typed key through, so a real digit (`key === '1'`)
-    // would be dropped and leak into the contenteditable as raw text.
-    if (e.isComposing || e.key === 'Process')
-      return
+    if (!isReplayingInput) {
+      // A genuine composition keydown sets `isComposing` or reports `key === 'Process'`.
+      // Mobile virtual keyboards (notably Android Chromium/Edge) report `key === 'Unidentified'`
+      // and deliver the actual text or deletion via `beforeinput` / `compositionend`.
+      // Don't use `keyCode === 229` alone: a CJK IME (e.g. Pinyin) keeps that flag set
+      // while passing a directly-typed key through, so a real digit (`key === '1'`)
+      // would be dropped and leak into the contenteditable as raw text.
+      if (e.isComposing || e.key === 'Process' || e.key === 'Unidentified') {
+        clearPendingInputKey(props.focusNext)
+        return
+      }
+
+      if (e.keyCode === 229 && consumePendingInputKey(props.focusNext, false, e.key)) {
+        e.preventDefault()
+        return
+      }
+
+      clearPendingInputKey(props.focusNext)
+    }
 
     if (props.disabled.value || props.readonly.value)
       return
@@ -929,6 +1053,12 @@ export function useDateField(props: UseDateFieldProps) {
       }
     }
 
+    if (!isReplayingInput && e.keyCode === 229) {
+      const dedupKey = getDedupKey(e.key, props.part === 'dayPeriod')
+      if (dedupKey)
+        recordPendingInputKey(props.focusNext, true, dedupKey, (e.target as Node | null)?.ownerDocument)
+    }
+
     if (shouldFocusNext)
       props.focusNext()
   }
@@ -969,23 +1099,53 @@ export function useDateField(props: UseDateFieldProps) {
   let preCompositionNodes: { node: ChildNode, value: string | null }[] | null = null
 
   function handleSegmentBeforeInput(e: InputEvent) {
-    // The segment's text is driven programmatically (keydown -> segmentValues ->
-    // Vue render), so the contenteditable must never be edited directly. Safari
-    // dispatches `beforeinput`/`input` BEFORE `keydown` while an IME is active,
-    // so a passed-through key (e.g. a digit typed while Pinyin is selected) would
-    // leak into the DOM as raw text before `handleSegmentKeydown` can prevent it.
     // Composition input keeps `isComposing` true, so let it through and reconcile
     // on `compositionend`.
-    if (!e.isComposing)
-      e.preventDefault()
+    if (e.isComposing)
+      return
+
+    // The segment's text is driven programmatically (keydown -> segmentValues ->
+    // Vue render), so the contenteditable must never be edited directly.
+    e.preventDefault()
+
+    if (props.disabled.value || readonly.value)
+      return
+
+    const doc = (e.target as Node | null)?.ownerDocument
+
+    if (e.inputType === 'insertText' || e.inputType === 'insertReplacementText') {
+      const data = e.data ?? e.dataTransfer?.getData('text/plain')
+      if (data) {
+        if (data.length === 1 && consumePendingInputKey(props.focusNext, true, data))
+          return
+        clearPendingInputKey(props.focusNext)
+        const handled = replaySegmentChars(data)
+        if (handled && data.length === 1)
+          recordPendingInputKey(props.focusNext, false, handled.toLowerCase(), doc)
+      }
+      return
+    }
+
+    if (BEFORE_INPUT_DELETE_REG.test(e.inputType)) {
+      if (consumePendingInputKey(props.focusNext, true, kbd.BACKSPACE))
+        return
+      clearPendingInputKey(props.focusNext)
+      const target = getActiveElement()
+      if (target instanceof HTMLElement) {
+        dispatchReplayedKeydown(target, kbd.BACKSPACE)
+        recordPendingInputKey(props.focusNext, false, kbd.BACKSPACE, doc)
+      }
+    }
   }
 
   function handleSegmentCompositionStart(e: CompositionEvent) {
+    clearPendingInputKey(props.focusNext)
     const el = e.target as HTMLElement
     preCompositionNodes = Array.from(el.childNodes, node => ({ node, value: node.nodeValue }))
   }
 
   function handleSegmentCompositionEnd(e: CompositionEvent) {
+    clearPendingInputKey(props.focusNext)
     const el = e.target as HTMLElement
     const original = preCompositionNodes
     preCompositionNodes = null
@@ -1003,22 +1163,7 @@ export function useDateField(props: UseDateFieldProps) {
     if (!data)
       return
 
-    for (const char of data) {
-      if (!DIGIT_REG.test(char))
-        continue
-
-      // Dispatch to the focused segment so subsequent digits follow focus
-      // after `focusNext()` advances to the next segment (e.g. "34" → 3 in day, 4 in month).
-      const target = getActiveElement()
-      if (!(target instanceof HTMLElement))
-        break
-
-      target.dispatchEvent(new KeyboardEvent('keydown', {
-        key: char,
-        bubbles: true,
-        cancelable: true,
-      }))
-    }
+    replaySegmentChars(data)
   }
 
   return {
