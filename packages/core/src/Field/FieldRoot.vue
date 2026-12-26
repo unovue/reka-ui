@@ -236,6 +236,7 @@ const {
   value,
   commit,
   change,
+  cancelPending,
   reset: resetValidation,
 } = useFieldValidation({
   validate: computed(() => props.validate),
@@ -245,6 +246,10 @@ const {
   shouldValidateOnChange,
   markedDirty,
 })
+
+// A pending validation belongs to the control that started it, while the field is
+// enabled: its result must not reach another control, or show once enabled again.
+watch([control, disabled], cancelPending, { flush: 'sync' })
 
 const clearedServerError = ref(false)
 const serverError = computed(() => {
