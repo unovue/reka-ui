@@ -4,7 +4,7 @@ import type { DatePickerRootProps } from './DatePickerRoot.vue'
 import { CalendarDate, CalendarDateTime, toZoned } from '@internationalized/date'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { defineComponent, h, nextTick } from 'vue'
 import { ConfigProvider } from '@/ConfigProvider'
@@ -740,6 +740,27 @@ describe('given a DatePickerContent with an openAutoFocus listener', () => {
       await user.keyboard('{Escape}')
       await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     }
+  })
+})
+
+describe('focus when the calendar opens', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2024, 0, 10))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each<[string, DatePickerRootProps, string]>([
+    ['the first enabled day when today is before `minValue`', { minValue: new CalendarDate(2024, 1, 11) }, 'date-1-11'],
+    ['the first enabled day when today is disabled', { isDateDisabled: date => date.day === 10 }, 'date-1-1'],
+    ['today when the selected day is disabled', { modelValue: new CalendarDate(2024, 1, 5), isDateDisabled: date => date.day === 5 }, 'date-1-10'],
+    ['the next button when every day in view is disabled', { minValue: new CalendarDate(2024, 2, 1) }, 'next-button'],
+  ])('focuses %s', async (_, datePickerProps, target) => {
+    const { user, trigger } = setup({ datePickerProps })
+    await user.click(trigger)
+    await vi.waitFor(() => expect(screen.getByTestId(target)).toHaveFocus())
   })
 })
 

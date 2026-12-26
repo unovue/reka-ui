@@ -55,21 +55,18 @@ export function normalizeDateStep(props?: GetDefaultDateStepProps): DateStep {
   } satisfies DateStep)
 }
 
-export function handleCalendarInitialFocus(calendar: HTMLElement | undefined) {
-  if (!calendar)
-    return
+/**
+ * Focuses the selected day, today or the first day in view, and returns whether it found one.
+ * Disabled and outside-view days are skipped, as they don't take focus.
+ */
+export function handleCalendarInitialFocus(calendar: HTMLElement | undefined): boolean {
+  const days = Array.from(calendar?.querySelectorAll<HTMLElement>('[data-value]:not([data-outside-view]):not([data-disabled])') ?? [])
+  const day = days.find(day => day.hasAttribute('data-selected'))
+    ?? days.find(day => day.hasAttribute('data-today'))
+    ?? days[0]
 
-  const selectedDay = calendar.querySelector<HTMLElement>('[data-selected]')
-  if (selectedDay)
-    return selectedDay.focus()
-
-  const today = calendar.querySelector<HTMLElement>('[data-today]')
-  if (today)
-    return today.focus()
-
-  const firstDay = calendar.querySelector<HTMLElement>('[data-value]:not([data-outside-view]):not([data-disabled])')
-  if (firstDay)
-    return firstDay.focus()
+  day?.focus()
+  return !!day
 }
 
 export function normalizeHourCycle(hourCycle: HourCycle) {

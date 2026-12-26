@@ -29,10 +29,8 @@ const forwarded = useForwardPropsEmits(propsToForward, emits)
     <PopoverContent
       v-bind="{ ...forwarded, ...$attrs }"
       @open-auto-focus="event => {
-        if (!event.defaultPrevented && event.target) {
-          handleCalendarInitialFocus(event.target as HTMLElement)
+        if (!event.defaultPrevented && event.target && handleCalendarInitialFocus(event.target as HTMLElement))
           event.preventDefault()
-        }
       }"
     >
       <slot />
