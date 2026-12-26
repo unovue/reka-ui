@@ -1182,6 +1182,23 @@ describe('handle IME composition', () => {
     expect(getByTestId('day')).toHaveTextContent('5')
   })
 
+  it('keeps the rest of a commit out of another field that takes the focus', async () => {
+    const first = render(DateField)
+    const second = render(DateField)
+    const [month, otherMonth] = [first, second].map(field => field.container.querySelector<HTMLElement>('[data-testid="month"]')!)
+    const [day, otherDay] = [first, second].map(field => field.container.querySelector<HTMLElement>('[data-testid="day"]')!)
+    // As an update handler that moves the focus on would.
+    day.addEventListener('focus', () => otherDay.focus())
+    month.focus()
+
+    await fireEvent(month, new CompositionEvent('compositionend', { data: '45' }))
+    await nextTick()
+
+    expect(month).toHaveTextContent('4')
+    expect(otherDay).toHaveTextContent('dd')
+    expect(otherMonth).toHaveTextContent('mm')
+  })
+
   it('should not navigate between segments during composition (arrow keys are IME candidate navigation)', async () => {
     const { month, day, user } = setup()
 

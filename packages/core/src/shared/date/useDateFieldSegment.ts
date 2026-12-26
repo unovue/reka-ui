@@ -1110,7 +1110,7 @@ export class DateFieldSegmentController {
         if (data.length === 1 && consumePendingInputKey(focusNext, true, data))
           return
         clearPendingInputKey(focusNext)
-        const handled = replaySegmentChars(data)
+        const handled = replaySegmentChars(data, e.target)
         if (handled && data.length === 1)
           recordPendingInputKey(focusNext, false, handled.toLowerCase(), doc)
       }
@@ -1154,7 +1154,7 @@ export class DateFieldSegmentController {
     if (!data)
       return
 
-    replaySegmentChars(data)
+    replaySegmentChars(data, el)
   }
 
   /**

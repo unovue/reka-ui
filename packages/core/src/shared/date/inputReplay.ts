@@ -106,13 +106,15 @@ export function dispatchReplayedKeydown(target: HTMLElement, key: string) {
 }
 
 /** Types `data` into the focused segment, and returns the last character it took. */
-export function replaySegmentChars(data: string): string | null {
+export function replaySegmentChars(data: string, origin: EventTarget | null): string | null {
+  // A batch stays in the field that received it, also when a handler moves the focus to another one.
+  const field = origin instanceof Element ? origin.closest('[data-reka-segment-field]') : null
   let lastDispatched: string | null = null
   for (const char of data) {
     // Dispatch to the focused segment so subsequent digits follow focus
     // after `focusNext()` advances to the next segment (e.g. "34" → 3 in day, 4 in month).
     const target = getActiveElement()
-    if (!(target instanceof HTMLElement))
+    if (!(target instanceof HTMLElement) || (field && !field.contains(target)))
       break
 
     if (!DIGIT_REG.test(char) && !(isDayPeriodSegment(target) && DAY_PERIOD_REG.test(char)))
