@@ -73,7 +73,7 @@ export function normalizeHourCycle(hourCycle: HourCycle) {
   if (hourCycle === 24)
     return 'h23'
   if (hourCycle === 12)
-    return 'h11'
+    return 'h12'
   return undefined
 }
 

@@ -1425,6 +1425,82 @@ describe('useDateField – time segment characterization tests (coverage gaps)',
   })
 })
 
+describe('backspace on the hour of a 12-hour field', () => {
+  it.each([
+    { from: new Time(22, 30), shown: '10', left: '1', committed: '13:30:00' },
+    { from: new Time(23, 30), shown: '11', left: '1', committed: '13:30:00' },
+    { from: new Time(12, 30), shown: '12', left: '1', committed: '13:30:00' },
+    { from: new Time(10, 30), shown: '10', left: '1', committed: '01:30:00' },
+    { from: new Time(0, 30), shown: '12', left: '1', committed: '01:30:00' },
+  ])('removes the last digit of the shown hour and keeps the day period ($shown to $left, $committed)', async ({ from, shown, left, committed }) => {
+    const emitted: (TimeValue | undefined)[] = []
+    const { user, hour, getByTestId } = setup({
+      timeFieldProps: { defaultValue: from, hourCycle: 12, locale: 'en' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+    const dayPeriod = getByTestId('dayPeriod').textContent
+    expect(hour).toHaveTextContent(shown)
+
+    await user.click(hour)
+    await user.keyboard(kbd.BACKSPACE)
+
+    expect(hour).toHaveTextContent(left)
+    expect(getByTestId('dayPeriod').textContent).toBe(dayPeriod)
+    expect(emitted.map(String)).toEqual([committed])
+  })
+
+  it.each([12, undefined] as const)('empties a one-digit afternoon hour (hourCycle: %s)', async (hourCycle) => {
+    const emitted: (TimeValue | undefined)[] = []
+    const { user, hour, getByTestId } = setup({
+      timeFieldProps: { defaultValue: new Time(15, 30), hourCycle, locale: 'en' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+    expect(hour).toHaveTextContent('3')
+
+    await user.click(hour)
+    await user.keyboard(kbd.BACKSPACE)
+
+    expect(hour).toHaveAttribute('data-placeholder', '')
+    expect(getByTestId('dayPeriod')).toHaveTextContent('PM')
+    expect(emitted).toEqual([undefined])
+
+    await user.keyboard('4')
+    expect(emitted.map(String)).toEqual(['undefined', '16:30:00'])
+  })
+
+  it.each([
+    { from: new Time(0, 30), period: 'AM' },
+    { from: new Time(12, 30), period: 'PM' },
+  ])('clears the 0 that an `h11` locale shows for 12 $period', async ({ from, period }) => {
+    const emitted: (TimeValue | undefined)[] = []
+    const { user, hour, getByTestId } = setup({
+      timeFieldProps: { defaultValue: from, locale: 'en-US-u-hc-h11' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+    expect(hour.textContent).toBe('0')
+
+    await user.click(hour)
+    await user.keyboard(kbd.BACKSPACE)
+
+    expect(hour).toHaveAttribute('data-placeholder', '')
+    expect(getByTestId('dayPeriod')).toHaveTextContent(period)
+    expect(emitted).toEqual([undefined])
+  })
+
+  it('still removes the last digit of the stored hour in a 24-hour field', async () => {
+    const emitted: (TimeValue | undefined)[] = []
+    const { user, hour } = setup({
+      timeFieldProps: { defaultValue: new Time(15, 30), hourCycle: 24, locale: 'en' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+
+    await user.click(hour)
+    await user.keyboard(kbd.BACKSPACE)
+
+    expect(emitted.map(String)).toEqual(['01:30:00'])
+  })
+})
+
 /**
  * `TimeField` resolves its day period through the same shared helper as
  * `DateField`, so it regressed in exactly the same locales.
