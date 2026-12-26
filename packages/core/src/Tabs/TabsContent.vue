@@ -21,6 +21,8 @@ import { Primitive } from '@/Primitive'
 import { injectTabsRootContext } from './TabsRoot.vue'
 import { makeContentId, makeTriggerId, useTabSelected, useTabsPartId } from './utils'
 
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<TabsContentProps>()
 
 const { forwardRef, currentElement } = useForwardExpose()
@@ -66,8 +68,13 @@ onBeforeUnmount(() => {
       :aria-labelledby="triggerId"
       :hidden="!present"
       tabindex="0"
-      :style="{
-        animationDuration: isMountAnimationPreventedRef ? '0s' : undefined,
+      v-bind="{
+        ...$attrs,
+        style: [
+          { animationDuration: isMountAnimationPreventedRef ? '0s' : undefined },
+          $attrs.style,
+          !present && { display: 'none' },
+        ],
       }"
     >
       <slot v-if="rootContext.unmountOnHide.value ? present : true" />

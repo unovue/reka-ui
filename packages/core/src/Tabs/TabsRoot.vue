@@ -52,7 +52,7 @@ export interface TabsRootProps<T extends StringOrNumber = StringOrNumber> extend
   /** The controlled value of the tab to activate. Can be bind as `v-model`. */
   modelValue?: T
   /**
-   * When `true`, the element will be unmounted on closed state.
+   * When `true`, unmount the contents of a hidden panel. The panel element stays mounted.
    *
    * @defaultValue `true`
    */
