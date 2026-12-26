@@ -41,6 +41,7 @@ useContentId(itemContext, currentElement)
 useContentMounted(itemContext, currentElement)
 
 const {
+  isLastActiveValue,
   content,
   onEscapeKeyDown,
   onPointerDownOutside,
@@ -67,7 +68,13 @@ const layerWrapper = computed(() => splitWrapperAttrs(mergeProps(mergeConsumerLi
   onFocusOutside,
   onDismiss,
 }), DISMISSABLE_LAYER_WRAPPER))
-const layer = useDismissableLayer(dismissableLayerOptions(currentElement as Ref<HTMLElement | undefined>, () => layerWrapper.value))
+const layerOptions = dismissableLayerOptions(currentElement as Ref<HTMLElement | undefined>, () => layerWrapper.value)
+// The last active content stays mounted while the viewport animates out: Escape
+// and outside interactions are not its to take then.
+const layer = useDismissableLayer({
+  ...layerOptions,
+  exiting: () => isLastActiveValue.value || layerOptions.exiting?.(),
+})
 </script>
 
 <template>

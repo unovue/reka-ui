@@ -506,3 +506,50 @@ it.each(['link', 'parent'])('keeps the content in the viewport until its exit an
   await expect.poll(() => viewport.isConnected).toBe(false)
   wrapper.unmount()
 })
+
+// Closed but still animating out, the content leaves Escape to whatever is below it.
+it.each(['link', 'parent'])('does not take Escape during the exit animation when the %s closed the menu', async (closedBy) => {
+  const value = ref('')
+  const isDialogOpen = ref(true)
+  const wrapper = mount(() => h(DialogRoot, {
+    'open': isDialogOpen.value,
+    'onUpdate:open': (next: boolean) => { isDialogOpen.value = next },
+  }, () => h(DialogPortal, () => h(DialogContent, { 'aria-describedby': undefined }, () => [
+    h(DialogTitle, () => 'Dialog'),
+    h('button', { 'data-testid': 'outside' }, 'Outside'),
+    h(NavigationMenuRoot, {
+      'modelValue': value.value,
+      'onUpdate:modelValue': (next: string) => { value.value = next },
+    }, () => [
+      h('style', `
+        @keyframes fadeOut { to { opacity: 0 } }
+        .viewport[data-state="closed"] { animation: fadeOut 1s paused }
+      `),
+      h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'one' }, () => [
+        h(NavigationMenuTrigger, () => 'One'),
+        h(NavigationMenuContent, () => h(NavigationMenuLink, { href: '#link' }, () => 'Link')),
+      ])),
+      h(NavigationMenuViewport, { class: 'viewport' }),
+    ]),
+  ]))), { attachTo: document.body })
+  await expect.poll(() => document.querySelector('[data-testid="outside"]')).toBeTruthy()
+  value.value = 'one'
+  await expect.poll(() => document.querySelector('.viewport')?.textContent).toBe('Link')
+  const viewport = document.querySelector('.viewport')!
+  if (closedBy === 'link')
+    await userEvent.click(viewport.querySelector('a')!)
+  else
+    value.value = ''
+  await expect.poll(() => viewport.getAttribute('data-state')).toBe('closed')
+  expect(viewport.textContent).toBe('Link')
+
+  const outside = document.querySelector<HTMLElement>('[data-testid="outside"]')!
+  outside.focus()
+  const focused: (EventTarget | null)[] = []
+  document.addEventListener('focusin', event => focused.push(event.target), { once: true })
+  await userEvent.keyboard('{Escape}')
+
+  await expect.poll(() => isDialogOpen.value).toBe(false)
+  expect(focused.filter(target => (target as HTMLElement).textContent === 'One')).toEqual([])
+  wrapper.unmount()
+})
