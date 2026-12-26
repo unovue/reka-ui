@@ -744,6 +744,23 @@ describe('given Select in a form', async () => {
     expect(wrapper.find('select').exists()).toBe(true)
   })
 
+  it('should forward the form prop to the hidden select', async () => {
+    const external = document.createElement('form')
+    external.id = 'external-form'
+    document.body.appendChild(external)
+    const wrapper = mount({
+      components: { Select },
+      template: '<Select name="test" form="external-form" value="true" />',
+    }, {
+      attachTo: document.body,
+    })
+    await nextTick()
+
+    expect(wrapper.find('select').attributes('form')).toBe('external-form')
+    expect(new FormData(external).has('test')).toBe(true)
+    external.remove()
+  })
+
   it('should use the nullableValue for the hidden select when the value is nullish', async () => {
     const wrapper = mount({
       components: { Select },

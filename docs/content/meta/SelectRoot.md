@@ -39,6 +39,12 @@
     'required': false
   },
   {
+    'name': 'form',
+    'description': '<p>The <code>id</code> of the <code>form</code> the hidden native select belongs to. Useful when the Select is rendered outside of its form.</p>\n',
+    'type': 'string',
+    'required': false
+  },
+  {
     'name': 'modelValue',
     'description': '<p>The controlled value of the Select. Can be bind as <code>v-model</code>.</p>\n',
     'type': 'T | T[]',
@@ -116,6 +122,7 @@
 | `defaultValue` | The value of the select when initially rendered. Use when you do not need to control the state of the Select | `T \| T[]` | No | - |
 | `dir` | The reading direction of the combobox when applicable. <br> If omitted, inherits globally from ConfigProvider or assumes LTR (left-to-right) reading mode. | `"ltr" \| "rtl"` | No | - |
 | `disabled` | When true, prevents the user from interacting with Select | `boolean` | No | - |
+| `form` | The id of the form the hidden native select belongs to. Useful when the Select is rendered outside of its form. | `string` | No | - |
 | `modelValue` | The controlled value of the Select. Can be bind as v-model. | `T \| T[]` | No | - |
 | `multiple` | Whether multiple options can be selected or not. | `boolean` | No | - |
 | `name` | The name of the field. Submitted with its owning form as part of a name/value pair. | `string` | No | - |
