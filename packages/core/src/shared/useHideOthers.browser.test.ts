@@ -4,9 +4,9 @@ import { cdp, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, shallowRef } from 'vue'
 import { ConfigProvider } from '@/ConfigProvider'
 import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, DialogTrigger } from '@/Dialog'
-import { DismissableLayerBranch } from '@/DismissableLayer'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from '@/Popover'
 import { SelectContent, SelectItem, SelectItemText, SelectPortal, SelectRoot, SelectTrigger, SelectValue } from '@/Select'
+import { ToastAction, ToastProvider, ToastRoot, ToastViewport } from '@/Toast'
 import { useHideOthers } from './useHideOthers'
 
 const backgrounds: WeakRef<HTMLElement>[] = []
@@ -159,22 +159,25 @@ describe('useHideOthers opt-in modalInert', () => {
     wrapper.unmount()
   })
 
-  it('keeps [aria-live] toast buttons clickable under an open Dialog without dismissing it', async () => {
+  it('keeps Reka Toast and [aria-live] regions interactive under an open Dialog', async () => {
     const toastClicks = vi.fn()
     const open = shallowRef(false)
+    const toastOpen = shallowRef(true)
     const wrapper = mount(defineComponent({
       setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
         h('div', { 'data-testid': 'bg' }, 'Background'),
-        h(DismissableLayerBranch, {
-          'aria-live': 'polite',
-          'data-testid': 'toast-region',
-          'style': 'position: fixed; bottom: 16px; right: 16px; z-index: 9999; pointer-events: auto;',
-        }, () => h('button', { 'data-testid': 'toast-btn', 'onClick': toastClicks }, 'Undo')),
+        h('div', { 'aria-live': 'polite', 'data-testid': 'live' }, 'Status'),
+        h(ToastProvider, { duration: 60000 }, () => [
+          h(ToastRoot, { 'open': toastOpen.value, 'onUpdate:open': (v: boolean) => { toastOpen.value = v } }, () => [
+            h(ToastAction, { 'altText': 'Undo', 'data-testid': 'toast-btn', 'onClick': toastClicks }, () => 'Undo'),
+          ]),
+          h(ToastViewport, { style: 'position: fixed; bottom: 16px; right: 16px; z-index: 9999; pointer-events: auto;' }),
+        ]),
         h(DialogRoot, { 'open': open.value, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
           h(DialogTrigger, { 'data-testid': 'trigger' }, () => 'Open'),
           h(DialogPortal, () => [
             h(DialogOverlay),
-            h(DialogContent, { 'data-testid': 'dialog' }, () => h(DialogTitle, () => 'Modal')),
+            h(DialogContent, { 'aria-describedby': undefined, 'data-testid': 'dialog' }, () => h(DialogTitle, () => 'Modal')),
           ]),
         ]),
       ]),
@@ -183,11 +186,12 @@ describe('useHideOthers opt-in modalInert', () => {
 
     open.value = true
     const bg = document.querySelector<HTMLElement>('[data-testid="bg"]')!
-    const toastRegion = document.querySelector<HTMLElement>('[data-testid="toast-region"]')!
-    const toastBtn = document.querySelector<HTMLElement>('[data-testid="toast-btn"]')!
+    const live = document.querySelector<HTMLElement>('[data-testid="live"]')!
     await expect.poll(() => !!bg.closest('[inert]')).toBe(true)
+    const toastBtn = document.querySelector<HTMLElement>('[data-testid="toast-btn"]')!
     expect(bg.closest('[aria-hidden="true"]')).toBeNull()
-    expect(toastRegion.closest('[inert]')).toBeNull()
+    expect(live.closest('[inert]')).toBeNull()
+    expect(toastBtn.closest('[inert]')).toBeNull()
 
     await userEvent.click(toastBtn)
     expect(toastClicks).toHaveBeenCalledTimes(1)
@@ -202,7 +206,7 @@ describe('useHideOthers opt-in modalInert', () => {
           h(DialogTrigger, { 'data-testid': 'trigger' }, () => 'Open'),
           h(DialogPortal, () => [
             h(DialogOverlay),
-            h(DialogContent, { 'data-testid': 'content' }, () => h(DialogTitle, () => 'Title')),
+            h(DialogContent, { 'aria-describedby': undefined, 'data-testid': 'content' }, () => h(DialogTitle, () => 'Title')),
           ]),
         ])
       }

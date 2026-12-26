@@ -3,6 +3,7 @@ import { unrefElement } from '@vueuse/core'
 import { hideOthers, inertOthers, supportsInert } from 'aria-hidden'
 import { nextTick, onBeforeUnmount, watch } from 'vue'
 import { injectConfigProviderContext } from '@/ConfigProvider/ConfigProvider.vue'
+import { context as dismissableLayerContext } from '@/DismissableLayer/context'
 import { agentRegistrar } from './useAgentRegistration'
 
 /**
@@ -32,7 +33,7 @@ export function useHideOthers(target: MaybeElementRef) {
     // Let them render, then let FocusScope's nextTick auto-focus move focus inside.
     await nextTick()
     await nextTick()
-    if (cancelled)
+    if (cancelled || !el.isConnected)
       return
     // Skip if inside a closed native popover
     // Use try/catch as `:popover-open` pseudo-class is not supported in all browsers (e.g. Safari 18)
@@ -45,9 +46,11 @@ export function useHideOthers(target: MaybeElementRef) {
       // The agent bridge, when there is one, notes what the app hid itself before everything else is hidden too.
       agentRegistrar.hiding?.()
       if (config?.modalInert?.value && supportsInert()) {
-        // Keep `[aria-live]` regions (e.g. toast containers) interactive, matching `hideOthers`.
+        // Keep `[aria-live]` regions and `DismissableLayer` branches (e.g. ToastViewport) interactive.
         const body = el.ownerDocument.body
-        undo = inertOthers(body ? [el, ...body.querySelectorAll('[aria-live]')] : el)
+        const branches = [...dismissableLayerContext.branches]
+          .filter(branch => branch.ownerDocument === el.ownerDocument && branch.isConnected)
+        undo = inertOthers([el, ...(body ? body.querySelectorAll('[aria-live]') : []), ...branches])
       }
       else {
         undo = hideOthers(el)
