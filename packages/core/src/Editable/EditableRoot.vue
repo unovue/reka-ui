@@ -92,7 +92,10 @@ export type EditableRootEmits = {
 }
 
 export const [injectEditableRootContext, provideEditableRootContext]
-  = createRekaContext<EditableRootContext>('EditableRoot')
+  = createRekaContext<EditableRootContext & {
+    /** @internal */
+    onTriggerPointerDown: (event: PointerEvent) => void
+  }>('EditableRoot')
 
 /** @internal The root's Field binding, for the parts. Only provided inside a `FieldRoot`. */
 export interface EditableFieldControl {
@@ -109,6 +112,7 @@ export const [injectEditableFieldControl, provideEditableFieldControl]
 <script setup lang="ts">
 import { mergeProps, ref, shallowRef, watch } from 'vue'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
+import { isTriggerPressInFlight, trackTriggerPress } from '@/DismissableLayer/utils'
 import { createPendingFieldInput } from '@/Field/pendingFieldInput'
 import { useFieldBinding } from '@/Field/useFieldBinding'
 import { useFieldFocusWithin } from '@/Field/useFieldFocusWithin'
@@ -249,7 +253,50 @@ function getRootAttrs(attrs: Record<string, unknown>) {
 
 // Outside detection is DOM-bound (DismissableLayer utilities), so it stays in the shell.
 const pointerDownOutside = usePointerDownOutside(event => dismiss('outside-press', event), currentElement, isEditing)
-useFocusOutside(event => dismiss('focus-outside', event), currentElement, isEditing)
+
+// WebKit does not focus a pressed button but its focusable ancestor (#3360): pressing the cancel or
+// submit trigger inside e.g. a dialog focuses the dialog. That focus move is held back while the
+// trigger is pressed, so the trigger's own `click` ends the edit, not the focus leaving it.
+let isTriggerPressed = false
+let heldDismiss: Parameters<typeof dismiss>[1]
+
+// `sync`: a `submit` handler can start the next edit in the same tick. A focus move held back
+// by a trigger press belongs to the edit before that one.
+watch(isEditing, (editing) => {
+  if (editing)
+    heldDismiss = undefined
+}, { flush: 'sync' })
+
+function onTriggerPointerDown(event: PointerEvent) {
+  trackTriggerPress(event, () => {
+    isTriggerPressed = false
+    // The press ended without its `click` ending the edit (e.g. the pointer left the trigger):
+    // settle the focus move it held back, unless the focus came back.
+    const rootElement = currentElement.value
+    if (heldDismiss && rootElement && !rootElement.contains((rootElement.getRootNode() as Document | ShadowRoot).activeElement))
+      dismiss('focus-outside', heldDismiss)
+    heldDismiss = undefined
+  })
+  // Not tracked for a press other than the primary one.
+  isTriggerPressed = isTriggerPressInFlight(event.currentTarget as Element)
+}
+
+// Whether `ancestor` contains `node`, across shadow roots.
+function isComposedAncestor(ancestor: Node, node: Node) {
+  for (let current: Node | null = node; current; current = current.parentNode ?? (current as ShadowRoot).host ?? null) {
+    if (current === ancestor)
+      return true
+  }
+  return false
+}
+
+useFocusOutside((event) => {
+  const focused = event.detail.originalEvent.target as Node
+  if (isTriggerPressed && currentElement.value && isComposedAncestor(focused, currentElement.value))
+    heldDismiss = event
+  else
+    dismiss('focus-outside', event)
+}, currentElement, isEditing)
 
 // Takes only an event, never a reason: called bare (a template ref) it reports
 // `'imperative-action'`; bound as a listener (`@click="submit"` in the slot) it
@@ -270,7 +317,7 @@ defineExpose(mergeExpose(expose, {
   edit,
 }))
 
-provideEditableRootContext(context)
+provideEditableRootContext({ ...context, onTriggerPointerDown })
 
 // A native reset of the owning form puts the value back to `defaultValue`,
 // and a draft being edited back to the value.

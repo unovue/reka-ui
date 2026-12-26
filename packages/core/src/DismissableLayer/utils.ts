@@ -358,13 +358,14 @@ let endTrackedPress = () => {}
  * Records a primary-button press on a trigger, from its `pointerdown` until the
  * task after its `click` (or `pointercancel`, or the next press). WebKit does not
  * focus a pressed button but its focusable ancestor, so a layer uses this to tell
- * that focus move apart from focus moving on its own (#3360).
+ * that focus move apart from focus moving on its own (#3360). `onRelease` runs when
+ * the record is dropped.
  */
-export function trackTriggerPress(event: PointerEvent) {
-  startTriggerPress(event.currentTarget as Element | null, event)
+export function trackTriggerPress(event: PointerEvent, onRelease?: () => void) {
+  startTriggerPress(event.currentTarget as Element | null, event, onRelease)
 }
 
-function startTriggerPress(trigger: Element | null | undefined, event: PointerEvent) {
+function startTriggerPress(trigger: Element | null | undefined, event: PointerEvent, onRelease?: () => void) {
   endTrackedPress()
   if (!isClient || !trigger || event.button !== 0)
     return
@@ -387,6 +388,7 @@ function startTriggerPress(trigger: Element | null | undefined, event: PointerEv
     if (pressedTrigger === trigger)
       pressedTrigger = undefined
     endTrackedPress = () => {}
+    onRelease?.()
   }
   ownerDocument.addEventListener('click', handleEnd, true)
   ownerDocument.addEventListener('pointercancel', handleEnd, true)
