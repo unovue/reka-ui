@@ -1199,6 +1199,22 @@ describe('handle IME composition', () => {
     expect(otherMonth).toHaveTextContent('mm')
   })
 
+  it('keeps a delete out of another field that takes the focus', async () => {
+    const first = render(DateField)
+    const second = render(DateField)
+    const [month, otherMonth] = [first, second].map(field => field.container.querySelector<HTMLElement>('[data-testid="month"]')!)
+    otherMonth.focus()
+    await fireEvent.keyDown(otherMonth, { key: '1' })
+    month.focus()
+    // As a capture listener of the app would.
+    month.addEventListener('beforeinput', () => otherMonth.focus(), { capture: true })
+
+    await fireEvent(month, new InputEvent('beforeinput', { inputType: 'deleteContentBackward', cancelable: true }))
+    await nextTick()
+
+    expect(otherMonth).toHaveTextContent('1')
+  })
+
   it('should not navigate between segments during composition (arrow keys are IME candidate navigation)', async () => {
     const { month, day, user } = setup()
 

@@ -6,9 +6,9 @@ import type { Translate } from '@/shared/translations'
 import { toValue } from 'vue'
 import { getDaysInMonth } from '@/date/comparators'
 import { cycleField, getFieldValue, setFields } from '@/date/temporal'
-import { getActiveElement, snapValueToStep, useKbd } from '@/shared'
+import { snapValueToStep, useKbd } from '@/shared'
 import { dateFieldMessages, messagesTranslate } from '@/shared/translations'
-import { clearPendingInputKey, consumePendingInputKey, dispatchReplayedKeydown, getDedupKey, isReplayingInput, recordPendingInputKey, registerPendingInputScope, replaySegmentChars } from './inputReplay'
+import { clearPendingInputKey, consumePendingInputKey, dispatchReplayedKeydown, getDedupKey, getReplayTarget, isReplayingInput, recordPendingInputKey, registerPendingInputScope, replaySegmentChars } from './inputReplay'
 import { isSegmentDayValid } from './parser'
 import { isAcceptableSegmentKey, isNumberString, isSegmentNavigationKey } from './segment'
 
@@ -1121,8 +1121,8 @@ export class DateFieldSegmentController {
       if (consumePendingInputKey(focusNext, true, kbd.BACKSPACE))
         return
       clearPendingInputKey(focusNext)
-      const target = getActiveElement()
-      if (target instanceof HTMLElement) {
+      const target = getReplayTarget(e.target)
+      if (target) {
         dispatchReplayedKeydown(target, kbd.BACKSPACE)
         recordPendingInputKey(focusNext, false, kbd.BACKSPACE, doc)
       }
