@@ -21,7 +21,7 @@ function isDateUnavailable(date: DateValue) {
       >
         <Icon
           icon="radix-icons:chevron-left"
-          class="w-4 h-4"
+          class="w-4 h-4 rtl:rotate-180"
         />
       </RangeCalendarPrev>
       <RangeCalendarHeading class="text-sm text-black font-medium" />
@@ -30,7 +30,7 @@ function isDateUnavailable(date: DateValue) {
       >
         <Icon
           icon="radix-icons:chevron-right"
-          class="w-4 h-4"
+          class="w-4 h-4 rtl:rotate-180"
         />
       </RangeCalendarNext>
     </RangeCalendarHeader>

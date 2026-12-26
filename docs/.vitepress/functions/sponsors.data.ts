@@ -29,6 +29,14 @@ const ENTRY_RE = /<text[^>]*sponsorkit-tier-title[^>]*>([^<]+)<\/text>|<a href="
 const NAME_RE = /sponsorkit-name[^>]*>([^<]+)</
 const IMAGE_RE = /<image x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/
 const PUBLIC_LINK_RE = /^https?:\/\/(?!localhost)/
+const ENTITY_RE = /&(?:#x([\da-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/gi
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'' }
+
+/** The text an XML parser would read. */
+function decodeXml(text: string) {
+  return text.replace(ENTITY_RE, (_, hex, decimal, name) =>
+    name ? ENTITIES[name.toLowerCase()] : String.fromCodePoint(hex ? Number.parseInt(hex, 16) : Number(decimal)))
+}
 
 /**
  * Reads the tiers and sponsors out of the image `pnpm docs:sponsors` vendors, so
@@ -42,15 +50,15 @@ export default defineLoader({
 
     for (const [, title, link, id, body] of svg.matchAll(ENTRY_RE)) {
       if (title) {
-        tiers.push({ title, sponsors: [] })
+        tiers.push({ title: decodeXml(title), sponsors: [] })
         continue
       }
       const image = body.match(IMAGE_RE)
       if (!image)
         continue
       tiers.at(-1)?.sponsors.push({
-        name: body.match(NAME_RE)?.[1] ?? id,
-        link: PUBLIC_LINK_RE.test(link) ? link : `https://github.com/${id}`,
+        name: decodeXml(body.match(NAME_RE)?.[1] ?? id),
+        link: PUBLIC_LINK_RE.test(link) ? decodeXml(link) : `https://github.com/${id}`,
         x: Number(image[1]),
         y: Number(image[2]),
         size: Number(image[3]),

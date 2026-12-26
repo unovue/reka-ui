@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ProgressIndicator, ProgressRoot } from 'reka-ui'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 const RADIUS = 45
 const circumference = 2 * Math.PI * RADIUS
@@ -21,8 +21,10 @@ const trackPath = computed(() => {
           `
 })
 
+let timer: ReturnType<typeof setInterval> | undefined
+
 onMounted(() => {
-  setInterval(() => {
+  timer = setInterval(() => {
     if (progress.value < 100) {
       progress.value += 10
     }
@@ -31,6 +33,8 @@ onMounted(() => {
     }
   }, 1000)
 })
+
+onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>

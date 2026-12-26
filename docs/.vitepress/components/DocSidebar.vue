@@ -31,12 +31,19 @@ const matches = computed(() => {
     .filter(section => section.items.length)
 })
 
-function openFirstMatch() {
+function openFirstMatch(event: KeyboardEvent) {
+  // This Enter accepts the text of an input method.
+  if (event.isComposing)
+    return
   const link = matches.value[0]?.items[0]?.link
-  if (link) {
-    query.value = ''
+  if (!link)
+    return
+  query.value = ''
+  // The router only loads pages, not a text file such as `llms.txt`.
+  if (link.endsWith('.txt'))
+    window.location.assign(link)
+  else
     router.go(link)
-  }
 }
 </script>
 

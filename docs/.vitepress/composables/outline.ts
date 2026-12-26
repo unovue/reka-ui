@@ -226,7 +226,10 @@ export function useActiveAnchor(
 
     if (activeLink) {
       activeLink.classList.add('active')
-      marker.value.style.top = `${activeLink.offsetTop + 39}px`
+      // Centered on the link, wherever the heading above and the text size put it.
+      const link = activeLink.getBoundingClientRect()
+      const top = link.top - container.value.getBoundingClientRect().top + (link.height - marker.value.offsetHeight) / 2
+      marker.value.style.top = `${top}px`
       marker.value.style.opacity = '1'
     }
     else {

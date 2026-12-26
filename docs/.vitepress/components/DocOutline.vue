@@ -27,7 +27,7 @@ useActiveAnchor(container, marker)
   >
     <div
       ref="marker"
-      class="outline-marker absolute left-0 h-[18px] w-[2px] bg-primary transition-[top,opacity] ease-in-out duration-300 rounded-full -translate-y-1"
+      class="outline-marker absolute left-0 h-[18px] w-[2px] bg-primary transition-[top,opacity] ease-in-out duration-300 rounded-full"
     />
 
     <div
