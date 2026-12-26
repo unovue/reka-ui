@@ -114,6 +114,26 @@ type CreateContentArrProps = SharedContentProps & {
   contentObj: SegmentContentObj
 }
 
+const padsOnlyMonth = new Map<string, boolean>()
+
+/**
+ * Some locales pad the month of a numeric date but not the day (`1.05.2016` in Polish), so the width
+ * of the field would change with the day. The day is padded there too. Where neither or both are
+ * padded, the locale's own format is kept.
+ */
+function getDayOptions(locale: string): Intl.DateTimeFormatOptions {
+  let isMixed = padsOnlyMonth.get(locale)
+  if (isMixed === undefined) {
+    const formatter = new Intl.DateTimeFormat(locale, { numberingSystem: 'latn', day: 'numeric', month: 'numeric', year: 'numeric' })
+    const parts = formatter.formatToParts(new Date(2016, 4, 1))
+    const get = (type: string) => parts.find(part => part.type === type)?.value ?? ''
+    // 1 May is only a one-digit day and month in the Gregorian calendar.
+    isMixed = formatter.resolvedOptions().calendar === 'gregory' && get('month').length === 2 && get('day').length === 1
+    padsOnlyMonth.set(locale, isMixed)
+  }
+  return isMixed ? { day: '2-digit' } : {}
+}
+
 function createContentObj(props: CreateContentObjProps) {
   const { segmentValues, formatter, locale } = props
   function getPartContent(part: DateSegmentPart | TimeSegmentPart) {
@@ -133,7 +153,7 @@ function createContentObj(props: CreateContentObjProps) {
              */
             month: isSegmentDayValid(props.dateRef, segmentValues) ? segmentValues.month ?? 1 : 1,
             year: segmentValues.year ?? props.dateRef.year,
-          }), part, { hourCycle: normalizeHourCycle(props.hourCycle) })
+          }), part, { hourCycle: normalizeHourCycle(props.hourCycle), ...getDayOptions(locale.value) })
         }
         return formatter.part(props.dateRef.set({ [part]: value }), part, {
           hourCycle: normalizeHourCycle(props.hourCycle),
@@ -153,7 +173,7 @@ function createContentObj(props: CreateContentObjProps) {
               // Same logic as above for the day field
               month: isSegmentDayValid(props.dateRef, segmentValues) ? segmentValues.month ?? 1 : 1,
               year: segmentValues.year ?? props.dateRef.year,
-            }), part)
+            }), part, getDayOptions(locale.value))
           }
 
           return formatter.part(props.dateRef.set({ [part]: value }), part)
