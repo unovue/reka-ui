@@ -53,6 +53,7 @@ const { state, dispatch } = useStateMachine('hidden', {
 })
 
 const visible = computed(() => state.value !== 'hidden')
+const shouldShow = computed(() => visible.value || rootContext.focused.value)
 
 function handlePointerEnter() {
   dispatch('POINTER_ENTER')
@@ -128,11 +129,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <Presence :present="forceMount || visible">
+  <Presence :present="forceMount || shouldShow">
     <ScrollAreaScrollbarAuto
       v-bind="$attrs"
       :ref="forwardRef"
-      :data-state="disclosureState(visible)"
+      :data-state="disclosureState(shouldShow)"
     >
       <slot />
     </ScrollAreaScrollbarAuto>

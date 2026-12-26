@@ -23,6 +23,8 @@ export interface ScrollAreaRootContext {
   onScrollbarYEnabledChange: (rendered: boolean) => void
   onCornerWidthChange: (width: number) => void
   onCornerHeightChange: (height: number) => void
+  /** Whether the focus is on the root or inside it. */
+  focused: Ref<boolean>
 }
 
 export const [injectScrollAreaRootContext, provideScrollAreaRootContext]
