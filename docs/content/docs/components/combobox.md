@@ -724,6 +724,11 @@ When the popup closes, the input goes back to the text of the selected value, an
 <ComboboxInput v-model="searchTerm" :display-value="() => ''" />
 ```
 
+The search term is left as it was typed in two cases, so clear `searchTerm` yourself there:
+
+- `resetSearchTermOnBlur` is `false` on `ComboboxRoot`.
+- You close the popup by changing the value bound to `v-model:open`, rather than through the Combobox.
+
 ### Custom label
 
 By default the `Combobox` will use the input contents as the label for screenreaders. If you'd like more control over what is announced to assistive technologies, use the [Label](/docs/components/label) component.
