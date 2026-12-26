@@ -104,7 +104,6 @@ describe('given a Toast with a short duration, in a real browser', () => {
   it('pauses while the pointer is over the viewport and times out after it leaves', async () => {
     // Long enough for a slow machine to move the pointer over the toast before it closes.
     const duration = 4000
-    const start = performance.now()
     const events: string[] = []
     const updates: Details[] = []
     mount(defineComponent({
@@ -126,7 +125,7 @@ describe('given a Toast with a short duration, in a real browser', () => {
     await userEvent.hover(document.querySelector<HTMLElement>('[data-testid="toast"]')!)
     await expect.poll(() => events).toEqual(['pause'])
     // Paused well past the duration: still open.
-    await new Promise(resolve => setTimeout(resolve, start + duration + 300 - performance.now()))
+    await new Promise(resolve => setTimeout(resolve, duration + 300))
     expect(updates).toHaveLength(0)
 
     await userEvent.hover(document.querySelector<HTMLElement>('[data-testid="outside"]')!)
