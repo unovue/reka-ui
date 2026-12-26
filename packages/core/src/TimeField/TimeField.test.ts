@@ -1468,6 +1468,25 @@ describe('backspace on the hour of a 12-hour field', () => {
     expect(emitted.map(String)).toEqual(['undefined', '16:30:00'])
   })
 
+  it.each([
+    { from: new Time(0, 30), period: 'AM' },
+    { from: new Time(12, 30), period: 'PM' },
+  ])('clears the 0 that an `h11` locale shows for 12 $period', async ({ from, period }) => {
+    const emitted: (TimeValue | undefined)[] = []
+    const { user, hour, getByTestId } = setup({
+      timeFieldProps: { defaultValue: from, locale: 'en-US-u-hc-h11' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+    expect(hour.textContent).toBe('0')
+
+    await user.click(hour)
+    await user.keyboard(kbd.BACKSPACE)
+
+    expect(hour).toHaveAttribute('data-placeholder', '')
+    expect(getByTestId('dayPeriod')).toHaveTextContent(period)
+    expect(emitted).toEqual([undefined])
+  })
+
   it('still removes the last digit of the stored hour in a 24-hour field', async () => {
     const emitted: (TimeValue | undefined)[] = []
     const { user, hour } = setup({

@@ -1797,6 +1797,26 @@ describe('midnight and noon in a 12-hour field', () => {
     expect(getByTestId('dayPeriod')).toHaveTextContent(period)
     expect(emitted.map(String)).toEqual([String(new CalendarDateTime(2024, 1, 20, left, 30))])
   })
+
+  it.each([
+    { hour: 0, period: 'AM' },
+    { hour: 12, period: 'PM' },
+  ])('shows 0 $period in an `h11` locale, and backspace clears it', async ({ hour, period }) => {
+    const emitted: (DateValue | undefined)[] = []
+    const { user, getByTestId } = setup({
+      dateFieldProps: { defaultValue: new CalendarDateTime(2024, 1, 20, hour, 30), locale: 'en-US-u-hc-h11' },
+      emits: { 'onUpdate:modelValue': data => emitted.push(data) },
+    })
+    expect(getByTestId('hour').textContent).toBe('0')
+    expect(getByTestId('dayPeriod')).toHaveTextContent(period)
+
+    await user.click(getByTestId('hour'))
+    await user.keyboard(kbd.BACKSPACE)
+
+    expect(getByTestId('hour')).toHaveAttribute('data-placeholder', '')
+    expect(getByTestId('dayPeriod')).toHaveTextContent(period)
+    expect(emitted).toEqual([undefined])
+  })
 })
 
 /**

@@ -11,6 +11,7 @@ import { getActiveElement, snapValueToStep, useKbd, useTranslations } from '@/sh
 import { isSegmentDayValid } from './parser'
 import { isSegmentPart } from './parts'
 import { isAcceptableSegmentKey, isNumberString, isSegmentNavigationKey } from './segment'
+import { normalizeHourCycle } from './utils'
 
 const DIGIT_REG = /^\d$/
 
@@ -722,9 +723,10 @@ export function useDateField(props: UseDateFieldProps) {
     }
   }
 
-  function uses12HourFormat(locale: string): boolean {
-    const hourCycle = new DateFormatter(locale, { hour: 'numeric' }).resolvedOptions().hourCycle
-    return hourCycle === 'h11' || hourCycle === 'h12'
+  // The hour cycle the hour is shown in: the one of the locale, unless the `hourCycle` prop is set
+  function getDisplayedHourCycle() {
+    return normalizeHourCycle(props.hourCycle)
+      ?? new DateFormatter(props.formatter.getLocale(), { hour: 'numeric' }).resolvedOptions().hourCycle
   }
 
   function handleHourSegmentKeydown(e: KeyboardEvent) {
@@ -747,9 +749,8 @@ export function useDateField(props: UseDateFieldProps) {
       return
     }
 
-    const is12Hour = props.hourCycle !== undefined
-      ? props.hourCycle === 12
-      : uses12HourFormat(props.formatter.getLocale())
+    const displayedHourCycle = getDisplayedHourCycle()
+    const is12Hour = displayedHourCycle === 'h11' || displayedHourCycle === 'h12'
 
     // Convert a 12-hour display hour back to the internal 24-hour format
     const toInternalHour = (value: number | null) => {
@@ -780,8 +781,11 @@ export function useDateField(props: UseDateFieldProps) {
 
     if (e.key === kbd.BACKSPACE) {
       props.hasLeftFocus.value = false
-      // Delete from the hour the user sees: 3 PM is stored as 15, but only has one digit to remove
-      const displayPrev = is12Hour && prevValue !== null ? prevValue % 12 || 12 : prevValue
+      // Delete from the hour the user sees: 3 PM is stored as 15, but only has one digit to remove.
+      // Midnight and noon are shown as 12 in `h12`, and as 0 in `h11`.
+      let displayPrev = prevValue
+      if (is12Hour && prevValue !== null)
+        displayPrev = prevValue % 12 || (displayedHourCycle === 'h12' ? 12 : 0)
       props.segmentValues.value.hour = toInternalHour(deleteValue(displayPrev))
     }
   }

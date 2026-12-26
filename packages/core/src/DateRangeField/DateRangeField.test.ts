@@ -53,6 +53,22 @@ it('should pass axe accessibility tests', async () => {
 })
 
 describe('dateField', async () => {
+  it('clears midnight and noon, shown as 0 in an `h11` locale, with backspace', async () => {
+    const { user, getByTestId } = setup({
+      dateFieldProps: {
+        defaultValue: { start: new CalendarDateTime(2024, 1, 20, 0, 30), end: new CalendarDateTime(2024, 1, 21, 12, 30) },
+        locale: 'en-US-u-hc-h11',
+      },
+    })
+
+    for (const testId of ['start-hour', 'end-hour']) {
+      expect(getByTestId(testId).textContent).toBe('0')
+      await user.click(getByTestId(testId))
+      await user.keyboard(kbd.BACKSPACE)
+      expect(getByTestId(testId)).toHaveAttribute('data-placeholder', '')
+    }
+  })
+
   it('advances focus through segments in DOM order when typing in RTL', async () => {
     const { user, start, end } = setup({
       dateFieldProps: {

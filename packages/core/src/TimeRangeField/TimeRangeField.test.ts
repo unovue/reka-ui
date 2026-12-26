@@ -108,6 +108,19 @@ describe('timeField', () => {
     expect(end.hour).toHaveTextContent('12')
   })
 
+  it('clears midnight and noon, shown as 0 in an `h11` locale, with backspace', async () => {
+    const { user, start, end } = setup({
+      timeRangeFieldProps: { defaultValue: { start: new Time(0, 30), end: new Time(12, 30) }, locale: 'en-US-u-hc-h11' },
+    })
+
+    for (const { hour } of [start, end]) {
+      expect(hour.textContent).toBe('0')
+      await user.click(hour)
+      await user.keyboard(kbd.BACKSPACE)
+      expect(hour).toHaveAttribute('data-placeholder', '')
+    }
+  })
+
   it('navigates between the fields', async () => {
     const { getByTestId, user } = setup({
       timeRangeFieldProps: { modelValue: time, locale: 'en-GB' },
