@@ -311,6 +311,30 @@ describe('given a TagsInput with objects', async () => {
     })
   })
 
+  it.each([
+    { duplicate: false, count: 2 },
+    { duplicate: true, count: 3 },
+  ])('should compare converted objects by value when duplicate is $duplicate', async ({ duplicate, count }) => {
+    document.body.innerHTML = ''
+    const wrapper = mount(TagsInputObject, {
+      props: {
+        duplicate,
+        displayValue: (item: any) => item.name,
+        convertValue: (name: string) => ({ id: name === 'Kenton Towne' ? 2 : 3, name }),
+      },
+      attachTo: document.body,
+    })
+    const root = wrapper.getComponent({ name: 'TagsInputRoot' }) as VueWrapper
+
+    const input = wrapper.find('input')
+    await input.setValue('Kenton Towne')
+    await input.trigger('keydown.enter')
+    await nextTick()
+
+    expect(wrapper.vm.people).toHaveLength(count)
+    expect(root.emitted('invalid') ?? []).toEqual(duplicate ? [] : [[{ id: 2, name: 'Kenton Towne' }]])
+  })
+
   it('should throw an error if props are not ok', async () => {
     document.body.innerHTML = ''
     const consoleWarnMockFunction = vi.fn()
