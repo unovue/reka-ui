@@ -19,7 +19,7 @@
     --background: 0 0% 100%;
     --foreground: 240 10% 3.9%;
 
-    --card: 60 8% 97%;
+    --card: 140 8% 96.5%;
     --card-foreground: 240 10% 3.9%;
 
     --popover: 0 0% 100%;
@@ -31,8 +31,8 @@
     --secondary: 240 4.8% 95.9%;
     --secondary-foreground: 240 5.9% 10%;
 
-    --muted: 40 6% 91%;
-    --muted-foreground: 240 3.8% 46.1%;
+    --muted: 140 6% 90%;
+    --muted-foreground: 150 4% 40%;
 
     --accent: 240 4.8% 95.9%;
     --accent-foreground: 240 5.9% 10%;
@@ -40,7 +40,7 @@
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
 
-    --code: 24 9.8% 10%; /*  0 0% 4%; */
+    --code: 150 7% 9%;
     --border:240 5.9% 90%;
     --input:240 5.9% 90%;
     --ring:142.1 76.2% 36.3%;
@@ -50,13 +50,13 @@
   }
 
   .dark {
-    --background:141 17% 5%;
+    --background:150 9% 5.5%;
     --foreground:0 0% 95%;
 
-    --card:24 9.8% 10%;
+    --card:150 6% 9.5%;
     --card-foreground:0 0% 95%;
 
-    --popover:0 0% 9%;
+    --popover:150 6% 9.5%;
     --popover-foreground:0 0% 95%;
 
     --primary: 151 62% 59%;
@@ -65,10 +65,10 @@
     --secondary:240 3.7% 15.9%;
     --secondary-foreground:0 0% 98%;
 
-    --muted:0 0% 15%;
+    --muted:150 5% 16%;
     --muted-foreground:168 2.6% 62.9%;
 
-    --accent:12 6.5% 15.1%;
+    --accent:150 5% 15%;
     --accent-foreground:0 0% 98%;
 
     --destructive:0 62.8% 30.6%;
@@ -148,7 +148,7 @@
   @apply border-none rounded-none;
 }
 .vp-code {
-  @apply px-6 py-4 my-0 bg-[hsl(24_9.8%_10%)] border border-[hsl(0_0%_15%)] rounded-lg;
+  @apply px-6 py-4 my-0 bg-code border border-[hsl(150_5%_16%)] rounded-xl;
 
   .diff {
     @apply inline-block w-[calc(100%_+_48px)] px-6 -mx-6
@@ -174,7 +174,7 @@
   }
 
   .highlighted {
-    @apply inline-block w-[calc(100%_+_48px)] px-6 -mx-6 bg-[hsl(0_0%_15%)]
+    @apply inline-block w-[calc(100%_+_48px)] px-6 -mx-6 bg-[hsl(150_5%_16%)]
   }
 
   code {
@@ -256,4 +256,44 @@ mark {
 
 llm-only {
   display: none;
+}
+
+/* Page parts, animated in when navigating from another page (see `Layout.vue`). */
+.has-navigated .enter-fade {
+  animation: enter-page 0.6s ease-out backwards;
+}
+
+.has-navigated .enter-down {
+  --enter-y: -0.75rem;
+  animation: enter-page 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.has-navigated .enter-left {
+  --enter-x: -1rem;
+  animation: enter-page 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.04s backwards;
+}
+
+.has-navigated .enter-up {
+  --enter-y: 0.75rem;
+  animation: enter-page 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.08s backwards;
+}
+
+/* No `to`: ends on `transform: none`, which keeps sticky and fixed children working. */
+@keyframes enter-page {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--enter-x, 0), var(--enter-y, 0), 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

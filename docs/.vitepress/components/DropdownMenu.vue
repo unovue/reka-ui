@@ -13,11 +13,11 @@ defineProps<{
 
 <template>
   <DropdownMenuRoot>
-    <DropdownMenuTrigger class="py-2 px-2 text-nowrap md:px-0 mx-0 md:mx-3 text-sm font-semibold text-muted-foreground hover:text-foreground h-full inline-flex items-center justify-between data-[popup-open]:text-foreground">
+    <DropdownMenuTrigger class="inline-flex h-9 items-center whitespace-nowrap rounded-xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground data-[popup-open]:bg-card data-[popup-open]:text-foreground">
       <span>{{ label }}</span>
       <Icon
         icon="lucide:chevron-down"
-        class="ml-1 text-lg"
+        class="ml-1 text-sm"
       />
     </DropdownMenuTrigger>
 
@@ -25,15 +25,15 @@ defineProps<{
       <DropdownMenuContent
         position="popper"
         align="end"
-        :side-offset="2"
-        class="z-20 bg-card border border-muted rounded-lg p-2 shadow-sm"
+        :side-offset="6"
+        class="z-20 bg-card border border-muted rounded-2xl p-1.5 shadow-lg"
       >
         <DropdownMenuItem
           v-for="item in items"
           :key="item.text"
           :value="item.text"
           as-child
-          class="px-2 py-2 rounded text-sm font-semibold text-muted-foreground focus:text-primary focus:bg-primary/10 h-full flex items-center"
+          class="px-3 py-2 rounded-lg text-sm font-medium text-muted-foreground focus:text-primary focus:bg-primary/10 h-full flex items-center"
         >
           <a
             v-if="item.link"
@@ -43,7 +43,7 @@ defineProps<{
             <span>{{ item.text }}</span>
             <Icon
               icon="lucide:arrow-up-right"
-              class="ml-2 text-base"
+              class="ml-auto pl-2 text-xl"
             />
 
           </a>

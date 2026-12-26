@@ -1,14 +1,25 @@
+---
+title: Installation
+description: Install Reka UI v3, and set up auto-imports for Nuxt or Vite.
+---
+
 # Installation
 
 A quick tutorial to walk through installing the packages, as well as the supported plugins.
 
 ## Installing the package
 
-Reka UI requires Vue 3.5 or later.
+Reka UI v3 requires Vue 3.5.22 or later, and Node.js 22 or later for your tooling.
 
 <a href="https://www.npmjs.com/package/reka-ui" target="__blank"><img alt="NPM Downloads" src="https://img.shields.io/npm/dm/reka-ui?flat&colorA=002438&colorB=41c399"></a>
 
 <InstallationTabs value="reka-ui" />
+
+<Callout type="warning" title="v3 is in alpha">
+
+The `alpha` tag installs the latest v3 prerelease. Without a tag, npm installs the stable v2. Pin the exact version in your `package.json`, as alphas can contain breaking changes.
+
+</Callout>
 
 ## Importing components
 

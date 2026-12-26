@@ -2,14 +2,37 @@
 import { Icon } from '@iconify/vue'
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, Separator } from 'reka-ui'
 import { useData, useRoute } from 'vitepress'
-import { ref, toRefs, watch } from 'vue'
+import { computed, ref, toRefs, watch } from 'vue'
 import DropdownMenu from '../components/DropdownMenu.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
+import { discord, github, sponsor } from '../meta'
+import SearchTrigger from './SearchTrigger.vue'
+
+interface NavItem {
+  text: string
+  link?: string
+  /** Pattern of the paths the item covers. */
+  match?: string
+  items?: { text: string, link?: string }[]
+}
 
 const { path } = toRefs(useRoute())
 const { theme } = useData()
 
 const isPopoverOpen = ref(false)
+
+const links = computed(() => (theme.value.nav as NavItem[]).filter(nav => nav.link))
+const menus = computed(() => (theme.value.nav as NavItem[]).filter(nav => nav.items) as { text: string, items: { text: string, link?: string }[] }[])
+
+function isCurrent(nav: NavItem) {
+  return !!nav.match && new RegExp(nav.match).test(path.value)
+}
+
+const iconLinks = [
+  { label: 'Sponsor', icon: 'mdi:heart', link: sponsor, class: 'text-pink-500' },
+  { label: 'Discord', icon: 'simple-icons:discord', link: discord, class: 'text-muted-foreground hover:text-foreground' },
+  { label: 'GitHub', icon: 'simple-icons:github', link: github, class: 'text-muted-foreground hover:text-foreground' },
+]
 
 watch(path, () => {
   isPopoverOpen.value = false
@@ -17,72 +40,53 @@ watch(path, () => {
 </script>
 
 <template>
-  <nav class="hidden lg:flex items-center">
-    <template
-      v-for="nav in theme.nav"
+  <nav
+    aria-label="Main"
+    class="hidden items-center gap-1 lg:flex"
+  >
+    <a
+      v-for="nav in links"
       :key="nav.text"
+      :href="nav.link"
+      :aria-current="isCurrent(nav) ? 'true' : undefined"
+      class="inline-flex h-9 items-center rounded-xl px-3 text-sm font-medium transition-colors"
+      :class="isCurrent(nav) ? 'bg-card text-foreground' : 'text-muted-foreground hover:text-foreground'"
     >
-      <a
-        v-if="nav.link"
-        :href="nav.link"
-        class="py-2 mx-3 text-sm font-semibold text-muted-foreground hover:text-foreground h-full inline-flex items-center"
-        :class="{ '!text-primary': path.includes(nav.text.toLowerCase()) }"
-      >
-        {{ nav.text }}
-      </a>
-      <DropdownMenu
-        v-else-if="nav.items"
-        :label="nav.text"
-        :items="nav.items"
-      />
-    </template>
-
-    <Separator
-      class="bg-muted h-4 w-px mx-4"
-      decorative
-      orientation="vertical"
-    />
-    <ThemeToggle />
-
-    <Separator
-      class="bg-muted h-4 w-px mx-4"
-      decorative
-      orientation="vertical"
-    />
-
-    <a
-      href="https://github.com/sponsors/zernonia"
-      target="_blank"
-      aria-label="Sponsor"
-      class="w-9 h-9 text-pink-500 bg-white border border-neutral-300 hover:bg-neutral-100 rounded-lg inline-flex items-center justify-center"
-    >
-      <Icon
-        icon="mdi:heart"
-        class="text-xl"
-      />
-    </a>
-
-    <Separator
-      class="bg-muted h-4 w-px mx-4"
-      decorative
-      orientation="vertical"
-    />
-
-    <a
-      v-for="link in theme.socialLinks"
-      :key="link.link"
-      :href="link.link"
-      :aria-label="link.icon"
-      target="_blank"
-      class="w-9 h-9 bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted flex items-center justify-center rounded-lg text-xl flex-shrink-0"
-    >
-      <Icon :icon="`simple-icons:${link.icon}`" />
+      {{ nav.text }}
     </a>
   </nav>
 
+  <div class="ml-auto flex items-center gap-1 lg:gap-2">
+    <SearchTrigger />
+    <div class="hidden items-center gap-1 lg:flex">
+      <DropdownMenu
+        v-for="nav in menus"
+        :key="nav.text"
+        :label="nav.text"
+        :items="nav.items"
+      />
+      <ThemeToggle class="mx-2" />
+      <a
+        v-for="link in iconLinks"
+        :key="link.link"
+        :href="link.link"
+        :aria-label="link.label"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-lg transition-colors hover:bg-card"
+        :class="link.class"
+      >
+        <Icon :icon="link.icon" />
+      </a>
+    </div>
+  </div>
+
   <div class="lg:hidden">
     <DropdownMenuRoot v-model:open="isPopoverOpen">
-      <DropdownMenuTrigger class="p-2 rounded-lg">
+      <DropdownMenuTrigger
+        aria-label="Navigation menu"
+        class="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground"
+      >
         <Icon
           icon="lucide:ellipsis"
           class="text-lg"
@@ -175,7 +179,7 @@ watch(path, () => {
 
             <DropdownMenuItem
               as="a"
-              href="https://github.com/sponsors/zernonia"
+              :href="sponsor"
               target="_blank"
               aria-label="Sponsor"
               class="w-9 h-9 text-white bg-pink-500 hover:bg-pink-600 rounded inline-flex items-center justify-center"

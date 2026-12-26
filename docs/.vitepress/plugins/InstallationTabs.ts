@@ -6,7 +6,7 @@ export const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn', 'bun'] as const
 // A prerelease is published under its own dist-tag (`3.0.0-alpha.0` → `alpha`),
 // so its docs must not install `latest`, which is the previous major.
 const prerelease = version.split('+')[0].split('-')[1]
-const distTag = prerelease?.split('.')[0]
+export const distTag = prerelease?.split('.')[0]
 
 function withDistTag(packages: string) {
   if (!distTag)

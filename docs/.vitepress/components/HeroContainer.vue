@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Label, SwitchRoot, SwitchThumb } from 'reka-ui'
+import { Icon } from '@iconify/vue'
+import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { ref, watch } from 'vue'
 import CodeSandbox from '../../components/CodeSandbox.vue'
 import Stackblitz from '../../components/Stackblitz.vue'
@@ -15,7 +16,11 @@ const props = withDefaults(
   { folder: '', files: () => [] },
 )
 
-const isCodeView = ref(false)
+const view = ref('preview')
+const views = [
+  { value: 'preview', label: 'Preview', icon: 'lucide:eye' },
+  { value: 'code', label: 'Code', icon: 'lucide:code' },
+]
 const sources = ref<Record<string, string>>({})
 
 watch(() => props.cssFramework, () => {
@@ -39,49 +44,36 @@ watch(() => props.cssFramework, () => {
 </script>
 
 <template>
-  <div
-    class="relative text-sm text-black"
-    :class="{ 'my-4': type === 'example' }"
+  <TabsRoot
+    v-model="view"
+    class="relative my-6 text-sm"
   >
-    <div class="w-full flex justify-end">
-      <div class="flex items-center mb-4 text-foreground">
-        <Label
-          for="view-code"
-          class="font-medium text-sm"
+    <div class="not-prose mb-2 flex items-center justify-between gap-2">
+      <TabsList
+        aria-label="Demo"
+        class="flex gap-0.5 rounded-xl bg-card p-1"
+      >
+        <TabsTrigger
+          v-for="tab in views"
+          :key="tab.value"
+          :value="tab.value"
+          class="flex h-8 items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground data-[state=checked]:bg-background data-[state=checked]:text-foreground"
         >
-          View code
-        </Label>
-        <SwitchRoot
-          id="view-code"
-          v-model="isCodeView"
-          class="w-[34px] h-5 ml-2 flex data-[state=unchecked]:bg-primary/50 data-[state=checked]:bg-primary rounded-full relative transition"
-          aria-label="View code"
-        >
-          <SwitchThumb
-            class="w-4 h-4 my-auto bg-white text-xs flex items-center justify-center shadow-xl rounded-full transition-transform translate-x-0.5 will-change-transform data-[state=checked]:translate-x-full"
-          />
-        </SwitchRoot>
-      </div>
-    </div>
+          <Icon :icon="tab.icon" />
+          {{ tab.label }}
+        </TabsTrigger>
+      </TabsList>
 
-    <div
-      v-if="!isCodeView"
-      class="not-prose p-4 rounded-xl bg-card backdrop-blur-2xl w-full relative items-center justify-center flex border border-muted min-h-[400px]"
-      :class="{ 'overflow-x-auto': overflow }"
-    >
-      <div class="w-full max-w-[700px] flex items-center py-12 sm:py-[100px] custom-justify-center ">
-        <slot />
-
+      <div
+        v-if="folder"
+        class="hidden items-center gap-0.5 rounded-xl bg-card p-0.5 sm:flex"
+      >
         <Stackblitz
-          v-if="folder"
-          class="hidden sm:block absolute bottom-4 right-12"
           :name="folder"
           :files="files"
           :sources="sources"
         />
         <CodeSandbox
-          v-if="folder"
-          class="hidden sm:block absolute bottom-4 right-4"
           :name="folder"
           :files="files"
           :sources="sources"
@@ -89,10 +81,20 @@ watch(() => props.cssFramework, () => {
       </div>
     </div>
 
-    <div v-else>
+    <TabsContent
+      value="preview"
+      class="not-prose flex min-h-[400px] w-full items-center justify-center rounded-2xl border border-muted bg-card p-4 text-black"
+      :class="{ 'overflow-x-auto': overflow }"
+    >
+      <div class="custom-justify-center flex w-full max-w-[700px] items-center py-12 sm:py-20">
+        <slot />
+      </div>
+    </TabsContent>
+
+    <TabsContent value="code">
       <slot name="codeSlot" />
-    </div>
-  </div>
+    </TabsContent>
+  </TabsRoot>
 </template>
 
 <style scoped>

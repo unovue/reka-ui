@@ -189,6 +189,20 @@ module.exports = {
                 borderBottomWidth: '2px',
               },
             },
+            'h1': {
+              fontWeight: 600,
+              letterSpacing: '-0.035em',
+              fontSize: '2.75rem',
+              lineHeight: '1.1',
+            },
+            'h2': {
+              fontWeight: 600,
+              letterSpacing: '-0.025em',
+            },
+            'h3': {
+              fontWeight: 600,
+              letterSpacing: '-0.015em',
+            },
             'code': {
               border: '1px solid hsl(var(--border))',
               borderRadius: '0.375rem',

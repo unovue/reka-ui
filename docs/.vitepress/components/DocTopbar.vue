@@ -1,151 +1,56 @@
 <script setup lang="ts">
-import type { DefaultTheme } from 'vitepress'
+import type { DocSection } from '../composables/sections'
 import { Icon } from '@iconify/vue'
-import { useScroll } from '@vueuse/core'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, DialogTrigger } from 'reka-ui'
-import { useData, useRoute } from 'vitepress'
-import { computed, ref, toRefs, watch } from 'vue'
-import DocSidebarItem from '../components/DocSidebarItem.vue'
-import { flatten } from '../functions/flatten'
+import { computed } from 'vue'
+import { useDocSections } from '../composables/sections'
+import DocMobileMenu from './DocMobileMenu.vue'
 
-const { path } = toRefs(useRoute())
-const { page, theme } = useData()
+defineProps<{
+  /** Whether the page is scrolled to the top, where the backdrop shows through. */
+  top: boolean
+}>()
 
-const isSidebarOpen = ref(false)
-const sidebar = computed(() => (theme.value.sidebar as DefaultTheme.SidebarItem[]))
+const { sections, activeSection } = useDocSections()
 
-const sectionTabs = computed(() => sidebar.value.map(val => ({ label: val.text, link: flatten(val.items ?? [], 'items').filter(i => !!i.link)?.[0].link, icon: val.icon })))
-
-const { arrivedState } = useScroll(globalThis.window)
-const { top } = toRefs(arrivedState)
-
-watch(path, () => {
-  isSidebarOpen.value = false
-})
+// Examples sit apart, at the end of the bar.
+const groups = computed<DocSection[][]>(() => [
+  sections.value.filter(section => section.text !== 'Examples'),
+  sections.value.filter(section => section.text === 'Examples'),
+])
 </script>
 
 <template>
   <div
-    class="border-y w-full h-12 sticky top-[4.25rem] z-10 transition-all duration-500 px-4 border-muted-foreground/10"
-    :class="[top ? 'bg-transparent backdrop-blur-0' : 'bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/80']"
+    class="enter-down sticky top-16 z-10 h-12 w-full border-b border-muted-foreground/10 transition-colors duration-300"
+    :class="top ? 'bg-transparent' : 'bg-background/85 backdrop-blur-md'"
   >
-    <div class="hidden md:flex items-center justify-between h-full">
-      <div class="h-full flex items-center">
+    <nav
+      aria-label="Sections"
+      class="mx-auto flex h-full max-w-[108rem] items-center justify-between px-4 md:px-6"
+    >
+      <DocMobileMenu />
+      <div
+        v-for="(group, index) in groups"
+        :key="index"
+        class="h-full items-center gap-8"
+        :class="index === 0 ? 'hidden lg:flex' : 'flex'"
+      >
         <a
-          v-for="tab in sectionTabs.filter(i => i.label !== 'Examples')"
-          :key="tab.label"
-          :href="tab.link"
-          :class="{ '!border-b-primary !text-foreground': `/${page.relativePath}`.includes(tab.link.split('/').slice(0, -1).join('/')) }"
-          class=" py-2 mx-4 text-sm font-semibold border-b border-b-transparent text-muted-foreground hover:border-b-muted hover:text-foreground h-full inline-flex items-center"
+          v-for="section in group"
+          :key="section.text"
+          :href="section.link"
+          :aria-current="section === activeSection ? 'true' : undefined"
+          class="-mb-px inline-flex h-[calc(100%+1px)] items-center gap-2 border-b text-sm font-medium transition-colors"
+          :class="section === activeSection ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground'"
         >
           <Icon
-            v-if="tab.icon"
-            :icon="tab.icon"
-            class="mr-2 text-lg"
-          />
-          <span>{{ tab.label }}</span>
-        </a>
-      </div>
-
-      <div class="h-full flex items-center">
-        <a
-          v-for="tab in sectionTabs.filter(i => i.label === 'Examples')"
-          :key="tab.label"
-          :href="tab.link"
-          :class="{ '!border-b-primary !text-foreground': page.relativePath.includes(tab.label?.toLowerCase() ?? '') }"
-          class=" py-2 mx-4 text-sm font-semibold border-b border-b-transparent text-muted-foreground hover:border-b-muted hover:text-foreground h-full inline-flex items-center"
-        >
-          <Icon
-            v-if="tab.icon"
-            :icon="tab.icon"
-            class="mr-2 text-lg"
-          />
-          <span>{{ tab.label }}</span>
-        </a>
-      </div>
-    </div>
-
-    <div class="flex md:hidden items-center justify-between h-full">
-      <DialogRoot v-model:open="isSidebarOpen">
-        <DialogTrigger
-          aria-label="Menu button"
-          class="p-2  rounded-lg hover:bg-muted flex items-center"
-        >
-          <Icon
-            icon="lucide:menu"
+            v-if="section.icon"
+            :icon="section.icon"
             class="text-lg"
           />
-          <span class="ml-2 text-sm">Menu</span>
-        </DialogTrigger>
-
-        <DialogPortal>
-          <DialogOverlay class="fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-fadeIn data-[state=closed]:animate-fadeOut" />
-          <DialogContent class="fixed z-50 gap-4 bg-background shadow-lg transition ease-in-out data-[state=open]:animate-enterFromLeft data-[state=closed]:animate-exitToLeft inset-y-0 left-0 h-full w-3/4 border-r border-muted data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm pr-0">
-            <DialogTitle class="sr-only">
-              Sidebar menu
-            </DialogTitle>
-            <DialogDescription class="sr-only">
-              List of navigation item
-            </DialogDescription>
-
-            <div class="pt-8 overflow-y-auto h-full">
-              <div
-                v-for="group in theme.sidebar"
-                :key="group.text"
-                class="px-4 mb-4 pb-4 border-b border-muted"
-              >
-                <div class="flex items-center mb-2 ml-2">
-                  <Icon
-                    v-if="group.icon"
-                    :icon="group.icon"
-                    class="mx-2 text-lg"
-                  />
-                  <span class="font-bold">{{ group.text }}</span>
-                </div>
-
-                <template
-                  v-for="item in group.items"
-                  :key="item.text"
-                >
-                  <ul
-                    v-if="item.items?.length"
-                    class="[&:not(:last-child)]:mb-6"
-                  >
-                    <div class="pl-4 font-bold text-sm pb-2">
-                      {{ item.text }}
-                    </div>
-                    <DocSidebarItem
-                      v-for="subitem in item.items"
-                      :key="subitem.text"
-                      :item="subitem"
-                    />
-                  </ul>
-
-                  <DocSidebarItem
-                    v-else
-                    :item="item"
-                  />
-                </template>
-              </div>
-              <div class="h-12 w-full" />
-            </div>
-          </DialogContent>
-        </DialogPortal>
-      </DialogRoot>
-
-      <div class="h-full flex items-center">
-        <a
-          href="/examples"
-          :class="{ '!border-b-primary !font-semibold !text-foreground': page.relativePath.includes('examples') }"
-          class="py-2 mx-4 text-sm font-medium border-b border-b-transparent text-muted-foreground hover:border-b-muted hover:text-foreground h-full inline-flex items-center gap-2"
-        >
-          <Icon
-            icon="lucide:square-dashed-mouse-pointer"
-            class="text-lg"
-          />
-          Examples
+          {{ section.text }}
         </a>
       </div>
-    </div>
+    </nav>
   </div>
 </template>

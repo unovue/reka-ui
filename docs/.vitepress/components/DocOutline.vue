@@ -27,14 +27,14 @@ useActiveAnchor(container, marker)
   >
     <div
       ref="marker"
-      class="outline-marker absolute left-0 h-[18px] w-[2px] bg-primary transition-[top,opacity] ease-in-out duration-300 rounded-full -translate-y-1"
+      class="outline-marker absolute left-0 h-[18px] w-[2px] bg-primary transition-[top,opacity] ease-in-out duration-300 rounded-full"
     />
 
     <div
       v-if="!collapsible"
       id="doc-outline-aria-label"
       aria-level="2"
-      class="font-bold text-sm mb-2 trunc"
+      class="mb-2 text-xs font-medium text-muted-foreground"
       role="heading"
     >
       On this page
