@@ -1,7 +1,8 @@
 import type { MaybeElementRef } from '@vueuse/core'
 import { unrefElement } from '@vueuse/core'
-import { hideOthers } from 'aria-hidden'
+import { hideOthers, inertOthers, supportsInert } from 'aria-hidden'
 import { nextTick, onBeforeUnmount, watch } from 'vue'
+import { injectConfigProviderContext } from '@/ConfigProvider/ConfigProvider.vue'
 import { agentRegistrar } from './useAgentRegistration'
 
 /**
@@ -10,6 +11,7 @@ import { agentRegistrar } from './useAgentRegistration'
  * focus can return to the background.
  */
 export function useHideOthers(target: MaybeElementRef) {
+  const config = injectConfigProviderContext(null)
   let undo: ReturnType<typeof hideOthers> | undefined
 
   function release() {
@@ -42,7 +44,14 @@ export function useHideOthers(target: MaybeElementRef) {
     if (!isInsideClosedPopover) {
       // The agent bridge, when there is one, notes what the app hid itself before everything else is hidden too.
       agentRegistrar.hiding?.()
-      undo = hideOthers(el)
+      if (config?.modalInert?.value && supportsInert()) {
+        // Keep `[aria-live]` regions (e.g. toast containers) interactive, matching `hideOthers`.
+        const body = el.ownerDocument.body
+        undo = inertOthers(body ? [el, ...body.querySelectorAll('[aria-live]')] : el)
+      }
+      else {
+        undo = hideOthers(el)
+      }
     }
   }, { flush: 'sync' })
 

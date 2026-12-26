@@ -1,7 +1,12 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { cdp } from 'vitest/browser'
+import { cdp, userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, shallowRef } from 'vue'
+import { ConfigProvider } from '@/ConfigProvider'
+import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, DialogTrigger } from '@/Dialog'
+import { DismissableLayerBranch } from '@/DismissableLayer'
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from '@/Popover'
+import { SelectContent, SelectItem, SelectItemText, SelectPortal, SelectRoot, SelectTrigger, SelectValue } from '@/Select'
 import { useHideOthers } from './useHideOthers'
 
 const backgrounds: WeakRef<HTMLElement>[] = []
@@ -131,5 +136,101 @@ describe('useHideOthers cleanup', () => {
     await nextTick()
     await nextTick()
     expect(background.deref()?.hasAttribute('aria-hidden')).toBe(false)
+  })
+})
+
+describe('useHideOthers opt-in modalInert', () => {
+  beforeEach(() => {
+    vi.stubEnv('MODE', 'development')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    backgrounds.splice(0).forEach(background => background.deref()?.remove())
+  })
+
+  it('defaults to aria-hidden when modalInert is not enabled', async () => {
+    const background = createBackground()
+    const { wrapper } = mountTarget()
+    await nextTick()
+    await expect.poll(() => background.deref()?.getAttribute('aria-hidden')).toBe('true')
+    expect(background.deref()?.hasAttribute('data-aria-hidden')).toBe(true)
+    expect(background.deref()?.hasAttribute('inert')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('keeps [aria-live] toast buttons clickable under an open Dialog without dismissing it', async () => {
+    const toastClicks = vi.fn()
+    const open = shallowRef(false)
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
+        h('div', { 'data-testid': 'bg' }, 'Background'),
+        h(DismissableLayerBranch, {
+          'aria-live': 'polite',
+          'data-testid': 'toast-region',
+          'style': 'position: fixed; bottom: 16px; right: 16px; z-index: 9999; pointer-events: auto;',
+        }, () => h('button', { 'data-testid': 'toast-btn', 'onClick': toastClicks }, 'Undo')),
+        h(DialogRoot, { 'open': open.value, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
+          h(DialogTrigger, { 'data-testid': 'trigger' }, () => 'Open'),
+          h(DialogPortal, () => [
+            h(DialogOverlay),
+            h(DialogContent, { 'data-testid': 'dialog' }, () => h(DialogTitle, () => 'Modal')),
+          ]),
+        ]),
+      ]),
+    }), { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+
+    open.value = true
+    const bg = document.querySelector<HTMLElement>('[data-testid="bg"]')!
+    const toastRegion = document.querySelector<HTMLElement>('[data-testid="toast-region"]')!
+    const toastBtn = document.querySelector<HTMLElement>('[data-testid="toast-btn"]')!
+    await expect.poll(() => !!bg.closest('[inert]')).toBe(true)
+    expect(bg.closest('[aria-hidden="true"]')).toBeNull()
+    expect(toastRegion.closest('[inert]')).toBeNull()
+
+    await userEvent.click(toastBtn)
+    expect(toastClicks).toHaveBeenCalledTimes(1)
+    expect(open.value).toBe(true)
+  })
+
+  it.each(['Dialog', 'Popover', 'Select'] as const)('releases inert and returns focus to %s trigger on Escape', async (kind) => {
+    const open = shallowRef(false)
+    const layer = () => {
+      if (kind === 'Dialog') {
+        return h(DialogRoot, { 'open': open.value, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
+          h(DialogTrigger, { 'data-testid': 'trigger' }, () => 'Open'),
+          h(DialogPortal, () => [
+            h(DialogOverlay),
+            h(DialogContent, { 'data-testid': 'content' }, () => h(DialogTitle, () => 'Title')),
+          ]),
+        ])
+      }
+      if (kind === 'Popover') {
+        return h(PopoverRoot, { 'modal': true, 'open': open.value, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
+          h(PopoverTrigger, { 'data-testid': 'trigger' }, () => 'Open'),
+          h(PopoverPortal, () => h(PopoverContent, { 'data-testid': 'content' }, () => h('button', () => 'Inside'))),
+        ])
+      }
+      return h(SelectRoot, { 'open': open.value, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
+        h(SelectTrigger, { 'data-testid': 'trigger' }, () => h(SelectValue, { placeholder: 'Pick' })),
+        h(SelectPortal, () => h(SelectContent, { 'data-testid': 'content' }, () => h(SelectItem, { value: 'a' }, () => h(SelectItemText, () => 'A')))),
+      ])
+    }
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [h('div', { 'data-testid': 'bg' }, 'Background'), layer()]),
+    }), { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+
+    const trigger = document.querySelector<HTMLElement>('[data-testid="trigger"]')!
+    const bg = document.querySelector<HTMLElement>('[data-testid="bg"]')!
+    trigger.focus()
+    open.value = true
+    await expect.poll(() => !!bg.closest('[inert]')).toBe(true)
+    expect(trigger.closest('[inert]')).not.toBeNull()
+
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(() => document.activeElement).toBe(trigger)
+    expect(bg.closest('[inert]')).toBeNull()
   })
 })
