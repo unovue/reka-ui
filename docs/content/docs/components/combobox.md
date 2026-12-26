@@ -718,6 +718,12 @@ const filteredPeople = computed(() => people.filter(p => startsWith(p.name, sear
 </template>
 ```
 
+When the popup closes, the input goes back to the text of the selected value, and the input's `v-model` with it. In the example above that text is empty, because the people have no `label` and there is no `displayValue`, so the full list is back the next time the popup opens. With string values, objects with a `label`, or a `displayValue`, the search term becomes the selected text, and only the items that match it are listed. To clear the search term and keep the selection, return an empty string from the input's `displayValue`:
+
+```vue
+<ComboboxInput v-model="searchTerm" :display-value="() => ''" />
+```
+
 ### Custom label
 
 By default the `Combobox` will use the input contents as the label for screenreaders. If you'd like more control over what is announced to assistive technologies, use the [Label](/docs/components/label) component.
