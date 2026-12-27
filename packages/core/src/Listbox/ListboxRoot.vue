@@ -135,7 +135,7 @@ import { useLazySlotProps } from '@/shared/lazySlotProps'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 import { SelectionSelector } from './selectionSelector'
-import { compare } from './utils'
+import { compare, isSelectAllShortcut } from './utils'
 
 const props = withDefaults(defineProps<ListboxRootProps>(), {
   max: 0,
@@ -433,7 +433,7 @@ function onKeydownTypeAhead(event: KeyboardEvent) {
   else {
     const isMetaKey = event.altKey || event.ctrlKey || event.metaKey
 
-    if (isMetaKey && event.key === 'a' && multiple.value) {
+    if (isSelectAllShortcut(event) && multiple.value) {
       const collection = getItems()
       const values = collection.map(i => i.value)
       event.preventDefault()

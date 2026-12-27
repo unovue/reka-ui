@@ -1305,6 +1305,20 @@ describe('given a multiple Listbox with `max`', () => {
     expect(items[3].attributes('data-highlighted')).toBe('')
   })
 
+  it('should select all with a non-Latin keyboard layout', async () => {
+    await setup({})
+    // The physical A key on a Russian layout
+    await content.trigger('keydown', { key: 'ф', code: 'KeyA', ctrlKey: true })
+    expect(selected()).toHaveLength(items.length)
+  })
+
+  it('should not select all when a Latin layout has another letter on the A key', async () => {
+    await setup({})
+    // The physical A key on AZERTY is Q
+    await content.trigger('keydown', { key: 'q', code: 'KeyA', ctrlKey: true })
+    expect(selected()).toEqual([])
+  })
+
   it('should not limit the selection without `max`', async () => {
     await setup({})
     await content.trigger('keydown', { key: 'a', ctrlKey: true })
@@ -1381,6 +1395,16 @@ describe('given a virtualized multiple Listbox with `max`', () => {
     await flush()
     expect(onUpdate).toHaveBeenLastCalledWith(['Item 0'])
     expect(onInvalid).toHaveBeenCalledWith('Item 2')
+  })
+
+  it('should select all with a non-Latin keyboard layout', async () => {
+    const wrapper = mount(VirtualListbox, { attachTo: document.body })
+    await flush()
+    const content = wrapper.find('[role=listbox]')
+    await content.trigger('focus')
+    // The physical A key on a Russian layout
+    await content.trigger('keydown', { key: 'ф', code: 'KeyA', ctrlKey: true })
+    expect(onUpdate).toHaveBeenLastCalledWith(options)
   })
 
   it('should not limit select-all without `max`', async () => {
