@@ -294,29 +294,34 @@ export function useHideOthers(target: MaybeElementRef) {
     }
     catch {}
     if (!isInsideClosedPopover) {
-      if (!body)
+      const activeBody = el.ownerDocument?.body
+      if (clearedAncestorInert && body && body !== activeBody && documentStates.has(body)) {
+        syncDocument(body)
+        clearedAncestorInert = false
+      }
+      if (!activeBody)
         return
       const mode: SuppressionMode = config?.modalInert?.value && supportsInert() ? 'inert' : 'aria-hidden'
       // The agent bridge, when there is one, notes what the app hid itself before everything else is hidden too.
       agentRegistrar.hiding?.()
-      let docState = documentStates.get(body)
+      let docState = documentStates.get(activeBody)
       if (!docState) {
         docState = {
           layers: [],
           inert: { attr: 'inert', marker: 'data-inert-ed', applied: new Set(), uncontrolled: new Set() },
           ariaHidden: { attr: 'aria-hidden', marker: 'data-aria-hidden', applied: new Set(), uncontrolled: new Set() },
         }
-        documentStates.set(body, docState)
+        documentStates.set(activeBody, docState)
       }
       const entry: LayerEntry = { el, mode }
       docState.layers.push(entry)
-      active = { body, entry }
+      active = { body: activeBody, entry }
       if (mode === 'inert') {
         inertLayerCount++
         updateBranchWatcher()
-        updateLiveRegionObserver(body, docState)
+        updateLiveRegionObserver(activeBody, docState)
       }
-      syncDocument(body)
+      syncDocument(activeBody)
       clearedAncestorInert = false
     }
     else if (clearedAncestorInert && body && documentStates.has(body)) {
