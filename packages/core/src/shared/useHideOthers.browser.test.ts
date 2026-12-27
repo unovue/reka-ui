@@ -1,3 +1,4 @@
+import type { ShallowRef, VNodeChild } from 'vue'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cdp, userEvent } from 'vitest/browser'
@@ -149,6 +150,48 @@ describe('useHideOthers opt-in modalInert', () => {
     backgrounds.splice(0).forEach(background => background.deref()?.remove())
   })
 
+  function createEl(attrs: Record<string, string> = {}, doc = document) {
+    const el = doc.createElement('div')
+    for (const [k, v] of Object.entries(attrs))
+      el.setAttribute(k, v)
+    doc.body.append(el)
+    if (doc === document)
+      onTestFinished(() => el.remove())
+    return el
+  }
+
+  function mountInert(render: () => VNodeChild, modalInert = true) {
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ConfigProvider, { modalInert }, render),
+    }), { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    return wrapper
+  }
+
+  function renderDialog(
+    open: ShallowRef<boolean>,
+    opts: { to?: HTMLElement, unmountOnHide?: boolean, testId?: string, title?: string, overlay?: boolean, trigger?: boolean, children?: VNodeChild } = {},
+  ) {
+    return h(DialogRoot, { 'open': open.value, 'unmountOnHide': opts.unmountOnHide, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
+      opts.trigger ? h(DialogTrigger, { 'data-testid': 'trigger' }, () => 'Open') : null,
+      h(DialogPortal, { to: opts.to }, () => [
+        opts.overlay ? h(DialogOverlay) : null,
+        h(DialogContent, { 'aria-describedby': undefined, 'data-testid': opts.testId }, () => opts.children ?? h(DialogTitle, () => opts.title ?? 'Modal')),
+      ]),
+    ])
+  }
+
+  function renderHookTarget(target: ShallowRef<HTMLElement | undefined>) {
+    return h(defineComponent({
+      setup() {
+        useHideOthers(target)
+        return () => null
+      },
+    }))
+  }
+
+  const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!
+
   it('defaults to aria-hidden when modalInert is not enabled', async () => {
     const background = createBackground()
     const { wrapper } = mountTarget()
@@ -163,34 +206,24 @@ describe('useHideOthers opt-in modalInert', () => {
     const toastClicks = vi.fn()
     const open = shallowRef(false)
     const toastOpen = shallowRef(true)
-    const wrapper = mount(defineComponent({
-      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
-        h('div', { 'data-testid': 'bg' }, 'Background'),
-        h('div', { 'aria-live': 'polite', 'data-testid': 'live' }, 'Status'),
-        h(ToastProvider, { duration: 60000 }, () => [
-          h(ToastRoot, { 'open': toastOpen.value, 'onUpdate:open': (v: boolean) => { toastOpen.value = v } }, () => [
-            h(ToastAction, { 'altText': 'Undo', 'data-testid': 'toast-btn', 'onClick': toastClicks }, () => 'Undo'),
-          ]),
-          h(ToastViewport, { style: 'position: fixed; bottom: 16px; right: 16px; z-index: 9999; pointer-events: auto;' }),
+    mountInert(() => [
+      h('div', { 'data-testid': 'bg' }, 'Background'),
+      h('div', { 'aria-live': 'polite', 'data-testid': 'live' }, 'Status'),
+      h(ToastProvider, { duration: 60000 }, () => [
+        h(ToastRoot, { 'open': toastOpen.value, 'onUpdate:open': (v: boolean) => { toastOpen.value = v } }, () => [
+          h(ToastAction, { 'altText': 'Undo', 'data-testid': 'toast-btn', 'onClick': toastClicks }, () => 'Undo'),
         ]),
-        h(DialogRoot, { 'open': open.value, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
-          h(DialogTrigger, { 'data-testid': 'trigger' }, () => 'Open'),
-          h(DialogPortal, () => [
-            h(DialogOverlay),
-            h(DialogContent, { 'aria-describedby': undefined, 'data-testid': 'dialog' }, () => h(DialogTitle, () => 'Modal')),
-          ]),
-        ]),
+        h(ToastViewport, { style: 'position: fixed; bottom: 16px; right: 16px; z-index: 9999; pointer-events: auto;' }),
       ]),
-    }), { attachTo: document.body })
-    onTestFinished(() => wrapper.unmount())
+      renderDialog(open, { overlay: true, trigger: true, testId: 'dialog' }),
+    ])
 
     open.value = true
-    const bg = document.querySelector<HTMLElement>('[data-testid="bg"]')!
-    const live = document.querySelector<HTMLElement>('[data-testid="live"]')!
+    const bg = byTestId('bg')
     await expect.poll(() => !!bg.closest('[inert]')).toBe(true)
-    const toastBtn = document.querySelector<HTMLElement>('[data-testid="toast-btn"]')!
+    const toastBtn = byTestId('toast-btn')
     expect(bg.closest('[aria-hidden="true"]')).toBeNull()
-    expect(live.closest('[inert]')).toBeNull()
+    expect(byTestId('live').closest('[inert]')).toBeNull()
     expect(toastBtn.closest('[inert]')).toBeNull()
 
     await userEvent.click(toastBtn)
@@ -201,15 +234,8 @@ describe('useHideOthers opt-in modalInert', () => {
   it.each(['Dialog', 'Popover', 'Select'] as const)('releases inert and returns focus to %s trigger on Escape', async (kind) => {
     const open = shallowRef(false)
     const layer = () => {
-      if (kind === 'Dialog') {
-        return h(DialogRoot, { 'open': open.value, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
-          h(DialogTrigger, { 'data-testid': 'trigger' }, () => 'Open'),
-          h(DialogPortal, () => [
-            h(DialogOverlay),
-            h(DialogContent, { 'aria-describedby': undefined, 'data-testid': 'content' }, () => h(DialogTitle, () => 'Title')),
-          ]),
-        ])
-      }
+      if (kind === 'Dialog')
+        return renderDialog(open, { overlay: true, trigger: true, testId: 'content', title: 'Title' })
       if (kind === 'Popover') {
         return h(PopoverRoot, { 'modal': true, 'open': open.value, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
           h(PopoverTrigger, { 'data-testid': 'trigger' }, () => 'Open'),
@@ -221,13 +247,10 @@ describe('useHideOthers opt-in modalInert', () => {
         h(SelectPortal, () => h(SelectContent, { 'data-testid': 'content' }, () => h(SelectItem, { value: 'a' }, () => h(SelectItemText, () => 'A')))),
       ])
     }
-    const wrapper = mount(defineComponent({
-      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [h('div', { 'data-testid': 'bg' }, 'Background'), layer()]),
-    }), { attachTo: document.body })
-    onTestFinished(() => wrapper.unmount())
+    mountInert(() => [h('div', { 'data-testid': 'bg' }, 'Background'), layer()])
 
-    const trigger = document.querySelector<HTMLElement>('[data-testid="trigger"]')!
-    const bg = document.querySelector<HTMLElement>('[data-testid="bg"]')!
+    const trigger = byTestId('trigger')
+    const bg = byTestId('bg')
     trigger.focus()
     open.value = true
     await expect.poll(() => !!bg.closest('[inert]')).toBe(true)
@@ -248,54 +271,31 @@ describe('useHideOthers opt-in modalInert', () => {
     async ({ outerInert, innerInert, closeFirst }) => {
       const outerOpen = shallowRef(false)
       const innerOpen = shallowRef(false)
-      const wrapper = mount(defineComponent({
-        setup: () => () => h(ConfigProvider, { modalInert: outerInert }, () => [
-          h('div', { 'data-testid': 'bg' }, 'Background'),
-          h(DialogRoot, { 'open': outerOpen.value, 'onUpdate:open': (v: boolean) => { outerOpen.value = v } }, () => [
-            h(DialogPortal, () => [
-              h(DialogContent, { 'aria-describedby': undefined, 'data-testid': 'outer' }, () => h(DialogTitle, () => 'Outer')),
-            ]),
-          ]),
-          h(ConfigProvider, { modalInert: innerInert }, () => [
-            h(DialogRoot, { 'open': innerOpen.value, 'onUpdate:open': (v: boolean) => { innerOpen.value = v } }, () => [
-              h(DialogPortal, () => [
-                h(DialogContent, { 'aria-describedby': undefined, 'data-testid': 'inner' }, () => h(DialogTitle, () => 'Inner')),
-              ]),
-            ]),
-          ]),
-        ]),
-      }), { attachTo: document.body })
-      onTestFinished(() => wrapper.unmount())
+      mountInert(() => [
+        h('div', { 'data-testid': 'bg' }, 'Background'),
+        renderDialog(outerOpen, { testId: 'outer', title: 'Outer' }),
+        h(ConfigProvider, { modalInert: innerInert }, () => [renderDialog(innerOpen, { testId: 'inner', title: 'Inner' })]),
+      ], outerInert)
 
-      const bg = document.querySelector<HTMLElement>('[data-testid="bg"]')!
+      const bg = byTestId('bg')
       const outerAttr = outerInert ? 'inert' : 'aria-hidden'
       const innerAttr = innerInert ? 'inert' : 'aria-hidden'
 
       outerOpen.value = true
       await expect.poll(() => !!bg.closest(`[${outerAttr}]`)).toBe(true)
-
       innerOpen.value = true
       await expect.poll(() => !!bg.closest(`[${innerAttr}]`)).toBe(true)
       expect(bg.closest(`[${outerAttr}]`)).not.toBeNull()
 
-      if (closeFirst === 'inner') {
-        innerOpen.value = false
-        await nextTick()
-        expect(bg.closest(`[${innerAttr}]`)).toBeNull()
-        expect(bg.closest(`[${outerAttr}]`)).not.toBeNull()
-
-        outerOpen.value = false
-        await nextTick()
-      }
-      else {
-        outerOpen.value = false
-        await nextTick()
-        expect(bg.closest(`[${outerAttr}]`)).toBeNull()
-        expect(bg.closest(`[${innerAttr}]`)).not.toBeNull()
-
-        innerOpen.value = false
-        await nextTick()
-      }
+      const [first, second, firstAttr, secondAttr] = closeFirst === 'inner'
+        ? [innerOpen, outerOpen, innerAttr, outerAttr]
+        : [outerOpen, innerOpen, outerAttr, innerAttr]
+      first.value = false
+      await nextTick()
+      expect(bg.closest(`[${firstAttr}]`)).toBeNull()
+      expect(bg.closest(`[${secondAttr}]`)).not.toBeNull()
+      second.value = false
+      await nextTick()
 
       expect(bg.closest('[inert]')).toBeNull()
       expect(bg.closest('[aria-hidden="true"]')).toBeNull()
@@ -305,35 +305,14 @@ describe('useHideOthers opt-in modalInert', () => {
   )
 
   it('preserves app-owned inert and aria-hidden attributes across mixed-mode layers', async () => {
-    const appHidden = document.createElement('div')
-    appHidden.setAttribute('aria-hidden', 'true')
-    const appInert = document.createElement('div')
-    appInert.setAttribute('inert', '')
-    document.body.append(appHidden, appInert)
-    onTestFinished(() => {
-      appHidden.remove()
-      appInert.remove()
-    })
-
+    const appHidden = createEl({ 'aria-hidden': 'true' })
+    const appInert = createEl({ inert: '' })
     const outerOpen = shallowRef(false)
     const innerOpen = shallowRef(false)
-    const wrapper = mount(defineComponent({
-      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
-        h(DialogRoot, { 'open': outerOpen.value, 'onUpdate:open': (v: boolean) => { outerOpen.value = v } }, () => [
-          h(DialogPortal, () => [
-            h(DialogContent, { 'aria-describedby': undefined }, () => h(DialogTitle, () => 'Outer')),
-          ]),
-        ]),
-        h(ConfigProvider, { modalInert: false }, () => [
-          h(DialogRoot, { 'open': innerOpen.value, 'onUpdate:open': (v: boolean) => { innerOpen.value = v } }, () => [
-            h(DialogPortal, () => [
-              h(DialogContent, { 'aria-describedby': undefined }, () => h(DialogTitle, () => 'Inner')),
-            ]),
-          ]),
-        ]),
-      ]),
-    }), { attachTo: document.body })
-    onTestFinished(() => wrapper.unmount())
+    mountInert(() => [
+      renderDialog(outerOpen, { title: 'Outer' }),
+      h(ConfigProvider, { modalInert: false }, () => [renderDialog(innerOpen, { title: 'Inner' })]),
+    ])
 
     outerOpen.value = true
     await expect.poll(() => appHidden.hasAttribute('data-inert-ed')).toBe(true)
@@ -361,32 +340,23 @@ describe('useHideOthers opt-in modalInert', () => {
     const toastClicks = vi.fn()
     const open = shallowRef(false)
     const showToast = shallowRef(false)
-    const wrapper = mount(defineComponent({
-      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
-        h('div', { 'data-testid': 'toast-host' }, [
-          h('div', { 'data-testid': 'sibling' }, 'Sibling'),
-          showToast.value
-            ? h(ToastProvider, { duration: 60000 }, () => [
-                h(ToastRoot, { open: true }, () => [
-                  h(ToastAction, { 'altText': 'Undo', 'data-testid': 'toast-btn', 'onClick': toastClicks }, () => 'Undo'),
-                ]),
-                h(ToastViewport, { style: 'position: fixed; bottom: 16px; right: 16px; z-index: 9999; pointer-events: auto;' }),
-              ])
-            : null,
-        ]),
-        h(DialogRoot, { 'open': open.value, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
-          h(DialogPortal, () => [
-            h(DialogOverlay),
-            h(DialogContent, { 'aria-describedby': undefined, 'data-testid': 'dialog' }, () => h(DialogTitle, () => 'Modal')),
-          ]),
-        ]),
+    mountInert(() => [
+      h('div', { 'data-testid': 'toast-host' }, [
+        h('div', { 'data-testid': 'sibling' }, 'Sibling'),
+        showToast.value
+          ? h(ToastProvider, { duration: 60000 }, () => [
+              h(ToastRoot, { open: true }, () => [
+                h(ToastAction, { 'altText': 'Undo', 'data-testid': 'toast-btn', 'onClick': toastClicks }, () => 'Undo'),
+              ]),
+              h(ToastViewport, { style: 'position: fixed; bottom: 16px; right: 16px; z-index: 9999; pointer-events: auto;' }),
+            ])
+          : null,
       ]),
-    }), { attachTo: document.body })
-    onTestFinished(() => wrapper.unmount())
+      renderDialog(open, { overlay: true, testId: 'dialog' }),
+    ])
 
-    const toastHost = document.querySelector<HTMLElement>('[data-testid="toast-host"]')!
-    const sibling = document.querySelector<HTMLElement>('[data-testid="sibling"]')!
-
+    const toastHost = byTestId('toast-host')
+    const sibling = byTestId('sibling')
     open.value = true
     await expect.poll(() => !!toastHost.closest('[inert]')).toBe(true)
 
@@ -397,8 +367,7 @@ describe('useHideOthers opt-in modalInert', () => {
     }).toBe(true)
     expect(sibling.closest('[inert]')).not.toBeNull()
 
-    const toastBtn = document.querySelector<HTMLElement>('[data-testid="toast-btn"]')!
-    await userEvent.click(toastBtn)
+    await userEvent.click(byTestId('toast-btn'))
     expect(toastClicks).toHaveBeenCalledTimes(1)
 
     showToast.value = false
@@ -407,39 +376,26 @@ describe('useHideOthers opt-in modalInert', () => {
   })
 
   it('clears earlier inert suppression when a retained second Dialog opens', async () => {
-    const portalHost = document.createElement('div')
-    portalHost.setAttribute('data-testid', 'portal-host')
+    const portalHost = createEl({ 'data-testid': 'portal-host' })
     const portalSibling = document.createElement('div')
     portalSibling.setAttribute('data-testid', 'portal-sibling')
     portalHost.append(portalSibling)
-    document.body.append(portalHost)
-    onTestFinished(() => portalHost.remove())
 
     const secondClicks = vi.fn()
     const firstOpen = shallowRef(false)
     const secondOpen = shallowRef(false)
-    const wrapper = mount(defineComponent({
-      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
-        h('div', { 'data-testid': 'bg' }, 'Background'),
-        h(DialogRoot, { 'open': firstOpen.value, 'unmountOnHide': false, 'onUpdate:open': (v: boolean) => { firstOpen.value = v } }, () => [
-          h(DialogPortal, () => [
-            h(DialogContent, { 'aria-describedby': undefined, 'data-testid': 'first' }, () => h(DialogTitle, () => 'First')),
-          ]),
-        ]),
-        h(DialogRoot, { 'open': secondOpen.value, 'unmountOnHide': false, 'onUpdate:open': (v: boolean) => { secondOpen.value = v } }, () => [
-          h(DialogPortal, { to: portalHost }, () => [
-            h(DialogContent, { 'aria-describedby': undefined, 'data-testid': 'second' }, () => [
-              h(DialogTitle, () => 'Second'),
-              h('button', { 'data-testid': 'second-btn', 'onClick': secondClicks }, 'Act'),
-            ]),
-          ]),
-        ]),
-      ]),
-    }), { attachTo: document.body })
-    onTestFinished(() => wrapper.unmount())
+    mountInert(() => [
+      h('div', { 'data-testid': 'bg' }, 'Background'),
+      renderDialog(firstOpen, { unmountOnHide: false, testId: 'first', title: 'First' }),
+      renderDialog(secondOpen, {
+        to: portalHost,
+        unmountOnHide: false,
+        testId: 'second',
+        children: [h(DialogTitle, () => 'Second'), h('button', { 'data-testid': 'second-btn', 'onClick': secondClicks }, 'Act')],
+      }),
+    ])
 
-    const bg = document.querySelector<HTMLElement>('[data-testid="bg"]')!
-
+    const bg = byTestId('bg')
     firstOpen.value = true
     await expect.poll(() => !!bg.closest('[inert]')).toBe(true)
     expect(portalHost.hasAttribute('inert')).toBe(true)
@@ -452,15 +408,14 @@ describe('useHideOthers opt-in modalInert', () => {
     expect(portalHost.hasAttribute('inert')).toBe(false)
     expect(portalSibling.closest('[inert]')).not.toBeNull()
     expect(bg.closest('[inert]')).not.toBeNull()
-    expect(document.querySelector<HTMLElement>('[data-testid="first"]')!.closest('[inert]')).not.toBeNull()
+    expect(byTestId('first').closest('[inert]')).not.toBeNull()
 
-    const secondBtn = document.querySelector<HTMLElement>('[data-testid="second-btn"]')!
-    await userEvent.click(secondBtn)
+    await userEvent.click(byTestId('second-btn'))
     expect(secondClicks).toHaveBeenCalledTimes(1)
 
     secondOpen.value = false
     await nextTick()
-    expect(document.querySelector<HTMLElement>('[data-testid="first"]')!.closest('[inert]')).toBeNull()
+    expect(byTestId('first').closest('[inert]')).toBeNull()
     expect(portalHost.hasAttribute('inert')).toBe(true)
     expect(bg.closest('[inert]')).not.toBeNull()
 
@@ -471,26 +426,12 @@ describe('useHideOthers opt-in modalInert', () => {
   })
 
   it('preserves app-owned inert="false" when modalInert releases', async () => {
-    const appInertFalse = document.createElement('div')
-    appInertFalse.setAttribute('inert', 'false')
-    document.body.append(appInertFalse)
-    onTestFinished(() => appInertFalse.remove())
-
+    const appInertFalse = createEl({ inert: 'false' })
     const open = shallowRef(false)
-    const wrapper = mount(defineComponent({
-      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
-        h(DialogRoot, { 'open': open.value, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
-          h(DialogPortal, () => [
-            h(DialogContent, { 'aria-describedby': undefined }, () => h(DialogTitle, () => 'Modal')),
-          ]),
-        ]),
-      ]),
-    }), { attachTo: document.body })
-    onTestFinished(() => wrapper.unmount())
+    mountInert(() => [renderDialog(open)])
 
     open.value = true
     await expect.poll(() => appInertFalse.hasAttribute('data-inert-ed')).toBe(true)
-
     open.value = false
     await nextTick()
     expect(appInertFalse.getAttribute('inert')).toBe('false')
@@ -498,25 +439,12 @@ describe('useHideOthers opt-in modalInert', () => {
   })
 
   it('refreshes inert exemptions when an aria-live region mounts or toggles while a Dialog is open', async () => {
-    const host = document.createElement('div')
-    host.setAttribute('data-testid', 'live-host')
+    const host = createEl({ 'data-testid': 'live-host' })
     const plain = document.createElement('div')
     plain.setAttribute('data-testid', 'plain')
     host.append(plain)
-    document.body.append(host)
-    onTestFinished(() => host.remove())
-
     const open = shallowRef(false)
-    const wrapper = mount(defineComponent({
-      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
-        h(DialogRoot, { 'open': open.value, 'onUpdate:open': (v: boolean) => { open.value = v } }, () => [
-          h(DialogPortal, () => [
-            h(DialogContent, { 'aria-describedby': undefined }, () => h(DialogTitle, () => 'Modal')),
-          ]),
-        ]),
-      ]),
-    }), { attachTo: document.body })
-    onTestFinished(() => wrapper.unmount())
+    mountInert(() => [renderDialog(open)])
 
     open.value = true
     await expect.poll(() => host.hasAttribute('inert')).toBe(true)
@@ -525,13 +453,11 @@ describe('useHideOthers opt-in modalInert', () => {
     inserted.setAttribute('aria-live', 'polite')
     host.append(inserted)
     await expect.poll(() => host.hasAttribute('inert')).toBe(false)
-
     inserted.remove()
     await expect.poll(() => host.hasAttribute('inert')).toBe(true)
 
     plain.setAttribute('aria-live', 'assertive')
     await expect.poll(() => host.hasAttribute('inert')).toBe(false)
-
     plain.removeAttribute('aria-live')
     await expect.poll(() => host.hasAttribute('inert')).toBe(true)
 
@@ -541,34 +467,21 @@ describe('useHideOthers opt-in modalInert', () => {
   })
 
   it('autofocuses a reopened retained Dialog inside an inert host', async () => {
-    const portalHost = document.createElement('div')
-    document.body.append(portalHost)
-    onTestFinished(() => portalHost.remove())
-
+    const portalHost = createEl()
     const firstOpen = shallowRef(false)
     const secondOpen = shallowRef(false)
-    const wrapper = mount(defineComponent({
-      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
-        h(DialogRoot, { 'open': firstOpen.value, 'unmountOnHide': false, 'onUpdate:open': (v: boolean) => { firstOpen.value = v } }, () => [
-          h(DialogPortal, () => [
-            h(DialogContent, { 'aria-describedby': undefined, 'data-testid': 'first' }, () => h(DialogTitle, () => 'First')),
-          ]),
-        ]),
-        h(DialogRoot, { 'open': secondOpen.value, 'unmountOnHide': false, 'onUpdate:open': (v: boolean) => { secondOpen.value = v } }, () => [
-          h(DialogPortal, { to: portalHost }, () => [
-            h(DialogContent, { 'aria-describedby': undefined, 'data-testid': 'second' }, () => [
-              h(DialogTitle, () => 'Second'),
-              h('button', { 'data-testid': 'second-btn' }, 'Focus me'),
-            ]),
-          ]),
-        ]),
-      ]),
-    }), { attachTo: document.body })
-    onTestFinished(() => wrapper.unmount())
+    mountInert(() => [
+      renderDialog(firstOpen, { unmountOnHide: false, testId: 'first', title: 'First' }),
+      renderDialog(secondOpen, {
+        to: portalHost,
+        unmountOnHide: false,
+        testId: 'second',
+        children: [h(DialogTitle, () => 'Second'), h('button', { 'data-testid': 'second-btn' }, 'Focus me')],
+      }),
+    ])
 
     firstOpen.value = true
     await expect.poll(() => portalHost.hasAttribute('inert')).toBe(true)
-
     secondOpen.value = true
     await expect.poll(() => {
       const second = document.querySelector<HTMLElement>('[data-testid="second"]')
@@ -583,37 +496,15 @@ describe('useHideOthers opt-in modalInert', () => {
   })
 
   it('restores ancestor inert if a reopened retained target disconnects before activating', async () => {
-    const portalHost = document.createElement('div')
-    document.body.append(portalHost)
-    onTestFinished(() => portalHost.remove())
-
-    const firstOpen = shallowRef(false)
-    const target = shallowRef<HTMLElement>()
+    const portalHost = createEl()
     const detached = document.createElement('div')
     portalHost.append(detached)
-
-    const Child = defineComponent({
-      setup() {
-        useHideOthers(target)
-        return () => null
-      },
-    })
-    const wrapper = mount(defineComponent({
-      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
-        h(Child),
-        h(DialogRoot, { 'open': firstOpen.value, 'unmountOnHide': false, 'onUpdate:open': (v: boolean) => { firstOpen.value = v } }, () => [
-          h(DialogPortal, () => [
-            h(DialogContent, { 'aria-describedby': undefined }, () => h(DialogTitle, () => 'First')),
-          ]),
-        ]),
-      ]),
-    }), { attachTo: document.body })
-    onTestFinished(() => wrapper.unmount())
+    const firstOpen = shallowRef(false)
+    const target = shallowRef<HTMLElement>()
+    mountInert(() => [renderHookTarget(target), renderDialog(firstOpen, { unmountOnHide: false, title: 'First' })])
 
     firstOpen.value = true
     await expect.poll(() => portalHost.hasAttribute('inert')).toBe(true)
-
-    // Activate target inside inert host, then disconnect it before the two ticks finish.
     target.value = detached
     expect(portalHost.hasAttribute('inert')).toBe(false)
     detached.remove()
@@ -626,39 +517,54 @@ describe('useHideOthers opt-in modalInert', () => {
     expect(portalHost.hasAttribute('inert')).toBe(false)
   })
 
+  it('does not let a cancelled watcher re-inert a switched target ancestor before it activates', async () => {
+    const portalHost = createEl()
+    const el1 = document.createElement('div')
+    const el2 = document.createElement('div')
+    portalHost.append(el1, el2)
+    const firstOpen = shallowRef(false)
+    const target = shallowRef<HTMLElement>()
+    mountInert(() => [renderHookTarget(target), renderDialog(firstOpen, { unmountOnHide: false, title: 'First' })])
+
+    firstOpen.value = true
+    await expect.poll(() => portalHost.hasAttribute('inert')).toBe(true)
+    target.value = el1
+    expect(portalHost.hasAttribute('inert')).toBe(false)
+    await nextTick()
+    // Switch target on tick 1; cancelled el1 watcher must not re-inert el2's ancestor on tick 2.
+    target.value = el2
+    expect(portalHost.hasAttribute('inert')).toBe(false)
+    await nextTick()
+    expect(portalHost.hasAttribute('inert')).toBe(false)
+    await nextTick()
+    expect(portalHost.hasAttribute('inert')).toBe(false)
+
+    target.value = undefined
+    await nextTick()
+    expect(portalHost.hasAttribute('inert')).toBe(true)
+    firstOpen.value = false
+    await nextTick()
+    expect(portalHost.hasAttribute('inert')).toBe(false)
+  })
+
   it('refreshes inert exemptions for aria-live regions inserted in an iframe document', async () => {
     const iframe = document.createElement('iframe')
     document.body.append(iframe)
     onTestFinished(() => iframe.remove())
-
     const iframeDoc = iframe.contentDocument!
-    const host = iframeDoc.createElement('div')
-    const modalTarget = iframeDoc.createElement('div')
-    iframeDoc.body.append(host, modalTarget)
-
+    const host = createEl({}, iframeDoc)
+    const modalTarget = createEl({}, iframeDoc)
     const target = shallowRef<HTMLElement>()
-    const Child = defineComponent({
-      setup() {
-        useHideOthers(target)
-        return () => null
-      },
-    })
-    const wrapper = mount(defineComponent({
-      setup: () => () => h(ConfigProvider, { modalInert: true }, () => h(Child)),
-    }))
-    onTestFinished(() => wrapper.unmount())
+    mountInert(() => [renderHookTarget(target)])
 
     target.value = modalTarget
     await expect.poll(() => host.hasAttribute('inert')).toBe(true)
-
     const live = iframeDoc.createElement('div')
     live.setAttribute('aria-live', 'polite')
     host.append(live)
     await expect.poll(() => host.hasAttribute('inert')).toBe(false)
-
     live.remove()
     await expect.poll(() => host.hasAttribute('inert')).toBe(true)
-
     target.value = undefined
     await nextTick()
     expect(host.hasAttribute('inert')).toBe(false)

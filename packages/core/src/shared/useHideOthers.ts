@@ -268,14 +268,18 @@ export function useHideOthers(target: MaybeElementRef) {
     }
     onCleanup(() => {
       cancelled = true
-      if (clearedAncestorInert && body && documentStates.has(body))
+      if (clearedAncestorInert && body && documentStates.has(body)) {
         syncDocument(body)
+        clearedAncestorInert = false
+      }
     })
     // This synchronous watcher can run before descendants receive their props.
     // Let them render, then let FocusScope's nextTick auto-focus move focus inside.
     await nextTick()
     await nextTick()
-    if (cancelled || !el.isConnected) {
+    if (cancelled)
+      return
+    if (!el.isConnected) {
       if (clearedAncestorInert && body && documentStates.has(body)) {
         syncDocument(body)
         clearedAncestorInert = false
