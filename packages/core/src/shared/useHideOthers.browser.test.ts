@@ -625,4 +625,42 @@ describe('useHideOthers opt-in modalInert', () => {
     await nextTick()
     expect(portalHost.hasAttribute('inert')).toBe(false)
   })
+
+  it('refreshes inert exemptions for aria-live regions inserted in an iframe document', async () => {
+    const iframe = document.createElement('iframe')
+    document.body.append(iframe)
+    onTestFinished(() => iframe.remove())
+
+    const iframeDoc = iframe.contentDocument!
+    const host = iframeDoc.createElement('div')
+    const modalTarget = iframeDoc.createElement('div')
+    iframeDoc.body.append(host, modalTarget)
+
+    const target = shallowRef<HTMLElement>()
+    const Child = defineComponent({
+      setup() {
+        useHideOthers(target)
+        return () => null
+      },
+    })
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ConfigProvider, { modalInert: true }, () => h(Child)),
+    }))
+    onTestFinished(() => wrapper.unmount())
+
+    target.value = modalTarget
+    await expect.poll(() => host.hasAttribute('inert')).toBe(true)
+
+    const live = iframeDoc.createElement('div')
+    live.setAttribute('aria-live', 'polite')
+    host.append(live)
+    await expect.poll(() => host.hasAttribute('inert')).toBe(false)
+
+    live.remove()
+    await expect.poll(() => host.hasAttribute('inert')).toBe(true)
+
+    target.value = undefined
+    await nextTick()
+    expect(host.hasAttribute('inert')).toBe(false)
+  })
 })
