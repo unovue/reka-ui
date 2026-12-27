@@ -1319,6 +1319,15 @@ describe('given a multiple Listbox with `max`', () => {
     expect(selected()).toEqual([])
   })
 
+  it('should not select all when `Alt` types a character with the A key', async () => {
+    await setup({})
+    // Option+A on macOS
+    await content.trigger('keydown', { key: 'å', code: 'KeyA', altKey: true })
+    // AltGr+A on a Polish layout on Windows
+    await content.trigger('keydown', { key: 'ą', code: 'KeyA', altKey: true, ctrlKey: true })
+    expect(selected()).toEqual([])
+  })
+
   it('should not limit the selection without `max`', async () => {
     await setup({})
     await content.trigger('keydown', { key: 'a', ctrlKey: true })
