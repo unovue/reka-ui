@@ -581,4 +581,48 @@ describe('useHideOthers opt-in modalInert', () => {
     await nextTick()
     expect(portalHost.hasAttribute('inert')).toBe(false)
   })
+
+  it('restores ancestor inert if a reopened retained target disconnects before activating', async () => {
+    const portalHost = document.createElement('div')
+    document.body.append(portalHost)
+    onTestFinished(() => portalHost.remove())
+
+    const firstOpen = shallowRef(false)
+    const target = shallowRef<HTMLElement>()
+    const detached = document.createElement('div')
+    portalHost.append(detached)
+
+    const Child = defineComponent({
+      setup() {
+        useHideOthers(target)
+        return () => null
+      },
+    })
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ConfigProvider, { modalInert: true }, () => [
+        h(Child),
+        h(DialogRoot, { 'open': firstOpen.value, 'unmountOnHide': false, 'onUpdate:open': (v: boolean) => { firstOpen.value = v } }, () => [
+          h(DialogPortal, () => [
+            h(DialogContent, { 'aria-describedby': undefined }, () => h(DialogTitle, () => 'First')),
+          ]),
+        ]),
+      ]),
+    }), { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+
+    firstOpen.value = true
+    await expect.poll(() => portalHost.hasAttribute('inert')).toBe(true)
+
+    // Activate target inside inert host, then disconnect it before the two ticks finish.
+    target.value = detached
+    expect(portalHost.hasAttribute('inert')).toBe(false)
+    detached.remove()
+    await nextTick()
+    await nextTick()
+    expect(portalHost.hasAttribute('inert')).toBe(true)
+
+    firstOpen.value = false
+    await nextTick()
+    expect(portalHost.hasAttribute('inert')).toBe(false)
+  })
 })

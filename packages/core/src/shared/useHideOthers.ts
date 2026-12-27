@@ -156,9 +156,10 @@ function syncDocument(body: HTMLElement) {
 }
 
 function hasLiveRegion(node: Node): boolean {
-  if (!(node instanceof Element))
+  if (node.nodeType !== 1)
     return false
-  return node.matches('[aria-live]') || node.querySelector('[aria-live]') !== null
+  const el = node as Element
+  return el.matches('[aria-live]') || el.querySelector('[aria-live]') !== null
 }
 
 function updateLiveRegionObserver(body: HTMLElement, docState: DocumentState) {
@@ -274,8 +275,13 @@ export function useHideOthers(target: MaybeElementRef) {
     // Let them render, then let FocusScope's nextTick auto-focus move focus inside.
     await nextTick()
     await nextTick()
-    if (cancelled || !el.isConnected)
+    if (cancelled || !el.isConnected) {
+      if (clearedAncestorInert && body && documentStates.has(body)) {
+        syncDocument(body)
+        clearedAncestorInert = false
+      }
       return
+    }
     // Skip if inside a closed native popover
     // Use try/catch as `:popover-open` pseudo-class is not supported in all browsers (e.g. Safari 18)
     let isInsideClosedPopover = false
