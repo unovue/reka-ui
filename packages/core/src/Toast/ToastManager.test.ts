@@ -362,7 +362,9 @@ describe('useToastManager', () => {
     api.add({ title: 'Background sync', type: 'background' })
     await flush()
     await new Promise(resolve => setTimeout(resolve, 50))
-    expect(document.querySelector('[role="alert"]')!.getAttribute('aria-live')).toBe('polite')
+    // `alert` is implicitly assertive, which some screen readers follow over `aria-live`
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+    expect(document.querySelector('[role="status"][aria-live]')!.getAttribute('aria-live')).toBe('polite')
   })
 })
 
