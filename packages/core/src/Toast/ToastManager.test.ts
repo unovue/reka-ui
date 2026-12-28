@@ -318,11 +318,11 @@ describe('useToastManager', () => {
     await flush()
 
     // Announce text renders after two animation frames.
-    await new Promise(resolve => setTimeout(resolve, 50))
-    await flush()
-    const alert = document.querySelector('[role="alert"]')!
-    expect(alert.textContent).toContain('Saved')
-    expect(alert.textContent).not.toContain('Saving')
+    await vi.waitFor(() => {
+      const alert = document.querySelector('[role="alert"]')!
+      expect(alert.textContent).toContain('Saved')
+      expect(alert.textContent).not.toContain('Saving')
+    })
   })
 
   it('renders actionProps and calls onClick', async () => {
