@@ -92,14 +92,15 @@ it('animates the remaining row when a context menu removes its own row (#613)', 
       ]))),
   }), { attachTo: document.body, global: { stubs: { 'transition-group': false } } })
 
-  const moved = vi.fn()
-  get('b')!.addEventListener('transitionrun', moved)
+  const move: string[] = []
+  for (const type of ['transitionrun', 'transitioncancel', 'transitionend'])
+    get('b')!.addEventListener(type, () => move.push(type))
   await userEvent.click(get('a')!, { button: 'right', position: { x: 2, y: 2 } })
   await expect.poll(() => get('remove')).not.toBeNull()
   await userEvent.click(get('remove')!)
 
   expect(rows.value).toEqual(['b'])
-  await expect.poll(() => moved.mock.calls.length).toBe(1)
+  await expect.poll(() => move).toEqual(['transitionrun', 'transitionend'])
 })
 
 // https://github.com/unovue/reka-ui/issues/1844
