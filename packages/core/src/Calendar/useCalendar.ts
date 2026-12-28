@@ -8,7 +8,7 @@ import type { Grid, Matcher, WeekDayFormat, WeekStartsOn } from '@/date'
 import type { DateFormatterOptions } from '@/shared/useDateFormatter'
 import { isEqualMonth, isSameDay, isSameMonth } from '@internationalized/date'
 import { computed, ref, watch } from 'vue'
-import { createMonths, getDaysInMonth, isAfter, isBefore, toDate } from '@/date'
+import { createMonths, getDaysInMonth, getLastFirstDayOfWeek, isAfter, isBefore, toDate } from '@/date'
 import { useDateFormatter, useTranslations } from '@/shared'
 
 export type UseCalendarProps = {
@@ -22,6 +22,8 @@ export type UseCalendarProps = {
   disabled: Ref<boolean>
   weekdayFormat: Ref<WeekDayFormat>
   pagedNavigation: Ref<boolean>
+  isWeekSelection?: Ref<boolean>
+  disableDaysOutsideCurrentView?: Ref<boolean>
   isDateDisabled?: Matcher
   isDateUnavailable?: Matcher
   calendarLabel: Ref<string | undefined>
@@ -122,6 +124,10 @@ function handlePrevPage(date: DateValue, prevPageFunc: (date: DateValue) => Date
   return prevPageFunc(date)
 }
 
+export function getWeekDates(start: DateValue) {
+  return Array.from({ length: 7 }, (_, day) => start.add({ days: day }))
+}
+
 export function useCalendar(props: UseCalendarProps) {
   const t = useTranslations()
   const formatter = useDateFormatter(props.locale.value)
@@ -186,7 +192,7 @@ export function useCalendar(props: UseCalendarProps) {
     return isBefore(lastPeriodOfPrevPage, props.minValue.value)
   }
 
-  function isDateDisabled(dateObj: DateValue) {
+  function isDayDisabled(dateObj: DateValue) {
     if (props.isDateDisabled?.(dateObj) || props.disabled.value)
       return true
     if (props.maxValue.value && isAfter(dateObj, props.maxValue.value))
@@ -200,6 +206,23 @@ export function useCalendar(props: UseCalendarProps) {
     if (props.isDateUnavailable?.(date))
       return true
     return false
+  }
+
+  function getWeekRange(date: DateValue) {
+    const start = getLastFirstDayOfWeek(date, props.weekStartsOn.value, props.locale.value)
+    return { start: start.copy(), end: start.add({ days: 6 }) }
+  }
+
+  function isDateDisabled(date: DateValue) {
+    if (!props.isWeekSelection?.value)
+      return isDayDisabled(date)
+
+    const { start } = getWeekRange(date)
+    return getWeekDates(start).some(day =>
+      isDayDisabled(day)
+      || isDateUnavailable(day)
+      || (props.disableDaysOutsideCurrentView?.value && isOutsideVisibleView(day)),
+    )
   }
 
   const weekdays = computed(() => {
@@ -368,8 +391,10 @@ export function useCalendar(props: UseCalendarProps) {
   })
 
   return {
+    isDayDisabled,
     isDateDisabled,
     isDateUnavailable,
+    getWeekRange,
     isNextButtonDisabled,
     isPrevButtonDisabled,
     grid,

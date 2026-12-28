@@ -1,10 +1,11 @@
-<script lang="ts" setup>
+<script lang="ts" setup generic="S extends 'day' | 'week' = 'day', M extends boolean = S extends 'week' ? false : boolean">
 import type { DateValue } from '@internationalized/date'
 import type { Component } from 'vue'
-import type { CalendarRootProps } from '..'
-import { CalendarCell, CalendarCellTrigger, CalendarGrid, CalendarGridBody, CalendarGridHead, CalendarGridRow, CalendarHeadCell, CalendarHeader, CalendarHeading, CalendarNext, CalendarPrev, CalendarRoot } from '..'
+import type { CalendarRootEmits, CalendarRootProps } from '..'
+import { CalendarCell, CalendarCellTrigger, CalendarGrid, CalendarGridBody, CalendarGridHead, CalendarGridRow, CalendarHeadCell, CalendarHeader, CalendarHeading, CalendarNext, CalendarPrev } from '..'
+import CalendarRoot from '../CalendarRoot.vue'
 
-const props = defineProps<{ calendarProps?: CalendarRootProps, emits?: { 'onUpdate:modelValue'?: (data: DateValue) => void }, triggerAs?: string | Component, triggerAsChild?: boolean }>()
+const props = defineProps<{ calendarProps?: CalendarRootProps<S, M>, emits?: { 'onUpdate:modelValue'?: (...args: CalendarRootEmits<S, M>['update:modelValue']) => void }, triggerAs?: string | Component, triggerAsChild?: boolean }>()
 
 function pagingFunc(date: DateValue, sign: -1 | 1) {
   if (sign === -1)
@@ -14,6 +15,7 @@ function pagingFunc(date: DateValue, sign: -1 | 1) {
 </script>
 
 <template>
+  <!-- @vue-generic {S, M} -->
   <CalendarRoot
     v-slot="{ weekDays, grid }"
     v-bind="props.calendarProps"

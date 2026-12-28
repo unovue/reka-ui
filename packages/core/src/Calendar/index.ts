@@ -1,3 +1,5 @@
+import CalendarRootImpl from './CalendarRoot.vue'
+
 export {
   default as CalendarCell,
   type CalendarCellProps,
@@ -44,8 +46,10 @@ export {
   type CalendarPrevProps,
 } from './CalendarPrev.vue'
 export {
-  default as CalendarRoot,
   type CalendarRootEmits,
   type CalendarRootProps,
   injectCalendarRootContext,
 } from './CalendarRoot.vue'
+
+// Keep the default day-mode handler type for render functions such as h(CalendarRoot).
+export const CalendarRoot = CalendarRootImpl as typeof CalendarRootImpl & typeof CalendarRootImpl<'day'>
