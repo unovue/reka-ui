@@ -357,6 +357,26 @@ describe('useToastManager', () => {
     expect(api.toasts.value[0].open).toBe(true)
   })
 
+  it('fills an empty status region a frame later, then removes it', async () => {
+    vi.useFakeTimers()
+    const { api } = mountToaster()
+    api.add({ title: 'Background sync', type: 'background' })
+    await flush()
+
+    // `status` regions are only announced for changes made after they exist
+    const region = () => document.querySelector('[role="status"][aria-live]')
+    expect(region()!.textContent).toBe('')
+
+    vi.advanceTimersToNextFrame()
+    vi.advanceTimersToNextFrame()
+    await flush()
+    expect(region()!.textContent).toContain('Background sync')
+
+    vi.advanceTimersByTime(1000)
+    await flush()
+    expect(region()).toBeNull()
+  })
+
   it('uses the toast type for the announcement politeness', async () => {
     const { api } = mountToaster()
     api.add({ title: 'Background sync', type: 'background' })
