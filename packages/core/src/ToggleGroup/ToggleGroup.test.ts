@@ -330,3 +330,22 @@ describe('given an uncontrolled value that is mutated in place', () => {
     wrapper.unmount()
   })
 })
+
+describe('given a disabled item rendered as a non-button', () => {
+  it.each([
+    ['the item', '', 'disabled'],
+    ['the group', 'disabled', ''],
+  ])('should not toggle on click when %s is disabled', async (_name, root, item) => {
+    const wrapper = mount({
+      components: { ToggleGroupRoot, ToggleGroupItem },
+      template: `<ToggleGroupRoot type="single" ${root}><ToggleGroupItem as="div" value="a" ${item}>A</ToggleGroupItem></ToggleGroupRoot>`,
+    })
+    const toggle = wrapper.get<HTMLElement>('[data-state]')
+
+    toggle.element.click()
+    await nextTick()
+
+    expect(toggle.attributes('data-state')).toBe('off')
+    expect(wrapper.getComponent(ToggleGroupRoot).emitted('update:modelValue')).toBeUndefined()
+  })
+})
