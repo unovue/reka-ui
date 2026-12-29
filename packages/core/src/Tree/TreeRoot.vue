@@ -206,10 +206,12 @@ function handleKeydown(event: KeyboardEvent) {
   if (isKeyDownInFormField(event))
     return
 
+  const isMetaKey = event.altKey || event.ctrlKey || event.metaKey
+
   if (isVirtual.value) {
     virtualKeydownHook.trigger(event)
   }
-  else if (event.key.length === 1) {
+  else if (!isMetaKey && event.key.length === 1) {
     const collections = rovingFocusGroupRef.value?.getItems() ?? []
     handleTypeaheadSearch(event.key, collections)
   }

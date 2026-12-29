@@ -109,6 +109,15 @@ describe('given default Tree', () => {
     })
   })
 
+  describe('when pressing a letter with a modifier key', () => {
+    it.each(['ctrlKey', 'altKey', 'metaKey'] as const)('should keep focus on the current item with %s held', async (modifier) => {
+      const item = items.find(i => i.text().startsWith('routes'))!
+      ;(item.element as HTMLElement).focus()
+      await item.trigger('keydown', { key: 'l', [modifier]: true })
+      expect(document.activeElement).toBe(item.element)
+    })
+  })
+
   describe('when selection behavior `replace`', () => {
     beforeEach(async () => {
       await wrapper.setProps({ selectionBehavior: 'replace' })
