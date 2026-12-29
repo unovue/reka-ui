@@ -105,6 +105,11 @@ projects:
     url: https://kliv.dev
     image: /showcase/kliv.jpg
 
+  - title: SeeMeta
+    description: Tier lists, builds and match stats for TFT, League of Legends, WoW, Deadlock and other games, in 14 languages.
+    url: https://seemeta.com/en
+    image: https://68ff20304762-classic-cedric.s3.ru1.storage.beget.cloud/seemeta/banner/brand/og-seemeta.jpg
+
 starters:
   - title: shadcn-docs
     description: A Nuxt content docs theme built with `shadcn-vue`
