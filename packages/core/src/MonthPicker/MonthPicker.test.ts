@@ -439,6 +439,26 @@ describe('month picker - keyboard navigation', () => {
     expect(getByTestId('heading')).toHaveTextContent(String(expectedYear))
   })
 
+  it.each([
+    { key: kbd.PAGE_DOWN, month: 12, expectedYear: 1983 },
+    { key: kbd.PAGE_UP, month: 1, expectedYear: 1977 },
+  ])('stops after one more page with $key when custom paging skips the next enabled month', async ({ key, month, expectedYear }) => {
+    const pageLength = (date: DateValue) => ({ years: date.year === 1980 ? 1 : 2 })
+    const { getByTestId, user } = setup({
+      pickerProps: {
+        defaultPlaceholder: new CalendarDate(1980, month, 1),
+        isMonthDisabled: date => date.month === month && (date.year === 1981 || date.year === 1979),
+        nextPage: (date: DateValue) => date.add(pageLength(date)),
+        prevPage: (date: DateValue) => date.subtract(pageLength(date)),
+      },
+    })
+    getByTestId(`month-${month}`).focus()
+
+    await user.keyboard(key)
+
+    expect(getByTestId('heading')).toHaveTextContent(String(expectedYear))
+  })
+
   it('navigates with arrow keys within the grid', async () => {
     const { getByTestId, user } = setup({
       pickerProps: { placeholder: calendarDate },

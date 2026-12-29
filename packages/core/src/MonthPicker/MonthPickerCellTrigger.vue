@@ -160,7 +160,9 @@ function handleArrowKey(e: KeyboardEvent) {
         rootContext.prevPage()
       }
       nextTick(() => {
-        shiftFocus(currentMonth, add, depth + 1)
+        // Custom paging can skip the month, paging again would not bring it back.
+        if (parentElement.querySelector(`[data-value='${candidateMonthValue.toString()}']`))
+          shiftFocus(currentMonth, add, depth + 1)
       })
       return
     }
