@@ -193,9 +193,12 @@ function handleArrowKey(e: KeyboardEvent) {
 
     nextTick(() => {
       const candidateMonth = parentElement.querySelector<HTMLElement>(`[data-value='${candidateMonthValue.toString()}']`)
-      if (candidateMonth && !candidateMonth.hasAttribute('data-disabled')) {
+      if (!candidateMonth)
+        return
+
+      if (!candidateMonth.hasAttribute('data-disabled')) {
         rootContext.onPlaceholderChange(candidateMonthValue)
-        candidateMonth?.focus()
+        candidateMonth.focus()
         return
       }
 
