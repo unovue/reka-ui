@@ -1,6 +1,6 @@
 import type { InjectionKey } from 'vue'
 import type { FieldControlRegistration, FieldDataAttributes, FieldRootContext } from './FieldRoot.vue'
-import { inject, onBeforeUnmount, onMounted, provide } from 'vue'
+import { getCurrentInstance, inject, onBeforeUnmount, onMounted, provide } from 'vue'
 import { injectFieldRootContext } from './fieldRootContext'
 import { isProgrammaticChange } from './pendingFieldInput'
 import { trackFieldFocusWithin } from './useFieldFocusWithin'
@@ -22,6 +22,8 @@ export interface UseFieldBindingOptions extends Omit<FieldControlRegistration, '
    * participates, and reports nothing: the group reports focus and changes.
    */
   groupField?: FieldRootContext | null
+  /** The control's own `name`. Its `name` prop or attribute is used when left out. */
+  name?: () => string | undefined
 }
 
 export interface FieldControlAriaAttrs {
@@ -57,6 +59,8 @@ export interface FieldControlBinding {
   ariaAttrs: (attrs: Record<string, unknown>, disabled?: boolean) => FieldControlAriaAttrs
   onFocus: () => void
   onBlur: () => void
+  /** Whether the control itself is going away, not just a part of it. */
+  isUnmounted: () => boolean
   /** A user-driven value change: marks the field dirty and runs on-change validation. */
   input: (value: unknown) => void
   /**
@@ -70,8 +74,16 @@ export interface FieldControlBinding {
   sync: (value: unknown) => void
 }
 
-// The field whose control an ancestor component already is.
-const FIELD_CONTROL_OWNER: InjectionKey<FieldRootContext> = Symbol('FieldControlOwner')
+interface FieldControlOwner {
+  /** The field whose control an ancestor component already is. */
+  context: FieldRootContext
+  /**
+   * The name that component submits its value under, apart from the input composed
+   * inside it. `undefined` when it submits nothing, or through that input.
+   */
+  submittedName: () => string | undefined
+}
+const FIELD_CONTROL_OWNER: InjectionKey<FieldControlOwner> = Symbol('FieldControlOwner')
 
 const never = () => false
 
@@ -87,18 +99,36 @@ function mergeIds(consumerValue: unknown, fieldValue: string | undefined) {
  */
 export function injectFieldForControl(): FieldRootContext | null {
   const context = injectFieldRootContext(null)
-  return context && inject(FIELD_CONTROL_OWNER, null) !== context ? context : null
+  return context && inject(FIELD_CONTROL_OWNER, null)?.context !== context ? context : null
 }
 
 /**
  * Marks this component as `context`'s control for its descendants, so a
  * control composed inside it (e.g. a Checkbox in a Combobox item) leaves the
- * field alone. Does nothing for `null`.
+ * field alone. Does nothing for `null`. `ownName` is the name the component
+ * submits under when the field has none; pass `null` when it submits through the
+ * control composed inside it.
  * @internal
  */
-export function provideFieldControlOwner(context: FieldRootContext | null) {
-  if (context)
-    provide(FIELD_CONTROL_OWNER, context)
+export function provideFieldControlOwner(context: FieldRootContext | null, ownName?: (() => string | undefined) | null) {
+  if (!context)
+    return
+  const instance = getCurrentInstance()!
+  const name = ownName ?? (() => (instance.props.name ?? instance.attrs.name) as string | undefined)
+  provide(FIELD_CONTROL_OWNER, {
+    context,
+    submittedName: () => ownName === null ? undefined : context.name.value ?? name(),
+  })
+}
+
+/**
+ * The name the control that owns `context` submits by itself, for a `FieldControl`
+ * around that control's input.
+ * @internal
+ */
+export function injectFieldControlOwnerName(context: FieldRootContext): () => string | undefined {
+  const owner = inject(FIELD_CONTROL_OWNER, null)
+  return () => owner?.context === context ? owner.submittedName() : undefined
 }
 
 /**
@@ -132,7 +162,7 @@ export function installFieldRuntime() {
 export function useFieldBinding(options: UseFieldBindingOptions): FieldControlBinding | null {
   // The field this component is the control of, claimed for its descendants.
   const ownField = injectFieldForControl()
-  provideFieldControlOwner(ownField)
+  provideFieldControlOwner(ownField, options.name)
   const context = ownField ?? options.groupField
   if (!context)
     return null
@@ -140,7 +170,7 @@ export function useFieldBinding(options: UseFieldBindingOptions): FieldControlBi
 }
 
 function bindField(context: FieldRootContext, ownField: FieldRootContext | null, options: UseFieldBindingOptions): FieldControlBinding {
-  const { id: ownId, participates: ownParticipates = () => true, groupField: _groupField, ...registration } = options
+  const { id: ownId, participates: ownParticipates = () => true, groupField: _groupField, name: _name, ...registration } = options
   // A part reading its group's field is never that field's control.
   const participates = ownField ? ownParticipates : never
   const isFilled = (value: unknown) => registration.isFilled
@@ -151,6 +181,7 @@ function bindField(context: FieldRootContext, ownField: FieldRootContext | null,
   // Only a part that reports focus without registering clears it itself: a
   // registered control's focus is cleared on unregister.
   let hasFocus = false
+  let isUnmounted = false
   let unregister: (() => void) | undefined
 
   onMounted(() => {
@@ -159,6 +190,7 @@ function bindField(context: FieldRootContext, ownField: FieldRootContext | null,
       unregister = context.registerControl({ ...registration, id: () => ownId?.() ?? context.fieldId.value })
   })
   onBeforeUnmount(() => {
+    isUnmounted = true
     unregister?.()
     // Not every browser fires `blur` for a removed element.
     if (hasFocus && !isControl)
@@ -200,6 +232,7 @@ function bindField(context: FieldRootContext, ownField: FieldRootContext | null,
       else
         context.reportControlState({ focused: false, touched: true })
     },
+    isUnmounted: () => isUnmounted,
     input: (value) => {
       if (isControl)
         context.handleControlInput({ value })

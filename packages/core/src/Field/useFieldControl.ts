@@ -105,6 +105,7 @@ export function useFieldControl<T = unknown>(props: UseFieldControlProps<T>): Us
 
   const binding = useFieldBinding({
     id: () => toValue(props.id),
+    name: props.name === undefined ? undefined : () => toValue(props.name),
     element: () => toValue(props.element),
     getValue: value,
     validityElement: props.validityElement === undefined ? undefined : () => toValue(props.validityElement),

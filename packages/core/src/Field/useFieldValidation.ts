@@ -110,6 +110,12 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
     }
   }
 
+  /** Drops a debounced or running validation, so its result is never published. */
+  function cancelPending() {
+    clearDebounce()
+    commitId++
+  }
+
   function setCustomValidity(element: NativeControl, message: string) {
     // Never reinstall a native constraint message as custom validity.
     const displaced = element.validity.customError ? element.validationMessage : ''
@@ -272,8 +278,7 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
   }
 
   function reset() {
-    clearDebounce()
-    commitId++
+    cancelPending()
     clearCustomValidity()
     validity.value = { ...DEFAULT_VALIDITY_STATE }
     errors.value = []
@@ -281,10 +286,7 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
   }
 
   // A pending debounce or async `validate` must not outlive the field.
-  onScopeDispose(() => {
-    clearDebounce()
-    commitId++
-  })
+  onScopeDispose(cancelPending)
 
   return {
     validity,
@@ -292,6 +294,7 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
     value,
     commit,
     change,
+    cancelPending,
     reset,
   }
 }
