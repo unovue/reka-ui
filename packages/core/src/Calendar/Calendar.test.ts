@@ -1356,6 +1356,24 @@ describe('calendar', async () => {
 })
 
 describe('numberOfMonths > 1', () => {
+  it.each([
+    ['en', 'January - February 2026', 'December 2025 - January 2026'],
+    ['de', 'Januar - Februar 2026', 'Dezember 2025 - Januar 2026'],
+    ['es', 'enero - febrero de 2026', 'diciembre de 2025 - enero de 2026'],
+    ['el', 'Ιανουάριος - Φεβρουάριος 2026', 'Δεκέμβριος 2025 - Ιανουάριος 2026'],
+    ['hu', '2026. január - február', '2025. december - 2026. január'],
+    ['ja', '2026年1月 - 2月', '2025年12月 - 2026年1月'],
+    ['ko', '2026년 1월 - 2월', '2025년 12월 - 2026년 1월'],
+    ['zh-CN', '2026年1月 - 2月', '2025年12月 - 2026年1月'],
+  ])('writes the months and the year of the heading in the order of the locale: %s', (locale, sameYear, twoYears) => {
+    const january = setup({ calendarProps: { placeholder: new CalendarDate(2026, 1, 1), numberOfMonths: 2, locale } })
+    expect(january.getByTestId('heading')).toHaveTextContent(sameYear)
+    january.unmount()
+
+    const december = setup({ calendarProps: { placeholder: new CalendarDate(2025, 12, 1), numberOfMonths: 2, locale } })
+    expect(december.getByTestId('heading')).toHaveTextContent(twoYears)
+  })
+
   it('handles maxValue correctly using arrow keys', async () => {
     const { getByTestId, user } = setup({
       calendarProps: {
