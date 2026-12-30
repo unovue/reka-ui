@@ -64,7 +64,7 @@ describe('menuItem (MenuItemImpl)', () => {
 
   it('renders the same element without attrs', async () => {
     const el = await mountWith(template, components, {}, { onSelect: () => {} })
-    expect(normalize(el.outerHTML)).toMatchInlineSnapshot(`"<div data-reka-collection-item="" role="menuitem" tabindex="-1">One</div>"`)
+    expect(normalize(el.outerHTML)).toMatchInlineSnapshot(`"<div id="reka-id" data-reka-collection-item="" role="menuitem" tabindex="-1">One</div>"`)
   })
 
   it('merges consumer attrs, runs both handlers, and lets attrs win', async () => {
