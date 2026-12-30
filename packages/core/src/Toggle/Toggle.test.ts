@@ -2,6 +2,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
+import { nextTick } from 'vue'
 import { Toggle } from '.'
 
 describe('given default Toggle', () => {
@@ -73,6 +74,22 @@ describe('given disabled Toggle', () => {
       expect(wrapper.get('button').attributes('data-disabled')).toBe('')
       expect(wrapper.get('button').attributes('disabled')).toBe('')
     })
+  })
+})
+
+describe('given disabled Toggle rendered as a non-button', () => {
+  it.each([
+    ['as', '<Toggle as="div" disabled>Italic</Toggle>'],
+    ['asChild', '<Toggle as-child disabled><div>Italic</div></Toggle>'],
+  ])('should not toggle on click with %s', async (_name, template) => {
+    const wrapper = mount({ components: { Toggle }, template })
+    const toggle = wrapper.get<HTMLElement>('[data-state]')
+
+    toggle.element.click()
+    await nextTick()
+
+    expect(toggle.attributes('data-state')).toBe('off')
+    expect(wrapper.getComponent(Toggle).emitted('update:modelValue')).toBeUndefined()
   })
 })
 
