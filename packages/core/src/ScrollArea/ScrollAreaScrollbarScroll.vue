@@ -5,8 +5,8 @@ export interface ScrollAreaScrollbarScrollProps {
 </script>
 
 <script setup lang="ts">
-import { useDebounceFn } from '@vueuse/core'
-import { computed, watch, watchEffect } from 'vue'
+import { useDebounceFn, useResizeObserver } from '@vueuse/core'
+import { computed, onMounted, ref, watch, watchEffect } from 'vue'
 import { Presence } from '@/Presence'
 import { disclosureState, useForwardElement } from '@/shared'
 import { useStateMachine } from '../shared/useStateMachine'
@@ -46,6 +46,37 @@ const { state, dispatch } = useStateMachine('hidden', {
 })
 
 const visible = computed(() => state.value !== 'hidden')
+const hasOverflow = ref(false)
+const isPointerPressed = ref(false)
+let activePointerId: number | undefined
+
+const handleResize = useDebounceFn(() => {
+  const viewport = rootContext.viewport.value
+  if (viewport) {
+    hasOverflow.value = scrollbarContext.isHorizontal.value
+      ? viewport.offsetWidth < viewport.scrollWidth
+      : viewport.offsetHeight < viewport.scrollHeight
+  }
+}, 10)
+
+// Focus alone only shows a scrollbar that has something to scroll, and a press
+// keeps it mounted even once the focus leaves, so its `pointerup` is not lost.
+const shouldShow = computed(() =>
+  visible.value
+  || isPointerPressed.value
+  || (rootContext.focused.value && hasOverflow.value),
+)
+
+onMounted(() => handleResize())
+
+watch(scrollbarContext.isHorizontal, () => {
+  activePointerId = undefined
+  isPointerPressed.value = false
+  handleResize()
+})
+
+useResizeObserver(rootContext.viewport, handleResize)
+useResizeObserver(rootContext.content, handleResize)
 
 // Keep the scrollbar mounted while the pointer is over it: a thumb drag that
 // pauses for longer than scrollHideDelay would otherwise hide the scrollbar
@@ -58,6 +89,21 @@ let isPointerInside = false
 function handlePointerEnter() {
   isPointerInside = true
   dispatch('POINTER_ENTER')
+}
+
+function handlePointerDown(event: PointerEvent) {
+  if (event.button !== 0 || activePointerId !== undefined)
+    return
+  activePointerId = event.pointerId
+  isPointerPressed.value = true
+  handlePointerEnter()
+}
+
+function handlePointerUp(event: PointerEvent) {
+  if (activePointerId !== event.pointerId)
+    return
+  activePointerId = undefined
+  isPointerPressed.value = false
 }
 
 function handlePointerLeave() {
@@ -112,13 +158,16 @@ watchEffect((onCleanup) => {
 </script>
 
 <template>
-  <Presence :present="forceMount || visible">
+  <Presence :present="forceMount || shouldShow">
     <ScrollAreaScrollbarVisible
       v-bind="$attrs"
       :ref="forwardRef"
-      :data-state="disclosureState(visible)"
+      :data-state="disclosureState(shouldShow)"
       @pointerenter="handlePointerEnter"
-      @pointerdown="handlePointerEnter"
+      @pointerdown="handlePointerDown"
+      @pointerup="handlePointerUp"
+      @pointercancel="handlePointerUp"
+      @lostpointercapture="handlePointerUp"
       @pointerleave="handlePointerLeave"
     >
       <slot />

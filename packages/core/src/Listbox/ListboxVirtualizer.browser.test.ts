@@ -301,3 +301,30 @@ describe('given a virtualized Listbox with a border and a selected option below 
     clientHeight.mockRestore()
   })
 })
+
+describe('given a virtualized multiple Listbox with disabled options, in a real browser', () => {
+  it('leaves disabled options out of select-all, rendered or not', async () => {
+    const disabled = new Set(['Option 1', 'Option 400'])
+    const selected = ref<string[]>([])
+    mount(defineComponent({
+      setup: () => () => h(ListboxRoot, {
+        'multiple': true,
+        'modelValue': selected.value,
+        'onUpdate:modelValue': (value: unknown) => { selected.value = value as string[] },
+      }, () => h(ListboxContent, {
+        'data-testid': 'content',
+        'style': { height: '280px', overflow: 'auto' },
+      }, () => h(ListboxVirtualizer, { options, estimateSize: ROW_HEIGHT }, {
+        default: ({ option }: { option: string }) => h(ListboxItem, { value: option, disabled: disabled.has(option), style: { height: `${ROW_HEIGHT}px` } }, () => option),
+      }))),
+    }), { attachTo: document.body })
+    await expect.poll(() => highlight().tabStop).toEqual(['Option 0'])
+    expect(renderedIndexes()).not.toContain(400)
+    await userEvent.tab()
+    await userEvent.keyboard('{Control>}a{/Control}')
+
+    await expect.poll(() => selected.value.length).toBe(options.length - disabled.size)
+    expect(selected.value).not.toContain('Option 1')
+    expect(selected.value).not.toContain('Option 400')
+  })
+})

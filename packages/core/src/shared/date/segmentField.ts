@@ -171,6 +171,7 @@ export function createSegmentFieldRootSurface(options: SegmentFieldRootSurfaceOp
   return createPartSurface<SegmentFieldRootState>(
     () => ({
       'role': 'group',
+      'data-reka-segment-field': '',
       'aria-disabled': options.disabled.value ? true : undefined,
       'dir': options.dir.value,
       'onKeydown': options.onKeydown,

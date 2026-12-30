@@ -5,7 +5,7 @@ export interface ScrollAreaScrollbarHoverProps extends ScrollAreaScrollbarAutoPr
 </script>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { Presence } from '@/Presence'
 import { disclosureState, useForwardElement } from '@/shared'
 import { injectScrollAreaRootContext } from './ScrollAreaRoot.vue'
@@ -24,6 +24,7 @@ defineExpose(expose)
 
 let timeout: ReturnType<typeof setTimeout> | undefined | number
 const visible = ref(false)
+const shouldShow = computed(() => visible.value || rootContext.focused.value)
 
 function handlePointerEnter() {
   window.clearTimeout(timeout)
@@ -55,11 +56,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <Presence :present="forceMount || visible">
+  <Presence :present="forceMount || shouldShow">
     <ScrollAreaScrollbarAuto
       v-bind="$attrs"
       :ref="forwardRef"
-      :data-state="disclosureState(visible)"
+      :data-state="disclosureState(shouldShow)"
     >
       <slot />
     </ScrollAreaScrollbarAuto>
