@@ -24,7 +24,7 @@ import { MAP_KEY_TO_FOCUS_INTENT } from '@/RovingFocus/utils'
 import { findValuesBetween, getActiveElement } from '@/shared'
 import { getNextMatch } from '@/shared/useTypeahead'
 import { injectListboxRootContext } from './ListboxRoot.vue'
-import { compare, queryCheckedElement } from './utils'
+import { compare, isSelectAllShortcut, queryCheckedElement } from './utils'
 
 const props = defineProps<ListboxVirtualizerProps<T>>()
 
@@ -357,7 +357,7 @@ rootContext.virtualKeydownHook.on((event) => {
   let intent = MAP_KEY_TO_FOCUS_INTENT[event.key]
 
   // Meta + A, select all feature
-  if (isMetaKey && event.key === 'a' && rootContext.multiple.value) {
+  if (isSelectAllShortcut(event) && rootContext.multiple.value) {
     event.preventDefault()
     if (!rootContext.exceedsMax([...props.options]))
       rootContext.modelValue.value = [...props.options]
