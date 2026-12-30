@@ -190,6 +190,40 @@ describe('range calendar — month view, ported MonthRangePicker cases', () => {
   })
 })
 
+describe.each([
+  { granularity: 'month', cell: 'cell-2026-05-01', start: new Temporal.PlainDate(2026, 6, 20), end: new Temporal.PlainDate(2026, 8, 25), startText: 'Jun', endText: 'Aug' },
+  { granularity: 'year', cell: 'cell-2021-01-01', start: new Temporal.PlainDate(2026, 1, 20), end: new Temporal.PlainDate(2028, 3, 25), startText: '2026', endText: '2028' },
+] as const)('range calendar — Escape after the parent changed a $granularity range', ({ granularity, cell, start, end, startText, endText }) => {
+  async function setupParentChange(modelValue: DateRange) {
+    let current: DateRange = { start: new Temporal.PlainDate(2026, 1, 20), end: new Temporal.PlainDate(2026, 3, 25) }
+    const returned = setupUnit({ granularity, modelValue: current, defaultPlaceholder: sep5 }, {
+      'onUpdate:modelValue': (value: DateRange) => {
+        current = value
+        returned.rerender({ modelValue: current })
+      },
+    })
+    await returned.rerender({ modelValue })
+    return returned
+  }
+
+  it('restores the range the parent set', async () => {
+    const { user, getByTestId, calendar } = await setupParentChange({ start, end })
+    await user.click(getByTestId(cell))
+    expect(selected(calendar)).toHaveLength(1)
+    await user.keyboard(kbd.ESCAPE)
+    expect(calendar.querySelector('[data-selection-start]')).toHaveTextContent(startText)
+    expect(calendar.querySelector('[data-selection-end]')).toHaveTextContent(endText)
+  })
+
+  it('does not bring back a range the parent cleared', async () => {
+    const { user, getByTestId, calendar } = await setupParentChange({ start: undefined, end: undefined })
+    await user.click(getByTestId(cell))
+    expect(selected(calendar)).toHaveLength(1)
+    await user.keyboard(kbd.ESCAPE)
+    expect(selected(calendar)).toHaveLength(0)
+  })
+})
+
 describe('range calendar — granularity="year" (replaces YearRangePicker)', () => {
   it('selects a year range', async () => {
     const onUpdate = vi.fn()

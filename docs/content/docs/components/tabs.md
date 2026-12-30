@@ -256,18 +256,7 @@ An uncontrolled `TabsRoot` (no `v-model`, or one that has been `undefined` since
 
 ### Keeping inactive panels mounted
 
-An inactive `TabsContent` is removed from the DOM, element and all, and the trigger's `aria-controls` names a panel only while it is rendered. Set `:unmount-on-hide="false"` on `TabsRoot` to keep every panel mounted, so its state (form input, a playing video, a loaded iframe) survives switching tabs. Inactive panels are then hidden with the `hidden` attribute, which any `display` style on the panel overrides (a `flex` class, for example). Hide them by state in that case:
-
-```vue
-<template>
-  <TabsRoot default-value="overview" :unmount-on-hide="false">
-    <!-- ... -->
-    <TabsContent value="overview" class="flex data-[state=unchecked]:hidden">
-      <!-- ... -->
-    </TabsContent>
-  </TabsRoot>
-</template>
-```
+An inactive `TabsContent` is removed from the DOM, element and all, and the trigger's `aria-controls` names a panel only while it is rendered. Set `:unmount-on-hide="false"` on `TabsRoot` to keep every panel mounted, so its state (form input, a playing video, a loaded iframe) survives switching tabs. Inactive panels are then hidden, whatever `display` you give them, and stay out of the tab order. To show an inactive panel anyway, for example during your own animation, set `forceMount` on its `TabsContent`.
 
 ### Animated indicator
 

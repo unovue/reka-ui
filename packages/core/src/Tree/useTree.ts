@@ -649,11 +649,13 @@ export function useTree<T extends Record<string, any> = Record<string, any>>(pro
     if (isKeyDownInFormField(event))
       return
 
+    const isMetaKey = event.altKey || event.ctrlKey || event.metaKey
+
     if (isVirtual.value) {
       virtualKeydownHook.trigger(event)
     }
-    // Typeahead only for a printable character (not `Shift`, `Home`, …).
-    else if (event.key.length === 1) {
+    // Typeahead only for a printable character (not `Shift`, `Home`, …), and not for a shortcut.
+    else if (!isMetaKey && event.key.length === 1) {
       const collections = getItems()
       handleTypeaheadSearch(event.key, collections)
     }

@@ -80,6 +80,7 @@ defineExpose(expose)
 
 // The binding order and the attrs merge are ListboxItem's (see there).
 // `ListboxItem.vue` renders this same template (by copy); keep the two in step.
+// Only the `mousedown` is this one's own: a mouse pick keeps the focus in the input.
 </script>
 
 <template>
@@ -90,6 +91,7 @@ defineExpose(expose)
       v-bind="ownElementProps(attrs, surface.attrs.value, false, 'id')"
       :ref="forwardRef"
       data-reka-collection-item=""
+      @mousedown.prevent
     >
       <slot :selected="isSelected">
         {{ value }}

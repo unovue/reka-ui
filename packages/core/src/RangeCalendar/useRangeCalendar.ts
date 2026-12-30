@@ -689,10 +689,20 @@ export function useRangeCalendar(props: UseRangeCalendarProps): UseRangeCalendar
 
   watch(modelValue, (next) => {
     const a = granularityAdapter.value
-    if (!isSameOrBothEmpty(a, next.start, startValue.value))
+    const isStartSynced = isSameOrBothEmpty(a, next.start, startValue.value)
+    const isEndSynced = isSameOrBothEmpty(a, next.end, endValue.value)
+    if (!isStartSynced)
       startValue.value = next.start
-    if (!isSameOrBothEmpty(a, next.end, endValue.value))
+    if (!isEndSynced)
       endValue.value = next.end
+
+    // The parent changed the value, so Escape goes back to this value.
+    if (!isStartSynced || !isEndSynced) {
+      const { start, end } = validModelValue.value
+      // A range that was selected backwards also gets here, but it is already stored.
+      if (!isSameOrBothEmpty(a, next.start, start) || !isSameOrBothEmpty(a, next.end, end))
+        validModelValue.value = { start: next.start, end: next.end }
+    }
   })
 
   watch(startValue, (start) => {
@@ -745,6 +755,8 @@ export function useRangeCalendar(props: UseRangeCalendarProps): UseRangeCalendar
   })
 
   watch(validModelValue, (value) => {
+    if (!value.start || !value.end)
+      return
     props.onUpdateValidModelValue?.(value)
     props.emit?.('update:validModelValue', value)
   })

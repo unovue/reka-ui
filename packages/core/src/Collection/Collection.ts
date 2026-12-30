@@ -1,5 +1,5 @@
 import type { Component, ComponentInternalInstance, ComputedRef, Ref } from 'vue'
-import { defineComponent, getCurrentInstance, h, onScopeDispose, onUpdated, provide, shallowRef } from 'vue'
+import { defineComponent, getCurrentInstance, h, onScopeDispose, onUpdated, provide, shallowRef, triggerRef } from 'vue'
 import { Slot } from '@/Primitive/Slot'
 import { isDisabledItem } from '@/shared/isDisabledItem'
 import { getterRef } from '@/shared/partSurface'
@@ -138,7 +138,9 @@ class CollectionContextImpl {
 
   invalidate() {
     this.stale()
-    this.version.value++
+    // Not `value++`: an item unregisters inside its parent's render, where that read would
+    // make the render depend on `version` and run a second time (#613).
+    triggerRef(this.version)
   }
 
   stale() {

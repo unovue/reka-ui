@@ -12,6 +12,7 @@ import { createKeyedSelector, useSelectorKey } from '@/shared/createKeyedSelecto
 import { isDisabledItem } from '@/shared/isDisabledItem'
 import { SelectionSelector } from '@/shared/selectionSelector'
 import { resolveDirection } from '@/shared/useDirection'
+import { isSelectAllShortcut } from './utils'
 
 /**
  * Why the selection changed; carried as `details.reason` on every change (#2828).
@@ -575,8 +576,7 @@ export function useListboxRoot<T extends AcceptableValue = AcceptableValue>(prop
   function virtualWriteReason(event?: KeyboardEvent): ListboxChangeReason | BaseChangeReason {
     if (!event)
       return 'imperative-action'
-    const isMetaKey = event.altKey || event.ctrlKey || event.metaKey
-    if (isMetaKey && event.key === 'a')
+    if (isSelectAllShortcut(event))
       return 'select-all'
     if (event.shiftKey)
       return 'range-select'
@@ -787,7 +787,7 @@ export function useListboxRoot<T extends AcceptableValue = AcceptableValue>(prop
     else {
       const isMetaKey = event.altKey || event.ctrlKey || event.metaKey
 
-      if (isMetaKey && event.key === 'a' && multiple.value) {
+      if (isSelectAllShortcut(event) && multiple.value) {
         const collection = getItems()
         const values = collection.map(i => i.value)
         setModelValue([...values], 'select-all', event)

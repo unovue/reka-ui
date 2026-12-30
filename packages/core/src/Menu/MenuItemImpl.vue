@@ -15,7 +15,7 @@ export interface MenuItemImplProps extends PrimitiveProps {
 <script setup lang="ts">
 import { useCollectionItem } from '@/Collection'
 import { renderAs } from '@/Primitive/renderAs'
-import { useForwardElement } from '@/shared'
+import { useForwardElement, useId } from '@/shared'
 import { ownElementProps } from '@/shared/partSurface'
 import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { injectMenuContentContext } from './MenuContentImpl.vue'
@@ -28,6 +28,8 @@ defineOptions({
 const props = defineProps<MenuItemImplProps>()
 
 const contentContext = injectMenuContentContext()
+// The filter's `aria-activedescendant` points at it.
+const id = useId(undefined, 'reka-menu-item')
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
 // Registered with the content's collection from setup; no wrapper component.
@@ -46,6 +48,7 @@ const attrs = useUntrackedAttrs()
 <template>
   <component
     :is="renderAs(as, asChild)"
+    :id="id"
     :ref="forwardRef"
     data-reka-collection-item=""
     v-bind="ownElementProps(attrs, surface.attrs.value, true)"

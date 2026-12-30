@@ -6,7 +6,6 @@ import type { DayOfWeekName } from './temporal'
 import type { DateValue, Grid } from './types'
 import type { DateRange } from '@/shared'
 import { getDaysInMonth, getLastFirstDayOfWeek, getNextLastDayOfWeek } from './comparators'
-import { getTemporal } from './runtime'
 import { compareDateValues, endOfMonth, endOfYear, getDayOfWeek, getLocaleWeekStart, startOfMonth, startOfWeek, startOfYear, toPlainDate } from './temporal'
 import { chunk } from './utils'
 
@@ -279,24 +278,21 @@ export function getWeekStartsOn(locale: string): WeekStartsOn {
  * Returns the locale-specific week number
  */
 export function getWeekNumber(date: DateValue, locale: string = 'en-US', firstDayOfWeek?: DayOfWeekName): number {
-  // Week numbers are counted on the ISO calendar, whatever calendar `date` is in.
-  const isoDate = toPlainDate(date).withCalendar('iso8601')
+  const day = toPlainDate(date)
 
-  // Locales whose week starts on Sunday number weeks the US way (week 1 holds
-  // Jan 1), the others the ISO way (Monday start, week 1 holds Jan 4).
-  const usesISOWeek = getLocaleWeekStart(locale) !== 0
-  const weekStartsOn = firstDayOfWeek ?? (usesISOWeek ? 'mon' : 'sun')
+  // Locales whose week starts on Monday count weeks as ISO 8601 does (week 1
+  // holds the 4th day of the year), the others from the week of the first day.
+  const usesISOWeek = getLocaleWeekStart(locale) === 1
   const firstWeekContainsDate = usesISOWeek ? 4 : 1
 
   // Find the "deciding day" - its year determines which year's week numbering to use
-  const dayOfWeek = getDayOfWeek(isoDate, locale, weekStartsOn)
-  const decidingDay = isoDate.add({ days: 7 - firstWeekContainsDate - dayOfWeek })
-  const weekYear = decidingDay.year
+  const dayOfWeek = getDayOfWeek(day, locale, firstDayOfWeek)
+  const decidingDay = day.add({ days: 7 - firstWeekContainsDate - dayOfWeek })
 
-  // Calculate week number from week 1 start
-  const week1Ref = getTemporal().PlainDate.from({ year: weekYear, month: 1, day: firstWeekContainsDate })
-  const week1Start = startOfWeek(week1Ref, locale, weekStartsOn)
-  const currentWeekStart = startOfWeek(isoDate, locale, weekStartsOn)
+  // Calculate week number from week 1 start, in the calendar system of the date
+  const week1Ref = startOfYear(decidingDay).add({ days: firstWeekContainsDate - 1 })
+  const week1Start = startOfWeek(week1Ref, locale, firstDayOfWeek)
+  const currentWeekStart = startOfWeek(day, locale, firstDayOfWeek)
 
   return Math.round(week1Start.until(currentWeekStart, { largestUnit: 'days' }).days / 7) + 1
 }
