@@ -240,7 +240,8 @@ function handleBubbleSelect(item: FlattenedItem<T>) {
       const areAllChilredOfParentSelected = props.getChildren(parentItem.value)?.every(i => modelValue.value.find((v: any) => props.getKey(v) === props.getKey(i)))
 
       if (areAllChilredOfParentSelected) {
-        modelValue.value = [...modelValue.value, parentItem.value as any]
+        if (!selectedKeySet.value.has(props.getKey(parentItem.value)))
+          modelValue.value = [...modelValue.value, parentItem.value as any]
       }
       else {
         modelValue.value = modelValue.value.filter((v: any) => props.getKey(v) !== props.getKey(parentItem.value))
@@ -279,7 +280,8 @@ provideTreeRootContext({
       }
       else {
         // select all child
-        modelValue.value = [...modelValue.value, ...children] as U[]
+        const unselectedChildren = children.filter(child => !selectedKeySet.value.has(props.getKey(child)))
+        modelValue.value = [...modelValue.value, ...unselectedChildren] as U[]
       }
     }
   },
