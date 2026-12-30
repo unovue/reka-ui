@@ -2177,6 +2177,8 @@ describe('autocomplete', () => {
   it('leaves `autocomplete` off the hidden native input by default', () => {
     const { container } = render(DateField)
     expect(container.querySelector('input')).not.toHaveAttribute('autocomplete')
+  })
+})
 
 describe('day width', () => {
   it.each([
