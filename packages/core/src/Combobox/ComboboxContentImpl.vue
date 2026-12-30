@@ -293,6 +293,13 @@ const listboxRootContext = injectListboxRootContext()
 const listboxSurface = getListboxContentSurface(listboxRootContext, { isClickFocus })
 useCollectionSlot(currentElement)
 
+// A mouse pick keeps the focus in the input. One listener for the list, not one per item.
+function handleMousedown(event: MouseEvent) {
+  const item = (event.target as Element).closest('[data-reka-collection-item]')
+  if (item && currentElement.value?.contains(item))
+    event.preventDefault()
+}
+
 // Each `*Wrapper` is what that component received, merged as the template
 // merged it: the content's attrs fell through over the root
 // `ListboxContent`'s bindings, and each as-child slot merged what its
@@ -302,6 +309,7 @@ useCollectionSlot(currentElement)
 const LISTBOX_CONTENT_WRAPPER: WrapperSpec = { props: { as: false, asChild: true }, emits: [] }
 const listboxContentWrapper = computed(() => splitWrapperAttrs(mergeProps({ asChild: true }, instance.proxy!.$attrs), LISTBOX_CONTENT_WRAPPER))
 const focusScopeWrapper = computed(() => splitWrapperAttrs(mergeProps(mergeProps(listboxContentWrapper.value.rest, listboxSurface.attrs.value), {
+  onMousedown: handleMousedown,
   asChild: true,
   present: props.present,
   onMountAutoFocus: (event: Event) => event.preventDefault(),

@@ -396,6 +396,32 @@ describe('numberField', () => {
     expect(input.value).toBe('150.5')
   })
 
+  it.each([
+    ['blur', '{Tab}'],
+    ['Enter', '{Enter}'],
+  ])('should report an edit typed before it became readonly on %s', async (_name, key) => {
+    const onCommit = vi.fn()
+    const { getByRole, rerender } = render({
+      components: { NumberFieldRoot, NumberFieldInput },
+      props: { readonly: Boolean },
+      setup: () => ({ onCommit }),
+      template: `
+        <NumberFieldRoot :readonly="readonly" @value-commit="onCommit">
+          <NumberFieldInput />
+        </NumberFieldRoot>
+      `,
+    })
+    const input = getByRole('spinbutton') as HTMLInputElement
+
+    await userEvent.type(input, '2')
+    await rerender({ readonly: true })
+    expect(onCommit).not.toHaveBeenCalled()
+    await userEvent.keyboard(key)
+
+    expect(onCommit.mock.calls).toEqual([[2]])
+    expect(input.value).toBe('2')
+  })
+
   it('should not be changed by Home or End when disabled', async () => {
     const { input } = setup({ defaultValue: 5, min: 0, max: 10, disabled: true })
 

@@ -369,6 +369,9 @@ export function useNumberField(props: UseNumberFieldProps = {}): UseNumberFieldR
     // Blur and Enter also commit on a readonly input, where clamping or snapping would change the value.
     if (readonly.value) {
       setInputValue(textValue.value)
+      // Reports what was typed before the field became readonly.
+      if (reason === 'blur' || reason === 'keyboard')
+        commitValue()
       return false
     }
     const nextValue = parseInputValue(val)
