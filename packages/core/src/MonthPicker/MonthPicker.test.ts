@@ -397,6 +397,68 @@ describe('month picker', async () => {
 })
 
 describe('month picker - keyboard navigation', () => {
+  it.each([
+    { key: kbd.PAGE_DOWN, month: 3, year: 1981, disabledMonths: [3, 4], expectedMonth: 5, expectedYear: 1981 },
+    { key: kbd.PAGE_UP, month: 3, year: 1979, disabledMonths: [2, 3], expectedMonth: 1, expectedYear: 1979 },
+    { key: kbd.PAGE_DOWN, month: 12, year: 1981, disabledMonths: [12], expectedMonth: 1, expectedYear: 1982 },
+    { key: kbd.PAGE_UP, month: 1, year: 1979, disabledMonths: [1], expectedMonth: 12, expectedYear: 1978 },
+  ])('keeps focus on an enabled month after $key from month $month', async ({ key, month, year, disabledMonths, expectedMonth, expectedYear }) => {
+    const { getByTestId, user, picker } = setup({
+      pickerProps: {
+        defaultPlaceholder: new CalendarDate(1980, month, 1),
+        isMonthDisabled: date => date.year === year && disabledMonths.includes(date.month),
+      },
+    })
+    getByTestId(`month-${month}`).focus()
+
+    await user.keyboard(key)
+
+    expect(getByTestId('heading')).toHaveTextContent(String(expectedYear))
+    const target = getByTestId(`month-${expectedMonth}`)
+    expect(target).toHaveFocus()
+    expect(target).toHaveAttribute('tabindex', '0')
+    expect(target).not.toHaveAttribute('data-disabled')
+    expect(getSelectedMonths(picker)).toHaveLength(0)
+  })
+
+  it.each([
+    { key: kbd.PAGE_DOWN, expectedYear: 1982 },
+    { key: kbd.PAGE_UP, expectedYear: 1978 },
+  ])('moves one page with $key when custom paging skips the target year', async ({ key, expectedYear }) => {
+    const { getByTestId, user } = setup({
+      pickerProps: {
+        defaultPlaceholder: new CalendarDate(1980, 3, 1),
+        nextPage: (date: DateValue) => date.add({ years: 2 }),
+        prevPage: (date: DateValue) => date.subtract({ years: 2 }),
+      },
+    })
+    getByTestId('month-3').focus()
+
+    await user.keyboard(key)
+
+    expect(getByTestId('heading')).toHaveTextContent(String(expectedYear))
+  })
+
+  it.each([
+    { key: kbd.PAGE_DOWN, month: 12, expectedYear: 1983 },
+    { key: kbd.PAGE_UP, month: 1, expectedYear: 1977 },
+  ])('stops after one more page with $key when custom paging skips the next enabled month', async ({ key, month, expectedYear }) => {
+    const pageLength = (date: DateValue) => ({ years: date.year === 1980 ? 1 : 2 })
+    const { getByTestId, user } = setup({
+      pickerProps: {
+        defaultPlaceholder: new CalendarDate(1980, month, 1),
+        isMonthDisabled: date => date.month === month && (date.year === 1981 || date.year === 1979),
+        nextPage: (date: DateValue) => date.add(pageLength(date)),
+        prevPage: (date: DateValue) => date.subtract(pageLength(date)),
+      },
+    })
+    getByTestId(`month-${month}`).focus()
+
+    await user.keyboard(key)
+
+    expect(getByTestId('heading')).toHaveTextContent(String(expectedYear))
+  })
+
   it('navigates with arrow keys within the grid', async () => {
     const { getByTestId, user } = setup({
       pickerProps: { placeholder: calendarDate },

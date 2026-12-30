@@ -160,7 +160,9 @@ function handleArrowKey(e: KeyboardEvent) {
         rootContext.prevPage()
       }
       nextTick(() => {
-        shiftFocus(currentMonth, add, depth + 1)
+        // Custom paging can skip the month, paging again would not bring it back.
+        if (parentElement.querySelector(`[data-value='${candidateMonthValue.toString()}']`))
+          shiftFocus(currentMonth, add, depth + 1)
       })
       return
     }
@@ -193,10 +195,16 @@ function handleArrowKey(e: KeyboardEvent) {
 
     nextTick(() => {
       const candidateMonth = parentElement.querySelector<HTMLElement>(`[data-value='${candidateMonthValue.toString()}']`)
-      if (candidateMonth && !candidateMonth.hasAttribute('data-disabled')) {
+      if (!candidateMonth)
+        return
+
+      if (!candidateMonth.hasAttribute('data-disabled')) {
         rootContext.onPlaceholderChange(candidateMonthValue)
-        candidateMonth?.focus()
+        candidateMonth.focus()
+        return
       }
+
+      shiftFocus(candidateMonthValue, years > 0 ? 1 : -1, 1)
     })
   }
 }
