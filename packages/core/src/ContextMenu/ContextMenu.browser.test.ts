@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cdp, userEvent } from 'vitest/browser'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref, TransitionGroup } from 'vue'
 import { ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuRoot, ContextMenuTrigger } from '.'
 import { DialogContent, DialogPortal, DialogRoot, DialogTitle } from '../Dialog'
 
@@ -66,6 +66,41 @@ describe('contextMenu trigger pointer-events, in a real browser', () => {
     await new Promise(r => setTimeout(r, 100))
     expect(onOpen).not.toHaveBeenCalled()
   })
+})
+
+it('animates the remaining row when a context menu removes its own row (#613)', async () => {
+  const style = document.createElement('style')
+  style.textContent = `
+    .rows-move { transition: transform 200ms; }
+    .rows-leave-active { position: absolute; }
+  `
+  document.head.appendChild(style)
+  onTestFinished(() => style.remove())
+
+  const rows = ref(['a', 'b'])
+  mount(defineComponent({
+    setup: () => () => h(TransitionGroup, { name: 'rows', tag: 'div' }, () =>
+      rows.value.map(id => h('div', { 'key': id, 'data-testid': id }, [
+        h(ContextMenuRoot, null, () => [
+          h(ContextMenuTrigger, { style: 'display: block' }, () => id),
+          h(ContextMenuPortal, null, () => h(ContextMenuContent, null, () =>
+            h(ContextMenuItem, {
+              'data-testid': 'remove',
+              'onSelect': () => rows.value = rows.value.filter(row => row !== id),
+            }, () => 'Remove'))),
+        ]),
+      ]))),
+  }), { attachTo: document.body, global: { stubs: { 'transition-group': false } } })
+
+  const move: string[] = []
+  for (const type of ['transitionrun', 'transitioncancel', 'transitionend'])
+    get('b')!.addEventListener(type, () => move.push(type))
+  await userEvent.click(get('a')!, { button: 'right', position: { x: 2, y: 2 } })
+  await expect.poll(() => get('remove')).not.toBeNull()
+  await userEvent.click(get('remove')!)
+
+  expect(rows.value).toEqual(['b'])
+  await expect.poll(() => move).toEqual(['transitionrun', 'transitionend'])
 })
 
 // https://github.com/unovue/reka-ui/issues/1844

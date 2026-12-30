@@ -82,6 +82,25 @@ describe('given a DismissableLayerBranch', () => {
   })
 })
 
+it('does not render the parent again when removing a layer (#613)', async () => {
+  const open = ref(true)
+  const render = vi.fn(() => open.value ? h(DismissableLayerPrimitive, { disableOutsidePointerEvents: true }) : null)
+  const wrapper = mount(defineComponent({ setup: () => render }), { attachTo: document.body })
+  onTestFinished(() => wrapper.unmount())
+  await nextTick()
+  const layer = wrapper.element as HTMLElement
+  expect(context.layersRoot.has(layer)).toBe(true)
+  expect(context.layersWithOutsidePointerEventsDisabled.has(layer)).toBe(true)
+  render.mockClear()
+
+  open.value = false
+  await nextTick()
+
+  expect(context.layersRoot.has(layer)).toBe(false)
+  expect(context.layersWithOutsidePointerEventsDisabled.has(layer)).toBe(false)
+  expect(render).toHaveBeenCalledTimes(1)
+})
+
 describe('given an unmounted DismissableLayer with disableOutsidePointerEvents (#3465)', () => {
   setFlagsFromString('--expose-gc')
   const gc = runInNewContext('gc') as () => void
