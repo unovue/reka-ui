@@ -571,8 +571,11 @@ function rowAttrs(item: VirtualItem) {
     const style = {
       position: 'absolute',
       top: 0,
-      left: 0,
-      transform: \`translateY(\${item.start}px)\`,
+      left: horizontalRtl.value ? undefined : 0,
+      right: horizontalRtl.value ? 0 : undefined,
+      transform: horizontal.value
+        ? \`translateX(\${horizontalRtl.value ? -item.start : item.start}px)\`
+        : \`translateY(\${item.start}px)\`,
       overflowAnchor: 'none',
     }
     if (row?.type === 'group')

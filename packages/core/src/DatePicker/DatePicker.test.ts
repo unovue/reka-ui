@@ -708,6 +708,20 @@ describe('a typed date the month doesn\'t have, completed on the last segment', 
   })
 })
 
+describe('autocomplete', () => {
+  it('sets `autocomplete` on the hidden native input of the field', () => {
+    const { container } = setup({ datePickerProps: { name: 'birthday', autocomplete: 'bday' } })
+    const input = container.querySelector('input')!
+    expect(input).toHaveAttribute('name', 'birthday')
+    expect(input).toHaveAttribute('autocomplete', 'bday')
+  })
+
+  it('leaves `autocomplete` off the hidden native input by default', () => {
+    const { container } = setup()
+    expect(container.querySelector('input')).not.toHaveAttribute('autocomplete')
+  })
+})
+
 describe('focus when the calendar opens', () => {
   it.each<[string, DatePickerRootProps, string]>([
     ['the first enabled day when today is before `minValue`', { minValue: Temporal.PlainDate.from('2024-01-11') }, 'date-1-11'],

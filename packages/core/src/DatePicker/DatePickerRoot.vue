@@ -13,6 +13,7 @@ import { createRekaContext, getElementByIdFrom, useDirection, useId, useLocale }
 export type DatePickerRootContext = {
   id: Ref<string | undefined>
   name: Ref<string | undefined>
+  autocomplete: Ref<string | undefined>
   minValue: Ref<DateValue | undefined>
   maxValue: Ref<DateValue | undefined>
   hourCycle: Ref<HourCycle | undefined>
@@ -187,6 +188,7 @@ const { context, popover } = useDatePicker({
   dir,
   id: () => props.id,
   name: () => props.name,
+  autocomplete: () => props.autocomplete,
   required: () => props.required,
   disabled: () => props.disabled,
   readonly: () => props.readonly,

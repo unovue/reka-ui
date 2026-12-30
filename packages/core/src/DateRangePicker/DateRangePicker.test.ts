@@ -61,6 +61,39 @@ it('should pass axe accessibility tests with the calendar open', async () => {
 })
 
 describe('dateRangePicker', async () => {
+  it('keeps the visible month when the end date is picked in a later month', async () => {
+    const { user, trigger, getByTestId } = setup({
+      dateFieldProps: { defaultPlaceholder: new Temporal.PlainDate(2024, 1, 20) },
+    })
+
+    await user.click(trigger)
+
+    const heading = await screen.findByTestId('heading')
+    await user.click(getByTestId('date-1-20'))
+    await user.click(getByTestId('next-button'))
+    expect(heading).toHaveTextContent('February 2024')
+
+    await user.click(getByTestId('date-2-15'))
+    expect(heading).toHaveTextContent('February 2024')
+    expect(getByTestId('date-2-15')).toHaveFocus()
+  })
+
+  it('moves the visible month when the start date changes', async () => {
+    const { user, trigger, getByTestId, rerender } = setup({
+      dateFieldProps: { modelValue: calendarDate },
+    })
+
+    await user.click(trigger)
+    await user.click(await screen.findByTestId('next-button'))
+    expect(getByTestId('heading')).toHaveTextContent('February 2022')
+
+    await rerender({
+      dateFieldProps: { modelValue: { start: new Temporal.PlainDate(2022, 9, 23), end: new Temporal.PlainDate(2022, 10, 1) } },
+    })
+
+    expect(getByTestId('heading')).toHaveTextContent('September 2022')
+  })
+
   it('populates segment with value - `CalendarDate`', async () => {
     const { start, end } = setup({
       dateFieldProps: { modelValue: calendarDate },
@@ -414,4 +447,14 @@ describe('a typed day the month doesn\'t have', () => {
     expect(String(emitted[0].start)).toBe('2026-11-30')
     expect(String(emitted[0].end)).toBe('2026-12-05')
   })
+})
+
+it('moves the placeholder to a start that was edited in place before the range was replaced', async () => {
+  const range = { start: new Temporal.PlainDate(2022, 1, 1), end: new Temporal.PlainDate(2022, 12, 1) }
+  const onPlaceholder = vi.fn()
+  const { rerender } = render(DateRangePickerRoot, { props: { 'modelValue': range, 'onUpdate:placeholder': onPlaceholder } })
+
+  range.start = new Temporal.PlainDate(2022, 9, 23)
+  await rerender({ modelValue: { ...range } })
+  expect(onPlaceholder.mock.lastCall?.[0]?.toString()).toBe('2022-09-23')
 })
