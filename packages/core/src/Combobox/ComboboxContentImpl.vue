@@ -71,7 +71,7 @@ export const [injectComboboxContentContext, provideComboboxContentContext]
 import type { WrapperSpec } from '@/shared/splitWrapperAttrs'
 import { refAutoReset } from '@vueuse/shared'
 import { computed, getCurrentInstance, mergeProps, nextTick, onMounted, onUnmounted, toRefs, watch } from 'vue'
-import { useCollectionSlot } from '@/Collection'
+import { useCollection, useCollectionSlot } from '@/Collection'
 import { DISMISSABLE_LAYER_WRAPPER, dismissableLayerOptions, useDismissableLayer } from '@/DismissableLayer/useDismissableLayer'
 import { FOCUS_SCOPE_WRAPPER, focusScopeOptions, useFocusScope } from '@/FocusScope/useFocusScope'
 import { getTabbableCandidates } from '@/FocusScope/utils'
@@ -293,10 +293,14 @@ const listboxRootContext = injectListboxRootContext()
 const listboxSurface = getListboxContentSurface(listboxRootContext, { isClickFocus })
 useCollectionSlot(currentElement)
 
-// A mouse pick keeps the focus in the input. One listener for the list, not one per item.
+const { getItem } = useCollection()
+
+// A mouse pick leaves the focus where it is (the input): an option that takes it would lose
+// it to the body when the content closes. One listener for the list, not one per item; other
+// widgets in the content (a radio group) still take the focus.
 function handleMousedown(event: MouseEvent) {
-  const item = (event.target as Element).closest('[data-reka-collection-item]')
-  if (item && currentElement.value?.contains(item))
+  const item = (event.target as Element).closest<HTMLElement>('[data-reka-collection-item]')
+  if (item && getItem(item, true))
     event.preventDefault()
 }
 
