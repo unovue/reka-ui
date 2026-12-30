@@ -22,6 +22,12 @@
     'required': false
   },
   {
+    'name': 'minThumbSize',
+    'description': '<p>Minimum thumb length in pixels, capped at the available track length. Defaults to 18.</p>\n',
+    'type': 'number',
+    'required': false
+  },
+  {
     'name': 'orientation',
     'description': '<p>The orientation of the scrollbar</p>\n',
     'type': '\'vertical\' | \'horizontal\'',
@@ -40,6 +46,7 @@
 | `as` | The element or component this component should render as. Can be overwritten by asChild. | `AsTag \| Component` | No | `"div"` |
 | `asChild` | Change the default rendered element for the one passed as a child, merging their props and behavior. Read our Composition guide for more details. | `boolean` | No | - |
 | `forceMount` | Used to force mounting when more control is needed. Useful when controlling animation with Vue animation libraries. | `boolean` | No | - |
+| `minThumbSize` | Minimum thumb length in pixels, capped at the available track length. Defaults to 18. | `number` | No | - |
 | `orientation` | The orientation of the scrollbar | `"vertical" \| "horizontal"` | No | `"vertical"` |
 
 </llm-only>
