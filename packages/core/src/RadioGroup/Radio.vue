@@ -94,7 +94,7 @@ function handleClick(event: MouseEvent) {
     :required="required ? '' : undefined"
     :name="name"
     v-bind="{ ...scopeIdAttrs, ...$attrs }"
-    @click.stop="handleClick"
+    @click="handleClick"
   >
     <slot :checked="checked" />
   </Primitive>
