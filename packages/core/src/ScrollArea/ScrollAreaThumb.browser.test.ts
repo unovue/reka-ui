@@ -14,7 +14,7 @@ describe('scroll area thumb in a real browser', () => {
     const wrapper = mount(defineComponent({
       setup: () => () => h(ScrollAreaRoot, { type: 'always', style: 'width: 200px; height: 200px;' }, () => [
         h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h('div', { style: 'width: 4000px; height: 4000px;' })),
-        h(ScrollAreaScrollbar, { orientation, minThumbSize: minThumbSize.value, style: vertical ? 'width: 10px; height: 200px;' : 'width: 200px; height: 10px;' }, () => h(ScrollAreaThumb, { 'data-testid': 'thumb' })),
+        h(ScrollAreaScrollbar, { orientation, minThumbSize: minThumbSize.value, style: vertical ? 'width: 10px; height: 200px;' : 'width: 200px; height: 10px;' }, () => h(ScrollAreaThumb, { 'data-testid': 'thumb', 'style': vertical ? 'width: 10px;' : 'height: 10px;' })),
       ]),
     }), { attachTo: document.body })
     const viewport = wrapper.get('[data-reka-scroll-area-viewport]').element as HTMLElement
@@ -41,6 +41,15 @@ describe('scroll area thumb in a real browser', () => {
       await expect.poll(() => viewport[offset]).toBe(0)
       minThumbSize.value = 300
       await expect.poll(length).toBe(200)
+
+      // When the thumb fills the track, grabbing it must not reset the viewport.
+      viewport[offset] = 950
+      await drag(0)
+      expect(viewport[offset]).toBe(950)
+      await drag(100)
+      await expect.poll(() => viewport[offset]).toBe(3800)
+      await drag(-100)
+      await expect.poll(() => viewport[offset]).toBe(0)
     }
     finally {
       wrapper.unmount()

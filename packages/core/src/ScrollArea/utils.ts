@@ -104,6 +104,7 @@ export function getScrollPositionFromPointer(
   pointerOffset: number,
   sizes: Sizes,
   dir: Direction = 'ltr',
+  dragStart?: { pointer: number, scroll: number },
 ) {
   const thumbSizePx = getThumbSize(sizes)
   const thumbCenter = thumbSizePx / 2
@@ -115,6 +116,14 @@ export function getScrollPositionFromPointer(
   const maxScrollPos = sizes.content - sizes.viewport
   const scrollRange
     = dir === 'ltr' ? [0, maxScrollPos] : [maxScrollPos * -1, 0]
+  // A full-track thumb has no travel. Map each side of the grab point to
+  // the corresponding scroll limit, starting at the current scroll position.
+  if (dragStart && maxPointerPos <= minPointerPos) {
+    const towardStart = pointerPos < dragStart.pointer
+    const edge = towardStart ? sizes.scrollbar.paddingStart : sizes.scrollbar.size - sizes.scrollbar.paddingEnd
+    const limit = towardStart ? scrollRange[0] : scrollRange[1]
+    return linearScale([dragStart.pointer, edge], [dragStart.scroll, limit])(pointerPos)
+  }
   const interpolate = linearScale(
     [minPointerPos, maxPointerPos],
     scrollRange as [number, number],

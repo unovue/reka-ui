@@ -53,6 +53,7 @@ const hasThumb = computed(() => {
 
 const thumbRef = ref<HTMLElement>()
 const pointerOffset = ref(0)
+let dragStart: { pointer: number, scroll: number } | undefined
 
 function handleWheelScroll(event: WheelEvent, payload: number) {
   if (isShowingScrollbarX.value) {
@@ -81,6 +82,7 @@ function handleWheelScroll(event: WheelEvent, payload: number) {
 }
 
 function setThumbPointerOffset(event: PointerEvent) {
+  dragStart = undefined
   const thumb = thumbRef.value
   if (thumb?.contains(event.target as Node)) {
     const rect = thumb.getBoundingClientRect()
@@ -96,11 +98,17 @@ function handleSizeChange(payload: Sizes) {
 }
 
 function getScrollPosition(pointerPos: number, dir?: Direction) {
+  const viewport = rootContext.viewport.value!
+  dragStart ??= {
+    pointer: pointerPos,
+    scroll: isShowingScrollbarX.value ? viewport.scrollLeft : viewport.scrollTop,
+  }
   return getScrollPositionFromPointer(
     pointerPos,
     pointerOffset.value,
     sizes.value,
     dir,
+    dragStart,
   )
 }
 
