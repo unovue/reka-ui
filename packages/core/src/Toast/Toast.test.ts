@@ -1353,6 +1353,26 @@ describe('given a toast whose slot gets the remaining time', () => {
     expect(slot).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['v-bind="slotProps"', '<Countdown v-bind="slotProps" />'],
+    ['h(Countdown, slotProps)', '<component :is="h(Countdown, slotProps)" />'],
+  ])('updates a child component that gets all slot props with %s', async (_, child) => {
+    const Countdown = defineComponent({
+      props: { remaining: Number, duration: Number, open: Boolean },
+      template: '<span data-testid="countdown">{{ open }} {{ duration }} {{ remaining }}</span>',
+    })
+    wrapper = mount(defineComponent({
+      components: { Countdown, ToastProvider, ToastRoot, ToastViewport },
+      setup: () => ({ Countdown, h }),
+      template: `<ToastProvider :duration="1000"><ToastRoot v-slot="slotProps">${child}</ToastRoot><ToastViewport /></ToastProvider>`,
+    }), { attachTo: document.body })
+    await runFrames(600)
+
+    const [open, duration, remaining] = wrapper.find('[data-testid="countdown"]').text().split(' ')
+    expect([open, duration]).toEqual(['true', '1000'])
+    expect(Number(remaining)).toBeLessThanOrEqual(450)
+  })
+
   it('stops `remaining` while the pointer is over the viewport', async () => {
     let current = Number.NaN
     const { viewport } = mountToast(({ remaining }) => {

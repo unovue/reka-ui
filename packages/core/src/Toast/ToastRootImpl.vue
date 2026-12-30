@@ -94,12 +94,23 @@ const remainingRaf = useRafFn(() => {
   remainingTime.value = Math.max(closeTimerRemainingTimeRef.value - elapsedTime, 0)
 }, { fpsLimit: 60 })
 
-// `remainingTime` changes on every frame. Getters, passed on as one object here and in
-// `ToastRoot`, let only the content that reads it render again, not the whole slot.
-const slotProps = {
-  get open() { return props.open },
-  get remaining() { return remainingTime.value },
-  get duration() { return duration.value },
+// `remainingTime` changes on every frame. A getter lets only the content that reads it render again,
+// not the whole slot. Slot props of an earlier render keep the value they gave: a child component
+// that gets them all (`v-bind="slotProps"`) is updated by comparing them with the new ones.
+let currentSlotProps: object
+function createSlotProps() {
+  let remaining: number
+  const slotProps = {
+    open: props.open,
+    duration: duration.value,
+    get remaining() {
+      if (slotProps === currentSlotProps)
+        remaining = remainingTime.value
+      return remaining
+    },
+  }
+  currentSlotProps = slotProps
+  return slotProps
 }
 
 function startTimer(duration: number) {
@@ -349,7 +360,7 @@ provideToastRootContext({ onClose: handleClose, toast: toRef(props, 'toast') })
           }
         }"
       >
-        <slot v-bind="slotProps" />
+        <slot v-bind="createSlotProps()" />
       </Primitive>
     </CollectionItem>
   </Teleport>
