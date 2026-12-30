@@ -94,6 +94,14 @@ const remainingRaf = useRafFn(() => {
   remainingTime.value = Math.max(closeTimerRemainingTimeRef.value - elapsedTime, 0)
 }, { fpsLimit: 60 })
 
+// `remainingTime` changes on every frame. Getters, passed on as one object here and in
+// `ToastRoot`, let only the content that reads it render again, not the whole slot.
+const slotProps = {
+  get open() { return props.open },
+  get remaining() { return remainingTime.value },
+  get duration() { return duration.value },
+}
+
 function startTimer(duration: number) {
   if (duration <= 0 || duration === Number.POSITIVE_INFINITY)
     return
@@ -341,10 +349,7 @@ provideToastRootContext({ onClose: handleClose, toast: toRef(props, 'toast') })
           }
         }"
       >
-        <slot
-          :remaining="remainingTime"
-          :duration="duration"
-        />
+        <slot v-bind="slotProps" />
       </Primitive>
     </CollectionItem>
   </Teleport>

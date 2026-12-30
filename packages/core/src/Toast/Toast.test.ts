@@ -1,5 +1,5 @@
 import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
-import type { PropType } from 'vue'
+import type { PropType, VNode } from 'vue'
 import { findByText, fireEvent } from '@testing-library/vue'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1277,5 +1277,98 @@ describe('given a toast closed by its open prop while its content stays mounted'
     await runDuration(400)
 
     expect(remaining).toBeLessThan(1000)
+  })
+})
+
+describe('given a toast whose slot gets the remaining time', () => {
+  interface SlotProps { remaining: number, duration: number, open: boolean }
+  let wrapper: VueWrapper | undefined
+
+  function mountToast(slot: (slotProps: SlotProps) => VNode) {
+    wrapper = mount(defineComponent({
+      setup() {
+        return () => h(ToastProvider, { duration: 1000 }, () => [
+          h(ToastRoot, null, { default: slot }),
+          h(ToastViewport),
+        ])
+      },
+    }), { attachTo: document.body })
+    return { viewport: wrapper.find<HTMLElement>('ol').element }
+  }
+
+  async function runFrames(ms: number) {
+    for (let elapsed = 0; elapsed < ms; elapsed += 20) {
+      vi.advanceTimersByTime(20)
+      await nextTick()
+    }
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = undefined
+    vi.useRealTimers()
+  })
+
+  it('does not render the slot on every frame when it does not read `remaining`', async () => {
+    const slot = vi.fn(({ open, duration }: SlotProps) => h(ToastDescription, null, () => `${open} ${duration}`))
+    mountToast(slot)
+    await runFrames(100)
+    slot.mockClear()
+
+    await runFrames(600)
+
+    expect(wrapper!.text()).toContain('true 1000')
+    expect(slot).not.toHaveBeenCalled()
+  })
+
+  it('counts down in a slot that destructures `remaining`', async () => {
+    const values: number[] = []
+    mountToast(({ remaining }) => {
+      values.push(remaining)
+      return h(ToastDescription, null, () => `${remaining} ms`)
+    })
+    await runFrames(600)
+
+    expect(values.length).toBeGreaterThan(10)
+    expect(values).toEqual([...values].sort((a, b) => b - a))
+    expect(values.at(-1)).toBeLessThanOrEqual(450)
+    expect(wrapper!.find('[data-state="open"]').text()).toBe(`${values.at(-1)} ms`)
+  })
+
+  it('renders only the child that reads `remaining`', async () => {
+    const Countdown = (props: { slotProps: SlotProps }) => h('span', { 'data-testid': 'countdown' }, props.slotProps.remaining)
+    Countdown.props = ['slotProps']
+    const slot = vi.fn((slotProps: SlotProps) => h(Countdown, { slotProps }))
+    mountToast(slot)
+    await runFrames(100)
+    slot.mockClear()
+
+    await runFrames(500)
+
+    expect(Number(wrapper!.find('[data-testid="countdown"]').text())).toBeLessThanOrEqual(450)
+    expect(slot).not.toHaveBeenCalled()
+  })
+
+  it('stops `remaining` while the pointer is over the viewport', async () => {
+    let current = Number.NaN
+    const { viewport } = mountToast(({ remaining }) => {
+      current = remaining
+      return h(ToastDescription, null, () => 'Toast')
+    })
+    await runFrames(300)
+
+    await fireEvent.pointerMove(viewport)
+    const paused = current
+    await runFrames(2000)
+    expect(current).toBe(paused)
+
+    await fireEvent.pointerLeave(viewport)
+    await runFrames(300)
+    expect(current).toBeLessThan(paused)
+    expect(current).toBeGreaterThan(0)
   })
 })
