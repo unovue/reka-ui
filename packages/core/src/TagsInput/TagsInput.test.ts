@@ -438,6 +438,9 @@ describe('given a TagsInput with objects', async () => {
       [',', '   ', []],
       [/[ ,;\t\n\r]+/, 'tag1\r\ntag2\r\n', ['tag1', 'tag2']],
       [/,(\s+)?/, 'tag1,tag2', ['tag1', 'tag2']],
+      [/([,;])\s*/, 'vue, reka;ui', ['vue', 'reka', 'ui']],
+      [/(,)|(;)/g, 'vue,reka;ui', ['vue', 'reka', 'ui']],
+      [/(?=(B))/iy, 'aBcbd', ['a', 'Bc', 'bd']],
       // Not trimmed, like a typed draft
       [',', 'tag1, tag2', ['tag1', ' tag2']],
     ])('should add only non-blank tags on paste (delimiter %s, text %j)', async (delimiter, text, expected) => {
