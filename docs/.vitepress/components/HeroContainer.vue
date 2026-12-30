@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Label, SwitchRoot, SwitchThumb } from 'reka-ui'
-import { ref, watch } from 'vue'
+import { ref, useId, watch } from 'vue'
 import CodeSandbox from '../../components/CodeSandbox.vue'
 import Stackblitz from '../../components/Stackblitz.vue'
 
@@ -15,6 +15,7 @@ const props = withDefaults(
   { folder: '', files: () => [] },
 )
 
+const viewCodeId = useId()
 const isCodeView = ref(false)
 const sources = ref<Record<string, string>>({})
 
@@ -46,13 +47,13 @@ watch(() => props.cssFramework, () => {
     <div class="w-full flex justify-end">
       <div class="flex items-center mb-4 text-foreground">
         <Label
-          for="view-code"
+          :for="viewCodeId"
           class="font-medium text-sm"
         >
           View code
         </Label>
         <SwitchRoot
-          id="view-code"
+          :id="viewCodeId"
           v-model="isCodeView"
           class="w-[34px] h-5 ml-2 flex data-[state=unchecked]:bg-primary/50 data-[state=checked]:bg-primary rounded-full relative transition"
           aria-label="View code"

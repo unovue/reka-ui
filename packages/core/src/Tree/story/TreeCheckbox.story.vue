@@ -45,8 +45,7 @@ const models = ref([])
             type="checkbox"
             tabindex="-1"
             :indeterminate="isIndeterminate"
-            @click.stop
-            @change="handleSelect"
+            @click.stop="handleSelect"
           >
           <div class="pl-2">
             {{ item.value.title }}

@@ -756,7 +756,7 @@
   "peerDependencies": {
     "@nuxt/kit": ">=3.0.0",
     "@nuxt/schema": ">=3.0.0",
-    "vue": ">= 3.5.0"
+    "vue": ">= 3.5.22"
   },
   "peerDependenciesMeta": {
     "@nuxt/kit": {

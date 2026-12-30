@@ -213,13 +213,13 @@ The composables are new and additive. A standalone `useTree()` returns the selec
 
 ## Vue 3.5 and Node 22
 
-v3 requires Vue 3.5 or later (the `vue` peer range is now `>= 3.5.0`) and Node 22 or later wherever the package runs on the server. v3 depends on VueUse 15, which already requires both.
+v3 requires Vue 3.5.22 or later (the `vue` peer range is now `>= 3.5.22`) and Node 22 or later wherever the package runs on the server. v3 depends on VueUse 15, which already requires Vue 3.5 and Node 22; its type declarations need the directive types of Vue 3.5.22.
 
 Generated ids now always come from Vue's own [`useId()`](https://vuejs.org/api/composition-api-helpers.html#useid), unless you pass an `id` or give `ConfigProvider` a `useId` function. The module counter v2 used on Vue 3.4 is gone. Importing `useId` by name, instead of reading it from the whole `vue` module, lets your bundler drop the parts of Vue you don't use, such as the Vapor runtime in Vue 3.6.
 
 What to check in your code:
 
-- Upgrade `vue` to 3.5 or later. With Nuxt, upgrade Nuxt to a release that ships Vue 3.5.
+- Upgrade `vue` to 3.5.22 or later. With Nuxt, also check that the installed `vue` is at least 3.5.22.
 - Run SSR, prerendering and build scripts on Node 22 or later.
 - A `ConfigProvider` `use-id` you added only to work around Vue 3.4 hydration mismatches can be removed. Keep it if your framework prerenders with a different Vue app id prefix than the client hydrates with.
 

@@ -17,6 +17,7 @@
   "dependencies": {
     "@stackblitz/sdk": "^1.11.0",
     "@vueuse/core": "^15.0.0",
+    "lz-string": "^1.5.0",
     "motion-v": "2.2.0",
     "reka-ui": "link:../packages/core",
     "temporal-polyfill-lite": "^0.4.3",
@@ -33,7 +34,6 @@
     "@types/markdown-it": "^14.1.2",
     "@vue/tsconfig": "^0.9.1",
     "autoprefixer": "^10.4.20",
-    "codesandbox": "^2.2.3",
     "fast-glob": "^3.3.3",
     "hast": "^1.0.0",
     "mark.js": "^8.11.1",

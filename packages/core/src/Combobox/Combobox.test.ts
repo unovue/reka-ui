@@ -2450,3 +2450,34 @@ describe('given an open Combobox whose options leave the document', () => {
     expect(input.attributes('aria-activedescendant')).toBeUndefined()
   })
 })
+
+// Documented in combobox.md, "Custom filtering": which closes clear a controlled search term.
+it.each([
+  { closedBy: 'Escape', resetSearchTermOnBlur: true, expected: '' },
+  { closedBy: 'the parent', resetSearchTermOnBlur: true, expected: 'abc' },
+  { closedBy: 'Escape', resetSearchTermOnBlur: false, expected: 'abc' },
+])('has the search term "$expected" after $closedBy closes it, with resetSearchTermOnBlur $resetSearchTermOnBlur', async ({ closedBy, resetSearchTermOnBlur, expected }) => {
+  const open = ref(true)
+  const searchTerm = ref('')
+  const wrapper = mount(() => h(ComboboxRoot, {
+    'open': open.value,
+    'onUpdate:open': (value: boolean) => { open.value = value },
+    'filter': null,
+    resetSearchTermOnBlur,
+  }, () => [h(ComboboxInput, {
+    'modelValue': searchTerm.value,
+    'onUpdate:modelValue': (value: string) => { searchTerm.value = value },
+    'displayValue': () => '',
+  }), h(ComboboxContent, () => h(ComboboxItem, { value: 'a' }, () => 'a'))]), { attachTo: document.body })
+  await wrapper.get('input').setValue('abc')
+
+  if (closedBy === 'Escape')
+    await wrapper.get('input').trigger('keydown', { key: 'Escape' })
+  else
+    open.value = false
+  await new Promise(resolve => setTimeout(resolve, 20))
+
+  expect(open.value).toBe(false)
+  expect(searchTerm.value).toBe(expected)
+  wrapper.unmount()
+})
