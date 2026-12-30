@@ -25,7 +25,7 @@ const context = injectEditableRootContext()
     :disabled="disabledAttr(context.disabled.value, props.as, props.asChild)"
     :type="as === 'button' ? 'button' : undefined"
     :hidden="context.isEditing.value ? undefined : ''"
-    @click="context.submit"
+    @click="context.submitFromTrigger"
     @pointerdown="context.onTriggerPointerDown"
   >
     <slot>Submit</slot>

@@ -25,7 +25,7 @@ const context = injectEditableRootContext()
     :disabled="disabledAttr(context.disabled.value, props.as, props.asChild)"
     :type="as === 'button' ? 'button' : undefined"
     :hidden="context.isEditing.value ? undefined : ''"
-    @click="context.cancel"
+    @click="context.cancelFromTrigger"
     @pointerdown="context.onTriggerPointerDown"
   >
     <slot>Cancel</slot>

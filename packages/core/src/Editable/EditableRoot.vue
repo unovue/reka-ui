@@ -23,6 +23,8 @@ type EditableRootContext = {
   edit: () => void
   cancel: () => void
   submit: () => void
+  cancelFromTrigger: () => void
+  submitFromTrigger: () => void
   onTriggerPointerDown: (event: PointerEvent) => void
   inputRef: Ref<HTMLInputElement | undefined>
   editTriggerRef: Ref<HTMLElement | undefined>
@@ -157,6 +159,16 @@ watch(() => modelValue.value, () => {
   inputValue.value = modelValue.value
 }, { immediate: true, deep: true })
 
+function getActiveElement(): Element | null {
+  const rootElement = currentElement.value
+  if (!rootElement)
+    return null
+  let active: Element | null = (rootElement.getRootNode() as Document | ShadowRoot).activeElement ?? rootElement.ownerDocument.activeElement
+  while (active?.shadowRoot?.activeElement)
+    active = active.shadowRoot.activeElement
+  return active
+}
+
 function hasFocusInsideRoot() {
   const rootElement = currentElement.value
   if (!rootElement)
@@ -165,9 +177,14 @@ function hasFocusInsideRoot() {
   return !!(activeElement && rootElement.contains(activeElement))
 }
 
-function restoreFocus() {
+function restoreFocus(focusBefore: Element | null) {
   nextTick(() => {
     if (isEditing.value || disabled.value)
+      return
+    // Keep focus that an emitted handler moved. Restore only while focus is still
+    // on the element focused before the emit, or has dropped to the document body.
+    const focused = getActiveElement()
+    if (focused && focused !== focusBefore && focused !== focused.ownerDocument.body)
       return
     if (editTriggerRef.value?.isConnected) {
       editTriggerRef.value.focus({ preventScroll: true })
@@ -179,14 +196,20 @@ function restoreFocus() {
 }
 
 function cancelEdit(shouldRestoreFocus: boolean) {
+  const focusBefore = getActiveElement()
   isEditing.value = false
   emits('update:state', 'cancel')
   if (shouldRestoreFocus)
-    restoreFocus()
+    restoreFocus(focusBefore)
 }
 
 function cancel() {
   cancelEdit(hasFocusInsideRoot())
+}
+
+// A trigger click restores focus even when WebKit moved focus outside the root on press.
+function cancelFromTrigger() {
+  cancelEdit(true)
 }
 
 function edit() {
@@ -201,17 +224,22 @@ function edit() {
 }
 
 function submitEdit(shouldRestoreFocus: boolean) {
+  const focusBefore = getActiveElement()
   modelValue.value = inputValue.value
   isEditing.value = false
 
   emits('update:state', 'submit')
   emits('submit', inputValue.value)
   if (shouldRestoreFocus)
-    restoreFocus()
+    restoreFocus(focusBefore)
 }
 
 function submit() {
   submitEdit(hasFocusInsideRoot())
+}
+
+function submitFromTrigger() {
+  submitEdit(true)
 }
 
 function handleDismiss() {
@@ -285,6 +313,8 @@ provideEditableRootContext({
   edit,
   cancel,
   submit,
+  cancelFromTrigger,
+  submitFromTrigger,
   onTriggerPointerDown,
   activationMode,
   submitMode,

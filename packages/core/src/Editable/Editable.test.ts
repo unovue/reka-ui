@@ -666,4 +666,140 @@ describe('focus restoration when ending an edit', () => {
 
     expect(getByTestId('input')).toHaveFocus()
   })
+
+  it('does not steal focus when a submit handler moves focus to another element', async () => {
+    const nextRef = ref<HTMLButtonElement>()
+    const { getByTestId } = render(defineComponent({
+      components: { EditableRoot, EditableArea, EditablePreview, EditableInput, EditableEditTrigger },
+      setup() {
+        return {
+          nextRef,
+          onSubmit() {
+            nextRef.value?.focus()
+          },
+        }
+      },
+      template: `
+        <div>
+          <EditableRoot default-value="Hello" submit-mode="enter" activation-mode="none" @submit="onSubmit">
+            <EditableArea>
+              <EditablePreview />
+              <EditableInput data-testid="input" />
+            </EditableArea>
+            <EditableEditTrigger data-testid="edit" />
+          </EditableRoot>
+          <button ref="nextRef" data-testid="next">Next</button>
+        </div>
+      `,
+    }))
+
+    await userEvent.click(getByTestId('edit'))
+    await vi.waitFor(() => expect(getByTestId('input')).toHaveFocus())
+
+    await userEvent.keyboard(kbd.ENTER)
+    await nextTick()
+    await nextTick()
+
+    expect(getByTestId('next')).toHaveFocus()
+  })
+
+  it('does not steal focus when an update:state handler moves focus to another element', async () => {
+    const nextRef = ref<HTMLButtonElement>()
+    const { getByTestId } = render(defineComponent({
+      components: { EditableRoot, EditableArea, EditablePreview, EditableInput, EditableEditTrigger },
+      setup() {
+        return {
+          nextRef,
+          onUpdateState(state: 'edit' | 'submit' | 'cancel') {
+            if (state === 'cancel')
+              nextRef.value?.focus()
+          },
+        }
+      },
+      template: `
+        <div>
+          <EditableRoot default-value="Hello" submit-mode="enter" activation-mode="none" @update:state="onUpdateState">
+            <EditableArea>
+              <EditablePreview />
+              <EditableInput data-testid="input" />
+            </EditableArea>
+            <EditableEditTrigger data-testid="edit" />
+          </EditableRoot>
+          <button ref="nextRef" data-testid="next">Next</button>
+        </div>
+      `,
+    }))
+
+    await userEvent.click(getByTestId('edit'))
+    await vi.waitFor(() => expect(getByTestId('input')).toHaveFocus())
+
+    await userEvent.keyboard(kbd.ESCAPE)
+    await nextTick()
+    await nextTick()
+
+    expect(getByTestId('next')).toHaveFocus()
+  })
+
+  it.each(['cancel', 'submit'] as const)('restores focus to EditableEditTrigger when %s trigger is pressed in WebKit inside a focusable ancestor', async (triggerId) => {
+    const nextTask = () => new Promise(resolve => setTimeout(resolve, 0))
+    const { getByTestId } = render(defineComponent({
+      components: { EditableRoot, EditableArea, EditablePreview, EditableInput, EditableEditTrigger, EditableCancelTrigger, EditableSubmitTrigger },
+      template: `
+        <div data-testid="ancestor" tabindex="-1">
+          <EditableRoot default-value="Hello" submit-mode="blur" activation-mode="none">
+            <EditableArea>
+              <EditablePreview />
+              <EditableInput data-testid="input" />
+            </EditableArea>
+            <EditableEditTrigger data-testid="edit" />
+            <EditableSubmitTrigger data-testid="submit" />
+            <EditableCancelTrigger data-testid="cancel" />
+          </EditableRoot>
+        </div>
+      `,
+    }))
+
+    await userEvent.click(getByTestId('edit'))
+    await vi.waitFor(() => expect(getByTestId('input')).toHaveFocus())
+
+    const trigger = getByTestId(triggerId)
+    await fireEvent.pointerDown(trigger, { button: 0 })
+    getByTestId('ancestor').focus()
+    await nextTask()
+    await fireEvent.pointerUp(trigger, { button: 0 })
+    trigger.click()
+    await nextTask()
+
+    await vi.waitFor(() => expect(getByTestId('edit')).toHaveFocus())
+  })
+
+  it.each(['cancel', 'submit'] as const)('restores focus to EditablePreview when %s trigger is pressed in WebKit and focus falls to body', async (triggerId) => {
+    const nextTask = () => new Promise(resolve => setTimeout(resolve, 0))
+    const { getByTestId } = render(defineComponent({
+      components: { EditableRoot, EditableArea, EditablePreview, EditableInput, EditableCancelTrigger, EditableSubmitTrigger },
+      template: `
+        <EditableRoot default-value="Hello" submit-mode="enter" activation-mode="dblclick">
+          <EditableArea>
+            <EditablePreview data-testid="preview" />
+            <EditableInput data-testid="input" />
+          </EditableArea>
+          <EditableSubmitTrigger data-testid="submit" />
+          <EditableCancelTrigger data-testid="cancel" />
+        </EditableRoot>
+      `,
+    }))
+
+    await userEvent.dblClick(getByTestId('preview'))
+    await vi.waitFor(() => expect(getByTestId('input')).toHaveFocus())
+
+    const trigger = getByTestId(triggerId)
+    await fireEvent.pointerDown(trigger, { button: 0 })
+    ;(getByTestId('input') as HTMLInputElement).blur()
+    await nextTask()
+    await fireEvent.pointerUp(trigger, { button: 0 })
+    trigger.click()
+    await nextTask()
+
+    await vi.waitFor(() => expect(getByTestId('preview')).toHaveFocus())
+  })
 })
