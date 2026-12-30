@@ -2,7 +2,7 @@ import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ComboboxItems } from './comboboxItems'
 import type { ComboboxRootContext } from './ComboboxRoot.vue'
 import type { ListboxChangeReason, ListboxFilterFunction, ListboxItemState, ListboxState, UseListboxRootProps, UseListboxRootReturn } from '@/Listbox/useListbox'
-import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, DisclosureState, LastChangeDetails, PartSurface } from '@/shared'
 import type { AcceptableValue } from '@/shared/types'
 import { createEventHook, tryOnScopeDispose } from '@vueuse/core'
 import { computed, isRef, nextTick, ref, toValue } from 'vue'
@@ -574,7 +574,7 @@ export interface UseComboboxRootReturn<T = AcceptableValue> extends Pick<UseList
   /** Returns `false` when the change was cancelled via `beforeUpdate:open`. */
   onOpenChange: (value: boolean, reason?: ComboboxOpenChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Details of the last open change attempt; initially `{ reason: 'none' }`. */
-  lastOpenChangeDetails: Readonly<Ref<ChangeEventDetails<ComboboxOpenChangeReason>>>
+  lastOpenChangeDetails: Readonly<Ref<LastChangeDetails<ComboboxOpenChangeReason>>>
   /** The search term the filter runs against (writable). */
   filterSearch: Ref<string>
   /** Puts the input's text back to the text of the current value, dropping what was typed. */

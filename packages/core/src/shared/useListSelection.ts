@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { By } from './compare'
-import type { BaseChangeReason, ChangeEventDetails } from './types'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails } from './types'
 import { computed, ref, toRaw, toValue } from 'vue'
 import { compare, valueComparator } from './compare'
 import { isNullish } from './nullish'
@@ -53,7 +53,7 @@ export interface UseListSelectionReturn<T, R extends string = string> {
   /** Anchor of a `'replace'` selection — the value the last non-cancelled replace press targeted (range selections start here). */
   firstValue: Ref<T | undefined>
   isControlled: ComputedRef<boolean>
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<R>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<R>>>
 }
 
 /** `Object.is` on the raw values (a reactive proxy is its target). */

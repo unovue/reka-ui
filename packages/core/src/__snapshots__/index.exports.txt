@@ -595,7 +595,7 @@ useTooltip
 useTree
 withDefault
 
-# types (991)
+# types (992)
 AcceptableInputValue
 AcceptableValue
 AccordionChangeReason
@@ -1021,6 +1021,7 @@ HoverCardTriggerProps
 HoverCardTriggerState
 ImageLoadingStatus
 LabelProps
+LastChangeDetails
 ListboxChangeReason
 ListboxContentProps
 ListboxContentState

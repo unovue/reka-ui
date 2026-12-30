@@ -1,11 +1,21 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref, ShallowRef } from 'vue'
-import type { BaseChangeReason, ChangeEventDetails } from './types'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails } from './types'
 import { computed, isRef, ref, shallowRef, toRaw, toValue } from 'vue'
 
 /** Details whose `beforeUpdate` phase is over; a late `cancel()` is a no-op. */
 const closedDetails = new WeakSet<ChangeEventDetails<any, any>>()
 function closeDetails(details: ChangeEventDetails<any, any>) {
   closedDetails.add(details)
+}
+
+/** What `cancel()` does after the `beforeUpdate` phase. Shared, so it holds no details. */
+function warnLateCancel() {
+  if (process.env.NODE_ENV !== 'production') {
+    console.warn(
+      '[reka-ui] `ChangeEventDetails.cancel()` was called after the `beforeUpdate` phase; '
+      + 'it has no effect. Cancel synchronously inside `beforeUpdate:<name>` / `onBeforeUpdate`.',
+    )
+  }
 }
 
 /**
@@ -30,12 +40,7 @@ export function createChangeEventDetails<R extends string = string, E extends Ev
     ...(trigger ? { trigger } : {}),
     cancel: () => {
       if (closedDetails.has(details)) {
-        if (process.env.NODE_ENV !== 'production') {
-          console.warn(
-            '[reka-ui] `ChangeEventDetails.cancel()` was called after the `beforeUpdate` phase; '
-            + 'it has no effect. Cancel synchronously inside `beforeUpdate:<name>` / `onBeforeUpdate`.',
-          )
-        }
+        warnLateCancel()
         return
       }
       details.isCanceled = true
@@ -45,20 +50,29 @@ export function createChangeEventDetails<R extends string = string, E extends Ev
   return details
 }
 
-let initialDetails: ChangeEventDetails<any> | undefined
 /**
- * The `{ reason: 'none' }` details every model starts with. Closed (its
- * `cancel()` is a no-op), frozen (`isCanceled` is a writable data property)
- * and holding no event, so one shared object serves every instance instead of
- * an object and a closure each.
+ * The copy of a finished change that a model keeps for `lastChangeDetails`. A
+ * model outlives the content its changes close, so the copy leaves out the
+ * `event`, whose target is often inside that content, and doesn't reuse
+ * `cancel`, whose closure holds the original details (#3726).
  */
-function getInitialDetails(): ChangeEventDetails<any> {
-  if (!initialDetails) {
-    initialDetails = createChangeEventDetails('none')
-    closeDetails(initialDetails)
-    Object.freeze(initialDetails)
+function toLastChangeDetails<R extends string>({ reason, trigger, isCanceled }: ChangeEventDetails<R>): LastChangeDetails<R> {
+  return {
+    reason,
+    ...(trigger ? { trigger } : {}),
+    cancel: warnLateCancel,
+    isCanceled,
   }
-  return initialDetails
+}
+
+let initialDetails: LastChangeDetails<any> | undefined
+/**
+ * The `{ reason: 'none' }` details every model starts with. Frozen
+ * (`isCanceled` is a writable data property), so one shared object serves
+ * every instance.
+ */
+function getInitialDetails(): LastChangeDetails<any> {
+  return initialDetails ??= Object.freeze(toLastChangeDetails(createChangeEventDetails('none')))
 }
 
 export interface UseControllableStateOptions<T, R extends string = string> {
@@ -90,6 +104,11 @@ export interface SetStateOptions {
    * reports `update:open(true)` again, cancellable like any other change.
    */
   force?: boolean
+  /**
+   * Called last, once the change went through, with the details its listeners
+   * received. For a caller that hands them on: `lastChangeDetails` has no `event`.
+   */
+  onCommit?: (details: ChangeEventDetails<any>) => void
 }
 
 export interface UseControllableStateReturn<T, R extends string = string> {
@@ -103,8 +122,8 @@ export interface UseControllableStateReturn<T, R extends string = string> {
   state: ComputedRef<T>
   /** Request a change. Returns `false` when unchanged (unless `options.force`) or cancelled. */
   setState: (value: T, reason?: R | BaseChangeReason, event?: Event, options?: SetStateOptions) => boolean
-  /** Initial `{ reason: 'none', isCanceled: false }`. */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<R>>>
+  /** The last change attempt, without its native `event`. Initial `{ reason: 'none', isCanceled: false }`. */
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<R>>>
   /** `true` in ref-owned mode, and (latched) once the prop has ever been defined. */
   isControlled: ComputedRef<boolean>
 }
@@ -128,8 +147,8 @@ class ControllableModel<T, R extends string> {
   get __v_isRef(): true { return true }
   get __v_isReadonly(): true { return true }
   internal: Ref<T> | undefined = undefined
-  details: ChangeEventDetails<R> = getInitialDetails()
-  detailsRef: ShallowRef<ChangeEventDetails<R>> | undefined = undefined
+  details: LastChangeDetails<R> = getInitialDetails()
+  detailsRef: ShallowRef<LastChangeDetails<R>> | undefined = undefined
   /** The model's `setState`, for `resetControllableState`. */
   set: ((value: T, reason?: R | BaseChangeReason, event?: Event) => boolean) | undefined = undefined
 
@@ -172,10 +191,11 @@ class ControllableModel<T, R extends string> {
   }
 
   setDetails(details: ChangeEventDetails<R>) {
+    const last = toLastChangeDetails(details)
     if (this.detailsRef)
-      this.detailsRef.value = details
+      this.detailsRef.value = last
     else
-      this.details = details
+      this.details = last
   }
 }
 
@@ -184,9 +204,9 @@ class LastChangeDetailsRef<R extends string> {
   get __v_isRef(): true { return true }
   get __v_isReadonly(): true { return true }
   constructor(readonly model: ControllableModel<any, R>) {}
-  get value(): ChangeEventDetails<R> {
+  get value(): LastChangeDetails<R> {
     const model = this.model
-    // shallowRef: details carry a native `event` and a `cancel` closure — never proxy them.
+    // shallowRef: details can carry a `trigger` element — never proxy them.
     return (model.detailsRef ??= shallowRef(model.details)).value
   }
 }
@@ -255,6 +275,7 @@ export function useControllableState<T, R extends string = string>(
     if (emit && name)
       emit(`update:${name}`, value, details)
     model.setDetails(details)
+    options?.onCommit?.(details)
     return true
   }
 
@@ -263,7 +284,7 @@ export function useControllableState<T, R extends string = string>(
   return {
     state,
     setState,
-    lastChangeDetails: new LastChangeDetailsRef(model) as unknown as Readonly<Ref<ChangeEventDetails<R>>>,
+    lastChangeDetails: new LastChangeDetailsRef(model) as unknown as Readonly<Ref<LastChangeDetails<R>>>,
     isControlled: model as unknown as ComputedRef<boolean>,
   }
 }

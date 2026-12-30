@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { PaginationRootContext } from './PaginationRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { Translate, TranslationKey } from '@/shared/translations'
 import { computed, toValue } from 'vue'
 import { clamp, createPartSurface, useControllableState } from '@/shared'
@@ -159,7 +159,7 @@ export interface UsePaginationReturn {
   items: ComputedRef<PaginationItem[]>
   /** Go to a page; returns `false` when unchanged or cancelled. */
   setPage: (value: number, reason?: PaginationChangeReason | BaseChangeReason, event?: Event) => boolean
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<PaginationChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<PaginationChangeReason>>>
   isControlled: ComputedRef<boolean>
   first: PartSurface<PaginationNavigationState>
   prev: PartSurface<PaginationNavigationState>

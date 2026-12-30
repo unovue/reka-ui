@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { CollapsibleRootContext } from './CollapsibleRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, DisclosureState, LastChangeDetails, PartSurface } from '@/shared'
 import { computed, ref, toValue } from 'vue'
 import { createPartSurface, disclosureState, useControllableState } from '@/shared'
 
@@ -36,7 +36,7 @@ export interface UseCollapsibleReturn {
   setOpen: (value: boolean, reason?: CollapsibleChangeReason | BaseChangeReason, event?: Event) => boolean
   onOpenToggle: (event?: Event) => void
   onContentFound: (event: Event) => void
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<CollapsibleChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<CollapsibleChangeReason>>>
   isControlled: ComputedRef<boolean>
   root: PartSurface<CollapsiblePartState>
   trigger: PartSurface<CollapsiblePartState>

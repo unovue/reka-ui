@@ -3,7 +3,7 @@ import type { NavigationMenuItemContext } from './NavigationMenuItem.vue'
 import type { NavigationMenuContext } from './NavigationMenuRoot.vue'
 import type { Direction, Orientation } from './utils'
 import type { FocusOutsideEvent, PointerDownOutsideEvent } from '@/DismissableLayer'
-import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, DisclosureState, LastChangeDetails, PartSurface } from '@/shared'
 import { useDebounceFn, useEventListener, useResizeObserver } from '@vueuse/core'
 import { computed, getCurrentScope, mergeProps, nextTick, ref, toValue, watch, watchEffect } from 'vue'
 import { focus, getTabStopsAfter } from '@/FocusScope/utils'
@@ -208,7 +208,7 @@ export interface UseNavigationMenuReturn {
   /** Closes the menu immediately. Returns `false` when unchanged or cancelled. */
   onItemDismiss: (reason?: ChangeReason, event?: Event) => boolean
   /** Details of the last change attempt; initially `{ reason: 'none' }`. */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<NavigationMenuChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<NavigationMenuChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** `dir` + `data-orientation` + the `data-reka-navigation-menu` selector. */
   root: PartSurface<NavigationMenuRootState>
@@ -400,7 +400,7 @@ export interface UseNavigationMenuSubReturn {
   onItemSelect: (value: string, reason?: ChangeReason, event?: Event) => boolean
   /** Returns `false` when unchanged or cancelled. */
   onItemDismiss: (reason?: ChangeReason, event?: Event) => boolean
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<NavigationMenuChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<NavigationMenuChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** `data-orientation` + the `data-reka-navigation-menu` selector. */
   root: PartSurface<NavigationMenuRootState>

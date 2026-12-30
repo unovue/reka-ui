@@ -184,7 +184,8 @@ describe('usePopover — content surface', () => {
 
 describe('usePopover — context', () => {
   it('exposes the frozen-shape PopoverRootContext', () => {
-    const p = usePopover({ baseId: 'x' })
+    const onUpdate = vi.fn()
+    const p = usePopover({ baseId: 'x', onUpdate })
     expect(p.context.open).toBe(p.open)
     expect(p.context.onOpenChange).toBe(p.onOpenChange)
     expect(p.context.onOpenToggle).toBe(p.onOpenToggle)
@@ -197,7 +198,7 @@ describe('usePopover — context', () => {
     // Dismissal reasons arrive through `onOpenChange` from the layer the consumer composes.
     const event = new KeyboardEvent('keydown', { key: 'Escape' })
     expect(p.context.onOpenChange(false, 'escape-key', event)).toBe(true)
-    expect(p.lastChangeDetails.value).toMatchObject({ reason: 'escape-key', event })
+    expect(onUpdate).toHaveBeenLastCalledWith(false, expect.objectContaining({ reason: 'escape-key', event }))
   })
 })
 

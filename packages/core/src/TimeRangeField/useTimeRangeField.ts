@@ -2,7 +2,7 @@ import type { ComputedRef, MaybeRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { TimeRangeFieldRootContext } from './TimeRangeFieldRoot.vue'
 import type { DateValue, Matcher } from '@/date'
 import type { DateRangeType } from '@/DateRangeField/DateRangeFieldRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { DateStep, HourCycle, SegmentContents, SegmentFieldRootState, SegmentFieldSegmentState, SegmentPart, SegmentValueObj, TimeGranularity, TimeRange, TimeValue } from '@/shared/date'
 import type { Direction } from '@/shared/types'
 import { computed, ref, toValue, unref, watch } from 'vue'
@@ -120,7 +120,7 @@ export interface UseTimeRangeFieldReturn {
   focusFirstSegment: () => void
   refreshSegmentElements: () => void
   segmentElements: Ref<Set<HTMLElement>>
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<TimeRangeFieldChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<TimeRangeFieldChangeReason>>>
   isControlled: ComputedRef<boolean>
   root: PartSurface<TimeRangeFieldRootState>
   /** Builds the surface of one segment of the start or end time. Call it once per rendered segment. */

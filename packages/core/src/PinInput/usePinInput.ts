@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { PinInputContextValue, PinInputRootContext, PinInputType } from './PinInputRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { Direction } from '@/shared/types'
 import { computed, nextTick, ref, shallowRef, toValue, triggerRef, watch } from 'vue'
 import { createPartSurface, getActiveElement, useArrowNavigation, useComposing, useControllableState, useTranslations } from '@/shared'
@@ -142,7 +142,7 @@ export interface UsePinInputReturn {
    */
   registerInput: (el: HTMLInputElement, index?: MaybeRefOrGetter<number>) => void
   unregisterInput: (el: HTMLInputElement) => void
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<PinInputChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<PinInputChangeReason>>>
   isControlled: ComputedRef<boolean>
   root: PartSurface<PinInputRootState>
   /**

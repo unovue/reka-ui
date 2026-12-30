@@ -138,13 +138,15 @@ describe('useMenuRoot — state-only overlay root', () => {
     expect(api.lastChangeDetails.value.isCanceled).toBe(true)
   })
 
-  it('lastChangeDetails carries the reason and event of onClose', () => {
-    const api = harness({ defaultOpen: true })
+  it('onUpdate receives the reason and event of onClose; lastChangeDetails keeps only the reason', () => {
+    const onUpdate = vi.fn()
+    const api = harness({ defaultOpen: true, onUpdate })
     const evt = new KeyboardEvent('keydown', { key: 'Escape' })
     api.onClose('escape-key', evt)
     expect(api.open.value).toBe(false)
+    expect(onUpdate).toHaveBeenCalledWith(false, expect.objectContaining({ reason: 'escape-key', event: evt }))
     expect(api.lastChangeDetails.value.reason).toBe('escape-key')
-    expect(api.lastChangeDetails.value.event).toBe(evt)
+    expect(api.lastChangeDetails.value).not.toHaveProperty('event')
   })
 
   it('onUpdate receives reason "item-press" when an item select closes the menu', async () => {

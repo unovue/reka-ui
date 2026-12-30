@@ -34,7 +34,8 @@ describe('useCollapsible', () => {
     disclosure.trigger.attrs.value.onClick(event)
     expect(disclosure.open.value).toBe(false)
     expect(emit.mock.calls.map(call => call[0])).toEqual(['beforeUpdate:open'])
-    expect(disclosure.lastChangeDetails.value).toMatchObject({ reason: 'trigger-press', event, isCanceled: true })
+    expect(emit.mock.calls[0][2]).toMatchObject({ reason: 'trigger-press', event })
+    expect(disclosure.lastChangeDetails.value).toMatchObject({ reason: 'trigger-press', isCanceled: true })
   })
 
   it('derives linked ids and reactive state for every part', () => {

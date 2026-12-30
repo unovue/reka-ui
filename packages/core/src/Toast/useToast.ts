@@ -3,7 +3,7 @@ import type { GlobalToastManager, ToastObject } from './createToastManager'
 import type { ToastProviderContext, ToastStackEntry, ToastStackState } from './ToastProvider.vue'
 import type { ToastStore } from './useToastStore'
 import type { SwipeDirection, SwipeEvent } from './utils'
-import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, DisclosureState, LastChangeDetails, PartSurface } from '@/shared'
 import { useEventListener, useRafFn } from '@vueuse/core'
 import { isClient } from '@vueuse/shared'
 import { computed, getCurrentScope, onMounted, onScopeDispose, ref, shallowReactive, shallowRef, toValue, watch, watchEffect } from 'vue'
@@ -255,7 +255,7 @@ export interface UseToastRootReturn {
   /** Closes the toast. Returns `false` when it was already closed or the close was cancelled. */
   close: (reason?: ChangeReason, event?: Event) => boolean
   /** Details of the last change attempt; initially `{ reason: 'none' }`. */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<ToastOpenChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<ToastOpenChangeReason>>>
   isControlled: ComputedRef<boolean>
 }
 
@@ -290,10 +290,12 @@ export function useToastRoot(props: UseToastRootProps = {}): UseToastRootReturn 
 
   function onOpenChange(value: boolean, reason?: ChangeReason, event?: Event): boolean {
     const managed = toast.value
-    const changed = setState(value, reason, event)
-    if (changed && managed && !value)
-      props.toastStore?.commitClose(managed.id, lastChangeDetails.value)
-    return changed
+    return setState(value, reason, event, {
+      onCommit: (details) => {
+        if (managed && !value)
+          props.toastStore?.commitClose(managed.id, details)
+      },
+    })
   }
 
   // `manager.close(id)` asks this root, so an imperative close of a rendered

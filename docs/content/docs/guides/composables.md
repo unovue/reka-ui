@@ -26,7 +26,7 @@ The composables are marked `@experimental`: their signatures may change in a 3.x
 Every root composable takes an options object and returns:
 
 - **the model**: a read-only `ComputedRef` (`checked`, `open`, `modelValue`, …) and the setters to change it (`toggle()`, `setChecked()`, `setOpen()`, `onOpenChange()`, `selectTab()`, …).
-- **`lastChangeDetails`**: a read-only ref holding the [change details](./controlled-state#change-details) of the last change attempt, a cancelled one included. Before the first change its `reason` is `'none'`.
+- **`lastChangeDetails`**: a read-only ref holding the [change details](./controlled-state#change-details) of the last change attempt, a cancelled one included, without the native `event`. Before the first change its `reason` is `'none'`.
 - **`isControlled`**: whether the model is owned outside the composable.
 - **one part surface per rendered part** (`root`, `trigger`, `content`, `thumb`, …), described below.
 - **`context`**: the object the `.vue` root provides to its parts. You only need it to call the part composables of the same family (`useSelectItem(context, …)`, `useSplitterPanel(context, …)`, `useAvatarImage(context, …)`).

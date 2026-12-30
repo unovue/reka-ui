@@ -105,7 +105,8 @@ describe('useAccordion — state', () => {
     expect(emit.mock.calls.map(call => call[0])).toEqual(['beforeUpdate:modelValue', 'update:modelValue'])
     expect(emit.mock.calls[0][1]).toBe('one')
     expect(emit.mock.calls[0][2]).toBe(emit.mock.calls[1][2])
-    expect(accordion.lastChangeDetails.value).toMatchObject({ reason: 'trigger-press', event, isCanceled: false })
+    expect(emit.mock.calls[1][2]).toMatchObject({ reason: 'trigger-press', event, isCanceled: false })
+    expect(accordion.lastChangeDetails.value).toMatchObject({ reason: 'trigger-press', isCanceled: false })
   })
 })
 
@@ -285,14 +286,15 @@ describe('useAccordion — item surface', () => {
   })
 
   it('opens an item when hidden content is found by the browser', () => {
-    const accordion = useAccordion()
+    const onUpdate = vi.fn()
+    const accordion = useAccordion({ onUpdate })
     const item = accordion.getItemSurface('one')
 
     const event = new Event('beforematch')
     item.onContentFound(event)
 
     expect(accordion.modelValue.value).toBe('one')
-    expect(accordion.lastChangeDetails.value).toMatchObject({ reason: 'content-found', event })
+    expect(onUpdate).toHaveBeenCalledWith('one', expect.objectContaining({ reason: 'content-found', event }))
   })
 
   it('ignores found content on a disabled item and on an item that is already open', () => {

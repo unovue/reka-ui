@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { RatingRootContext } from './RatingRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface, SelectionState } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface, SelectionState } from '@/shared'
 import { computed, ref, toValue } from 'vue'
 import { createPartSurface, selectionState, useControllableState } from '@/shared'
 
@@ -56,7 +56,7 @@ export interface UseRatingReturn {
   resetHoveredRating: () => void
   /** The step values of the 1-based `item`, e.g. `[2.5, 3]` for item 3 with `step: 0.5`. */
   getItemSteps: (item: number) => number[]
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<RatingChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<RatingChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** The `role="radiogroup"` surface; its `onMouseleave` ends a hover preview. */
   root: PartSurface<RatingRootState>

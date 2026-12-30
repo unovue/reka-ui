@@ -1,7 +1,7 @@
 import type { ComputedRef, MaybeRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { TimeFieldRootContext } from './TimeFieldRoot.vue'
 import type { DateValue, Matcher } from '@/date'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { DateStep, HourCycle, SegmentContents, SegmentFieldRootState, SegmentFieldSegmentState, SegmentPart, SegmentValueObj, TimeGranularity, TimeValue } from '@/shared/date'
 import type { Direction } from '@/shared/types'
 import { computed, ref, toValue, unref, watch } from 'vue'
@@ -125,7 +125,7 @@ export interface UseTimeFieldReturn {
   focusFirstSegment: () => void
   refreshSegmentElements: () => void
   segmentElements: Ref<Set<HTMLElement>>
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<TimeFieldChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<TimeFieldChangeReason>>>
   isControlled: ComputedRef<boolean>
   root: PartSurface<TimeFieldRootState>
   /** Builds the surface of one segment. Holds typing state: call it once per rendered segment. */

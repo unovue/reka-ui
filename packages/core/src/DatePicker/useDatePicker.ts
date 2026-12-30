@@ -4,7 +4,7 @@ import type { CalendarChangeReason, CalendarModelValue, UseCalendarProps } from 
 import type { CalendarUnit, DateValue, Matcher, WeekDayFormat, WeekStartsOn } from '@/date'
 import type { DateFieldChangeReason, UseDateFieldProps } from '@/DateField/useDateField'
 import type { PopoverOpenChangeReason, UsePopoverReturn } from '@/Popover'
-import type { BaseChangeReason, ChangeEventDetails } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails } from '@/shared'
 import type { DateStep, Granularity, HourCycle } from '@/shared/date'
 import type { Direction } from '@/shared/types'
 import { computed, ref, toValue, unref, watch } from 'vue'
@@ -87,7 +87,7 @@ export interface UseDatePickerReturn {
   setPlaceholder: (value: DateValue, reason?: DatePickerChangeReason | BaseChangeReason, event?: Event) => boolean
   setOpen: (value: boolean, reason?: DatePickerOpenChangeReason | BaseChangeReason, event?: Event) => boolean
   setView: (value: CalendarUnit, reason?: CalendarChangeReason | BaseChangeReason, event?: Event) => boolean
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<DatePickerChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<DatePickerChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** The composed `usePopover()`: the open model, ids and the trigger / content surfaces. */
   popover: UsePopoverReturn

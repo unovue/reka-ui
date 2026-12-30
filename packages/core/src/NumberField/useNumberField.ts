@@ -1,6 +1,6 @@
 import type { ComputedRef, HTMLAttributes, MaybeRefOrGetter, Ref } from 'vue'
 import type { NumberFieldRootContext } from './NumberFieldRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import { computed, mergeProps, ref, shallowRef, toValue, watch } from 'vue'
 import { clamp, createPartSurface, getActiveElement, getterRef, isNullish, snapValueToStep, useComposing, useControllableState, useTranslations } from '@/shared'
 import { numberFieldMessages } from '@/shared/translations'
@@ -82,7 +82,7 @@ export interface UseNumberFieldReturn {
   isIncreaseDisabled: ComputedRef<boolean>
   isDecreaseDisabled: ComputedRef<boolean>
   isControlled: ComputedRef<boolean>
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<NumberFieldChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<NumberFieldChangeReason>>>
   /** Writes the model as given (no clamping). Returns `false` when unchanged or cancelled. */
   setModelValue: (value: number | undefined, reason?: Reason, event?: Event) => boolean
   /**

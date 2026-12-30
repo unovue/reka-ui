@@ -1,7 +1,7 @@
 import type { ComputedRef, MaybeRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { CalendarRootContext } from './CalendarRoot.vue'
 import type { CalendarGridData, CalendarPageFunction, CalendarUnit, CalendarUnitAdapter, DateValue, Matcher, WeekDayFormat, WeekStartsOn } from '@/date'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { Direction } from '@/shared/types'
 import { computed, ref, toValue, unref, watch } from 'vue'
 import { clampCalendarView, coarserUnit, compareDateValues, finerUnit, focusedDateValue, getUnitAdapter, isAfter, isBefore, isCoarserUnit, isSameDateSelection, toIsoString } from '@/date'
@@ -120,7 +120,7 @@ export interface UseCalendarReturn {
   prevPage: (fn?: CalendarPageFunction) => void
   isNextButtonDisabled: (fn?: CalendarPageFunction) => boolean
   isPrevButtonDisabled: (fn?: CalendarPageFunction) => boolean
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<CalendarChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<CalendarChangeReason>>>
   isControlled: ComputedRef<boolean>
   root: PartSurface<CalendarRootState>
   heading: PartSurface<CalendarHeadingState>

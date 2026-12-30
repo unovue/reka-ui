@@ -1,7 +1,7 @@
 import type { ComputedRef, MaybeRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { RangeCalendarRootContext } from './RangeCalendarRoot.vue'
 import type { CalendarGridData, CalendarPageFunction, CalendarUnit, CalendarUnitAdapter, DateValue, Matcher, WeekDayFormat, WeekStartsOn } from '@/date'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { DateRange } from '@/shared/date'
 import type { Direction } from '@/shared/types'
 import { computed, ref, toValue, unref, watch } from 'vue'
@@ -146,7 +146,7 @@ export interface UseRangeCalendarReturn {
   prevPage: (fn?: CalendarPageFunction) => void
   isNextButtonDisabled: (fn?: CalendarPageFunction) => boolean
   isPrevButtonDisabled: (fn?: CalendarPageFunction) => boolean
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<RangeCalendarChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<RangeCalendarChangeReason>>>
   isControlled: ComputedRef<boolean>
   root: PartSurface<RangeCalendarRootState>
   heading: ReturnType<typeof getCalendarHeadingSurface>

@@ -1,7 +1,7 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref, WatchHandle } from 'vue'
 import type { SliderRootContext } from './SliderRoot.vue'
 import type { SliderOrientation } from './utils'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { DataOrientation, Direction } from '@/shared/types'
 import { computed, getCurrentScope, ref, toValue, watch } from 'vue'
 import { clamp, createPartSurface, fieldRef, getDecimalCount, getterRef, useControllableState, useTranslations } from '@/shared'
@@ -204,7 +204,7 @@ export interface UseSliderReturn {
   /** The model as an array (`[]` while the model is `null`). */
   currentModelValue: ComputedRef<number[]>
   disabled: ComputedRef<boolean>
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<SliderChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<SliderChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** Index of the thumb the next keyboard step or drag moves. */
   valueIndexToChangeRef: Ref<number>
