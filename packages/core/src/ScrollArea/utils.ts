@@ -18,9 +18,12 @@ export function getThumbSize(sizes: Sizes) {
   const ratio = getThumbRatio(sizes.viewport, sizes.content)
   const scrollbarPadding
     = sizes.scrollbar.paddingStart + sizes.scrollbar.paddingEnd
-  const thumbSize = (sizes.scrollbar.size - scrollbarPadding) * ratio
-  // minimum of 18 matches macOS minimum
-  return Math.max(thumbSize, 18)
+  const trackSize = Math.max(0, sizes.scrollbar.size - scrollbarPadding)
+  const thumbSize = trackSize * ratio
+  // Preserve the native macOS minimum when no override is provided.
+  if (sizes.minThumbSize === undefined)
+    return Math.max(thumbSize, 18)
+  return Math.min(trackSize, Math.max(thumbSize, sizes.minThumbSize))
 }
 
 export function getThumbRatio(viewportSize: number, contentSize: number) {

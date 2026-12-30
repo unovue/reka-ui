@@ -35,11 +35,16 @@ const rootContext = injectScrollAreaRootContext()
 const scrollbarContext = injectScrollAreaScrollbarContext()
 const { forwardRef } = useForwardExpose()
 
-const sizes = ref<Sizes>({
+const measuredSizes = ref<Sizes>({
   content: 0,
   viewport: 0,
   scrollbar: { size: 0, paddingStart: 0, paddingEnd: 0 },
 })
+
+const sizes = computed(() => ({
+  ...measuredSizes.value,
+  minThumbSize: scrollbarContext.minThumbSize.value,
+}))
 
 const hasThumb = computed(() => {
   const thumbRatio = getThumbRatio(sizes.value.viewport, sizes.value.content)
@@ -87,7 +92,7 @@ function setThumbPointerOffset(event: PointerEvent) {
 }
 
 function handleSizeChange(payload: Sizes) {
-  sizes.value = payload
+  measuredSizes.value = payload
 }
 
 function getScrollPosition(pointerPos: number, dir?: Direction) {
