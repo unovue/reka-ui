@@ -142,6 +142,25 @@ function handleInputKeydown(event: KeyboardEvent) {
   context.onInputKeydown(event)
 }
 
+function splitPastedText(value: string, delimiter: string | RegExp) {
+  if (!delimiter)
+    return [value]
+  if (typeof delimiter === 'string')
+    return value.split(delimiter)
+
+  // String.split includes captured groups. Only the text between matches is a tag.
+  // Scan the whole paste without reading or changing the caller's lastIndex.
+  const separator = new RegExp(delimiter.source, `g${delimiter.flags.replace(/[gy]/g, '')}`)
+  const parts: string[] = []
+  let start = 0
+  for (const match of value.matchAll(separator)) {
+    parts.push(value.slice(start, match.index))
+    start = match.index + match[0].length
+  }
+  parts.push(value.slice(start))
+  return parts
+}
+
 function handlePaste(event: ClipboardEvent) {
   if (context.addOnPaste.value) {
     event.preventDefault()
@@ -150,15 +169,10 @@ function handlePaste(event: ClipboardEvent) {
       return
 
     const value = clipboardData.getData('text')
-    // Blank pieces (a trailing delimiter, a paste of only spaces) are not tags.
-    // Other pieces are added as pasted, like a typed draft.
-    const delimiter = context.delimiter.value
-    const texts = (delimiter ? value.split(delimiter) : [value])
-      // A RegExp delimiter's unmatched capture group splits out `undefined`.
-      .filter((text): text is string => typeof text === 'string' && text.trim() !== '')
-    texts.forEach((text) => {
-      context.onAddValue(text)
-    })
+    for (const text of splitPastedText(value, context.delimiter.value)) {
+      if (text.trim())
+        context.onAddValue(text)
+    }
   }
 }
 
