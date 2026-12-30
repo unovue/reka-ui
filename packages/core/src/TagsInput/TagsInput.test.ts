@@ -443,6 +443,9 @@ describe('given a TagsInput with objects', async () => {
       [/(?=(B))/iy, 'aBcbd', ['a', 'Bc', 'bd']],
       // Not trimmed, like a typed draft
       [',', 'tag1, tag2', ['tag1', ' tag2']],
+      // Without a delimiter the paste is one tag, also for a `null` the types don't allow
+      ['', 'tag1,tag2', ['tag1,tag2']],
+      [null as any, 'tag1,tag2', ['tag1,tag2']],
     ])('should add only non-blank tags on paste (delimiter %s, text %j)', async (delimiter, text, expected) => {
       const { wrapper, input } = setupDelimiter(delimiter)
       const user = userEvent.setup()

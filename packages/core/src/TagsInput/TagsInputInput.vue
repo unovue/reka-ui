@@ -143,8 +143,10 @@ function handleInputKeydown(event: KeyboardEvent) {
 }
 
 function splitPastedText(value: string, delimiter: string | RegExp) {
+  if (!delimiter)
+    return [value]
   if (typeof delimiter === 'string')
-    return delimiter ? value.split(delimiter) : [value]
+    return value.split(delimiter)
 
   // String.split includes captured groups. Only the text between matches is a tag.
   // Scan the whole paste without reading or changing the caller's lastIndex.
