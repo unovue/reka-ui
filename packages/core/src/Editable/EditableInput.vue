@@ -61,7 +61,10 @@ watch(context.isEditing, (value) => {
 
 function handleSubmitKeyDown(event: KeyboardEvent) {
   if ((context.submitMode.value === 'enter' || context.submitMode.value === 'both') && event.key === kbd.ENTER && !event.shiftKey && !event.metaKey && !event.isComposing) {
-    event.preventDefault()
+    // Prevent Enter from activating the restored edit trigger outside forms,
+    // while keeping implicit Enter submission intact for enclosing forms.
+    if (!(event.currentTarget as HTMLInputElement | null)?.form)
+      event.preventDefault()
     context.submit()
   }
 }
