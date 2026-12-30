@@ -1,7 +1,21 @@
 import type { VueWrapper } from '@vue/test-utils'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, nextTick } from 'vue'
+import {
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuFilter,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuRoot,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '..'
 import DropdownMenuWithFilter from './story/_DropdownMenuWithFilter.vue'
 
 describe('given DropdownMenu with Filter', () => {
@@ -120,9 +134,82 @@ describe('given DropdownMenu with Filter', () => {
       filterInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
       await nextTick()
 
-      const firstItem = document.querySelector('[role="menuitem"]')
-      const activeDescendant = filterInput?.getAttribute('aria-activedescendant')
-      expect(activeDescendant).toBe(firstItem?.id)
+      const items = [...document.querySelectorAll('[role="menuitem"]')]
+      const firstItem = items[0]
+      expect(firstItem?.id).toBeTruthy()
+      expect(filterInput?.getAttribute('aria-activedescendant')).toBe(firstItem?.id)
+
+      // Press ArrowDown again to move highlight to second item
+      filterInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+      await nextTick()
+
+      const secondItem = items[1]
+      expect(secondItem?.id).toBeTruthy()
+      expect(secondItem?.id).not.toBe(firstItem?.id)
+      expect(filterInput?.getAttribute('aria-activedescendant')).toBe(secondItem?.id)
+    })
+
+    it('should allow overriding generated menu item id and preserve sub trigger id', async () => {
+      wrapper.unmount()
+      const CustomIdMenu = defineComponent({
+        components: {
+          DropdownMenuRoot,
+          DropdownMenuTrigger,
+          DropdownMenuPortal,
+          DropdownMenuContent,
+          DropdownMenuFilter,
+          DropdownMenuItem,
+          DropdownMenuCheckboxItem,
+          DropdownMenuRadioGroup,
+          DropdownMenuRadioItem,
+          DropdownMenuSub,
+          DropdownMenuSubTrigger,
+          DropdownMenuSubContent,
+        },
+        template: `
+          <DropdownMenuRoot :default-open="true">
+            <DropdownMenuTrigger>Open</DropdownMenuTrigger>
+            <DropdownMenuPortal>
+              <DropdownMenuContent>
+                <DropdownMenuFilter />
+                <DropdownMenuItem id="custom-item-id">Custom</DropdownMenuItem>
+                <DropdownMenuCheckboxItem :model-value="true">Check</DropdownMenuCheckboxItem>
+                <DropdownMenuRadioGroup model-value="a">
+                  <DropdownMenuRadioItem value="a">Radio</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSub :default-open="true">
+                  <DropdownMenuSubTrigger>Sub</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuItem>Nested</DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              </DropdownMenuContent>
+            </DropdownMenuPortal>
+          </DropdownMenuRoot>
+        `,
+      })
+      wrapper = mount(CustomIdMenu, { attachTo: document.body }) as unknown as typeof wrapper
+      await nextTick()
+
+      const filterInput = document.querySelector('[role="searchbox"]') as HTMLInputElement
+      filterInput.focus()
+      filterInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+      await nextTick()
+
+      const customItem = document.getElementById('custom-item-id')
+      expect(customItem).toBeTruthy()
+      expect(filterInput.getAttribute('aria-activedescendant')).toBe('custom-item-id')
+
+      const checkboxItem = document.querySelector('[role="menuitemcheckbox"]')
+      const radioItem = document.querySelector('[role="menuitemradio"]')
+      expect(checkboxItem?.id).toBeTruthy()
+      expect(radioItem?.id).toBeTruthy()
+
+      const subTrigger = document.querySelector('[role="menuitem"][aria-haspopup="menu"]')
+      const subMenus = [...document.querySelectorAll('[role="menu"]')]
+      const subMenu = subMenus.find(el => el.getAttribute('aria-labelledby') === subTrigger?.id)
+      expect(subTrigger?.id).toContain('reka-menu-sub-trigger')
+      expect(subMenu).toBeTruthy()
     })
   })
 
