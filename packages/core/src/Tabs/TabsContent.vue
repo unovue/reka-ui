@@ -20,13 +20,16 @@ export interface TabsContentProps extends PrimitiveProps {
 </script>
 
 <script setup lang="ts">
-import { onMounted, onScopeDispose, shallowRef, watch } from 'vue'
+import { mergeProps, onMounted, onScopeDispose, shallowRef, watch } from 'vue'
 import { ManagedPresence } from '@/Presence/usePresence'
 import { renderAs } from '@/Primitive/renderAs'
+import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { onNextFrame } from '@/shared/timeout'
 import { injectTabsRootContext } from './TabsRoot.vue'
 import { getTabsContentSurface } from './useTabs'
 import { useHydratedId, useTabsPartId } from './utils'
+
+defineOptions({ inheritAttrs: false })
 
 const props = defineProps<TabsContentProps>()
 
@@ -58,8 +61,6 @@ if (preventedRef) {
     })
   })
 }
-// Read in the template, which unwraps the ref.
-const isMountAnimationPreventedRef = preventedRef ?? false
 
 // What a `<Presence>` around the element did, without its component instance:
 // the same state, transitions and lifecycle attributes.
@@ -87,18 +88,34 @@ watch(
 onScopeDispose(() => {
   rootContext.unregisterContent(props.value)
 })
+
+// Fallthrough attrs, read in render only: an attrs change re-renders the part.
+const attrs = useUntrackedAttrs()
+
+function renderAttrs() {
+  const own = surface.attrs.value
+  const isPresent = presence.isPresent()
+  return mergeProps(
+    {
+      ...own,
+      id: props.id || own.id,
+      hidden: !isPresent,
+      ...presence.statusAttrs(),
+      style: { animationDuration: preventedRef?.value ? '0s' : undefined },
+    },
+    attrs,
+    // Last: a `display` from the consumer (inline, or a `flex` class) would show the hidden panel.
+    isPresent ? {} : { style: { display: 'none' } },
+  )
+}
 </script>
 
 <template>
   <component
     :is="renderAs(as, asChild)"
     v-if="!rootContext.unmountOnHide.value || present() || presence.isPresent()"
+    v-bind="renderAttrs()"
     :ref="forwardRef"
-    :hidden="!presence.isPresent()"
-    v-bind="{ ...surface.attrs.value, id: props.id || surface.attrs.value.id, ...presence.statusAttrs() }"
-    :style="{
-      animationDuration: isMountAnimationPreventedRef ? '0s' : undefined,
-    }"
   >
     <slot />
   </component>

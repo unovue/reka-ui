@@ -68,7 +68,7 @@ defineExpose(expose)
 const disabled = computed(() => props.disabled || false)
 
 const activedescendant = ref<string | undefined>()
-watchSyncEffect(() => activedescendant.value = contentContext.highlightedElement.value?.id)
+watchSyncEffect(() => activedescendant.value = contentContext.highlightedElement.value?.id || undefined)
 
 onMounted(() => {
   contentContext.onFilterElementChange(currentElement.value)

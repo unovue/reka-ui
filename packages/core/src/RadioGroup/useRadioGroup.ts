@@ -73,8 +73,6 @@ export function getRadioSurface(options: RadioSurfaceOptions): PartSurface<Radio
   const isDisabled = () => toValue(options.disabled) ?? false
 
   function onClick(event: MouseEvent) {
-    // `@click.stop` — propagation is stopped BEFORE the disabled guard.
-    event.stopPropagation()
     if (isDisabled())
       return
 

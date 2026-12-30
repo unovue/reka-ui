@@ -75,4 +75,26 @@ describe('getWeekNumber', () => {
       expect(getWeekNumber(new Temporal.PlainDate(2005, 1, 2), 'de-DE')).toBe(53)
     })
   })
+
+  it('should start the week on Saturday in locales that do (ar-EG)', () => {
+    // Jan 3, 2026 is a Saturday
+    expect(getWeekNumber(new Temporal.PlainDate(2026, 1, 2), 'ar-EG')).toBe(1)
+    expect(getWeekNumber(new Temporal.PlainDate(2026, 1, 3), 'ar-EG')).toBe(2)
+    expect(getWeekNumber(new Temporal.PlainDate(2026, 1, 9), 'ar-EG')).toBe(2)
+    expect(getWeekNumber(new Temporal.PlainDate(2026, 1, 10), 'ar-EG')).toBe(3)
+  })
+
+  describe('other calendar systems', () => {
+    it('should match the Gregorian week for a Buddhist date', () => {
+      const date = new Temporal.PlainDate(2025, 8, 18)
+      expect(getWeekNumber(date.withCalendar('buddhist'), 'en-US')).toBe(getWeekNumber(date, 'en-US'))
+    })
+
+    it('should count from the first day of the year of the calendar', () => {
+      const firstDay = Temporal.PlainDate.from({ year: 1404, month: 1, day: 1, calendar: 'persian' })
+      // 1 Farvardin 1404 is a Friday, so the second week starts a day later
+      expect(getWeekNumber(firstDay, 'fa-IR')).toBe(1)
+      expect(getWeekNumber(firstDay.add({ days: 1 }), 'fa-IR')).toBe(2)
+    })
+  })
 })

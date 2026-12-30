@@ -49,7 +49,7 @@
   },
   {
     'name': 'unmountOnHide',
-    'description': '<p>When <code>true</code>, an inactive <code>TabsContent</code> is removed from the DOM, element and all. When <code>false</code>, it\nstays mounted with the <code>hidden</code> attribute (any <code>display</code> style you give it overrides <code>hidden</code>).</p>\n',
+    'description': '<p>When <code>true</code>, an inactive <code>TabsContent</code> is removed from the DOM, element and all. When <code>false</code>, it\nstays mounted but hidden, whatever <code>display</code> you give it.</p>\n',
     'type': 'boolean',
     'required': false,
     'default': 'true'
@@ -91,7 +91,7 @@
 | `dir` | The reading direction of the combobox when applicable. \<br> If omitted, inherits globally from `ConfigProvider` or assumes LTR (left-to-right) reading mode. | `"ltr" \| "rtl"` | No | - |
 | `modelValue` | The controlled value of the tab to activate. Can be bind as `v-model`. `null` selects no tab. While it has been `undefined` since mount the tabs are uncontrolled: they start on `defaultValue` (not emitted), or on the first enabled tab without one (emitted). Once defined, it stays controlled, also when cleared to `undefined`. | `null \| StringOrNumber` | No | - |
 | `orientation` | The orientation the tabs are laid out. Mainly so arrow navigation is done accordingly (left & right vs. up & down) | `"horizontal" \| "vertical"` | No | `"horizontal"` |
-| `unmountOnHide` | When `true`, an inactive `TabsContent` is removed from the DOM, element and all. When `false`, it stays mounted with the `hidden` attribute (any `display` style you give it overrides `hidden`). | `boolean` | No | `true` |
+| `unmountOnHide` | When `true`, an inactive `TabsContent` is removed from the DOM, element and all. When `false`, it stays mounted but hidden, whatever `display` you give it. | `boolean` | No | `true` |
 
 **Events**
 

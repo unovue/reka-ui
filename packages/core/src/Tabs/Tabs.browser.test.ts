@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import { commands, userEvent } from 'vitest/browser'
 import { defineComponent, h } from 'vue'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from '.'
@@ -47,6 +47,36 @@ describe.each(['automatic', 'manual'] as const)('given Tabs with %s activation, 
     expect(get('two').getAttribute('data-state')).toBe('unchecked')
     expect(get('one').getAttribute('data-state')).toBe('checked')
   })
+})
+
+// #2476: `hidden` alone loses to any `display` the panel has.
+it.each([
+  { source: 'stylesheet', style: undefined },
+  { source: 'inline string', style: 'display: flex' },
+  { source: 'inline object', style: { display: 'flex' } },
+])('keeps mounted inactive flex panels out of the layout and tab order ($source)', async ({ style }) => {
+  document.body.innerHTML = ''
+  if (!style) {
+    const sheet = document.createElement('style')
+    sheet.textContent = '[role="tabpanel"] { display: flex }'
+    document.head.append(sheet)
+    onTestFinished(() => sheet.remove())
+  }
+  mount(defineComponent({
+    setup: () => () => h(TabsRoot, { defaultValue: 'one', activationMode: 'automatic', unmountOnHide: false }, () => [
+      h(TabsList, () => ['one', 'two'].map(value => h(TabsTrigger, { value, 'data-testid': value }, () => value))),
+      ...['one', 'two'].map(value => h(TabsContent, { value, style }, () => `${value} content`)),
+    ]),
+  }), { attachTo: document.body })
+
+  const panels = document.querySelectorAll<HTMLElement>('[role="tabpanel"]')
+  const displays = () => Array.from(panels, panel => getComputedStyle(panel).display)
+  expect(displays()).toEqual(['flex', 'none'])
+
+  document.querySelector<HTMLElement>('[data-testid="two"]')!.focus()
+  await expect.poll(displays).toEqual(['none', 'flex'])
+  await userEvent.keyboard('{Tab}')
+  expect(document.activeElement).toBe(panels[1])
 })
 
 // #842: a press selects a tab once it is released over it, unless

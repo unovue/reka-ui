@@ -505,8 +505,13 @@ describe('given a TagsInput with objects', async () => {
 
     it.each([
       [/,(\s+)?/, 'tag1,tag2', ['tag1', 'tag2']],
+      [/([,;])\s*/, 'vue, reka;ui', ['vue', 'reka', 'ui']],
+      [/(,)|(;)/g, 'vue,reka;ui', ['vue', 'reka', 'ui']],
+      [/(?=(B))/iy, 'aBcbd', ['a', 'Bc', 'bd']],
       // Not trimmed, like a typed draft
       [',', 'tag1, tag2', ['tag1', ' tag2']],
+      // Without a delimiter the paste is one tag
+      ['', 'tag1,tag2', ['tag1,tag2']],
     ])('should add only non-blank tags on paste (delimiter %s, text %j)', expectPastedTags)
 
     it('should not create tag when delimiter is typed during IME composition', async () => {

@@ -366,6 +366,14 @@ export function useNumberField(props: UseNumberFieldProps = {}): UseNumberFieldR
   function applyInputValue(val: string, reason: Reason = 'imperative-action', event?: Event): boolean {
     const wasEditing = isEditing.value
     isEditing.value = false
+    // Blur and Enter also commit on a readonly input, where clamping or snapping would change the value.
+    if (readonly.value) {
+      setInputValue(textValue.value)
+      // Reports what was typed before the field became readonly.
+      if (reason === 'blur' || reason === 'keyboard')
+        commitValue()
+      return false
+    }
     const nextValue = parseInputValue(val)
     // Text that cannot be parsed clears the value, unless `keepValueOnUnparsableInput` asks to keep it
     // (blank text always clears).

@@ -157,6 +157,101 @@ describe('calendar', async () => {
     expect(heading).toHaveTextContent('January 1990')
   })
 
+  it.each([
+    ['CalendarDate', new Temporal.PlainDate(2026, 5, 10)],
+    ['CalendarDateTime', new Temporal.PlainDateTime(2026, 5, 10, 9)],
+    ['ZonedDateTime', new Temporal.PlainDateTime(2026, 5, 10, 9).toZonedDateTime('America/New_York')],
+  ])('moves one month when `nextPage` and `prevPage` step by a month - `%s`', async (_, modelValue) => {
+    const { getByTestId, user } = setup({ calendarProps: {
+      modelValue,
+      nextPage: (date: DateValue) => date.add({ months: 1 }),
+      prevPage: (date: DateValue) => date.subtract({ months: 1 }),
+    } })
+
+    await user.click(getByTestId('next-button'))
+    expect(getByTestId('heading')).toHaveTextContent('June 2026')
+
+    await user.click(getByTestId('prev-button'))
+    await user.click(getByTestId('prev-button'))
+    expect(getByTestId('heading')).toHaveTextContent('April 2026')
+  })
+
+  it('disables the page buttons at the limits when `nextPage` and `prevPage` step by a month', async () => {
+    const { getByTestId, rerender } = setup()
+    const pagingProps = {
+      placeholder: new Temporal.PlainDate(2026, 5, 10),
+      nextPage: (date: DateValue) => date.add({ months: 1 }),
+      prevPage: (date: DateValue) => date.subtract({ months: 1 }),
+    }
+
+    await rerender({ calendarProps: { ...pagingProps, minValue: new Temporal.PlainDate(2026, 5, 1), maxValue: new Temporal.PlainDate(2026, 5, 31) } })
+    expect(getByTestId('prev-button')).toBeDisabled()
+    expect(getByTestId('next-button')).toBeDisabled()
+
+    await rerender({ calendarProps: { ...pagingProps, minValue: new Temporal.PlainDate(2026, 4, 30), maxValue: new Temporal.PlainDate(2026, 6, 1) } })
+    expect(getByTestId('prev-button')).toBeEnabled()
+    expect(getByTestId('next-button')).toBeEnabled()
+  })
+
+  it.each([
+    // [months per step, minValue, maxValue, is prev disabled, is next disabled], May and June are in view
+    [2, new Temporal.PlainDate(2026, 4, 10), new Temporal.PlainDate(2026, 7, 31), false, false],
+    [2, new Temporal.PlainDate(2026, 5, 1), new Temporal.PlainDate(2026, 6, 30), true, true],
+    [1, new Temporal.PlainDate(2026, 5, 1), new Temporal.PlainDate(2026, 6, 30), true, true],
+    [1, new Temporal.PlainDate(2026, 4, 30), new Temporal.PlainDate(2026, 7, 1), false, false],
+    [6, new Temporal.PlainDate(2025, 12, 31), new Temporal.PlainDate(2026, 11, 1), false, false],
+    [6, new Temporal.PlainDate(2026, 1, 1), new Temporal.PlainDate(2026, 10, 31), true, true],
+  ])('checks the page buttons with two months in view and a step of %i - %s to %s', async (step, minValue, maxValue, isPrevDisabled, isNextDisabled) => {
+    const { getByTestId, rerender } = setup()
+    await rerender({ calendarProps: {
+      placeholder: new Temporal.PlainDate(2026, 5, 10),
+      numberOfMonths: 2,
+      minValue,
+      maxValue,
+      nextPage: (date: DateValue) => date.add({ months: step }),
+      prevPage: (date: DateValue) => date.subtract({ months: step }),
+    } })
+
+    expect(getByTestId('prev-button').hasAttribute('disabled')).toBe(isPrevDisabled)
+    expect(getByTestId('next-button').hasAttribute('disabled')).toBe(isNextDisabled)
+  })
+
+  it('goes to the first month of the year for a year step in the Islamic calendar', async () => {
+    const { getByTestId, user } = setup({ calendarProps: {
+      modelValue: new Temporal.PlainDate(2026, 5, 10, 'islamic-umalqura'),
+      nextPage: (date: DateValue) => date.add({ years: 1 }),
+    } })
+
+    await user.click(getByTestId('next-button'))
+    expect(getByTestId('heading')).toHaveTextContent('Muharram 1448')
+  })
+
+  it.each(['gregory', 'islamic-umalqura'])('keeps the page buttons enabled when a year step reaches a year with selectable days - %s', (calendar) => {
+    const placeholder = new Temporal.PlainDate(2026, 5, 10, calendar)
+    const { getByTestId } = setup({ calendarProps: {
+      placeholder,
+      nextPage: (date: DateValue) => date.add({ years: 1 }),
+      prevPage: (date: DateValue) => date.subtract({ years: 1 }),
+      minValue: placeholder.subtract({ years: 1 }).with({ month: 12, day: 1 }),
+      maxValue: placeholder.add({ years: 1 }).with({ month: 1, day: 10 }),
+    } })
+    expect(getByTestId('prev-button')).toBeEnabled()
+    expect(getByTestId('next-button')).toBeEnabled()
+  })
+
+  it('moves to `maxValue` with Shift+PageDown when it is less than a year away', async () => {
+    const { getByTestId, user } = setup({ calendarProps: {
+      modelValue: new Temporal.PlainDate(2026, 5, 10),
+      maxValue: new Temporal.PlainDate(2027, 3, 20),
+    } })
+
+    getByTestId('date-5-10').focus()
+    await user.keyboard('{Shift>}{PageDown}{/Shift}')
+
+    expect(getByTestId('heading')).toHaveTextContent('March 2027')
+    expect(getByTestId('date-3-20')).toHaveFocus()
+  })
+
   it('navigates the months backwards using the prev button', async () => {
     const { getByTestId, user } = setup({ calendarProps: { modelValue: calendarDate } })
 

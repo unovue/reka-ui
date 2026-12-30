@@ -1,5 +1,5 @@
 import { isClient } from '@vueuse/shared'
-import { shallowReactive } from 'vue'
+import { shallowReactive, toRaw } from 'vue'
 
 /**
  * Centralized DismissableLayer stack manager (transport only).
@@ -211,14 +211,21 @@ function handleKeyDown(event: KeyboardEvent) {
 }
 
 // --- registration ---
+// An unmounting layer unregisters inside its parent's render. A reactive read
+// there would make that render depend on the list it is about to change, and so
+// run a second time, which cuts off the parent's list moves (#613).
+function removeFrom<T>(list: T[], item: T): boolean {
+  const i = toRaw(list).indexOf(item)
+  if (i !== -1)
+    list.splice(i, 1)
+  return toRaw(list).length === 0
+}
+
 export function registerStackLayer(layer: StackLayer): () => void {
   layers.push(layer)
   installKeydownListener()
   return () => {
-    const i = layers.indexOf(layer)
-    if (i !== -1)
-      layers.splice(i, 1)
-    if (layers.length === 0)
+    if (removeFrom(layers, layer))
       teardownKeydownListener()
   }
 }
@@ -243,11 +250,9 @@ export function registerOutsideSubscriber(sub: OutsideSubscriber): () => void {
       window.clearTimeout(timer)
       armingTimers.delete(timer)
     }
-    const i = outsideSubscribers.indexOf(sub)
-    if (i !== -1)
-      outsideSubscribers.splice(i, 1)
+    const isEmpty = removeFrom(outsideSubscribers, sub)
     cancelTouch(sub)
-    if (outsideSubscribers.length === 0)
+    if (isEmpty)
       teardownOutsideListeners()
   }
 }
@@ -255,9 +260,7 @@ export function registerOutsideSubscriber(sub: OutsideSubscriber): () => void {
 export function registerBranch(el: HTMLElement): () => void {
   branches.push(el)
   return () => {
-    const i = branches.indexOf(el)
-    if (i !== -1)
-      branches.splice(i, 1)
+    removeFrom(branches, el)
   }
 }
 

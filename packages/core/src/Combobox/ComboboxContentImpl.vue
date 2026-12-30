@@ -71,7 +71,7 @@ export const [injectComboboxContentContext, provideComboboxContentContext]
 import type { WrapperSpec } from '@/shared/splitWrapperAttrs'
 import { refAutoReset } from '@vueuse/shared'
 import { computed, getCurrentInstance, mergeProps, nextTick, onMounted, onUnmounted, toRefs, watch } from 'vue'
-import { useCollectionSlot } from '@/Collection'
+import { useCollection, useCollectionSlot } from '@/Collection'
 import { DISMISSABLE_LAYER_WRAPPER, dismissableLayerOptions, useDismissableLayer } from '@/DismissableLayer/useDismissableLayer'
 import { FOCUS_SCOPE_WRAPPER, focusScopeOptions, useFocusScope } from '@/FocusScope/useFocusScope'
 import { getTabbableCandidates } from '@/FocusScope/utils'
@@ -293,6 +293,17 @@ const listboxRootContext = injectListboxRootContext()
 const listboxSurface = getListboxContentSurface(listboxRootContext, { isClickFocus })
 useCollectionSlot(currentElement)
 
+const { getItem } = useCollection()
+
+// A mouse pick leaves the focus where it is (the input): an option that takes it would lose
+// it to the body when the content closes. One listener for the list, not one per item; other
+// widgets in the content (a radio group) still take the focus.
+function handleMousedown(event: MouseEvent) {
+  const item = (event.target as Element).closest<HTMLElement>('[data-reka-collection-item]')
+  if (item && getItem(item, true))
+    event.preventDefault()
+}
+
 // Each `*Wrapper` is what that component received, merged as the template
 // merged it: the content's attrs fell through over the root
 // `ListboxContent`'s bindings, and each as-child slot merged what its
@@ -302,6 +313,7 @@ useCollectionSlot(currentElement)
 const LISTBOX_CONTENT_WRAPPER: WrapperSpec = { props: { as: false, asChild: true }, emits: [] }
 const listboxContentWrapper = computed(() => splitWrapperAttrs(mergeProps({ asChild: true }, instance.proxy!.$attrs), LISTBOX_CONTENT_WRAPPER))
 const focusScopeWrapper = computed(() => splitWrapperAttrs(mergeProps(mergeProps(listboxContentWrapper.value.rest, listboxSurface.attrs.value), {
+  onMousedown: handleMousedown,
   asChild: true,
   present: props.present,
   onMountAutoFocus: (event: Event) => event.preventDefault(),

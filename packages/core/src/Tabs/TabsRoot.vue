@@ -60,7 +60,7 @@ export interface TabsRootProps<T extends StringOrNumber = StringOrNumber> extend
   modelValue?: T | null
   /**
    * When `true`, an inactive `TabsContent` is removed from the DOM, element and all. When `false`, it
-   * stays mounted with the `hidden` attribute (any `display` style you give it overrides `hidden`).
+   * stays mounted but hidden, whatever `display` you give it.
    *
    * @defaultValue `true`
    */

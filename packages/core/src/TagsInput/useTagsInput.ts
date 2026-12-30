@@ -493,6 +493,23 @@ export function getTagsInputClearSurface(rootContext: Pick<TagsInputRootContext<
   )
 }
 
+function splitPastedText(value: string, delimiter: string | RegExp) {
+  if (typeof delimiter === 'string')
+    return delimiter ? value.split(delimiter) : [value]
+
+  // String.split includes captured groups. Only the text between matches is a tag.
+  // Scan the whole paste without reading or changing the caller's lastIndex.
+  const separator = new RegExp(delimiter.source, `g${delimiter.flags.replace(/[gy]/g, '')}`)
+  const parts: string[] = []
+  let start = 0
+  for (const match of value.matchAll(separator)) {
+    parts.push(value.slice(start, match.index))
+    start = match.index + match[0].length
+  }
+  parts.push(value.slice(start))
+  return parts
+}
+
 export interface TagsInputInputSurfaceOptions {
   placeholder?: MaybeRefOrGetter<string | undefined>
   maxLength?: MaybeRefOrGetter<number | undefined>
@@ -652,10 +669,7 @@ export function createTagsInputInputSurface(
     const value = clipboardData.getData('text')
     // Blank pieces (a trailing delimiter, a paste of only spaces) are not tags.
     // Other pieces are added as pasted, like a typed draft.
-    const delimiter = context.delimiter.value
-    const texts = (delimiter ? value.split(delimiter) : [value])
-      // A RegExp delimiter's unmatched capture group splits out `undefined`.
-      .filter((text): text is string => typeof text === 'string' && text.trim() !== '')
+    const texts = splitPastedText(value, context.delimiter.value).filter(text => text.trim() !== '')
     if (!texts.length)
       return
     // A paste commits every tag it adds as one change.

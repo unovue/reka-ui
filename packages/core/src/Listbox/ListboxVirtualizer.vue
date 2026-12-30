@@ -31,7 +31,7 @@ import { findValuesBetween, getActiveElement, useForwardElement, useId } from '@
 import { isDisabledItem } from '@/shared/isDisabledItem'
 import { injectListboxRootContext } from './ListboxRoot.vue'
 import { useListVirtualizer } from './useListVirtualizer'
-import { compare, queryCheckedElement } from './utils'
+import { compare, isSelectAllShortcut, queryCheckedElement } from './utils'
 
 const props = defineProps<ListboxVirtualizerProps<T>>()
 
@@ -263,7 +263,7 @@ rootContext.virtualKeydownHook.on(({ event, intent: resolvedIntent }) => {
   let intent: 'first' | 'last' | 'prev' | 'next' | undefined = resolvedIntent ?? undefined
 
   // Meta + A, select all feature
-  if (isMetaKey && event.key === 'a' && rootContext.multiple.value) {
+  if (isSelectAllShortcut(event) && rootContext.multiple.value) {
     event.preventDefault()
     const isDisabled = list.createDisabledLookup(slots as any)
     rootContext.modelValue.value = options.value.filter(option => !isDisabled(option as T))

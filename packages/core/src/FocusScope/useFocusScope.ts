@@ -4,6 +4,7 @@ import { isClient } from '@vueuse/shared'
 import { computed, getCurrentInstance, getCurrentScope, inject, nextTick, provide, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
 import { containsComposed, getActiveElement, getEventTarget, getOwnerDocument, getRootNode } from '@/shared'
 import { createWrapperEmit } from '@/shared/splitWrapperAttrs'
+import { untracked } from '@/shared/untracked'
 import { createFocusGuard } from '@/shared/useFocusGuards'
 import { createFocusScopesStack } from './stack'
 import {
@@ -325,7 +326,8 @@ export function useFocusScope(options: UseFocusScopeOptions) {
     }
     container.addEventListener(AUTOFOCUS_ON_UNMOUNT, unmountEventHandler)
     scopeNode.focusLeftAtUnmount = hasFocusLeftScope(container)
-    container.dispatchEvent(unmountEvent)
+    // The handlers must not become dependencies of the parent's render, which runs this.
+    untracked(() => container.dispatchEvent(unmountEvent))
 
     // Signal that blur events fired below are system-initiated (focus trap
     // cleanup), not user-initiated. Consumers can use this to skip validation.

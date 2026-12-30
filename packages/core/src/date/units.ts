@@ -116,6 +116,12 @@ function daysBetween(from: DateValue, to: DateValue): number {
   return toPlainDate(from).until(toPlainDate(to), { largestUnit: 'days' }).days
 }
 
+/** Whether the later date is in the same month of the next year as the earlier one, or after that. */
+function isYearApart(a: DateValue, b: DateValue): boolean {
+  const [start, end] = daysBetween(a, b) < 0 ? [b, a] : [a, b]
+  return daysBetween(startOfMonth(start).add({ years: 1 }), end) >= 0
+}
+
 /** `value` snapped to the first day (`day: 1`) and / or the first month (`month: 1`) of its period. */
 function withFields(value: DateValue, fields: DateFields): DateValue {
   return Object.keys(fields).length ? value.with(fields) : value
@@ -194,36 +200,37 @@ const dayAdapter: CalendarUnitAdapter = {
     const duration: DateFields = {}
     if (diff >= getDaysInMonth(previousFirst))
       duration.day = 1
-    if (diff >= 365)
+    if (isYearApart(previousFirst, first))
       duration.month = 1
     return withFields(first, duration)
   },
   nextPageStart: (grid, _layout, fn) => {
-    const lastPeriodInView = grid.at(-1)!.value
+    const firstMonthAfterView = grid.at(-1)!.value.add({ months: 1 }).with({ day: 1 })
     if (!fn)
-      return lastPeriodInView.add({ months: 1 }).with({ day: 1 })
-    const firstPeriodOfNextPage = fn(lastPeriodInView, 'day')
-    const diff = daysBetween(lastPeriodInView, firstPeriodOfNextPage)
-    const duration: DateFields = {}
-    if (diff >= 7)
-      duration.day = 1
-    if (diff >= getDaysInMonth(lastPeriodInView))
-      duration.month = 1
-    return withFields(firstPeriodOfNextPage, duration)
+      return firstMonthAfterView
+    // Like `pageTarget`, the function pages from the first month in view.
+    const first = grid[0].value
+    const nextPage = startOfMonth(fn(first, 'day'))
+    if (isYearApart(first, nextPage))
+      return startOfYear(nextPage)
+    if (isSameMonth(nextPage, first))
+      return nextPage
+    // The first month the next page adds: the two pages may overlap.
+    return daysBetween(firstMonthAfterView, nextPage) > 0 ? nextPage : firstMonthAfterView
   },
   prevPageEnd: (grid, _layout, fn) => {
-    const firstPeriodInView = grid[0].value
+    const first = grid[0].value
+    const lastMonthBeforeView = endOfMonth(first.subtract({ months: 1 }))
     if (!fn)
-      return endOfMonth(firstPeriodInView.subtract({ months: 1 }))
-    const lastPeriodOfPrevPage = fn(firstPeriodInView, 'day')
-    const diff = daysBetween(lastPeriodOfPrevPage, firstPeriodInView)
-    const duration: DateFields = {}
-    let result = lastPeriodOfPrevPage
-    if (diff >= getDaysInMonth(firstPeriodInView))
-      result = result.with({ month: result.monthsInYear })
-    if (diff >= 7)
-      result = endOfMonth(result)
-    return result
+      return lastMonthBeforeView
+    const prevPage = fn(first, 'day')
+    if (isYearApart(prevPage, first))
+      return endOfYear(prevPage)
+    if (isSameMonth(prevPage, first))
+      return endOfMonth(prevPage)
+    // The last month the previous page adds: the two pages may overlap.
+    const lastMonthOfPrevPage = endOfMonth(prevPage.add({ months: grid.length - 1 }))
+    return daysBetween(lastMonthOfPrevPage, lastMonthBeforeView) > 0 ? lastMonthOfPrevPage : lastMonthBeforeView
   },
   formatCell: (_formatter, d, locale) => getNumberFormat(locale).format(d.day),
   formatLabel: (formatter, d) => formatter.custom(d, DAY_LABEL_OPTIONS),

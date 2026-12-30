@@ -171,6 +171,8 @@ export function useRovingFocusGroup(options: UseRovingFocusGroupOptions) {
   const currentTabStopId = options.currentTabStopId ?? ref<string | null | undefined>()
   const isTabbingBackOut = ref(false)
   let isClickFocus = false
+  // The ref follows a plain count: an item leaves inside its parent's render, which must not read the ref (#613).
+  let itemCount = 0
   const focusableItemsCount = ref(0)
 
   const { getItems, getItem } = useCollection({ isProvider: true })
@@ -351,12 +353,12 @@ export function useRovingFocusGroup(options: UseRovingFocusGroupOptions) {
       isTabbingBackOut.value = true
     },
     onFocusableItemAdd: () => {
-      focusableItemsCount.value++
+      focusableItemsCount.value = ++itemCount
     },
     rootElement: options.element,
     onDetachedItemKeydown,
     onFocusableItemRemove: () => {
-      focusableItemsCount.value--
+      focusableItemsCount.value = --itemCount
     },
     claimPreMountTabStop: (tabStopId, active) => {
       if (!active && !hasNoActiveItem?.())

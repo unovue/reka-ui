@@ -9,7 +9,7 @@ import { createShadowHost } from '@/shared/test/shadowDom'
 import { resetBodyScrollLock, useBodyScrollLock } from '@/shared/useBodyScrollLock'
 import { sleep } from '@/test'
 import { DismissableLayerBranch, DismissableLayer as DismissableLayerPrimitive } from '.'
-import { branches, resetLayerStack } from './layerStack'
+import { branches, layerElements, resetLayerStack } from './layerStack'
 import DismissableLayer from './story/_DismissableLayer.vue'
 import { isLayerExist } from './utils'
 
@@ -1394,4 +1394,20 @@ describe('given a touch press outside while the stack changes before its click',
     expect(onDismissLower).not.toHaveBeenCalled()
     expect(onDismissModal).not.toHaveBeenCalled()
   })
+})
+
+it('does not render the parent again when removing a layer (#613)', async () => {
+  const open = ref(true)
+  const render = vi.fn(() => open.value ? h(DismissableLayerPrimitive, { disableOutsidePointerEvents: true }) : null)
+  const wrapper = mount(defineComponent({ setup: () => render }), { attachTo: document.body })
+  onTestFinished(() => wrapper.unmount())
+  await nextTick()
+  expect(layerElements()).toHaveLength(1)
+  render.mockClear()
+
+  open.value = false
+  await nextTick()
+
+  expect(layerElements()).toHaveLength(0)
+  expect(render).toHaveBeenCalledTimes(1)
 })

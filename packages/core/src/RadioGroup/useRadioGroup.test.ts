@@ -191,7 +191,7 @@ describe('useRadioGroup — item surface', () => {
     expect(useRadioGroup().getItemSurface('a').props.value.required).toBeUndefined()
   })
 
-  it('onClick stops propagation, checks the radio with reason item-press and the click event', () => {
+  it('onClick checks the radio, lets the click through, with reason item-press and the click event', () => {
     const onUpdate = vi.fn()
     const r = useRadioGroup({ defaultValue: 'a', onUpdate })
     const outer = vi.fn()
@@ -204,7 +204,7 @@ describe('useRadioGroup — item surface', () => {
     document.body.removeEventListener('click', outer)
     el.remove()
 
-    expect(outer).not.toHaveBeenCalled()
+    expect(outer).toHaveBeenCalledTimes(1)
     expect(r.modelValue.value).toBe('b')
     expect(onUpdate).toHaveBeenCalledWith('b', expect.objectContaining({ reason: 'item-press', event, isCanceled: false }))
     expect(r.lastChangeDetails.value.reason).toBe('item-press')
