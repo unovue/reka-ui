@@ -516,3 +516,154 @@ describe('given an editable inside a focusable ancestor, pressing a trigger in W
     expect(states).toEqual(['edit', 'submit', 'edit'])
   })
 })
+
+describe('focus restoration when ending an edit', () => {
+  it('restores focus to EditableEditTrigger on Escape', async () => {
+    const { edit, input } = setup({ editableProps: { defaultValue: 'Hello', submitMode: 'both', activationMode: 'none' } })
+
+    edit.focus()
+    await userEvent.keyboard(kbd.ENTER)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+
+    await userEvent.keyboard(kbd.ESCAPE)
+    await vi.waitFor(() => expect(edit).toHaveFocus())
+  })
+
+  it('restores focus to EditableEditTrigger on Enter submit', async () => {
+    const { edit, input } = setup({ editableProps: { defaultValue: 'Hello', submitMode: 'both', activationMode: 'none' } })
+
+    edit.focus()
+    await userEvent.keyboard(kbd.ENTER)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+
+    await userEvent.type(input, '!')
+    await userEvent.keyboard(kbd.ENTER)
+    await vi.waitFor(() => expect(edit).toHaveFocus())
+  })
+
+  it('restores focus to EditableEditTrigger when Cancel or Submit trigger is activated', async () => {
+    const { edit, input, cancel, submit } = setup({ editableProps: { defaultValue: 'Hello', submitMode: 'both', activationMode: 'none' } })
+
+    await userEvent.click(edit)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+    await userEvent.click(cancel)
+    await vi.waitFor(() => expect(edit).toHaveFocus())
+
+    await userEvent.click(edit)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+    await userEvent.click(submit)
+    await vi.waitFor(() => expect(edit).toHaveFocus())
+  })
+
+  it('restores focus to EditablePreview when no EditableEditTrigger is mounted and activationMode is not focus', async () => {
+    const { getByTestId } = render(defineComponent({
+      components: { EditableRoot, EditableArea, EditablePreview, EditableInput },
+      template: `
+        <EditableRoot default-value="Hello" submit-mode="both" activation-mode="dblclick">
+          <EditableArea>
+            <EditablePreview data-testid="preview" />
+            <EditableInput data-testid="input" />
+          </EditableArea>
+        </EditableRoot>
+      `,
+    }))
+    const preview = getByTestId('preview')
+    const input = getByTestId('input')
+
+    await userEvent.dblClick(preview)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+
+    await userEvent.keyboard(kbd.ESCAPE)
+    await vi.waitFor(() => expect(preview).toHaveFocus())
+  })
+
+  it('does not re-enter edit mode on Escape when activationMode is focus and no EditableEditTrigger is mounted', async () => {
+    const { getByTestId } = render(defineComponent({
+      components: { EditableRoot, EditableArea, EditablePreview, EditableInput },
+      template: `
+        <EditableRoot default-value="Hello" submit-mode="both" activation-mode="focus">
+          <EditableArea>
+            <EditablePreview data-testid="preview" />
+            <EditableInput data-testid="input" />
+          </EditableArea>
+        </EditableRoot>
+      `,
+    }))
+    const preview = getByTestId('preview')
+    const input = getByTestId('input')
+
+    await userEvent.click(preview)
+    await vi.waitFor(() => expect(input).toHaveFocus())
+
+    await userEvent.keyboard(kbd.ESCAPE)
+    await nextTick()
+    await nextTick()
+
+    expect(preview).toBeVisible()
+    expect(input).not.toBeVisible()
+  })
+
+  it('does not steal focus when dismissed by focusing an outside element', async () => {
+    const { getByTestId } = render(defineComponent({
+      components: { EditableRoot, EditableArea, EditablePreview, EditableInput, EditableEditTrigger },
+      template: `
+        <div>
+          <EditableRoot default-value="Hello" submit-mode="blur" activation-mode="none">
+            <EditableArea>
+              <EditablePreview />
+              <EditableInput data-testid="input" />
+            </EditableArea>
+            <EditableEditTrigger data-testid="edit" />
+          </EditableRoot>
+          <button data-testid="outside">Outside</button>
+        </div>
+      `,
+    }))
+
+    await userEvent.click(getByTestId('edit'))
+    await vi.waitFor(() => expect(getByTestId('input')).toHaveFocus())
+
+    await userEvent.click(getByTestId('outside'))
+    await nextTick()
+    await nextTick()
+
+    expect(getByTestId('outside')).toHaveFocus()
+  })
+
+  it('does not steal focus from the input when a submit handler immediately reopens edit mode', async () => {
+    let reopened = false
+    const rootRef = ref<{ edit: () => void }>()
+    const { getByTestId } = render(defineComponent({
+      components: { EditableRoot, EditableArea, EditablePreview, EditableInput, EditableEditTrigger },
+      setup() {
+        return {
+          rootRef,
+          onSubmit() {
+            if (!reopened) {
+              reopened = true
+              rootRef.value?.edit()
+            }
+          },
+        }
+      },
+      template: `
+        <EditableRoot ref="rootRef" default-value="Hello" submit-mode="enter" activation-mode="none" @submit="onSubmit">
+          <EditableArea>
+            <EditablePreview />
+            <EditableInput data-testid="input" />
+          </EditableArea>
+          <EditableEditTrigger data-testid="edit" />
+        </EditableRoot>
+      `,
+    }))
+
+    await userEvent.click(getByTestId('edit'))
+    await vi.waitFor(() => expect(getByTestId('input')).toHaveFocus())
+
+    await userEvent.keyboard(kbd.ENTER)
+    await nextTick()
+    await nextTick()
+
+    expect(getByTestId('input')).toHaveFocus()
+  })
+})

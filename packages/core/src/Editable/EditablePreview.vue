@@ -1,17 +1,27 @@
 <script lang="ts">
 import type { PrimitiveProps } from '@/Primitive'
-import { computed } from 'vue'
 import { injectEditableRootContext } from './EditableRoot.vue'
 
 export interface EditablePreviewProps extends PrimitiveProps {}
 </script>
 
 <script setup lang="ts">
-import { Primitive } from '@/Primitive'
+import { computed, onBeforeUnmount, watch } from 'vue'
+import { Primitive, usePrimitiveElement } from '@/Primitive'
 
 const props = withDefaults(defineProps<EditablePreviewProps>(), { as: 'span' })
 
 const context = injectEditableRootContext()
+const { primitiveElement, currentElement } = usePrimitiveElement()
+
+watch(currentElement, (el) => {
+  context.previewRef.value = el
+}, { immediate: true })
+
+onBeforeUnmount(() => {
+  if (context.previewRef.value === currentElement.value)
+    context.previewRef.value = undefined
+})
 
 const placeholder = computed(() => context.placeholder.value?.preview)
 
@@ -27,6 +37,7 @@ function handleDoubleClick() {
 
 <template>
   <Primitive
+    ref="primitiveElement"
     v-bind="props"
     :tabindex="context.disabled.value ? -1 : 0"
     :data-placeholder-shown="context.isEditing.value ? undefined : ''"

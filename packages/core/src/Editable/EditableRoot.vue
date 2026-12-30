@@ -25,6 +25,8 @@ type EditableRootContext = {
   submit: () => void
   onTriggerPointerDown: (event: PointerEvent) => void
   inputRef: Ref<HTMLInputElement | undefined>
+  editTriggerRef: Ref<HTMLElement | undefined>
+  previewRef: Ref<HTMLElement | undefined>
   startWithEditMode: Ref<boolean>
   isEmpty: Ref<boolean>
   readonly: Ref<boolean>
@@ -76,7 +78,7 @@ export const [injectEditableRootContext, provideEditableRootContext]
 <script setup lang="ts">
 import type { Ref } from 'vue'
 import { useVModel } from '@vueuse/core'
-import { computed, ref, toRefs, watch } from 'vue'
+import { computed, nextTick, ref, toRefs, watch } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 
@@ -131,6 +133,8 @@ const {
 } = toRefs(props)
 
 const inputRef = ref<HTMLInputElement | undefined>()
+const editTriggerRef = ref<HTMLElement | undefined>()
+const previewRef = ref<HTMLElement | undefined>()
 const dir = useDirection(propDir)
 const isEditing = ref(startWithEditMode.value ?? false)
 
@@ -153,9 +157,36 @@ watch(() => modelValue.value, () => {
   inputValue.value = modelValue.value
 }, { immediate: true, deep: true })
 
-function cancel() {
+function hasFocusInsideRoot() {
+  const rootElement = currentElement.value
+  if (!rootElement)
+    return false
+  const activeElement = (rootElement.getRootNode() as Document | ShadowRoot).activeElement
+  return !!(activeElement && rootElement.contains(activeElement))
+}
+
+function restoreFocus() {
+  nextTick(() => {
+    if (isEditing.value || disabled.value)
+      return
+    if (editTriggerRef.value?.isConnected) {
+      editTriggerRef.value.focus({ preventScroll: true })
+    }
+    else if (activationMode.value !== 'focus' && previewRef.value?.isConnected) {
+      previewRef.value.focus({ preventScroll: true })
+    }
+  })
+}
+
+function cancelEdit(shouldRestoreFocus: boolean) {
   isEditing.value = false
   emits('update:state', 'cancel')
+  if (shouldRestoreFocus)
+    restoreFocus()
+}
+
+function cancel() {
+  cancelEdit(hasFocusInsideRoot())
 }
 
 function edit() {
@@ -169,20 +200,26 @@ function edit() {
   emits('update:state', 'edit')
 }
 
-function submit() {
+function submitEdit(shouldRestoreFocus: boolean) {
   modelValue.value = inputValue.value
   isEditing.value = false
 
   emits('update:state', 'submit')
   emits('submit', inputValue.value)
+  if (shouldRestoreFocus)
+    restoreFocus()
+}
+
+function submit() {
+  submitEdit(hasFocusInsideRoot())
 }
 
 function handleDismiss() {
   if (isEditing.value) {
     if (submitMode.value === 'blur' || submitMode.value === 'both')
-      submit()
+      submitEdit(false)
     else
-      cancel()
+      cancelEdit(false)
   }
 }
 
@@ -253,6 +290,8 @@ provideEditableRootContext({
   submitMode,
   selectOnFocus,
   inputRef,
+  editTriggerRef,
+  previewRef,
   startWithEditMode,
   isEmpty,
   readonly,
