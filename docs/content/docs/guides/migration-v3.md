@@ -213,13 +213,13 @@ The composables are new and additive. A standalone `useTree()` returns the selec
 
 ## Vue 3.5 and Node 22
 
-v3 requires Vue 3.5 or later (the `vue` peer range is now `>= 3.5.0`) and Node 22 or later wherever the package runs on the server. v3 depends on VueUse 15, which already requires both.
+v3 requires Vue 3.5.22 or later (the `vue` peer range is now `>= 3.5.22`) and Node 22 or later wherever the package runs on the server. v3 depends on VueUse 15, which already requires Vue 3.5 and Node 22; its type declarations need the directive types of Vue 3.5.22.
 
 Generated ids now always come from Vue's own [`useId()`](https://vuejs.org/api/composition-api-helpers.html#useid), unless you pass an `id` or give `ConfigProvider` a `useId` function. The module counter v2 used on Vue 3.4 is gone. Importing `useId` by name, instead of reading it from the whole `vue` module, lets your bundler drop the parts of Vue you don't use, such as the Vapor runtime in Vue 3.6.
 
 What to check in your code:
 
-- Upgrade `vue` to 3.5 or later. With Nuxt, upgrade Nuxt to a release that ships Vue 3.5.
+- Upgrade `vue` to 3.5.22 or later. With Nuxt, also check that the installed `vue` is at least 3.5.22.
 - Run SSR, prerendering and build scripts on Node 22 or later.
 - A `ConfigProvider` `use-id` you added only to work around Vue 3.4 hydration mismatches can be removed. Keep it if your framework prerenders with a different Vue app id prefix than the client hydrates with.
 
@@ -673,6 +673,7 @@ In v2, `TagsInputRoot` and `PinInputRoot` kept a local copy of the model (a pass
 - **In-place changes.** Calling `push` or `splice` on an array bound to `TagsInputRoot` or `PinInputRoot` no longer emits `update:modelValue`. Assign a new array instead.
 - **Controlled TagsInput and PinInput.** With `:model-value` and no `update:model-value` handler, the tags or digits no longer change locally. Update the bound value in the handler, or use `v-model`. When the parent does not apply a change, TagsInput keeps the typed text in the input, and PinInput puts the digit back and does not move focus.
 - **Uncontrolled Editable.** On a submit that changes the value, the order is now `beforeUpdate:modelValue`, `update:modelValue`, `update:state` (`'submit'`), `submit`; v2 emitted `update:modelValue` on the next tick, after the other two. A controlled Editable already emitted in this order. For both, a submit cancelled in `beforeUpdate:modelValue` keeps the field in edit mode, and neither `update:state` nor `submit` fires. A submit with an unchanged value emits no `update:modelValue` but still leaves edit mode and fires `update:state` and `submit`.
+- **Focus after an edit.** When an edit is submitted or cancelled from the keyboard or the triggers, `EditableRoot` returns the focus to `EditableEditTrigger`, or to `EditablePreview` when there is no edit trigger to focus. In v2 the focus was lost with the hidden input. A press or focus move outside keeps the focus where the user sent it, and so does a listener of `submit` or `update:state` that focuses something else. With `activationMode="focus"`, clicking a preview that already has the focus starts a new edit.
 
 ## Select
 

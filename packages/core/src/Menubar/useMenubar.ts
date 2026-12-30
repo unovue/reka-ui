@@ -7,6 +7,7 @@ import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared
 import type { Direction } from '@/shared/types'
 import { computed, nextTick, ref, toValue, watch } from 'vue'
 import { isTriggerPressInFlight, trackTriggerPress } from '@/DismissableLayer/utils'
+import { focus } from '@/FocusScope/utils'
 import { useMenuRoot } from '@/Menu/useMenu'
 import { createPartSurface, defineReactiveIds, getterRef, peekReactiveId, useControllableState } from '@/shared'
 import { isDisabledItem } from '@/shared/isDisabledItem'
@@ -432,6 +433,9 @@ export function createMenubarContentSurface(
     // Prevent navigation when we're opening a submenu
     if (isNextKey && targetIsSubTrigger)
       return
+    // or when we're closing a submenu rendered inside this content
+    if (isPrevKey && target.closest('[data-reka-menubar-content]') !== event.currentTarget)
+      return
 
     const nextValue = getNextMenuValue(options.getItems(), menuContext.value, isPrevKey, rootContext.loop.value)
     if (nextValue)
@@ -445,7 +449,7 @@ export function createMenubarContentSurface(
       if (!event.defaultPrevented) {
         const menubarOpen = Boolean(rootContext.modelValue.value)
         if (!menubarOpen && !hasInteractedOutside)
-          menuContext.triggerElement.value?.focus()
+          focus(menuContext.triggerElement.value)
 
         // Always prevent auto focus because we either focus manually or want user agent focus
         event.preventDefault()
@@ -474,7 +478,7 @@ export function createMenubarContentSurface(
     onContentHide: ({ focusLeft }) => {
       const menubarOpen = Boolean(rootContext.modelValue.value)
       if (!menubarOpen && !hasInteractedOutside && !focusLeft)
-        menuContext.triggerElement.value?.focus()
+        focus(menuContext.triggerElement.value)
       hasInteractedOutside = false
     },
   }
@@ -494,7 +498,8 @@ export function createMenubarSubContentKeydown(
   options: MenubarContentOptions,
 ): (event: KeyboardEvent) => void {
   return (event) => {
-    if (event.key !== 'ArrowRight')
+    // The opposite key closes the submenu, which `MenuSubContent` handles.
+    if (event.key !== (rootContext.dir.value === 'rtl' ? 'ArrowLeft' : 'ArrowRight'))
       return
     const target = event.target as HTMLElement
     const targetIsSubTrigger = target.hasAttribute('data-reka-menubar-subtrigger')

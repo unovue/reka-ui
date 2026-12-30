@@ -766,3 +766,18 @@ describe('given a TagsInputInput rendered as-child without an element', () => {
     }
   })
 })
+
+it.each([[false, 1], [true, 2]])('compares converted object tags by value (duplicate: %s)', async (duplicate, count) => {
+  const wrapper = mount(TagsInputRoot<any>, {
+    attachTo: document.body,
+    props: { duplicate, defaultValue: [{ id: 1, name: 'Ada' }], convertValue: (name: string) => ({ id: 1, name }), displayValue: (tag: any) => tag.name },
+    slots: { default: () => h(TagsInputInput) },
+  })
+  const input = wrapper.find('input')
+  await input.setValue('Ada')
+  await input.trigger('keydown', { key: 'Enter' })
+  await nextTick()
+  expect(wrapper.emitted('update:modelValue')?.at(-1)?.[0] ?? [{}]).toHaveLength(count)
+  expect(wrapper.emitted('invalid') ?? []).toHaveLength(duplicate ? 0 : 1)
+  wrapper.unmount()
+})

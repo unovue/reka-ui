@@ -6,6 +6,7 @@ import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface
 import type { AcceptableValue } from '@/shared/types'
 import { createEventHook, tryOnScopeDispose } from '@vueuse/core'
 import { computed, isRef, nextTick, ref, toValue } from 'vue'
+import { focus } from '@/FocusScope/utils'
 import { useListboxRoot } from '@/Listbox/useListbox'
 import { createPartSurface, defineReactiveIds, disclosureState, getActiveElement, getElementByIdFrom, useComposing, useControllableState, useFilter, useTranslations } from '@/shared'
 import { comboboxMessages } from '@/shared/translations'
@@ -133,7 +134,7 @@ const restoringFocus = new WeakSet<Element>()
 export function focusWithoutOpening(element: HTMLElement) {
   restoringFocus.add(element)
   try {
-    element.focus()
+    focus(element)
   }
   finally {
     restoringFocus.delete(element)

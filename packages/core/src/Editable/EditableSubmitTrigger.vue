@@ -28,6 +28,7 @@ defineExpose(expose)
     :as="props.as"
     :as-child="props.asChild"
     :type="as === 'button' ? 'button' : undefined"
+    data-editable-press-trigger
   >
     <slot>Submit</slot>
   </Primitive>

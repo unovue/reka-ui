@@ -1,15 +1,17 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { CheckboxRoot } from '@/Checkbox'
+import { ColorFieldInput, ColorFieldRoot } from '@/ColorField'
 import { ComboboxAnchor, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxRoot, ComboboxTrigger, ComboboxViewport } from '@/Combobox'
 import { DateFieldInput, DateFieldRoot } from '@/DateField'
 import { DatePickerContent, DatePickerField, DatePickerInput, DatePickerRoot } from '@/DatePicker'
 import { FormRoot } from '@/Form'
 import { ListboxContent, ListboxItem, ListboxRoot } from '@/Listbox'
+import { NumberFieldInput, NumberFieldRoot } from '@/NumberField'
 import { SelectContent, SelectItem, SelectPortal, SelectRoot, SelectTrigger, SelectViewport } from '@/Select'
 import { TagGroupItem, TagGroupRoot } from '@/TagGroup'
-import { FieldLabel, FieldRoot } from '.'
+import { FieldControl, FieldDescription, FieldLabel, FieldRoot, useFieldControl } from '.'
 
 // Older controls (Checkbox, Select, DateField, TagGroup) composed inside
 // another control of the same field: the outer control owns the field, and
@@ -123,6 +125,217 @@ describe('older controls composed inside a Field-wrapped Listbox', () => {
     expect(document.querySelectorAll('[name="fruits"]').length).toBe(1)
     await wrapper.find('button[type="submit"]').trigger('submit')
     expect(onFormSubmit.mock.calls[0][0]).toEqual({ fruits: 'a' })
+    wrapper.unmount()
+  })
+})
+
+describe('a FieldControl around the input of a Field-wrapped control', () => {
+  it.each([
+    {
+      name: 'NumberField',
+      value: 1234,
+      render: () => h(NumberFieldRoot, { defaultValue: 1234 }, () =>
+        h(FieldControl, { asChild: true }, () => h(NumberFieldInput, { 'data-testid': 'input' }))),
+    },
+    {
+      name: 'Combobox',
+      value: 'a',
+      render: () => h(ComboboxRoot, { defaultValue: 'a' }, () => h(ComboboxAnchor, () =>
+        h(FieldControl, { asChild: true }, () => h(ComboboxInput, { 'data-testid': 'input' })))),
+    },
+  ])('leaves the field to the $name', async ({ value, render }) => {
+    const { wrapper, onFormSubmit, fieldIdCount } = mountInField(() =>
+      h('div', [render(), h(FieldDescription, { id: 'help' }, () => 'Help')]))
+    await flushPromises()
+
+    const input = wrapper.get<HTMLInputElement>('[data-testid="input"]')
+    expect([...new FormData(wrapper.get('form').element).entries()]).toEqual([['fruits', String(value)]])
+    expect(input.attributes('aria-describedby')).toBe('help')
+    expect(input.attributes('aria-labelledby')?.split(' ')).toHaveLength(1)
+    expect(fieldIdCount()).toBe(1)
+    expect(wrapper.get('label').element.control).toBe(input.element)
+
+    input.element.focus()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="field"]').attributes('data-focused')).toBe('')
+
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(onFormSubmit.mock.calls[0][0]).toEqual({ fruits: value })
+    wrapper.unmount()
+  })
+
+  it('keeps the input of a disabled field disabled', async () => {
+    const wrapper = mount(() => h(FieldRoot, { name: 'amount', disabled: true }, () =>
+      h(NumberFieldRoot, { defaultValue: 1 }, () =>
+        h(FieldControl, { asChild: true, disabled: false }, () => h(NumberFieldInput)))))
+    await flushPromises()
+    expect(wrapper.get<HTMLInputElement>('input[role="spinbutton"]').element.disabled).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('does not submit the displayed text under a name of its own', async () => {
+    const { wrapper } = mountInField(() => h(NumberFieldRoot, { defaultValue: 1234 }, () =>
+      h(FieldControl, { asChild: true, name: 'other' }, () => h(NumberFieldInput))))
+    await flushPromises()
+    expect([...new FormData(wrapper.get('form').element).entries()]).toEqual([['fruits', '1234']])
+    wrapper.unmount()
+  })
+
+  it.each([
+    { owner: 'amount', entries: [['amount', '1234']] },
+    { owner: undefined, entries: [['other', '1,234']] },
+  ])('submits one value in a field without a name when the control is named $owner', async ({ owner, entries }) => {
+    const wrapper = mount(() => h('form', h(FieldRoot, () => h(NumberFieldRoot, { name: owner, defaultValue: 1234 }, () =>
+      h(FieldControl, { asChild: true, name: 'other' }, () => h(NumberFieldInput))))), { attachTo: document.body })
+    await flushPromises()
+    expect([...new FormData(wrapper.get('form').element).entries()]).toEqual(entries)
+    wrapper.unmount()
+  })
+
+  it('does not submit a second value through two wrappers', async () => {
+    const wrapper = mount(() => h('form', h(FieldRoot, () => h(NumberFieldRoot, { name: 'amount', defaultValue: 1234 }, () =>
+      h(FieldControl, { asChild: true }, () => h(FieldControl, { asChild: true, name: 'other' }, () => h(NumberFieldInput)))))))
+    await flushPromises()
+    expect([...new FormData(wrapper.get('form').element).entries()]).toEqual([['amount', '1234']])
+    wrapper.unmount()
+  })
+
+  it.each([
+    { field: 'email', own: undefined },
+    { field: undefined, own: 'email' },
+  ])('keeps the name on a FieldControl inside another one (field: $field, own: $own)', async ({ field, own }) => {
+    const wrapper = mount(() => h('form', h(FieldRoot, { name: field }, () =>
+      h(FieldControl, { asChild: true, name: own }, () => h(FieldControl, { defaultValue: 'a@b.c' })))))
+    await flushPromises()
+    expect([...new FormData(wrapper.get('form').element).entries()]).toEqual([['email', 'a@b.c']])
+    wrapper.unmount()
+  })
+
+  it('does not submit a second value in a control that names itself with `useFieldControl`', async () => {
+    const Custom = defineComponent((_, { slots }) => {
+      const { name } = useFieldControl({ value: 'raw', element: null, name: () => 'derived' })
+      return () => h('div', [h('input', { type: 'hidden', name: name.value, value: 'raw' }), slots.default?.()])
+    })
+    const wrapper = mount(() => h('form', h(FieldRoot, () => h(Custom, () =>
+      h(FieldControl, { name: 'other', defaultValue: 'shown' })))))
+    await flushPromises()
+    expect([...new FormData(wrapper.get('form').element).entries()]).toEqual([['derived', 'raw']])
+    wrapper.unmount()
+  })
+})
+
+describe('focus that comes back right after a blur', () => {
+  it.each([
+    { name: 'NumberField', render: () => h(NumberFieldRoot, () => h(NumberFieldInput, { 'data-testid': 'input' })) },
+    { name: 'ColorField', render: () => h(ColorFieldRoot, () => h(ColorFieldInput, { 'data-testid': 'input' })) },
+  ])('keeps the field of a $name focused', async ({ render }) => {
+    const { wrapper } = mountInField(render)
+    const field = wrapper.get('[data-testid="field"]')
+    const input = wrapper.get<HTMLInputElement>('[data-testid="input"]').element
+    input.focus()
+    input.addEventListener('blur', () => input.focus(), { once: true })
+    input.blur()
+    await flushPromises()
+    expect(document.activeElement).toBe(input)
+    expect(field.attributes('data-focused')).toBe('')
+    expect(field.attributes('data-touched')).toBeUndefined()
+
+    input.blur()
+    await flushPromises()
+    expect(field.attributes('data-focused')).toBeUndefined()
+    expect(field.attributes('data-touched')).toBe('')
+    wrapper.unmount()
+  })
+
+  it.each([
+    { name: 'NumberField', render: (onBlur: any) => h(NumberFieldRoot, () => h(NumberFieldInput, { 'data-testid': 'input', onBlur })) },
+    { name: 'ColorField', render: (onBlur: any) => h(ColorFieldRoot, () => h(ColorFieldInput, { 'data-testid': 'input', onBlur })) },
+  ])('keeps the field of a $name focused when its own blur handler moves focus back', async ({ render }) => {
+    let isRefocused = false
+    const { wrapper } = mountInField(() => render((event: FocusEvent) => {
+      if (isRefocused)
+        return
+      isRefocused = true
+      ;(event.target as HTMLElement).focus()
+    }))
+    const field = wrapper.get('[data-testid="field"]')
+    const input = wrapper.get<HTMLInputElement>('[data-testid="input"]').element
+    input.focus()
+    input.blur()
+    await flushPromises()
+    expect(document.activeElement).toBe(input)
+    expect(field.attributes('data-focused')).toBe('')
+    expect(field.attributes('data-touched')).toBeUndefined()
+
+    input.blur()
+    await flushPromises()
+    expect(field.attributes('data-focused')).toBeUndefined()
+    expect(field.attributes('data-touched')).toBe('')
+    wrapper.unmount()
+  })
+
+  it.each([
+    { name: 'NumberField', root: (slot: any) => h(NumberFieldRoot, { defaultValue: 1 }, slot), input: NumberFieldInput },
+    { name: 'ColorField', root: (slot: any) => h(ColorFieldRoot, { defaultValue: '#ff0000' }, slot), input: ColorFieldInput },
+  ])('reports the blur of a $name input that is removed while the control stays', async ({ root, input }) => {
+    const validate = vi.fn(() => null)
+    const isEditing = ref(true)
+    const wrapper = mount(() => h(FieldRoot, { 'data-testid': 'field', validate, 'validationMode': 'onBlur' }, () =>
+      root(() => isEditing.value ? h(input, { 'data-testid': 'input', 'onBlur': () => { isEditing.value = false } }) : null)), { attachTo: document.body })
+    const element = wrapper.get<HTMLInputElement>('[data-testid="input"]').element
+    element.focus()
+    element.blur()
+    await flushPromises()
+    expect(element.isConnected).toBe(false)
+    expect(wrapper.get('[data-testid="field"]').attributes('data-touched')).toBe('')
+    expect(wrapper.get('[data-testid="field"]').attributes('data-focused')).toBeUndefined()
+    expect(validate).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('does not touch or validate a control that replaces the blurred one', async () => {
+    const validate = vi.fn(() => null)
+    const key = ref(0)
+    const wrapper = mount(() => h(FieldRoot, { 'data-testid': 'field', validate, 'validationMode': 'onBlur' }, () =>
+      h(NumberFieldRoot, { key: key.value, defaultValue: 1 }, () =>
+        h(NumberFieldInput, { onBlur: () => { key.value++ } }))), { attachTo: document.body })
+    const input = wrapper.get<HTMLInputElement>('input[role="spinbutton"]').element
+    input.focus()
+    input.blur()
+    await flushPromises()
+    expect(input.isConnected).toBe(false)
+    expect(wrapper.get('[data-testid="field"]').attributes('data-touched')).toBeUndefined()
+    expect(validate).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('validates the last committed value when the input is edited and blurred again', async () => {
+    const validate = vi.fn(() => null)
+    const value = ref(1)
+    let edited = false
+    const wrapper = mount(() => h(FieldRoot, { validate, validationMode: 'onBlur' }, () =>
+      h(NumberFieldRoot, { 'modelValue': value.value, 'onUpdate:modelValue': (next: any) => { value.value = next } }, () =>
+        h(NumberFieldInput, {
+          onBlur: (event: FocusEvent) => {
+            if (edited)
+              return
+            edited = true
+            const input = event.target as HTMLInputElement
+            nextTick(() => {
+              input.focus()
+              input.value = '5'
+              input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+              input.blur()
+            })
+          },
+        }))), { attachTo: document.body })
+    const input = wrapper.get<HTMLInputElement>('input[role="spinbutton"]').element
+    input.focus()
+    input.blur()
+    await flushPromises()
+    expect(value.value).toBe(5)
+    expect(validate.mock.calls.map(([validated]: any[]) => validated)).toEqual([5])
     wrapper.unmount()
   })
 })

@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { PrimitiveProps } from '@/Primitive'
-import { mergeProps, nextTick, onMounted } from 'vue'
+import { mergeProps, onMounted } from 'vue'
 import { useForwardElement } from '@/shared'
 import { injectNumberFieldFieldControl, injectNumberFieldRootContext } from './NumberFieldRoot.vue'
 
@@ -9,6 +9,7 @@ export interface NumberFieldInputProps extends PrimitiveProps {
 </script>
 
 <script setup lang="ts">
+import { createDeferredFieldFocus } from '@/Field/deferredFieldFocus'
 import { renderAsEmpty, rendersChildren } from '@/Primitive/renderAs'
 import { createNumberFieldInputSurface } from './useNumberField'
 
@@ -47,16 +48,14 @@ function renderAttrs(attrs: Record<string, unknown>) {
     field.dataAttributes(),
     input.attrs.value,
     attrs,
-    { ...field.ariaAttrs(attrs, rootContext.disabled.value), onFocus: field.onFocus, onBlur: handleFieldBlur },
+    { ...field.ariaAttrs(attrs, rootContext.disabled.value), ...fieldFocus },
   )
 }
 
 // A blur commits the typed text first (the surface's own `onBlur`). Report
 // the blur once that change has rendered, so on-blur validation reads the
 // committed value, from a controlled parent and the hidden input alike.
-function handleFieldBlur() {
-  nextTick(field!.onBlur)
-}
+const fieldFocus = field && createDeferredFieldFocus(field)
 </script>
 
 <template>

@@ -88,3 +88,7 @@ describe('normalizeColor', () => {
     expect(isValidColor('  RGB(1,2,3)  ')).toBe(true)
   })
 })
+
+it.each(['rgb(0, 1.2.3, 0)', 'rgba(0, 0, 0, 0.1.2)', 'hsl(1.2.3, 50%, 50%)', 'hsl(120, 50%, 1.2.3%)'])('rejects %s, which has a malformed number', (color) => {
+  expect(isValidColor(color)).toBe(false)
+})

@@ -199,7 +199,7 @@ export function useTagsInput<T extends AcceptableInputValue = string>(props: Use
         continue
       }
 
-      if (toValue(props.duplicate) || !array.includes(payload)) {
+      if (toValue(props.duplicate) || !array.some(value => isEqual(value, payload))) {
         array.push(payload)
         added.push(payload)
         continue
@@ -222,7 +222,7 @@ export function useTagsInput<T extends AcceptableInputValue = string>(props: Use
     if (toValue(props.duplicate))
       return true
     const payload = props.convertValue ? props.convertValue(text) : text as T
-    return !array.includes(payload)
+    return !array.some(value => isEqual(value, payload))
   }
 
   function removeTag(index: number, reason: Reason = 'imperative-action', event?: Event): boolean {

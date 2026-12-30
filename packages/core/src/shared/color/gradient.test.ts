@@ -34,12 +34,13 @@ describe('getSliderGradient', () => {
       expect(gradient).toContain('hsl(0, 100%, 50%)') // full red
     })
 
-    it('should return gray-to-color gradient for HSB', () => {
-      const red = parseColor('hsb(0, 100%, 100%)')
-      const gradient = getSliderGradient(red, 'saturation', 'hsb')
-      expect(gradient).toContain('linear-gradient')
-      expect(gradient).toContain('hsl(0, 0%, 50%)')
-      expect(gradient).toContain('hsl(0, 100%, 50%)')
+    it.each([
+      ['hsb(0, 40%, 100%)', 'rgb(255, 255, 255)', 'rgb(255, 0, 0)'],
+      ['hsb(0, 40%, 20%)', 'rgb(51, 51, 51)', 'rgb(51, 0, 0)'],
+      ['hsl(120, 0%, 100%)', 'rgb(255, 255, 255)', 'rgb(0, 255, 0)'],
+    ])('should keep the brightness and hue of %s for HSB', (color, start, end) => {
+      expect(getSliderGradient(parseColor(color), 'saturation', 'hsb'))
+        .toBe(`linear-gradient(to right, ${start}, ${end})`)
     })
   })
 

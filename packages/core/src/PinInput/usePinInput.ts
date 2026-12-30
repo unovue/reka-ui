@@ -416,7 +416,8 @@ export function createPinInputInputSurface(
     }
 
     target.value = event.data || target.value.slice(-1)
-    if (!writeAt(index(), target.value, 'input', event, focusNext))
+    // Removing the value (e.g. cutting it) keeps the focus on this input.
+    if (!writeAt(index(), target.value, 'input', event, target.value ? focusNext : undefined))
       syncInput(target)
   }
 

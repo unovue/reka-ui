@@ -27,6 +27,7 @@ const placeholder = computed(() => context.placeholder.value?.preview)
 
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
+context.focusTargets.preview = currentElement
 
 // Inside a `FieldRoot`, the preview is what the field focuses while previewing.
 const fieldControl = injectEditableFieldControl(null)

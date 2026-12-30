@@ -71,6 +71,65 @@ describe('scroll area thumb in a real browser', () => {
 })
 
 describe('scroll area scrollbar in a real browser', () => {
+  it('resets a pressed touch or pen pointer when orientation changes', async () => {
+    const OrientationScrollArea = defineComponent({
+      props: {
+        orientation: {
+          type: String,
+          required: true,
+        },
+      },
+      setup(props) {
+        return () => h(ScrollAreaRoot, { type: 'scroll', style: 'width: 200px; height: 200px;' }, () => [
+          h(ScrollAreaViewport, { style: 'width: 200px; height: 200px;' }, () =>
+            h('div', { style: 'width: 200px; height: 2000px;' })),
+          h(ScrollAreaScrollbar, { orientation: props.orientation as 'vertical' | 'horizontal', style: 'width: 10px; height: 200px;' }, () =>
+            h(ScrollAreaThumb, { 'data-testid': 'orientation-thumb' })),
+        ])
+      },
+    })
+
+    const wrapper = mount(OrientationScrollArea, {
+      props: { orientation: 'vertical' },
+      attachTo: document.body,
+    })
+    const viewport = wrapper.get('[data-reka-scroll-area-viewport]').element as HTMLElement
+    try {
+      await userEvent.wheel(viewport, { delta: { y: 100 }, times: 3 })
+      await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0)
+      await expect.poll(() => wrapper.find('[data-orientation="vertical"]').exists()).toBe(true)
+      const scrollbar = () => wrapper.find<HTMLElement>('[data-orientation="vertical"]').element
+      const pointer = (type: 'pointerdown' | 'pointerup', pointerId: number, pointerType: 'touch' | 'pen') => {
+        const element = scrollbar()
+        if (type === 'pointerdown')
+          vi.spyOn(element, 'setPointerCapture').mockImplementation(() => {})
+        element.dispatchEvent(new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          pointerId,
+          pointerType,
+          isPrimary: true,
+          button: 0,
+          buttons: type === 'pointerdown' ? 1 : 0,
+        }))
+      }
+
+      pointer('pointerdown', 11, 'touch')
+      await wrapper.setProps({ orientation: 'horizontal' })
+      await wrapper.setProps({ orientation: 'vertical' })
+      await expect.poll(() => wrapper.find('[data-orientation="vertical"]').exists()).toBe(true)
+
+      pointer('pointerdown', 12, 'pen')
+      pointer('pointerup', 12, 'pen')
+      scrollbar().dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerId: 12 }))
+      await expect.poll(() => wrapper.find('[data-orientation="vertical"]').exists()).toBe(false)
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
+
   function mountDragScrollbars() {
     const previousSelect = document.body.style.webkitUserSelect
     document.body.style.webkitUserSelect = 'text'

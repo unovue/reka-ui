@@ -8,7 +8,7 @@ import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared
 import type { PopupRootStore } from '@/shared/popupHandle'
 import { computed, nextTick, ref, toValue } from 'vue'
 import { isTriggerPressInFlight, trackTriggerPresses } from '@/DismissableLayer/utils'
-import { hasFocusLeftScope } from '@/FocusScope/utils'
+import { focus, hasFocusLeftScope } from '@/FocusScope/utils'
 import { useMenuRoot } from '@/Menu/useMenu'
 import { containsComposed, createPartSurface } from '@/shared'
 import { createPopupRootStore, definePopupRootIds, getPopupRootStore } from '@/shared/popupHandle'
@@ -127,7 +127,7 @@ export function createDropdownMenuContentSurface(
       setTimeout(() => {
         // Focus that something else took meanwhile, e.g. a layer opened by the same click, stays there
         if (!hasFocusLeftScope(scope))
-          context.triggerElement.value?.focus()
+          focus(context.triggerElement.value)
       }, 0)
     }
     hasInteractedOutside.value = false
@@ -168,7 +168,7 @@ export function createDropdownMenuContentSurface(
 
   function onContentHide({ focusLeft }: MenuContentHideEvent) {
     if (!hasInteractedOutside.value && !focusLeft)
-      context.triggerElement.value?.focus()
+      focus(context.triggerElement.value)
     hasInteractedOutside.value = false
   }
 

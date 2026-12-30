@@ -224,7 +224,8 @@ export const formResetCases: FormResetCase[] = [
     defaultDisplay: 'hello',
     defaultData: [['field', 'hello']],
     change: async (root) => {
-      root.querySelector<HTMLElement>('[data-testid="preview"]')!.focus()
+      // A press, not `focus()`: the preview has the focus already after an earlier edit.
+      await userEvent.click(root.querySelector('[data-testid="preview"]')!)
       const input = () => root.querySelector<HTMLInputElement>('input:not([aria-hidden])')
       await expect.poll(() => document.activeElement === input()).toBe(true)
       await userEvent.fill(input()!, 'changed')

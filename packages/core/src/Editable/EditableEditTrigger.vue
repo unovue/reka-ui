@@ -16,8 +16,9 @@ const context = injectEditableRootContext()
 // Same derivation as `useEditable().editTrigger`.
 const trigger = getEditableTriggerSurface(context, 'edit')
 
-const { forwardRef, expose } = useForwardElement()
+const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
+context.focusTargets.editTrigger = currentElement
 </script>
 
 <template>

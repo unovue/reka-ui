@@ -44,7 +44,7 @@ A `FieldError` without `match` shows whatever message is current: a server error
 
 ## Reka UI controls inside a field
 
-Every Reka UI form control detects a surrounding `FieldRoot` and acts as its control, in place of `FieldControl`. It takes the field's `name`, `id`, `disabled` and `required`, gets labelled and described by `FieldLabel` and `FieldDescription`, reports focus, touched, dirty and filled state, and renders the field's `data-valid` / `data-invalid` / `data-dirty` / `data-touched` / `data-filled` / `data-focused` attributes. Its value reaches your `validate` function and `FormRoot`'s `formSubmit`, and when a submission is blocked, focus moves to the first invalid control.
+Every Reka UI form control detects a surrounding `FieldRoot` and acts as its control, in place of `FieldControl`. It takes the field's `name`, `id`, `disabled` and `required`, gets labelled and described by `FieldLabel` and `FieldDescription`, reports focus, touched, dirty and filled state, and renders the field's `data-valid` / `data-invalid` / `data-dirty` / `data-touched` / `data-filled` / `data-focused` attributes. Its value reaches your `validate` function and `FormRoot`'s `formSubmit`, and when a submission is blocked, focus moves to the first invalid control. Don't wrap its input in a `FieldControl`: inside another control, `FieldControl` only renders its element and leaves the field to that control.
 
 | Control | Empty when (`valueMissing` with `required`) | Value passed to `validate` and `formSubmit` |
 |---|---|---|
@@ -284,6 +284,8 @@ function confirmPassword(value, formValues) {
 | `onChange` | on every change; add `validation-debounce-time` for an expensive `validate` |
 
 Whatever the mode, an empty `required` field is reported only after the user changed it, or on submit. A user tabbing through a form doesn't get a wall of errors.
+
+A debounced or async validation that is still pending is dropped when the field is disabled, or when its control is removed or replaced.
 
 ## Submitting
 

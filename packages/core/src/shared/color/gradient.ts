@@ -43,6 +43,9 @@ export function getSliderGradient(
     case 'hue':
       return getHueGradient(direction)
     case 'saturation':
+      // A gray HSL color loses its hue on the way through RGB.
+      if (colorSpace === 'hsb')
+        return getHsbSaturationGradient(color.space === 'hsl' ? { ...hsb, h: color.h } : hsb, direction)
       return getSaturationGradient(hsl, colorSpace, direction)
     case 'lightness':
       return getLightnessGradient(hsl, direction)
@@ -95,6 +98,12 @@ function getHueGradient(direction: string): string {
 function getSaturationGradient(hsl: { h: number, s: number, l: number, alpha: number }, colorSpace: ColorSpace, direction: string): string {
   const start = colorToString({ space: 'hsl', h: hsl.h, s: 0, l: colorSpace === 'hsl' ? hsl.l : 50, alpha: 1 }, 'hsl')
   const end = colorToString({ space: 'hsl', h: hsl.h, s: 100, l: colorSpace === 'hsl' ? hsl.l : 50, alpha: 1 }, 'hsl')
+  return `linear-gradient(${direction}, ${start}, ${end})`
+}
+
+function getHsbSaturationGradient(hsb: { h: number, s: number, b: number, alpha: number }, direction: string): string {
+  const start = colorToString({ space: 'hsb', h: hsb.h, s: 0, b: hsb.b, alpha: 1 }, 'rgb')
+  const end = colorToString({ space: 'hsb', h: hsb.h, s: 100, b: hsb.b, alpha: 1 }, 'rgb')
   return `linear-gradient(${direction}, ${start}, ${end})`
 }
 

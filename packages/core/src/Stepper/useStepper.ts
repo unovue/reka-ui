@@ -121,6 +121,17 @@ export function getStepperItemSurface(context: StepperRootContext, item: Stepper
 }
 
 /**
+ * The registered triggers in page order. They register in mount order, which differs once a
+ * step is added between others.
+ *
+ * @internal
+ */
+export function getOrderedStepperItems(context: Pick<StepperRootContext, 'totalStepperItems'>): HTMLElement[] {
+  return [...context.totalStepperItems.value]
+    .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)
+}
+
+/**
  * The `StepperTrigger` surface: roving `tabindex`, title/description wiring,
  * and the mousedown/click/keydown handlers.
  * Registration in `totalStepperItems` stays with the caller (the SFC does it
@@ -174,7 +185,6 @@ function getTriggerNaming(item: StepperItemContext, naming: StepperTriggerNaming
 
 export function getStepperTriggerSurface(context: StepperRootContext, item: StepperItemContext, naming?: StepperTriggerNaming): PartSurface<StepperItemState> {
   const kbd = useKbd()
-  const stepperItems = computed(() => Array.from(context.totalStepperItems.value))
 
   // A press activates the step on mousedown, so the click that ends it does nothing. A press
   // can also end elsewhere without clicking the trigger: forget it when the next press starts,
@@ -226,7 +236,7 @@ export function getStepperTriggerSurface(context: StepperRootContext, item: Step
 
     if ([kbd.ARROW_LEFT, kbd.ARROW_RIGHT, kbd.ARROW_UP, kbd.ARROW_DOWN].includes(event.key)) {
       useArrowNavigation(event, getActiveElement() as HTMLElement, undefined, {
-        itemsArray: stepperItems.value,
+        itemsArray: getOrderedStepperItems(context),
         focus: true,
         loop: false,
         arrowKeyOptions: context.orientation.value,

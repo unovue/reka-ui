@@ -1,9 +1,9 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, nextTick } from 'vue'
 import { isMacWebKit } from '@/test/browser'
-import { EditableArea, EditableInput, EditablePreview, EditableRoot } from '.'
+import { EditableArea, EditableCancelTrigger, EditableEditTrigger, EditableInput, EditablePreview, EditableRoot, EditableSubmitTrigger } from '.'
 
 describe('given an Editable with submitMode "blur", in a real browser', () => {
   // The click focuses the outside button, which macOS WebKit doesn't do: see `isMacWebKit`.
@@ -28,5 +28,104 @@ describe('given an Editable with submitMode "blur", in a real browser', () => {
     expect(onBeforeUpdate).toHaveBeenCalledTimes(1)
     expect(input.hidden).toBe(false)
     wrapper.unmount()
+  })
+})
+
+describe('focus once an edit ends, in a real browser', () => {
+  function setup(props: Record<string, unknown> = {}, withEditTrigger = true) {
+    const wrapper = mount(defineComponent({
+      setup: () => () => [
+        h(EditableRoot, { defaultValue: 'Hello', submitMode: 'both', ...props }, () => [
+          h(EditableArea, () => [h(EditablePreview, { 'data-testid': 'preview' }), h(EditableInput)]),
+          withEditTrigger && h(EditableEditTrigger, { 'data-testid': 'edit' }),
+          h(EditableSubmitTrigger, { 'data-testid': 'submit' }),
+          h(EditableCancelTrigger, { 'data-testid': 'cancel' }),
+        ]),
+        h('button', { 'data-testid': 'outside' }, 'Outside'),
+        h('p', { 'data-testid': 'text' }, 'Some text'),
+      ],
+    }), { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    const get = (id: string) => wrapper.get<HTMLElement>(`[data-testid="${id}"]`).element
+    return { get, input: wrapper.get('input').element, focused: () => document.activeElement }
+  }
+
+  it.each(['{Escape}', '{Enter}', 'submit', 'cancel'])('returns to the edit trigger after %s', async (end) => {
+    const { get, input, focused } = setup({ activationMode: 'none' })
+    get('edit').focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(focused).toBe(input)
+    await (end.startsWith('{') ? userEvent.keyboard(end) : userEvent.click(get(end)))
+    await expect.poll(focused).toBe(get('edit'))
+    expect(input.hidden).toBe(true)
+  })
+
+  it.each(['input', 'submit', 'cancel'])('does not start a new edit while Enter is held on the %s', async (id) => {
+    const { get, input, focused } = setup({ activationMode: 'none' })
+    get('edit').focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(focused).toBe(input)
+    if (id !== 'input')
+      get(id).focus()
+    await userEvent.keyboard('{Enter>4}')
+    expect(focused()).toBe(get('edit'))
+    expect(input.hidden).toBe(true)
+    await userEvent.keyboard('{/Enter}')
+    expect(input.hidden).toBe(true)
+
+    // A new press does.
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(focused).toBe(input)
+  })
+
+  it('returns to a preview that is only rendered between edits', async () => {
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(EditableRoot, { defaultValue: 'Hello' }, {
+        default: ({ isEditing }: { isEditing: boolean }) => h(EditableArea, () => [
+          isEditing ? null : h(EditablePreview, { 'data-testid': 'preview' }),
+          h(EditableInput),
+        ]),
+      }),
+    }), { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    wrapper.get<HTMLElement>('[data-testid="preview"]').element.focus()
+    await expect.poll(() => document.activeElement).toBe(wrapper.get('input').element)
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(() => (document.activeElement as HTMLElement).dataset.testid).toBe('preview')
+  })
+
+  it('returns to the preview without an edit trigger, and does not start a new edit', async () => {
+    const { get, input, focused } = setup({}, false)
+    get('preview').focus()
+    await expect.poll(focused).toBe(input)
+    await userEvent.keyboard('{Escape}')
+    await expect.poll(focused).toBe(get('preview'))
+    expect(input.hidden).toBe(true)
+
+    // The preview is focused already, so pressing it fires no `focusin`.
+    await userEvent.click(get('preview'))
+    await expect.poll(focused).toBe(input)
+  })
+
+  it('stays where a submit listener moved it', async () => {
+    const { get, input, focused } = setup({ activationMode: 'none', onSubmit: () => get('outside').focus() })
+    get('edit').focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(focused).toBe(input)
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(() => input.hidden).toBe(true)
+    await nextTick()
+    expect(focused()).toBe(get('outside'))
+  })
+
+  it('is not taken back after a press outside', async () => {
+    const { get, input, focused } = setup({ activationMode: 'none' })
+    get('edit').focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(focused).toBe(input)
+    await userEvent.click(get('text'))
+    await expect.poll(() => input.hidden).toBe(true)
+    await nextTick()
+    expect(focused()).not.toBe(get('edit'))
   })
 })

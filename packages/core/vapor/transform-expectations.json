@@ -478,6 +478,9 @@
       "sfcs": 1,
       "slotProps": 1
     },
+    "Field/useFieldBinding.ts": {
+      "getCurrentInstance": 1
+    },
     "FocusScope/useFocusScope.ts": {
       "getCurrentInstance": 1
     },
@@ -1564,7 +1567,7 @@
   },
   "totals": {
     "exposeElement": 290,
-    "getCurrentInstance": 35,
+    "getCurrentInstance": 36,
     "patches": 14,
     "presenceAttrs": 8,
     "renderAs": 134,

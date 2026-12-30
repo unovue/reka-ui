@@ -23,6 +23,8 @@ export interface ScrollAreaRootContext {
   onScrollbarYEnabledChange: (rendered: boolean) => void
   onCornerWidthChange: (width: number) => void
   onCornerHeightChange: (height: number) => void
+  /** Whether the focus is on the root or inside it. */
+  focused: Ref<boolean>
 }
 
 export const [injectScrollAreaRootContext, provideScrollAreaRootContext]
@@ -47,8 +49,9 @@ export interface ScrollAreaRootProps extends PrimitiveProps {
 </script>
 
 <script setup lang="ts">
-import { toRef } from 'vue'
+import { toRef, watch } from 'vue'
 import { Primitive } from '@/Primitive'
+import { trackFocusWithin } from './trackFocusWithin'
 import { useScrollArea } from './useScrollArea'
 
 const props = withDefaults(defineProps<ScrollAreaRootProps>(), {
@@ -76,6 +79,12 @@ defineExpose(mergeExpose(expose, {
 }))
 
 provideScrollAreaRootContext(context)
+
+// `as` and `asChild` can replace the element without remounting the root.
+watch(scrollArea, (element, _, onCleanup) => {
+  if (element instanceof Element)
+    onCleanup(trackFocusWithin(element, context.focused))
+}, { flush: 'post' })
 </script>
 
 <template>

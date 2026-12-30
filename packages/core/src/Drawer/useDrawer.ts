@@ -959,7 +959,7 @@ export function useDrawerContentModality(options: UseDrawerContentModalityOption
     onCloseAutoFocusModal(e) {
       if (!e.defaultPrevented) {
         e.preventDefault()
-        finalFocusElement()?.focus()
+        focus(finalFocusElement())
       }
     },
     onPointerDownOutsideModal(e) {
@@ -976,7 +976,7 @@ export function useDrawerContentModality(options: UseDrawerContentModalityOption
     onCloseAutoFocusNonModal(e) {
       if (!e.defaultPrevented) {
         if (!hasInteractedOutside.value)
-          finalFocusElement()?.focus()
+          focus(finalFocusElement())
         e.preventDefault()
       }
       hasInteractedOutside.value = false
@@ -1003,7 +1003,7 @@ export function useDrawerContentModality(options: UseDrawerContentModalityOption
       const active = getActiveElement(content)
       const focusIsOurs = !active || active === active.ownerDocument.body || !!content?.contains(active)
       if (focusIsOurs && (isFullModal.value || !hasInteractedOutside.value))
-        finalFocusElement()?.focus()
+        focus(finalFocusElement())
       hasInteractedOutside.value = false
       hasPointerDownOutside.value = false
     },
