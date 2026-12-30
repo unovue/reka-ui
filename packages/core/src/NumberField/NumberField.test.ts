@@ -368,6 +368,31 @@ describe('numberField', () => {
     expect(input.value).toBe('5')
   })
 
+  it.each([
+    ['blur', '{Tab}'],
+    ['Enter', '{Enter}'],
+  ])('should not commit on %s when readonly', async (_name, key) => {
+    const onUpdate = vi.fn()
+    const { getByRole } = render({
+      components: { NumberFieldRoot, NumberFieldInput },
+      setup: () => ({ onUpdate }),
+      // Off the step grid and above `max`, so a commit would snap and clamp it.
+      template: `
+        <NumberFieldRoot :default-value="150.5" :max="100" readonly @update:model-value="onUpdate">
+          <NumberFieldInput />
+        </NumberFieldRoot>
+      `,
+    })
+    const input = getByRole('spinbutton') as HTMLInputElement
+
+    await userEvent.tab()
+    expect(input).toBe(document.activeElement)
+    await userEvent.keyboard(key)
+
+    expect(onUpdate).not.toHaveBeenCalled()
+    expect(input.value).toBe('150.5')
+  })
+
   it('should not be changed by Home or End when disabled', async () => {
     const { input } = setup({ defaultValue: 5, min: 0, max: 10, disabled: true })
 

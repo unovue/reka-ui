@@ -284,6 +284,10 @@ function clampInputValue(val: number) {
 const NUMERAL_REGEX = /[\p{Decimal_Number}〇一二三四五六七八九]/u
 
 function applyInputValue(val: string) {
+  // Blur and Enter also commit on a readonly input, where clamping or snapping would change the value.
+  if (props.readonly)
+    return setInputValue(textValue.value)
+
   const isBlank = !val.trim().length
   // The parser reads empty and numeral-free percent text (``, `%`, `-`) as zero, so both are decided before parsing:
   // text without any numeral is unparsable.
