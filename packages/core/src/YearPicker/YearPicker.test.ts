@@ -384,6 +384,51 @@ describe('year picker - keyboard navigation', () => {
     expect(getByTestId('year-1967')).toHaveFocus()
   })
 
+  it.each([
+    { navigation: 'default', nextPage: undefined, prevPage: undefined },
+    { navigation: 'custom', nextPage: (date: DateValue) => date.add({ years: 12 }), prevPage: (date: DateValue) => date.subtract({ years: 12 }) },
+  ])('can open a page that is only partly in range with $navigation navigation', async ({ nextPage, prevPage }) => {
+    const { getByTestId, user } = setup({
+      pickerProps: {
+        defaultPlaceholder: calendarDate,
+        minValue: new CalendarDate(1975, 6, 1),
+        maxValue: new CalendarDate(1995, 6, 1),
+        nextPage,
+        prevPage,
+      },
+    })
+    const next = getByTestId('next-button')
+    const prev = getByTestId('prev-button')
+    expect(getByTestId('heading')).toHaveTextContent('1980 - 1991')
+    expect(next).not.toHaveAttribute('data-disabled')
+    expect(prev).not.toHaveAttribute('data-disabled')
+
+    await user.click(next)
+    expect(getByTestId('heading')).toHaveTextContent('1992 - 2003')
+    expect(getByTestId('year-1995')).not.toHaveAttribute('data-disabled')
+    expect(next).toHaveAttribute('data-disabled')
+
+    await user.click(prev)
+    await user.click(prev)
+    expect(getByTestId('heading')).toHaveTextContent('1968 - 1979')
+    expect(getByTestId('year-1975')).not.toHaveAttribute('data-disabled')
+    expect(prev).toHaveAttribute('data-disabled')
+  })
+
+  it('disables a custom page button when it brings no selectable year into view', async () => {
+    const { getByTestId } = setup({
+      pickerProps: {
+        defaultPlaceholder: calendarDate,
+        minValue: new CalendarDate(1982, 6, 1),
+        maxValue: new CalendarDate(1985, 6, 1),
+        nextPage: date => date.add({ years: 1 }),
+        prevPage: date => date.subtract({ years: 1 }),
+      },
+    })
+    expect(getByTestId('next-button')).toHaveAttribute('data-disabled')
+    expect(getByTestId('prev-button')).toHaveAttribute('data-disabled')
+  })
+
   it('wraps around years when navigating past boundaries', async () => {
     const { getByTestId, user } = setup({
       pickerProps: { placeholder: calendarDate },
