@@ -222,6 +222,8 @@ const color = ref('#ff0000')
 
 OKLCH has a `chroma` channel that runs from 0 to 0.4 in steps of 0.001. Its range is wider than sRGB: the emitted `Color` keeps the chroma as picked, and converting it to hex reduces the chroma to a color that sRGB can show. One step of chroma is finer than hex, so keep the emitted `Color`: if you feed `update:hex` back as the model, a step can round back to the same value.
 
+Pair `chroma` with `lightness`, `hue` or `alpha`, and set both channels: the default y channel is `saturation`, and no color space has it together with `chroma`, so the component throws an error.
+
 ```vue
 <script setup>
 import {

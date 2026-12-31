@@ -65,19 +65,23 @@ function hasChannel(space: ColorSpace, channel: ColorChannel) {
 /**
  * Resolves the color space that holds every given channel. `preferred` wins when it
  * holds them all; otherwise RGB channels pick `rgb`, chroma picks `oklch`, brightness
- * picks `hsb`, and hue, saturation and lightness pick `hsl`.
+ * picks `hsb`, and hue, saturation and lightness pick `hsl`. Throws when no space holds
+ * them all, such as chroma with saturation.
  */
 export function getChannelColorSpace(channels: ColorChannel | readonly ColorChannel[], preferred?: ColorSpace): ColorSpace {
   const list: readonly ColorChannel[] = typeof channels === 'string' ? [channels] : channels
   if (preferred && list.every(channel => hasChannel(preferred, channel)))
     return preferred
+  let space: ColorSpace = 'hsl'
   if (list.some(channel => channel === 'red' || channel === 'green' || channel === 'blue'))
-    return 'rgb'
-  if (list.includes('chroma'))
-    return 'oklch'
-  if (list.includes('brightness'))
-    return 'hsb'
-  return 'hsl'
+    space = 'rgb'
+  else if (list.includes('chroma'))
+    space = 'oklch'
+  else if (list.includes('brightness'))
+    space = 'hsb'
+  if (!list.every(channel => hasChannel(space, channel)))
+    throw new Error(`No color space has the channels: ${list.join(', ')}`)
+  return space
 }
 
 /**
@@ -92,10 +96,7 @@ export function getChannelValue(color: Color, channel: ColorChannel): number {
     throw new Error(`Unknown color space: ${(color as Color).space}`)
   }
   const space = getChannelColorSpace(channel, color.space)
-  const key = CHANNEL_KEYS[space][channel]
-  if (!key)
-    throw new Error(`Unknown channel: ${channel}`)
-  return (convertToSpace(color, space) as unknown as Record<string, number>)[key]
+  return (convertToSpace(color, space) as unknown as Record<string, number>)[CHANNEL_KEYS[space][channel]!]
 }
 
 /**

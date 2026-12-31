@@ -775,6 +775,13 @@ describe('colorArea changeEnd', () => {
 })
 
 describe('given a chroma and lightness ColorArea', () => {
+  it('rejects chroma with the default saturation, which no space holds together', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(() => mount(ColorArea, { props: { xChannel: 'chroma', yChannel: undefined } }))
+      .toThrow('No color space has the channels: chroma, saturation')
+    warn.mockRestore()
+  })
+
   it('steps chroma by 0.001 without float noise and emits OKLCH colors', async () => {
     const wrapper = mount(ColorAreaRoot, {
       props: { defaultValue: 'oklch(60% 0.1 240)', colorSpace: 'oklch', xChannel: 'chroma', yChannel: 'lightness' },
