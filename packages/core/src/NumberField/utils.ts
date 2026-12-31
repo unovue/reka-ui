@@ -10,8 +10,10 @@ const HOLD_DELAY = 400
 const REPEAT_INTERVAL = 60
 const TOUCH_MOVE_TOLERANCE = 10
 
-// The pointer whose press must not step again on its click. Shared by all steppers, as the click can land on another one.
-let handledPointerId: number | undefined
+// Presses that started on a stepper and are still down.
+const handledPointers = new Set<number>()
+// A handled press was released, so its click must not step again. Shared by all steppers, as the click can land on another one.
+let skipNextClick = false
 
 export function usePressedHold(options: { target?: MaybeComputedElementRef, disabled: Ref<boolean> }) {
   const { disabled } = options
@@ -64,7 +66,8 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
   // Handle press event, modified version of useMousePressed
   const onPressStart = (event: PointerEvent) => {
     // Another mouse button gets no click, so it must not swallow the next one.
-    handledPointerId = event.button === 0 ? event.pointerId : undefined
+    if (event.button === 0)
+      handledPointers.add(event.pointerId)
 
     // Only handle left clicks, and ignore events that bubbled through portals.
     if (event.button !== 0 || isPressed.value || disabled.value)
@@ -100,7 +103,15 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
       resetPress()
   }
 
+  // The click usually comes after the release.
+  const markReleased = (event: PointerEvent) => {
+    if (handledPointers.delete(event.pointerId))
+      skipNextClick = true
+  }
+
   const onPressRelease = (event: PointerEvent) => {
+    markReleased(event)
+
     if (event.pointerId !== activePointerId)
       return
 
@@ -113,8 +124,7 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
 
   const onPressCancel = (event: PointerEvent) => {
     // A cancelled press gets no click.
-    if (event.pointerId === handledPointerId)
-      handledPointerId = undefined
+    handledPointers.delete(event.pointerId)
 
     if (event.pointerId === activePointerId)
       resetPress()
@@ -136,9 +146,10 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
   }
 
   // Some taps only reach the button as a click, without a pointerdown before it.
-  const onClick = () => {
-    const skip = handledPointerId !== undefined || isForwarded
-    handledPointerId = undefined
+  const onClick = (event: PointerEvent) => {
+    // With a second mouse button down, the click comes before the release.
+    const skip = skipNextClick || handledPointers.delete(event.pointerId) || isForwarded
+    skipNextClick = false
     isForwarded = false
 
     if (!skip)
@@ -146,14 +157,18 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
   }
 
   if (isClient) {
-    useEventListener(window, 'pointerdown', () => {
-      handledPointerId = undefined
+    useEventListener(window, 'pointerdown', (event: PointerEvent) => {
+      // The last press of this pointer is over, even if we missed its end.
+      handledPointers.delete(event.pointerId)
+      skipNextClick = false
     }, { capture: true })
     useEventListener(window, 'click', onLabelClick, { capture: true })
     useEventListener(target || window, 'pointerdown', onPressStart)
     useEventListener(window, 'pointermove', onPressMove)
     useEventListener(window, 'pointerup', onPressRelease)
     useEventListener(window, 'pointercancel', onPressCancel)
+    // The release may never reach the window, e.g. when an ancestor stops it.
+    useEventListener(target, 'pointerup', markReleased)
     useEventListener(target, 'click', onClick)
   }
 

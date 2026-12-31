@@ -28,7 +28,7 @@ const kbd = useKbd()
 
 async function dispatchPointerEvent(
   target: EventTarget,
-  type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel',
+  type: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel' | 'click',
   init: MouseEventInit & { pointerId?: number, pointerType?: string } = {},
 ) {
   await nextTick()
@@ -440,6 +440,49 @@ describe('numberField', () => {
       await dispatchPointerEvent(increment, 'pointerdown', { pointerId: 1 })
       await dispatchPointerEvent(window, 'pointercancel', { pointerId: 2 })
       await dispatchPointerEvent(window, 'pointerup', { pointerId: 1 })
+      await fireEvent.click(increment)
+
+      expect(input.value).toBe('1')
+    })
+
+    it.each([
+      ['elsewhere', '1'],
+      ['the other button', '0'],
+      ['the same button', '1'],
+    ])('should not step twice when a second pointer presses %s during a press', async (where, expected) => {
+      const { input, increment, decrement } = setup({ defaultValue: 0 })
+      const other = where === 'elsewhere' ? document.body : where === 'the other button' ? decrement : increment
+
+      await dispatchPointerEvent(increment, 'pointerdown', { pointerId: 1, pointerType: 'mouse' })
+      await dispatchPointerEvent(other, 'pointerdown', { pointerId: 2, pointerType: 'touch' })
+      await dispatchPointerEvent(window, 'pointerup', { pointerId: 1, pointerType: 'mouse' })
+      await fireEvent.click(increment)
+      expect(input.value).toBe('1')
+
+      await dispatchPointerEvent(window, 'pointerup', { pointerId: 2, pointerType: 'touch' })
+      await fireEvent.click(other)
+      expect(input.value).toBe(expected)
+    })
+
+    it('should not step again when the click comes before the release', async () => {
+      const { input, increment } = setup({ defaultValue: 0 })
+
+      // With a second mouse button down, browsers send the click before the pointerup.
+      await dispatchPointerEvent(increment, 'pointerdown', { pointerId: 1, pointerType: 'mouse' })
+      await dispatchPointerEvent(increment, 'click', { pointerId: 1, pointerType: 'mouse' })
+      expect(input.value).toBe('1')
+
+      await dispatchPointerEvent(window, 'pointerup', { pointerId: 1, pointerType: 'mouse', button: 2 })
+      await fireEvent.click(increment)
+      expect(input.value).toBe('2')
+    })
+
+    it('should not step again when an ancestor stops the release', async () => {
+      const { input, increment } = setup({ defaultValue: 0 })
+      increment.parentElement!.addEventListener('pointerup', event => event.stopPropagation())
+
+      await dispatchPointerEvent(increment, 'pointerdown', { pointerType: 'mouse' })
+      await dispatchPointerEvent(increment, 'pointerup', { pointerType: 'mouse' })
       await fireEvent.click(increment)
 
       expect(input.value).toBe('1')
