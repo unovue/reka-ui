@@ -178,21 +178,25 @@ function hasFocusInsideRoot() {
 }
 
 function restoreFocus(focusBefore: Element | null) {
-  nextTick(() => {
-    if (isEditing.value || disabled.value)
-      return
-    // Keep focus that an emitted handler moved. Restore only while focus is still
-    // on the element focused before the emit, or has dropped to the document body.
-    const focused = getActiveElement()
-    if (focused && focused !== focusBefore && focused !== focused.ownerDocument.body)
-      return
-    if (editTriggerRef.value?.isConnected) {
-      editTriggerRef.value.focus({ preventScroll: true })
-    }
-    else if (activationMode.value !== 'focus' && previewRef.value?.isConnected) {
-      previewRef.value.focus({ preventScroll: true })
-    }
-  })
+  // Defer focus restoration to a macrotask so an Enter keydown that submitted the edit
+  // finishes its default action (including native form submit) before the edit trigger is focused.
+  setTimeout(() => {
+    nextTick(() => {
+      if (isEditing.value || disabled.value)
+        return
+      // Keep focus that an emitted handler moved. Restore only while focus is still
+      // on the element focused before the emit, or has dropped to the document body.
+      const focused = getActiveElement()
+      if (focused && focused !== focusBefore && focused !== focused.ownerDocument.body)
+        return
+      if (editTriggerRef.value?.isConnected) {
+        editTriggerRef.value.focus({ preventScroll: true })
+      }
+      else if (activationMode.value !== 'focus' && previewRef.value?.isConnected) {
+        previewRef.value.focus({ preventScroll: true })
+      }
+    })
+  }, 0)
 }
 
 function cancelEdit(shouldRestoreFocus: boolean) {
