@@ -10,6 +10,9 @@ const HOLD_DELAY = 400
 const REPEAT_INTERVAL = 60
 const TOUCH_MOVE_TOLERANCE = 10
 
+// Stops a press from stepping again on its click. Shared by all steppers, as the click can land on another one.
+let isPressHandled = false
+
 export function usePressedHold(options: { target?: MaybeComputedElementRef, disabled: Ref<boolean> }) {
   const { disabled } = options
   const timeout = ref<number>()
@@ -59,6 +62,9 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
 
   // Handle press event, modified version of useMousePressed
   const onPressStart = (event: PointerEvent) => {
+    // Another mouse button gets no click, so it must not swallow the next one.
+    isPressHandled = event.button === 0
+
     // Only handle left clicks, and ignore events that bubbled through portals.
     if (event.button !== 0 || isPressed.value || disabled.value)
       return
@@ -109,11 +115,27 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
       resetPress()
   }
 
+  // Some taps only reach the button as a click, without a pointerdown before it.
+  const onClick = (event: MouseEvent) => {
+    const handled = isPressHandled
+    isPressHandled = false
+
+    // A label around the field forwards its clicks to the first button in it.
+    const isLabelled = (event.currentTarget as HTMLButtonElement).labels?.length
+
+    if (!handled && !isLabelled)
+      trigger()
+  }
+
   if (isClient) {
+    useEventListener(window, 'pointerdown', () => {
+      isPressHandled = false
+    }, { capture: true })
     useEventListener(target || window, 'pointerdown', onPressStart)
     useEventListener(window, 'pointermove', onPressMove)
     useEventListener(window, 'pointerup', onPressRelease)
     useEventListener(window, 'pointercancel', onPressCancel)
+    useEventListener(target, 'click', onClick)
   }
 
   onScopeDispose(resetPress)

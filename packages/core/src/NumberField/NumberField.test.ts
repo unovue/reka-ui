@@ -9,7 +9,7 @@ import { FieldControl, FieldDescription, FieldError, FieldLabel, FieldRoot } fro
 import { FormRoot } from '@/Form'
 import { useKbd } from '@/shared'
 import { handleSubmit } from '@/test'
-import { NumberFieldIncrement, NumberFieldInput, NumberFieldRoot } from '.'
+import { NumberFieldDecrement, NumberFieldIncrement, NumberFieldInput, NumberFieldRoot } from '.'
 import NumberField from './story/_NumberField.vue'
 
 function setup(props?: NumberFieldRootProps) {
@@ -305,6 +305,112 @@ describe('numberField', () => {
       await vi.advanceTimersByTimeAsync(500)
 
       expect(input.value).toBe('0')
+    })
+
+    it('should step once when a tap reaches the button only as a click', async () => {
+      const { input, increment, decrement } = setup({ defaultValue: 0 })
+
+      await dispatchPointerEvent(document.body, 'pointerdown')
+      await dispatchPointerEvent(document.body, 'pointerup')
+      await fireEvent.click(increment)
+      expect(input.value).toBe('1')
+
+      await dispatchPointerEvent(document.body, 'pointerdown')
+      await dispatchPointerEvent(document.body, 'pointerup')
+      await fireEvent.click(decrement)
+      expect(input.value).toBe('0')
+    })
+
+    it('should step once on each click without a press on the button', async () => {
+      const { input, increment } = setup({ defaultValue: 0 })
+
+      // Starts a new press, as an earlier test can leave one without its click.
+      await dispatchPointerEvent(document.body, 'pointerdown')
+      await fireEvent.click(increment)
+      expect(input.value).toBe('1')
+
+      await fireEvent.click(increment)
+      expect(input.value).toBe('2')
+    })
+
+    it.each(['mouse', 'touch'])('should not step again on the click after a %s press', async (pointerType) => {
+      const { input, increment } = setup({ defaultValue: 0 })
+
+      await dispatchPointerEvent(increment, 'pointerdown', { pointerType })
+      await dispatchPointerEvent(window, 'pointerup', { pointerType })
+      await fireEvent.click(increment)
+
+      expect(input.value).toBe('1')
+    })
+
+    it('should not step on the click after a cancelled drag', async () => {
+      const { input, increment } = setup({ defaultValue: 0 })
+
+      await dispatchPointerEvent(increment, 'pointerdown', { clientX: 10, clientY: 10 })
+      await dispatchPointerEvent(window, 'pointermove', { clientX: 21, clientY: 10 })
+      await dispatchPointerEvent(window, 'pointerup', { clientX: 21, clientY: 10 })
+      await fireEvent.click(increment)
+
+      expect(input.value).toBe('0')
+    })
+
+    it('should not step again on the click after a touch hold', async () => {
+      vi.useFakeTimers()
+      const { input, increment } = setup({ defaultValue: 0 })
+
+      await dispatchPointerEvent(increment, 'pointerdown')
+      await vi.advanceTimersByTimeAsync(400)
+      await dispatchPointerEvent(window, 'pointerup')
+      await fireEvent.click(increment)
+
+      expect(input.value).toBe('1')
+    })
+
+    it('should not step back when the click of the press that reaches max lands on the other button', async () => {
+      const { input, increment, decrement } = setup({ defaultValue: 9, max: 10 })
+
+      await dispatchPointerEvent(increment, 'pointerdown')
+      await dispatchPointerEvent(window, 'pointerup')
+      expect(input.value).toBe('10')
+
+      await fireEvent.click(decrement)
+      expect(input.value).toBe('10')
+    })
+
+    it('should not step on a click forwarded by a label around the field', async () => {
+      const returned = render(defineComponent({
+        render: () => h('label', [
+          h('span', 'Amount'),
+          h(NumberFieldRoot, { defaultValue: 5 }, () => [
+            h(NumberFieldDecrement, () => '-'),
+            h(NumberFieldInput),
+            h(NumberFieldIncrement, () => '+'),
+          ]),
+        ]),
+      }))
+      const input = returned.getByRole('spinbutton') as HTMLInputElement
+      const label = returned.getByText('Amount')
+
+      await dispatchPointerEvent(label, 'pointerdown')
+      await dispatchPointerEvent(label, 'pointerup')
+      await fireEvent.click(label)
+      expect(input.value).toBe('5')
+
+      const increment = returned.getByText('+')
+      await dispatchPointerEvent(document.body, 'pointerdown')
+      await dispatchPointerEvent(document.body, 'pointerup')
+      await fireEvent.click(increment)
+      expect(input.value).toBe('6')
+    })
+
+    it('should step on the click after a press with another mouse button', async () => {
+      const { input, increment } = setup({ defaultValue: 0 })
+
+      await dispatchPointerEvent(increment, 'pointerdown', { button: 2, pointerType: 'mouse' })
+      await dispatchPointerEvent(window, 'pointerup', { button: 2, pointerType: 'mouse' })
+      await fireEvent.click(increment)
+
+      expect(input.value).toBe('1')
     })
   })
 
