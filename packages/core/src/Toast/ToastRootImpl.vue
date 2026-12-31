@@ -87,30 +87,32 @@ const duration = computed(
 const closeTimerStartTimeRef = ref(0)
 const closeTimerRemainingTimeRef = ref(duration.value)
 const closeTimerRef = ref(0)
-const remainingTime = ref(duration.value)
+// The countdown changes on every frame, so it reaches the render only when the content of the toast
+// reads `remaining`. Otherwise the whole slot would be rendered on every frame for nothing.
+let remainingTime = duration.value
+let isRemainingTimeRead = false
+const renderedRemainingTime = ref(remainingTime)
 
 const remainingRaf = useRafFn(() => {
   const elapsedTime = Date.now() - closeTimerStartTimeRef.value
-  remainingTime.value = Math.max(closeTimerRemainingTimeRef.value - elapsedTime, 0)
+  remainingTime = Math.max(closeTimerRemainingTimeRef.value - elapsedTime, 0)
+  if (isRemainingTimeRead)
+    renderedRemainingTime.value = remainingTime
 }, { fpsLimit: 60 })
 
-// `remainingTime` changes on every frame. A getter lets only the content that reads it render again,
-// not the whole slot. Slot props of an earlier render keep the value they gave: a child component
-// that gets them all (`v-bind="slotProps"`) is updated by comparing them with the new ones.
-let currentSlotProps: object
 function createSlotProps() {
-  let remaining: number
-  const slotProps = {
+  // Read here to render the slot again when the countdown changes.
+  void renderedRemainingTime.value
+  let remaining: number | undefined
+  return {
     open: props.open,
     duration: duration.value,
+    // Does not change once read: Vue compares it with the slot props of the next render.
     get remaining() {
-      if (slotProps === currentSlotProps)
-        remaining = remainingTime.value
-      return remaining
+      isRemainingTimeRead = true
+      return remaining ??= remainingTime
     },
   }
-  currentSlotProps = slotProps
-  return slotProps
 }
 
 function startTimer(duration: number) {
