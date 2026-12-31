@@ -1610,3 +1610,36 @@ describe('mobile virtual keyboard input (#3622)', () => {
     expect(dayPeriod.textContent?.trim()).toBe('PM')
   })
 })
+
+describe('timeField - value announced by the segments', () => {
+  it.each([
+    { name: '2 PM', props: { modelValue: new Time(14, 0) }, text: '2', now: '2', max: '12', valueText: '2 PM' },
+    { name: 'midnight', props: { modelValue: new Time(0, 0) }, text: '12', now: '12', max: '12', valueText: '12 AM' },
+    { name: 'noon with `hourCycle`', props: { modelValue: new Time(12, 0), hourCycle: 12 as const }, text: '12', now: '12', max: '12', valueText: '12 PM' },
+    { name: '14:00', props: { modelValue: new Time(14, 0), hourCycle: 24 as const }, text: '14', now: '14', max: '23', valueText: '14' },
+  ])('announces the hour that is shown - $name', ({ props, text, now, max, valueText }) => {
+    const { hour } = setup({ timeFieldProps: props })
+
+    expect(hour).toHaveTextContent(text)
+    expect(hour).toHaveAttribute('aria-valuenow', now)
+    expect(hour).toHaveAttribute('aria-valuemax', max)
+    expect(hour).toHaveAttribute('aria-valuetext', valueText)
+  })
+
+  it('announces a typed 0, not the value of the placeholder', async () => {
+    const { user, getByTestId } = setup({
+      timeFieldProps: { placeholder: new Time(9, 30, 45), hourCycle: 24, granularity: 'second' },
+    })
+
+    for (const part of ['hour', 'minute', 'second']) {
+      const segment = getByTestId(part)
+      expect(segment).toHaveAttribute('aria-valuetext', 'Empty')
+      await user.click(segment)
+      await user.keyboard('0')
+
+      expect(segment).toHaveTextContent('00')
+      expect(segment).toHaveAttribute('aria-valuenow', '0')
+      expect(segment).toHaveAttribute('aria-valuetext', '0')
+    }
+  })
+})
