@@ -357,6 +357,44 @@ describe('give PinInput type=number', async () => {
     })
   })
 
+  describe.each([
+    ['Arabic-Indic', '٠١٢٣٤'],
+    ['Extended Arabic-Indic', '۰۱۲۳۴'],
+    ['Devanagari', '०१२३४'],
+    ['fullwidth', '０１２３４'],
+  ])('after user input %s digits', (_, digits) => {
+    it('should populate each box when typed', async () => {
+      await userEvent.keyboard(digits)
+
+      expect(inputs.map(i => i.element.value)).toStrictEqual(['0', '1', '2', '3', '4'])
+      expect(wrapper.emitted('complete')?.[0]?.[0]).toStrictEqual([0, 1, 2, 3, 4])
+    })
+
+    it('should populate each box when pasted with other text', async () => {
+      await userEvent.paste(`code: ${digits}`)
+
+      expect(inputs.map(i => i.element.value)).toStrictEqual(['0', '1', '2', '3', '4'])
+      expect(wrapper.emitted('complete')?.[0]?.[0]).toStrictEqual([0, 1, 2, 3, 4])
+    })
+
+    it('should populate the box when committed by a composition', async () => {
+      await inputs[0].trigger('compositionstart')
+      inputs[0].element.value = digits[3]
+      await inputs[0].trigger('compositionend', { data: digits[3] })
+      await nextTick()
+
+      expect(inputs[0].element.value).toBe('3')
+      expect(document.activeElement).toBe(inputs[1].element)
+    })
+
+    it('should populate each box when autofilled', async () => {
+      inputs[0].element.value = digits
+      await inputs[0].trigger('input', { data: digits })
+
+      expect(inputs.map(i => i.element.value)).toStrictEqual(['0', '1', '2', '3', '4'])
+    })
+  })
+
   describe('after clearing a middle input', () => {
     beforeEach(async () => {
       await userEvent.keyboard('12345')
@@ -403,6 +441,16 @@ describe('give PinInput type=number', async () => {
       expect(wrapper.emitted('complete')?.[0]?.[0]).toStrictEqual([0, 0, 0, 0, 0])
     })
   })
+})
+
+it('should keep the typed digit as is in a text PinInput', async () => {
+  const wrapper = mount(PinInput, { attachTo: document.body })
+  const input = wrapper.find<HTMLInputElement>('input:not([aria-hidden])')
+  input.element.focus()
+  await userEvent.keyboard('٣')
+
+  expect(input.element.value).toBe('٣')
+  wrapper.unmount()
 })
 
 describe('handle IME composition', () => {

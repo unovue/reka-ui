@@ -1610,3 +1610,16 @@ describe('mobile virtual keyboard input (#3622)', () => {
     expect(dayPeriod.textContent?.trim()).toBe('PM')
   })
 })
+
+it('types a time with digits of another numbering system', async () => {
+  const { user, hour, getByTestId } = setup({
+    timeFieldProps: { locale: 'en-GB', granularity: 'second', defaultValue: new Time(1, 2, 3) },
+  })
+
+  await user.click(hour)
+  await user.keyboard('٢٣٤٥۵۶')
+
+  expect(hour).toHaveTextContent('23')
+  expect(getByTestId('minute')).toHaveTextContent('45')
+  expect(getByTestId('second')).toHaveTextContent('56')
+})
