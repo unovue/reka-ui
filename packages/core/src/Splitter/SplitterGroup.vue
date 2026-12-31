@@ -504,7 +504,7 @@ function registerResizeHandle(dragHandleId: string) {
 
     // Support RTL layouts
     const isHorizontal = direction === 'horizontal'
-    if (dir.value === 'rtl' && isHorizontal)
+    if (dir.value === 'rtl' && isHorizontal && (!isKeyDown(event) || event.key === 'ArrowLeft' || event.key === 'ArrowRight'))
       delta = -delta
 
     const panelConstraints = getPanelConstraintsInPercent()
