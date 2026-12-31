@@ -118,6 +118,12 @@ const OKLCH_AREA_ROWS = 32
  * below it, which leaves no seam between them.
  */
 function getOklchAreaStyle(color: Color, xChannel: ColorChannel, yChannel: ColorChannel, toX: string): Record<string, string> {
+  // Alpha fades the gradient of the other channel to white. Translucent rows would show the rows under them.
+  if (xChannel === 'alpha' || yChannel === 'alpha') {
+    const [channel, direction, toOpaque] = xChannel === 'alpha' ? [yChannel, 'to top', toX] : [xChannel, toX, 'to top']
+    return { backgroundImage: `linear-gradient(${toOpaque}, #ffffff, transparent), ${getOklchGradient(color, channel, direction)}` }
+  }
+
   const { min, max } = getChannelRange(yChannel)
   const images: string[] = []
   const sizes: string[] = []

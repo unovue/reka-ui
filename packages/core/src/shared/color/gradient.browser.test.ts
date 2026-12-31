@@ -45,4 +45,17 @@ describe.runIf(server.browser === 'chromium')('oklch gradients, in a real browse
         expect(difference(pixelAt(x, y), { ...color, l: 100 * (1 - y / SIZE), c: 0.4 * (x + 0.5) / SIZE })).toBeLessThan(8)
     }
   })
+
+  it.each([['lightness', 'alpha'], ['alpha', 'lightness']] as const)('paints the %s and %s area in the colors it selects, over white', async (xChannel, yChannel) => {
+    const color: OKLCHColor = { space: 'oklch', l: 60, c: 0, h: 0, alpha: 1 }
+    const pixelAt = await paint(getAreaBackgroundStyle(color, xChannel, yChannel, 'oklch'))
+    for (let y = 5; y < SIZE; y += 30) {
+      for (let x = 5; x < SIZE; x += 30) {
+        const [horizontal, vertical] = [(x + 0.5) / SIZE, 1 - (y + 0.5) / SIZE]
+        const [l, alpha] = xChannel === 'alpha' ? [vertical, horizontal] : [horizontal, vertical]
+        const { r } = convertToRgb({ ...color, l: 100 * l })
+        expect(Math.abs(pixelAt(x, y)[0] - (r * alpha + 255 * (1 - alpha)))).toBeLessThan(4)
+      }
+    }
+  })
 })

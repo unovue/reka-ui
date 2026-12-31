@@ -190,4 +190,14 @@ describe('oklch gradients', () => {
     // The default `colorSpace` prop does not hold chroma.
     expect(getAreaBackgroundStyle(color, 'chroma', 'lightness', 'hsl')).toEqual(style)
   })
+
+  it('fades an area with alpha to white along the alpha axis', () => {
+    const chroma = 'oklch(62.5% 0.004 250) 1%, oklch(62.5% 0.4 250))'
+    expect(getAreaBackgroundStyle(color, 'chroma', 'alpha', 'oklch').backgroundImage)
+      .toBe(`linear-gradient(to top, #ffffff, transparent), linear-gradient(to right in oklch, ${chroma}`)
+    expect(getAreaBackgroundStyle(color, 'alpha', 'chroma', 'oklch').backgroundImage)
+      .toBe(`linear-gradient(to right, #ffffff, transparent), linear-gradient(to top in oklch, ${chroma}`)
+    expect(getAreaBackgroundStyle(color, 'alpha', 'chroma', 'oklch', 'rtl').backgroundImage)
+      .toBe(`linear-gradient(to left, #ffffff, transparent), linear-gradient(to top in oklch, ${chroma}`)
+  })
 })
