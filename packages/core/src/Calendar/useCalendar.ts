@@ -351,20 +351,25 @@ export function useCalendar(props: UseCalendarProps) {
       return `${formatter.fullMonthAndYear(toDate(month), headingFormatOptions.value)}`
     }
 
-    const startMonth = toDate(grid.value[0].value)
-    const endMonth = toDate(grid.value.at(-1)!.value)
+    const startMonth = grid.value[0].value
+    const endMonth = grid.value.at(-1)!.value
+    const options: DateFormatterOptions = { month: 'long', year: 'numeric', ...headingFormatOptions.value }
+    const startParts = formatter.toParts(startMonth, options)
+    const endParts = formatter.toParts(endMonth, options)
+    const toText = (parts: Intl.DateTimeFormatPart[]) => parts.map(part => part.value).join('')
 
-    const startMonthName = formatter.fullMonth(startMonth, headingFormatOptions.value)
-    const endMonthName = formatter.fullMonth(endMonth, headingFormatOptions.value)
-    const startMonthYear = formatter.fullYear(startMonth, headingFormatOptions.value)
-    const endMonthYear = formatter.fullYear(endMonth, headingFormatOptions.value)
+    // Compared as written: `toParts` uses the time zone of a `ZonedDateTime`, which can be in another year than the local one.
+    const toYear = (parts: Intl.DateTimeFormatPart[]) => toText(parts.filter(part => part.type === 'year' || part.type === 'era'))
+    if (toYear(startParts) !== toYear(endParts))
+      return `${toText(startParts)} - ${toText(endParts)}`
 
-    const content
-      = startMonthYear === endMonthYear
-        ? `${startMonthName} - ${endMonthName} ${endMonthYear}`
-        : `${startMonthName} ${startMonthYear} - ${endMonthName} ${endMonthYear}`
-
-    return content
+    // Show the shared year once, on the side where the locale writes it:
+    // "January - February 2026" in English, "2026. január - február" in Hungarian.
+    const isMonth = (part: Intl.DateTimeFormatPart) => part.type === 'month'
+    const isYearFirst = endParts.findIndex(part => part.type === 'year') < endParts.findIndex(isMonth)
+    return isYearFirst
+      ? `${toText(startParts)} - ${toText(endParts.slice(endParts.findIndex(isMonth)))}`
+      : `${toText(startParts.slice(0, startParts.findIndex(isMonth) + 1))} - ${toText(endParts)}`
   })
 
   const fullCalendarLabel = computed(() => `${props.calendarLabel.value ?? t('calendarLabel')}, ${headingValue.value}`)
