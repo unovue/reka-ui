@@ -58,6 +58,24 @@ import ColorArea from './_ColorArea.vue'
       />
     </Variant>
 
+    <Variant title="Chroma / Lightness (OKLCH)">
+      <ColorArea
+        default-value="oklch(60% 0.15 250)"
+        color-space="oklch"
+        x-channel="chroma"
+        y-channel="lightness"
+      />
+    </Variant>
+
+    <Variant title="Hue / Chroma (OKLCH)">
+      <ColorArea
+        default-value="oklch(70% 0.1 150)"
+        color-space="oklch"
+        x-channel="hue"
+        y-channel="chroma"
+      />
+    </Variant>
+
     <Variant title="Disabled">
       <ColorArea
         default-value="#7f007f"

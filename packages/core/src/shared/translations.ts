@@ -52,6 +52,7 @@ export const colorChannelMessages = {
   colorChannelSaturation: 'Saturation',
   colorChannelLightness: 'Lightness',
   colorChannelBrightness: 'Brightness',
+  colorChannelChroma: 'Chroma',
   colorChannelAlpha: 'Alpha',
 } as const
 

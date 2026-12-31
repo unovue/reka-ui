@@ -24,7 +24,7 @@ A slider component for adjusting individual color channels. Supports all color c
     'Configurable step values.',
     'Emits a lossless Color object, with an opt-in hex output.',
     'Form integration with hidden inputs.',
-    'Support for HSL, HSB, and RGB color spaces.',
+    'Support for HSL, HSB, RGB, and OKLCH color spaces.',
   ]"
 />
 

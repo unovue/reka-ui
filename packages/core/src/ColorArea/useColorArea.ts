@@ -3,8 +3,8 @@ import type { ColorAreaRootContext, ColorAreaRootProps } from './ColorAreaRoot.v
 import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
 import type { Color, ColorChannel } from '@/shared/color'
 import { computed, nextTick, ref, toValue } from 'vue'
-import { createPartSurface, getterRef, translationKey, useControllableState, useTranslations } from '@/shared'
-import { colorToHex, convertToSpace, getAreaBackgroundStyle, getChannelColorSpace, getChannelRange, getChannelValue, isEqualColor, normalizeColor, setChannelValues } from '@/shared/color'
+import { createPartSurface, getterRef, snapValueToStep, translationKey, useControllableState, useTranslations } from '@/shared'
+import { colorToHex, convertToSpace, getAreaBackgroundStyle, getChannelColorSpace, getChannelRange, getChannelValue, isEqualColor, normalizeColor, roundChannelValue, setChannelValues } from '@/shared/color'
 import { createChangeEndTracker } from '@/shared/color/changeEnd'
 import { isSecondaryMouseButton } from '@/shared/isSecondaryMouseButton'
 import { colorAreaInputMessages } from '@/shared/translations'
@@ -218,10 +218,6 @@ export type ColorAreaAreaState = { disabled: boolean }
 export type ColorAreaThumbState = { disabled: boolean }
 export type ColorAreaInputState = { disabled: boolean }
 
-function snapToStep(value: number, step: number) {
-  return Math.round(value / step) * step
-}
-
 /**
  * Once per interactive area; owns pointer capture state.
  * @internal
@@ -355,8 +351,8 @@ export function createColorAreaAreaSurface(rootContext: ColorAreaRootContext, ar
     const x = rootContext.xValue.value
     const y = rootContext.yValue.value
     const changed = rootContext.updateValues(
-      xDelta ? snapToStep(x + xDelta, xStep) : x,
-      yDelta ? snapToStep(y + yDelta, yStep) : y,
+      xDelta ? snapValueToStep(x + xDelta, rootContext.xRange.value.min, rootContext.xRange.value.max, xStep) : x,
+      yDelta ? snapValueToStep(y + yDelta, rootContext.yRange.value.min, rootContext.yRange.value.max, yStep) : y,
       'keyboard',
       event,
     )
@@ -456,7 +452,9 @@ export function getColorAreaInputSurface(rootContext: ColorAreaRootContext, axis
   const position = getColorAreaThumbPosition(rootContext)
   const isX = axis === 'x'
   // Plain reads of the context's (already cached) refs: no computed per input.
-  const inputValue = () => Math.round(isX ? rootContext.xValue.value : rootContext.yValue.value)
+  const inputValue = () => isX
+    ? roundChannelValue(rootContext.xChannel.value, rootContext.xValue.value)
+    : roundChannelValue(rootContext.yChannel.value, rootContext.yValue.value)
 
   function handleInput(event: Event) {
     const input = event.target as HTMLInputElement
@@ -493,7 +491,7 @@ export function getColorAreaInputSurface(rootContext: ColorAreaRootContext, axis
       'aria-label': rootContext.t(translationKey('colorChannel', isX ? rootContext.xChannel.value : rootContext.yChannel.value)),
       'aria-roledescription': rootContext.t('sliderAreaRoleDescription'),
       'aria-orientation': isX ? 'horizontal' : 'vertical',
-      'aria-valuetext': `${value}, ${rootContext.t(translationKey('colorChannel', otherChannel))} ${Math.round(otherValue)}`,
+      'aria-valuetext': `${value}, ${rootContext.t(translationKey('colorChannel', otherChannel))} ${roundChannelValue(otherChannel, otherValue)}`,
       'style': toValue(anchor) === 'area' ? { ...VISUALLY_HIDDEN_STYLE, ...position.value } : INPUT_STYLE_IN_THUMB,
       'onFocus': handleFocus,
       'onInput': handleInput,

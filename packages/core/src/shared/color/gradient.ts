@@ -1,5 +1,6 @@
 import type { Color, ColorChannel, ColorSpace, RGBColor } from './types'
-import { colorToString, convertToHsb, convertToHsl, convertToRgb } from './convert'
+import { getChannelColorSpace, getChannelRange, setChannelValue } from './channel'
+import { colorToString, convertToHsb, convertToHsl, convertToOklch, convertToRgb } from './convert'
 
 /**
  * Layout of a slider track. The gradient runs from the track's minimum edge to its
@@ -35,9 +36,12 @@ export function getSliderGradient(
   colorSpace: ColorSpace = color.space as ColorSpace,
   layout: SliderGradientLayout = {},
 ): string {
+  const direction = getSliderGradientDirection(layout)
+  if (channel !== 'alpha' && getChannelColorSpace(channel, colorSpace) === 'oklch')
+    return getOklchGradient(color, channel, direction)
+
   const hsl = convertToHsl(color)
   const hsb = convertToHsb(color)
-  const direction = getSliderGradientDirection(layout)
 
   switch (channel) {
     case 'hue':
@@ -88,6 +92,44 @@ export function getAreaGradient(
     background: bgColor,
     gradientX,
     gradientY,
+  }
+}
+
+/** Sweeps one channel over its range, interpolated by the browser in OKLCH. */
+function getOklchGradient(color: Color, channel: ColorChannel, direction: string): string {
+  const { min, max } = getChannelRange(channel)
+  let stops = [min, max]
+  // Hue takes the shorter arc between two stops, so the full circle needs more of them.
+  if (channel === 'hue')
+    stops = [0, 120, 240, 360]
+  // A grey stop has no hue of its own and would bend the hue of the whole gradient.
+  else if (channel === 'chroma')
+    stops = [0.0001, max]
+  const colors = stops.map(value => colorToString({ ...setChannelValue(convertToOklch(color), channel, value), alpha: 1 }, 'oklch'))
+  return `linear-gradient(${direction} in oklch, ${colors.join(', ')})`
+}
+
+const OKLCH_AREA_ROWS = 32
+
+/**
+ * Two OKLCH gradients cannot be blended into a plane without changing hue and chroma, so
+ * the y axis is sampled in rows. Each row reaches down to the bottom edge, under the rows
+ * below it, which leaves no seam between them.
+ */
+function getOklchAreaStyle(color: Color, xChannel: ColorChannel, yChannel: ColorChannel, toX: string): Record<string, string> {
+  const { min, max } = getChannelRange(yChannel)
+  const images: string[] = []
+  const sizes: string[] = []
+  for (let row = 1; row <= OKLCH_AREA_ROWS; row++) {
+    const y = min + (max - min) * (row - 0.5) / OKLCH_AREA_ROWS
+    images.push(getOklchGradient(setChannelValue(convertToOklch(color), yChannel, y), xChannel, toX))
+    sizes.push(`100% ${100 * row / OKLCH_AREA_ROWS}%`)
+  }
+  return {
+    backgroundImage: images.join(', '),
+    backgroundSize: sizes.join(', '),
+    backgroundPosition: 'bottom',
+    backgroundRepeat: 'no-repeat',
   }
 }
 
@@ -224,9 +266,12 @@ export function getAreaBackgroundStyle(
   colorSpace: ColorSpace = color.space as ColorSpace,
   dir: 'ltr' | 'rtl' = 'ltr',
 ): Record<string, string> {
+  const toX = dir === 'rtl' ? 'to left' : 'to right'
+  if (getChannelColorSpace([xChannel, yChannel], colorSpace) === 'oklch')
+    return getOklchAreaStyle(color, xChannel, yChannel, toX)
+
   const hsl = convertToHsl(color)
   const hsb = convertToHsb(color)
-  const toX = dir === 'rtl' ? 'to left' : 'to right'
 
   // Hue-based color picker (Hue/Saturation, Hue/Lightness, Hue/Brightness)
   // Shows full rainbow spectrum horizontally

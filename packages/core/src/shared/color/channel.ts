@@ -6,6 +6,7 @@ const CHANNEL_KEYS: Record<ColorSpace, Partial<Record<ColorChannel, string>>> = 
   rgb: { red: 'r', green: 'g', blue: 'b' },
   hsl: { hue: 'h', saturation: 's', lightness: 'l' },
   hsb: { hue: 'h', saturation: 's', brightness: 'b' },
+  oklch: { lightness: 'l', chroma: 'c', hue: 'h' },
 }
 
 /**
@@ -24,9 +25,19 @@ export function getChannelRange(channel: ColorChannel): ChannelRange {
     case 'green':
     case 'blue':
       return { min: 0, max: 255, step: 1 }
+    // 0.4 is 100% chroma in CSS
+    case 'chroma':
+      return { min: 0, max: 0.4, step: 0.001 }
     default:
       throw new Error(`Unknown channel: ${channel}`)
   }
+}
+
+/**
+ * Rounds a channel value for display: chroma to its step, every other channel to an integer.
+ */
+export function roundChannelValue(channel: ColorChannel, value: number): number {
+  return channel === 'chroma' ? Number(value.toFixed(3)) : Math.round(value)
 }
 
 /**
@@ -41,6 +52,7 @@ export function getChannelName(channel: ColorChannel): string {
     saturation: 'Saturation',
     lightness: 'Lightness',
     brightness: 'Brightness',
+    chroma: 'Chroma',
     alpha: 'Alpha',
   }
   return names[channel] ?? channel
@@ -52,8 +64,8 @@ function hasChannel(space: ColorSpace, channel: ColorChannel) {
 
 /**
  * Resolves the color space that holds every given channel. `preferred` wins when it
- * holds them all; otherwise RGB channels pick `rgb`, brightness picks `hsb`, and
- * hue, saturation and lightness pick `hsl`.
+ * holds them all; otherwise RGB channels pick `rgb`, chroma picks `oklch`, brightness
+ * picks `hsb`, and hue, saturation and lightness pick `hsl`.
  */
 export function getChannelColorSpace(channels: ColorChannel | readonly ColorChannel[], preferred?: ColorSpace): ColorSpace {
   const list: readonly ColorChannel[] = typeof channels === 'string' ? [channels] : channels
@@ -61,6 +73,8 @@ export function getChannelColorSpace(channels: ColorChannel | readonly ColorChan
     return preferred
   if (list.some(channel => channel === 'red' || channel === 'green' || channel === 'blue'))
     return 'rgb'
+  if (list.includes('chroma'))
+    return 'oklch'
   if (list.includes('brightness'))
     return 'hsb'
   return 'hsl'

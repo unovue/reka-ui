@@ -1,4 +1,5 @@
-import type { Color, ColorFormat, ColorSpace, HSBColor, HSLColor, RGBColor } from './types'
+import type { Color, ColorFormat, ColorSpace, HSBColor, HSLColor, OKLCHColor, RGBColor } from './types'
+import { clamp } from '../clamp'
 
 /**
  * Converts a Color object to a string representation.
@@ -13,6 +14,8 @@ export function colorToString(color: Color, format: ColorFormat = 'hex'): string
       return colorToHsl(color)
     case 'hsb':
       return colorToHsb(color)
+    case 'oklch':
+      return colorToOklch(color)
     default:
       throw new Error(`Unknown format: ${format}`)
   }
@@ -73,7 +76,18 @@ export function colorToHsb(color: Color): string {
 }
 
 /**
- * Converts any color to RGB color space.
+ * Converts any color to a CSS oklch() string. A chroma outside the sRGB gamut is kept.
+ * Chroma has the smallest scale: with fewer than five decimals, some 8-bit colors change.
+ */
+export function colorToOklch(color: Color): string {
+  const { l, c, h, alpha } = convertToOklch(color)
+  const format = (value: number, digits = 4) => Number(value.toFixed(digits))
+  return `oklch(${format(l)}% ${format(c, 5)} ${format(h)}${alpha < 1 ? ` / ${format(alpha)}` : ''})`
+}
+
+/**
+ * Converts any color to RGB color space. An OKLCH color outside the sRGB gamut is
+ * mapped into it by reducing its chroma.
  */
 export function convertToRgb(color: Color): RGBColor {
   if (color.space === 'rgb') {
@@ -84,6 +98,9 @@ export function convertToRgb(color: Color): RGBColor {
   }
   if (color.space === 'hsb') {
     return hsbToRgb(color)
+  }
+  if (color.space === 'oklch') {
+    return oklchToRgb(color)
   }
   throw new Error(`Unknown color space: ${(color as Color).space}`)
 }
@@ -99,7 +116,7 @@ export function convertToHsl(color: Color): HSLColor {
   if (color.space === 'hsb') {
     return hsbToHsl(color)
   }
-  return rgbToHsl(color)
+  return rgbToHsl(convertToRgb(color))
 }
 
 /**
@@ -112,7 +129,15 @@ export function convertToHsb(color: Color): HSBColor {
   if (color.space === 'hsl') {
     return hslToHsb(color)
   }
-  return rgbToHsb(color)
+  return rgbToHsb(convertToRgb(color))
+}
+
+/**
+ * Converts any color to OKLCH color space. OKLCH measures hue on its own axis, so the
+ * hue of an HSL/HSB grey is not carried over.
+ */
+export function convertToOklch(color: Color): OKLCHColor {
+  return color.space === 'oklch' ? color : rgbToOklch(convertToRgb(color))
 }
 
 /**
@@ -154,6 +179,7 @@ function hsbToHsl(hsb: HSBColor): HSLColor {
 export function convertToSpace(color: Color, space: 'rgb'): RGBColor
 export function convertToSpace(color: Color, space: 'hsl'): HSLColor
 export function convertToSpace(color: Color, space: 'hsb'): HSBColor
+export function convertToSpace(color: Color, space: 'oklch'): OKLCHColor
 export function convertToSpace(color: Color, space: ColorSpace): Color
 export function convertToSpace(color: Color, space: ColorSpace): Color {
   if (space === 'rgb')
@@ -162,6 +188,8 @@ export function convertToSpace(color: Color, space: ColorSpace): Color {
     return convertToHsl(color)
   if (space === 'hsb')
     return convertToHsb(color)
+  if (space === 'oklch')
+    return convertToOklch(color)
   throw new Error(`Unknown color space: ${space}`)
 }
 
@@ -347,4 +375,90 @@ function hsbToRgb(hsb: HSBColor): RGBColor {
     b: b * 255,
     alpha: hsb.alpha,
   }
+}
+
+type Triplet = [number, number, number]
+
+/** Below this chroma a color is a grey, whose hue is only rounding noise (CSS Color 4). */
+const ACHROMATIC_CHROMA = 0.000004
+/** The largest OKLab distance that is not noticeable, from the gamut mapping of CSS Color 4. */
+const JUST_NOTICEABLE_DIFFERENCE = 0.02
+const CHROMA_PRECISION = 0.0001
+
+/** Decodes an sRGB channel (0 to 1) to linear light. */
+function toLinear(value: number): number {
+  return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+}
+
+/** Encodes a linear-light channel to sRGB (0 to 1). */
+function toGamma(value: number): number {
+  return value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055
+}
+
+// OKLab by Björn Ottosson, https://bottosson.github.io/posts/oklab/, with the
+// 64-bit matrices of CSS Color 4 so that sRGB colors survive a round trip.
+function linearToOklab([r, g, b]: Triplet): Triplet {
+  const l = Math.cbrt(0.412221469470763 * r + 0.5363325372617348 * g + 0.0514459932675022 * b)
+  const m = Math.cbrt(0.2119034958178252 * r + 0.6806995506452344 * g + 0.1073969535369406 * b)
+  const s = Math.cbrt(0.0883024591900564 * r + 0.2817188391361215 * g + 0.6299787016738222 * b)
+  return [
+    0.210454268309314 * l + 0.7936177747023054 * m - 0.0040720430116193 * s,
+    1.9779985324311684 * l - 2.42859224204858 * m + 0.450593709617411 * s,
+    0.0259040424655478 * l + 0.7827717124575296 * m - 0.8086757549230774 * s,
+  ]
+}
+
+function oklabToLinear([lightness, a, b]: Triplet): Triplet {
+  const l = (lightness + 0.396337777376175 * a + 0.2158037573099136 * b) ** 3
+  const m = (lightness - 0.1055613458156586 * a - 0.0638541728258133 * b) ** 3
+  const s = (lightness - 0.0894841775298118 * a - 1.2914855480194094 * b) ** 3
+  return [
+    4.076741636075958 * l - 3.3077115392580625 * m + 0.2309699031821049 * s,
+    -1.2684379732850317 * l + 2.609757349287689 * m - 0.3413193760026576 * s,
+    -0.0041960761386754 * l - 0.7034186179359363 * m + 1.7076146940746113 * s,
+  ]
+}
+
+/**
+ * Converts RGB to OKLCH.
+ */
+function rgbToOklch(rgb: RGBColor): OKLCHColor {
+  const [l, a, b] = linearToOklab([toLinear(rgb.r / 255), toLinear(rgb.g / 255), toLinear(rgb.b / 255)])
+  const c = Math.hypot(a, b)
+  const isGrey = c < ACHROMATIC_CHROMA
+  return {
+    space: 'oklch',
+    l: l * 100,
+    c: isGrey ? 0 : c,
+    h: isGrey ? 0 : (Math.atan2(b, a) * 180 / Math.PI + 360) % 360,
+    alpha: rgb.alpha,
+  }
+}
+
+/**
+ * Converts OKLCH to RGB. Outside the sRGB gamut, the chroma is reduced until clipping
+ * the channels makes no noticeable difference, as CSS Color 4 maps colors into a gamut.
+ */
+function oklchToRgb({ l, c, h, alpha }: OKLCHColor): RGBColor {
+  const lightness = clamp(l, 0, 100) / 100
+  const hue = h * Math.PI / 180
+  let min = 0
+  // Black and white have no chroma. Every color is far outside the gamut before a chroma of 1.
+  let max = lightness === 0 || lightness === 1 ? 0 : clamp(c, 0, 1)
+  let chroma = max
+  let clipped: Triplet
+  do {
+    const oklab: Triplet = [lightness, chroma * Math.cos(hue), chroma * Math.sin(hue)]
+    clipped = oklabToLinear(oklab).map(value => clamp(value, 0, 1)) as Triplet
+    const shown = linearToOklab(clipped)
+    // The first pass tries the color as it is, so one inside the gamut is done here.
+    if (Math.hypot(oklab[0] - shown[0], oklab[1] - shown[1], oklab[2] - shown[2]) < JUST_NOTICEABLE_DIFFERENCE)
+      min = chroma
+    else
+      max = chroma
+    chroma = (min + max) / 2
+  } while (max - min > CHROMA_PRECISION)
+
+  const [r, g, b] = clipped.map(value => toGamma(value) * 255)
+  return { space: 'rgb', r, g, b, alpha }
 }

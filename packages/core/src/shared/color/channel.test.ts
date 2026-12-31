@@ -36,7 +36,7 @@ describe('getChannelValue', () => {
   })
 
   it('throws for unknown channels', () => {
-    expect(() => getChannelValue(rgb, 'chroma' as never)).toThrow()
+    expect(() => getChannelValue(rgb, 'cyan' as never)).toThrow()
   })
 })
 

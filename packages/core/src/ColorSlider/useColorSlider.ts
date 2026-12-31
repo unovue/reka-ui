@@ -5,7 +5,7 @@ import type { Color } from '@/shared/color'
 import type { SliderRootProps } from '@/Slider'
 import { computed, toValue } from 'vue'
 import { createPartSurface, translationKey, useControllableState, useTranslations } from '@/shared'
-import { colorToHex, convertToSpace, getChannelColorSpace, getChannelRange, getChannelValue, getSliderBackgroundStyle, isEqualColor, normalizeColor, setChannelValue } from '@/shared/color'
+import { colorToHex, convertToSpace, getChannelColorSpace, getChannelRange, getChannelValue, getSliderBackgroundStyle, isEqualColor, normalizeColor, roundChannelValue, setChannelValue } from '@/shared/color'
 import { createChangeEndTracker } from '@/shared/color/changeEnd'
 import { colorChannelMessages } from '@/shared/translations'
 import { resolveDirection } from '@/shared/useDirection'
@@ -241,7 +241,7 @@ export function getColorSliderThumbSurface(rootContext: ColorSliderRootContext) 
     if (channel === 'alpha') {
       return `${Math.round(value)}%`
     }
-    return String(Math.round(value))
+    return String(roundChannelValue(channel, value))
   })
   return createPartSurface<ColorSliderThumbState>(() => ({ 'aria-label': ariaLabel.value, 'aria-valuetext': ariaValueText.value }), () => ({}))
 }

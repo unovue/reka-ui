@@ -24,7 +24,7 @@ An input field component for entering color values. Supports hex color input or 
     'Page Up/Down for larger value changes.',
     'Home/End keys to jump to min/max values.',
     'Form integration with hidden inputs.',
-    'Support for HSL, HSB, and RGB color spaces.',
+    'Support for HSL, HSB, RGB, and OKLCH color spaces.',
     'Emits a lossless Color object, with an opt-in hex output.',
   ]"
 />

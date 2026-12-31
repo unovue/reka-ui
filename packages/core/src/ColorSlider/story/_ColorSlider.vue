@@ -10,8 +10,8 @@ import {
 
 const props = defineProps<{
   defaultValue?: string
-  channel?: 'hue' | 'saturation' | 'lightness' | 'brightness' | 'red' | 'green' | 'blue' | 'alpha'
-  colorSpace?: 'rgb' | 'hsl' | 'hsb'
+  channel?: 'hue' | 'saturation' | 'lightness' | 'brightness' | 'chroma' | 'red' | 'green' | 'blue' | 'alpha'
+  colorSpace?: 'rgb' | 'hsl' | 'hsb' | 'oklch'
   orientation?: 'horizontal' | 'vertical'
   disabled?: boolean
   inverted?: boolean

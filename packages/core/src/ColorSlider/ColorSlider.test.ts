@@ -261,3 +261,19 @@ describe('track gradient follows the slider layout', () => {
     expect(trackStyle({}, node => h(ConfigProvider, { dir: 'rtl' }, () => node))).toContain('linear-gradient(to left, ')
   })
 })
+
+describe('given a chroma ColorSlider', () => {
+  it('steps by 0.001 and emits OKLCH colors', async () => {
+    const wrapper = mount(ColorSlider, {
+      props: { defaultValue: 'oklch(60% 0.2 240)', channel: 'chroma', colorSpace: 'oklch' },
+      attachTo: document.body,
+    })
+    const thumb = wrapper.find('[role="slider"]')
+    expect(thumb.attributes()).toMatchObject({ 'aria-label': 'Chroma', 'aria-valuemax': '0.4', 'aria-valuetext': '0.2' })
+
+    await thumb.trigger('keydown', { key: 'ArrowRight' })
+    expect(thumb.attributes()).toMatchObject({ 'aria-valuenow': '0.201', 'aria-valuetext': '0.201' })
+    expect(wrapper.findComponent(ColorSliderRoot).emitted('update:modelValue')!.at(-1)![0]).toEqual({ space: 'oklch', l: 60, c: 0.201, h: 240, alpha: 1 })
+    wrapper.unmount()
+  })
+})

@@ -260,8 +260,8 @@ export const fixtures: Record<string, Fixture> = {
         </ColorSliderRoot>
       </div>`,
     data: {
-      channels: ['red', 'green', 'blue', 'hue', 'saturation', 'lightness', 'brightness', 'alpha'],
-      space: (channel: string) => ['red', 'green', 'blue'].includes(channel) ? 'rgb' : channel === 'brightness' ? 'hsb' : 'hsl',
+      channels: ['red', 'green', 'blue', 'hue', 'saturation', 'lightness', 'brightness', 'chroma', 'alpha'],
+      space: (channel: string) => ['red', 'green', 'blue'].includes(channel) ? 'rgb' : channel === 'brightness' ? 'hsb' : channel === 'chroma' ? 'oklch' : 'hsl',
     },
     defaults: [
       ['[data-thumb="red"]', 'aria-label', 'Red'],
@@ -649,6 +649,7 @@ const translated: Record<string, { translations: Partial<Translations>, checks: 
       colorChannelSaturation: 'Sättigung',
       colorChannelLightness: 'Helligkeit',
       colorChannelBrightness: 'Leuchtkraft',
+      colorChannelChroma: 'Buntheit',
       colorChannelAlpha: 'Deckkraft',
     },
     checks: [
@@ -659,6 +660,7 @@ const translated: Record<string, { translations: Partial<Translations>, checks: 
       ['[data-thumb="saturation"]', 'aria-label', 'Sättigung'],
       ['[data-thumb="lightness"]', 'aria-label', 'Helligkeit'],
       ['[data-thumb="brightness"]', 'aria-label', 'Leuchtkraft'],
+      ['[data-thumb="chroma"]', 'aria-label', 'Buntheit'],
       ['[data-thumb="alpha"]', 'aria-label', 'Deckkraft'],
     ],
   },

@@ -109,6 +109,15 @@ import ColorField from './_ColorField.vue'
       />
     </Variant>
 
+    <Variant title="OKLCH Chroma">
+      <ColorField
+        default-value="oklch(60% 0.15 250)"
+        channel="chroma"
+        color-space="oklch"
+        placeholder="Chroma"
+      />
+    </Variant>
+
     <Variant title="Controlled">
       <div class="flex flex-col gap-3">
         <ColorFieldRoot

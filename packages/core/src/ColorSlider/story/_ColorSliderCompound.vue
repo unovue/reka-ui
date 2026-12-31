@@ -11,8 +11,8 @@ import {
 
 const props = defineProps<{
   defaultValue?: string
-  colorSpace?: 'rgb' | 'hsl' | 'hsb'
-  channels: Array<'hue' | 'saturation' | 'lightness' | 'brightness' | 'red' | 'green' | 'blue' | 'alpha'>
+  colorSpace?: 'rgb' | 'hsl' | 'hsb' | 'oklch'
+  channels: Array<'hue' | 'saturation' | 'lightness' | 'brightness' | 'chroma' | 'red' | 'green' | 'blue' | 'alpha'>
 }>()
 
 // Every part emits a Color object, so one v-model shares the color losslessly.
@@ -24,6 +24,7 @@ const channelLabels: Record<string, string> = {
   saturation: 'S',
   lightness: 'L',
   brightness: 'B',
+  chroma: 'C',
   red: 'R',
   green: 'G',
   blue: 'B',
