@@ -358,7 +358,9 @@ export function useCalendar(props: UseCalendarProps) {
     const endParts = formatter.toParts(endMonth, options)
     const toText = (parts: Intl.DateTimeFormatPart[]) => parts.map(part => part.value).join('')
 
-    if (formatter.fullYear(toDate(startMonth), headingFormatOptions.value) !== formatter.fullYear(toDate(endMonth), headingFormatOptions.value))
+    // Compared as written: `toParts` uses the time zone of a `ZonedDateTime`, which can be in another year than the local one.
+    const toYear = (parts: Intl.DateTimeFormatPart[]) => toText(parts.filter(part => part.type === 'year' || part.type === 'era'))
+    if (toYear(startParts) !== toYear(endParts))
       return `${toText(startParts)} - ${toText(endParts)}`
 
     // Show the shared year once, on the side where the locale writes it:

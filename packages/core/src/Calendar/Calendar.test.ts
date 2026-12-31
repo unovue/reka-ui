@@ -1374,6 +1374,13 @@ describe('numberOfMonths > 1', () => {
     expect(december.getByTestId('heading')).toHaveTextContent(twoYears)
   })
 
+  it('writes both years of the heading in the time zone of a ZonedDateTime', () => {
+    // 31 December in Los Angeles, already 1 January in every zone ahead of it.
+    const placeholder = toZoned(new CalendarDateTime(2025, 12, 31, 23, 30), 'America/Los_Angeles')
+    const { getByTestId } = setup({ calendarProps: { placeholder, numberOfMonths: 2, locale: 'en' } })
+    expect(getByTestId('heading')).toHaveTextContent('December 2025 - January 2026')
+  })
+
   it('handles maxValue correctly using arrow keys', async () => {
     const { getByTestId, user } = setup({
       calendarProps: {

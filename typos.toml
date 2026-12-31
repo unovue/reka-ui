@@ -5,8 +5,10 @@ extend-ignore-re = [
 ]
 
 [default.extend-words]
-# Don't correct the german locale "January"
+# Don't correct the german month names
 Januar = "Januar"
+Februar = "Februar"
+Dezember = "Dezember"
 # "ba" is a typeahead search fixture (typing to match "banana") in useTypeahead.test.ts
 ba = "ba"
 # "CAF" is a case-insensitive prefix fixture (matching "Café") in useFilter.test.ts
