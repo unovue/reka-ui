@@ -98,15 +98,16 @@ export function getAreaGradient(
 /** Sweeps one channel over its range, interpolated by the browser in OKLCH. */
 function getOklchGradient(color: Color, channel: ColorChannel, direction: string): string {
   const { min, max } = getChannelRange(channel)
-  let stops = [min, max]
+  const colorAt = (value: number) => colorToString({ ...setChannelValue(convertToOklch(color), channel, value), alpha: 1 }, 'oklch')
+  let stops = [colorAt(min), colorAt(max)]
   // Hue takes the shorter arc between two stops, so the full circle needs more of them.
   if (channel === 'hue')
-    stops = [0, 120, 240, 360]
-  // A grey stop has no hue of its own and would bend the hue of the whole gradient.
+    stops = [0, 120, 240, 360].map(colorAt)
+  // A grey stop has no hue, and Chromium loses the hue of one that is almost grey. Either
+  // bends the hue of the whole gradient, so it starts at 1%, with the chroma of that point.
   else if (channel === 'chroma')
-    stops = [0.0001, max]
-  const colors = stops.map(value => colorToString({ ...setChannelValue(convertToOklch(color), channel, value), alpha: 1 }, 'oklch'))
-  return `linear-gradient(${direction} in oklch, ${colors.join(', ')})`
+    stops = [`${colorAt(max / 100)} 1%`, colorAt(max)]
+  return `linear-gradient(${direction} in oklch, ${stops.join(', ')})`
 }
 
 const OKLCH_AREA_ROWS = 32

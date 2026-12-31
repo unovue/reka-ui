@@ -442,9 +442,15 @@ function rgbToOklch(rgb: RGBColor): OKLCHColor {
 function oklchToRgb({ l, c, h, alpha }: OKLCHColor): RGBColor {
   const lightness = clamp(l, 0, 100) / 100
   const hue = h * Math.PI / 180
-  let min = 0
   // Black and white have no chroma. Every color is far outside the gamut before a chroma of 1.
   let max = lightness === 0 || lightness === 1 ? 0 : clamp(c, 0, 1)
+  // Through the matrices, the channels of a grey would differ by rounding noise, which HSL and HSB read as a hue.
+  if (max < ACHROMATIC_CHROMA) {
+    const value = toGamma(lightness ** 3) * 255
+    return { space: 'rgb', r: value, g: value, b: value, alpha }
+  }
+
+  let min = 0
   let chroma = max
   let clipped: Triplet
   do {

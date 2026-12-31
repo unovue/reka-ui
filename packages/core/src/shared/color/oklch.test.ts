@@ -123,6 +123,15 @@ describe('oklch conversion', () => {
       expect(isEqualColor(hex, convertToOklch(parseColor(hex)))).toBe(true)
   })
 
+  it('gives a grey no hue and no saturation in HSL and HSB', () => {
+    for (let l = 0; l <= 100; l += 0.25) {
+      const grey: OKLCHColor = { space: 'oklch', l, c: 0, h: 250, alpha: 1 }
+      expect(convertToHsl(grey)).toMatchObject({ h: 0, s: 0 })
+      expect(convertToHsb(grey)).toMatchObject({ h: 0, s: 0 })
+    }
+    expect(isEqualColor('oklch(100% 0 0)', 'hsl(0, 0%, 100%)')).toBe(true)
+  })
+
   it('converts to HSL and HSB through RGB', () => {
     const red = convertToOklch(parseColor('#ff0000'))
     expect(convertToHsl(red).s).toBeCloseTo(100, 6)
@@ -159,8 +168,7 @@ describe('oklch gradients', () => {
   it('interpolates the slider track in OKLCH', () => {
     expect(getSliderGradient(color, 'hue', 'oklch')).toBe('linear-gradient(to right in oklch, oklch(62.5% 0.18 0), oklch(62.5% 0.18 120), oklch(62.5% 0.18 240), oklch(62.5% 0.18 360))')
     expect(getSliderGradient(color, 'lightness', 'oklch', { orientation: 'vertical' })).toBe('linear-gradient(to top in oklch, oklch(0% 0.18 250), oklch(100% 0.18 250))')
-    // Starting at chroma 0, browsers would take the start hue as 0 and sweep through other hues.
-    expect(getSliderGradient(color, 'chroma', 'hsl')).toBe('linear-gradient(to right in oklch, oklch(62.5% 0.0001 250), oklch(62.5% 0.4 250))')
+    expect(getSliderGradient(color, 'chroma', 'hsl')).toBe('linear-gradient(to right in oklch, oklch(62.5% 0.004 250) 1%, oklch(62.5% 0.4 250))')
   })
 
   it('leaves the hue and lightness tracks of the other spaces alone', () => {
@@ -171,7 +179,13 @@ describe('oklch gradients', () => {
   it('samples the area in rows along y, mirrored in RTL', () => {
     const style = getAreaBackgroundStyle(color, 'chroma', 'lightness', 'oklch')
     expect(style.backgroundImage.match(/linear-gradient\(to right in oklch/g)).toHaveLength(32)
-    expect(style.backgroundSize.split(', ')).toHaveLength(32)
+    // The first image is on top: the row of the lowest values, at the bottom edge.
+    expect(style.backgroundImage).toMatch(/^linear-gradient\(to right in oklch, oklch\(1\.5625% /)
+    expect(style.backgroundPosition).toBe('bottom')
+    const sizes = style.backgroundSize.split(', ')
+    expect(sizes).toHaveLength(32)
+    expect(sizes[0]).toBe('100% 3.125%')
+    expect(sizes[31]).toBe('100% 100%')
     expect(getAreaBackgroundStyle(color, 'chroma', 'lightness', 'oklch', 'rtl').backgroundImage).toContain('to left in oklch')
     // The default `colorSpace` prop does not hold chroma.
     expect(getAreaBackgroundStyle(color, 'chroma', 'lightness', 'hsl')).toEqual(style)
