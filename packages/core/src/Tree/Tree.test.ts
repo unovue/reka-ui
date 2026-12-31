@@ -311,7 +311,7 @@ describe('selection with a custom child accessor', () => {
   const branch = { title: 'branch', nodes: [leaf] }
   const root = { title: 'root', nodes: [branch] }
 
-  function mountTree(props: { propagateSelect?: boolean, bubbleSelect?: boolean, defaultValue?: Array<typeof leaf> }) {
+  function mountTree(props: { propagateSelect?: boolean, bubbleSelect?: boolean, selectionBehavior?: 'toggle' | 'replace', defaultValue?: Array<typeof leaf> }) {
     return mount(Tree, {
       props: {
         items: [root],
@@ -330,6 +330,15 @@ describe('selection with a custom child accessor', () => {
     expect([child, grandchild].map(item => item.attributes('aria-selected'))).toEqual(['true', 'true'])
     await parent.trigger('click')
     expect([child, grandchild].map(item => item.attributes('aria-selected'))).toEqual(['false', 'false'])
+  })
+
+  it('keeps all descendants selected when clicking a selected parent with selectionBehavior="replace"', async () => {
+    const wrapper = mountTree({ propagateSelect: true, selectionBehavior: 'replace' })
+    const [parent, child, grandchild] = wrapper.findAll('[role=treeitem]')
+    await parent.trigger('click')
+    expect([parent, child, grandchild].map(item => item.attributes('aria-selected'))).toEqual(['true', 'true', 'true'])
+    await parent.trigger('click')
+    expect([parent, child, grandchild].map(item => item.attributes('aria-selected'))).toEqual(['true', 'true', 'true'])
   })
 
   it('selects each descendant once when some were selected before the parent', async () => {
