@@ -87,12 +87,33 @@ const duration = computed(
 const closeTimerStartTimeRef = ref(0)
 const closeTimerRemainingTimeRef = ref(duration.value)
 const closeTimerRef = ref(0)
-const remainingTime = ref(duration.value)
+// The countdown changes on every frame, so it reaches the render only when the content of the toast
+// reads `remaining`. Otherwise the whole slot would be rendered on every frame for nothing.
+let remainingTime = duration.value
+let isRemainingTimeRead = false
+const renderedRemainingTime = ref(remainingTime)
 
 const remainingRaf = useRafFn(() => {
   const elapsedTime = Date.now() - closeTimerStartTimeRef.value
-  remainingTime.value = Math.max(closeTimerRemainingTimeRef.value - elapsedTime, 0)
+  remainingTime = Math.max(closeTimerRemainingTimeRef.value - elapsedTime, 0)
+  if (isRemainingTimeRead)
+    renderedRemainingTime.value = remainingTime
 }, { fpsLimit: 60 })
+
+function createSlotProps() {
+  // Read here to render the slot again when the countdown changes.
+  void renderedRemainingTime.value
+  let remaining: number | undefined
+  return {
+    open: props.open,
+    duration: duration.value,
+    // Does not change once read: Vue compares it with the slot props of the next render.
+    get remaining() {
+      isRemainingTimeRead = true
+      return remaining ??= remainingTime
+    },
+  }
+}
 
 function startTimer(duration: number) {
   if (duration <= 0 || duration === Number.POSITIVE_INFINITY)
@@ -341,10 +362,7 @@ provideToastRootContext({ onClose: handleClose, toast: toRef(props, 'toast') })
           }
         }"
       >
-        <slot
-          :remaining="remainingTime"
-          :duration="duration"
-        />
+        <slot v-bind="createSlotProps()" />
       </Primitive>
     </CollectionItem>
   </Teleport>

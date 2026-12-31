@@ -1,10 +1,10 @@
 import type { DOMWrapper, VueWrapper } from '@vue/test-utils'
-import type { PropType } from 'vue'
+import type { PropType, VNode } from 'vue'
 import { findByText, fireEvent } from '@testing-library/vue'
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, nextTick, ref, watchEffect } from 'vue'
 import { DialogContent, DialogRoot, DialogTitle } from '@/Dialog'
 import { PopoverContent, PopoverRoot, PopoverTrigger } from '@/Popover'
 import { ToastAction, ToastClose, ToastDescription, ToastProvider, ToastRoot, ToastTitle, ToastViewport } from '.'
@@ -1277,5 +1277,133 @@ describe('given a toast closed by its open prop while its content stays mounted'
     await runDuration(400)
 
     expect(remaining).toBeLessThan(1000)
+  })
+})
+
+describe('given a toast whose slot gets the remaining time', () => {
+  interface SlotProps { remaining: number, duration: number, open: boolean }
+  let wrapper: VueWrapper | undefined
+
+  function mountToast(slot: (slotProps: SlotProps) => VNode) {
+    wrapper = mount(defineComponent({
+      setup() {
+        return () => h(ToastProvider, { duration: 1000 }, () => [
+          h(ToastRoot, null, { default: slot }),
+          h(ToastViewport),
+        ])
+      },
+    }), { attachTo: document.body })
+    return { viewport: wrapper.find<HTMLElement>('ol').element }
+  }
+
+  async function runFrames(ms: number) {
+    for (let elapsed = 0; elapsed < ms; elapsed += 20) {
+      vi.advanceTimersByTime(20)
+      await nextTick()
+    }
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = undefined
+    vi.useRealTimers()
+  })
+
+  it('does not render the slot on every frame when it does not read `remaining`', async () => {
+    const slot = vi.fn(({ open, duration }: SlotProps) => h(ToastDescription, null, () => `${open} ${duration}`))
+    mountToast(slot)
+    await runFrames(100)
+    slot.mockClear()
+
+    await runFrames(600)
+
+    expect(wrapper!.text()).toContain('true 1000')
+    expect(slot).not.toHaveBeenCalled()
+  })
+
+  it('counts down in a slot that destructures `remaining`', async () => {
+    const values: number[] = []
+    mountToast(({ remaining }) => {
+      values.push(remaining)
+      return h(ToastDescription, null, () => `${remaining} ms`)
+    })
+    await runFrames(600)
+
+    expect(values.length).toBeGreaterThan(10)
+    expect(values).toEqual([...values].sort((a, b) => b - a))
+    expect(values.at(-1)).toBeLessThanOrEqual(450)
+    expect(wrapper!.find('[data-state="open"]').text()).toBe(`${values.at(-1)} ms`)
+  })
+
+  it('gives the current value to an event handler that reads `remaining` first', async () => {
+    const values: number[] = []
+    mountToast(slotProps => h('button', { onClick: () => values.push(slotProps.remaining) }, 'Read'))
+    await runFrames(600)
+
+    const button = wrapper!.find('[data-state="open"] button')
+    await button.trigger('click')
+    await runFrames(200)
+    await button.trigger('click')
+
+    expect(values[0]).toBeGreaterThan(350)
+    expect(values[0]).toBeLessThanOrEqual(450)
+    expect(values[1]).toBeLessThanOrEqual(values[0] - 150)
+  })
+
+  it.each([
+    ['v-bind="slotProps"', '<Countdown v-bind="slotProps" />'],
+    ['h(Countdown, slotProps)', '<component :is="h(Countdown, slotProps)" />'],
+    ['a component in between', '<Content :toast="slotProps" />'],
+    ['a sibling that watches them synchronously', '<Watcher :toast="slotProps" /><Countdown v-bind="slotProps" />'],
+  ])('updates a child component that gets all slot props with %s', async (_, content) => {
+    const Countdown = defineComponent({
+      props: { remaining: Number, duration: Number, open: Boolean },
+      template: '<span data-testid="countdown">{{ open }} {{ duration }} {{ remaining }}</span>',
+    })
+    const Content = defineComponent({
+      components: { Countdown },
+      props: { toast: Object as PropType<SlotProps> },
+      template: '<Countdown v-bind="toast" />',
+    })
+    const Watcher = defineComponent({
+      props: { toast: Object as PropType<SlotProps> },
+      setup(props) {
+        watchEffect(() => void props.toast?.remaining, { flush: 'sync' })
+        return () => null
+      },
+    })
+    wrapper = mount(defineComponent({
+      components: { Content, Countdown, ToastProvider, ToastRoot, ToastViewport, Watcher },
+      setup: () => ({ Countdown, h }),
+      template: `<ToastProvider :duration="1000"><ToastRoot v-slot="slotProps">${content}</ToastRoot><ToastViewport /></ToastProvider>`,
+    }), { attachTo: document.body })
+    await runFrames(600)
+
+    const [open, duration, remaining] = wrapper.find('[data-testid="countdown"]').text().split(' ')
+    expect([open, duration]).toEqual(['true', '1000'])
+    expect(Number(remaining)).toBeLessThanOrEqual(450)
+  })
+
+  it('stops `remaining` while the pointer is over the viewport', async () => {
+    let current = Number.NaN
+    const { viewport } = mountToast(({ remaining }) => {
+      current = remaining
+      return h(ToastDescription, null, () => 'Toast')
+    })
+    await runFrames(300)
+
+    await fireEvent.pointerMove(viewport)
+    const paused = current
+    await runFrames(2000)
+    expect(current).toBe(paused)
+
+    await fireEvent.pointerLeave(viewport)
+    await runFrames(300)
+    expect(current).toBeLessThan(paused)
+    expect(current).toBeGreaterThan(0)
   })
 })

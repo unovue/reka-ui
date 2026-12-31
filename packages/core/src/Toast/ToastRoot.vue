@@ -83,7 +83,7 @@ watch([() => props.toast, isContentMounted], ([toast, mounted]) => {
   <Presence :present="forceMount || isOpen">
     <ToastRootImpl
       :ref="forwardRef"
-      v-slot="{ remaining, duration: _duration }"
+      v-slot="slotProps"
       :open="isOpen"
       :type="resolvedType"
       :as="as"
@@ -138,11 +138,7 @@ watch([() => props.toast, isContentMounted], ([toast, mounted]) => {
         }
       }"
     >
-      <slot
-        :remaining="remaining"
-        :duration="_duration"
-        :open="isOpen"
-      />
+      <slot v-bind="slotProps" />
     </ToastRootImpl>
   </Presence>
 </template>
