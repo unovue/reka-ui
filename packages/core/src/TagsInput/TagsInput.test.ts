@@ -37,6 +37,19 @@ describe('given default TagsInput', () => {
     tags = wrapper.findAll('[data-reka-collection-item]')
   }
 
+  it.each(['Delete', 'Backspace'])('should leave Home to the input after removing the only tag with %s and adding another', async (key) => {
+    input = wrapper.find('input')
+    input.element.focus()
+    await nextTick()
+    await input.trigger('keydown', { key: 'ArrowLeft' })
+    await input.trigger('keydown', { key })
+    expect(wrapper.find('[data-reka-collection-item]').exists()).toBe(false)
+
+    await addTag('New')
+    await input.trigger('keydown', { key: 'Home' })
+    expect(tags[0].attributes('data-state')).toBe('inactive')
+  })
+
   describe('after adding new value', async () => {
     beforeEach(async () => {
       input = wrapper.find('input')
@@ -123,6 +136,13 @@ describe('given default TagsInput', () => {
           key: 'ArrowRight',
         })
         expect(tags.at(-1).attributes('data-state')).toBe('inactive')
+      })
+
+      it('should select the last tag on Backspace after removing the active tag by click', async () => {
+        await tags.at(-1)!.get('button').trigger('click')
+        await input.trigger('keydown', { key: 'Backspace' })
+
+        expect(wrapper.get('[data-state="active"]').text()).toBe('123')
       })
 
       describe('after pressing on Backspace', () => {
