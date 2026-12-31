@@ -27,7 +27,7 @@ function difference(pixel: number[], color: OKLCHColor) {
   return Math.max(Math.abs(pixel[0] - r), Math.abs(pixel[1] - g), Math.abs(pixel[2] - b))
 }
 
-// Chromium only: it is the engine that loses the hue of an almost grey stop.
+// Chromium only: the hue loss was measured there.
 describe.runIf(server.browser === 'chromium')('oklch gradients, in a real browser', () => {
   it.each([30, 100, 170, 250, 320])('paints the chroma track at hue %s in the colors it selects', async (h) => {
     const color: OKLCHColor = { space: 'oklch', l: 60, c: 0.1, h, alpha: 1 }

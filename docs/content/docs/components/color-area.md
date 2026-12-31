@@ -220,7 +220,7 @@ const color = ref('#ff0000')
 
 ### OKLCH Chroma/Lightness
 
-OKLCH has a `chroma` channel that runs from 0 to 0.4 in steps of 0.001. Its range is wider than sRGB: the emitted `Color` keeps the chroma as picked, and converting it to hex reduces the chroma to a color that sRGB can show. One step of chroma is finer than hex, so bind `v-model` to the `Color`: with a hex string, a step can round back to the same value.
+OKLCH has a `chroma` channel that runs from 0 to 0.4 in steps of 0.001. Its range is wider than sRGB: the emitted `Color` keeps the chroma as picked, and converting it to hex reduces the chroma to a color that sRGB can show. One step of chroma is finer than hex, so keep the emitted `Color`: if you feed `update:hex` back as the model, a step can round back to the same value.
 
 ```vue
 <script setup>
