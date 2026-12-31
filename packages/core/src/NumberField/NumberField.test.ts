@@ -412,6 +412,81 @@ describe('numberField', () => {
 
       expect(input.value).toBe('1')
     })
+
+    it('should step on a click after a cancelled press', async () => {
+      const { input, increment } = setup({ defaultValue: 0 })
+
+      await dispatchPointerEvent(increment, 'pointerdown')
+      await dispatchPointerEvent(window, 'pointercancel')
+      await fireEvent.click(increment)
+
+      expect(input.value).toBe('1')
+    })
+
+    it('should step on a click after a press that moved and was then cancelled', async () => {
+      const { input, increment } = setup({ defaultValue: 0 })
+
+      await dispatchPointerEvent(increment, 'pointerdown', { clientX: 10, clientY: 10 })
+      await dispatchPointerEvent(window, 'pointermove', { clientX: 21, clientY: 10 })
+      await dispatchPointerEvent(window, 'pointercancel', { clientX: 21, clientY: 10 })
+      await fireEvent.click(increment)
+
+      expect(input.value).toBe('1')
+    })
+
+    it('should not step again on the click when another pointer is cancelled', async () => {
+      const { input, increment } = setup({ defaultValue: 0 })
+
+      await dispatchPointerEvent(increment, 'pointerdown', { pointerId: 1 })
+      await dispatchPointerEvent(window, 'pointercancel', { pointerId: 2 })
+      await dispatchPointerEvent(window, 'pointerup', { pointerId: 1 })
+      await fireEvent.click(increment)
+
+      expect(input.value).toBe('1')
+    })
+
+    function renderLabelled(incrementProps: { as?: string } = {}) {
+      const returned = render(defineComponent({
+        render: () => h('label', [
+          h('span', 'Amount'),
+          h(NumberFieldRoot, { defaultValue: 5 }, () => [
+            h(NumberFieldDecrement, () => '-'),
+            h(NumberFieldInput),
+            h(NumberFieldIncrement, incrementProps, () => '+'),
+          ]),
+        ]),
+      }))
+      const input = returned.getByRole('spinbutton') as HTMLInputElement
+      const label = returned.getByText('Amount')
+      return { input, label, increment: returned.getByText('+'), decrement: returned.getByText('-') }
+    }
+
+    it('should step on a click on the button that a label around the field points to', async () => {
+      const { input, label, decrement } = renderLabelled()
+
+      await dispatchPointerEvent(document.body, 'pointerdown')
+      await fireEvent.click(decrement)
+      expect(input.value).toBe('4')
+
+      // A prevented label click is not forwarded, so it must not swallow a later click.
+      label.addEventListener('click', event => event.preventDefault(), { once: true })
+      await fireEvent.click(label)
+      expect(input.value).toBe('4')
+
+      await new Promise(resolve => setTimeout(resolve))
+      await fireEvent.click(decrement)
+      expect(input.value).toBe('3')
+    })
+
+    it('should not step back when a label forwards the click of a stepper that is not a button', async () => {
+      const { input, increment } = renderLabelled({ as: 'div' })
+
+      await dispatchPointerEvent(increment, 'pointerdown')
+      await dispatchPointerEvent(window, 'pointerup')
+      await fireEvent.click(increment)
+
+      expect(input.value).toBe('6')
+    })
   })
 
   it('should increase and decrease based on keyboard navigation on input', async () => {

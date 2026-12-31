@@ -10,8 +10,8 @@ const HOLD_DELAY = 400
 const REPEAT_INTERVAL = 60
 const TOUCH_MOVE_TOLERANCE = 10
 
-// Stops a press from stepping again on its click. Shared by all steppers, as the click can land on another one.
-let isPressHandled = false
+// The pointer whose press must not step again on its click. Shared by all steppers, as the click can land on another one.
+let handledPointerId: number | undefined
 
 export function usePressedHold(options: { target?: MaybeComputedElementRef, disabled: Ref<boolean> }) {
   const { disabled } = options
@@ -24,6 +24,7 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
   let startX = 0
   let startY = 0
   let holdTriggered = false
+  let isForwarded = false
 
   const resetTimeout = () => {
     if (timeout.value === undefined)
@@ -63,7 +64,7 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
   // Handle press event, modified version of useMousePressed
   const onPressStart = (event: PointerEvent) => {
     // Another mouse button gets no click, so it must not swallow the next one.
-    isPressHandled = event.button === 0
+    handledPointerId = event.button === 0 ? event.pointerId : undefined
 
     // Only handle left clicks, and ignore events that bubbled through portals.
     if (event.button !== 0 || isPressed.value || disabled.value)
@@ -111,26 +112,44 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
   }
 
   const onPressCancel = (event: PointerEvent) => {
+    // A cancelled press gets no click.
+    if (event.pointerId === handledPointerId)
+      handledPointerId = undefined
+
     if (event.pointerId === activePointerId)
       resetPress()
   }
 
+  // A label around the field forwards its clicks to the first button in it.
+  const onLabelClick = (event: MouseEvent) => {
+    const button = target.value
+    const path = event.composedPath()
+
+    if (!button || path.includes(button) || !path.some(node => node instanceof HTMLLabelElement && node.control === button))
+      return
+
+    isForwarded = true
+    // A prevented click is not forwarded, so it must not swallow a later one.
+    window.setTimeout(() => {
+      isForwarded = false
+    })
+  }
+
   // Some taps only reach the button as a click, without a pointerdown before it.
-  const onClick = (event: MouseEvent) => {
-    const handled = isPressHandled
-    isPressHandled = false
+  const onClick = () => {
+    const skip = handledPointerId !== undefined || isForwarded
+    handledPointerId = undefined
+    isForwarded = false
 
-    // A label around the field forwards its clicks to the first button in it.
-    const isLabelled = (event.currentTarget as HTMLButtonElement).labels?.length
-
-    if (!handled && !isLabelled)
+    if (!skip)
       trigger()
   }
 
   if (isClient) {
     useEventListener(window, 'pointerdown', () => {
-      isPressHandled = false
+      handledPointerId = undefined
     }, { capture: true })
+    useEventListener(window, 'click', onLabelClick, { capture: true })
     useEventListener(target || window, 'pointerdown', onPressStart)
     useEventListener(window, 'pointermove', onPressMove)
     useEventListener(window, 'pointerup', onPressRelease)

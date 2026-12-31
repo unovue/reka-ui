@@ -3,7 +3,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { defineComponent, h, nextTick, ref } from 'vue'
-import { NumberFieldIncrement, NumberFieldInput, NumberFieldRoot } from '.'
+import { NumberFieldDecrement, NumberFieldIncrement, NumberFieldInput, NumberFieldRoot } from '.'
 
 let unmount: (() => void) | undefined
 
@@ -186,5 +186,36 @@ describe('numberField committed text in a real browser', () => {
       await rerender()
       expect(input.value).toBe('50%')
     })
+  })
+})
+
+describe('numberField inside a label in a real browser', () => {
+  it('steps on clicks on the first button but not on a click on the label text', async () => {
+    const wrapper = mount(defineComponent({
+      setup: () => () => h('label', [
+        h('span', { 'data-testid': 'text' }, 'Amount'),
+        h(NumberFieldRoot, { defaultValue: 5 }, () => [
+          h(NumberFieldDecrement, { 'data-testid': 'decrement' }, () => '-'),
+          h(NumberFieldInput, { 'data-testid': 'input' }),
+          h(NumberFieldIncrement, () => '+'),
+        ]),
+      ]),
+    }), { attachTo: document.body })
+    unmount = () => wrapper.unmount()
+
+    const input = wrapper.get('[data-testid="input"]').element as HTMLInputElement
+    const decrement = wrapper.get('[data-testid="decrement"]').element as HTMLButtonElement
+
+    await userEvent.click(wrapper.get('[data-testid="text"]').element)
+    await nextTick()
+    expect(input.value).toBe('5')
+
+    decrement.click()
+    await nextTick()
+    expect(input.value).toBe('4')
+
+    decrement.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(input.value).toBe('3')
   })
 })
