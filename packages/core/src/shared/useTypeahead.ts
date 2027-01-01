@@ -47,15 +47,24 @@ export function useTypeahead(callback?: (search: string) => void) {
   }
 }
 
-const MARK = /\p{M}/u
+// Marks that are often left out: accents, Hebrew points, Arabic vowels and
+// variation selectors. In Devanagari or Thai, marks are part of the spelling.
+const OPTIONAL_MARK = /(?=\p{M})[\u0300-\u06FF\p{Variation_Selector}]/u
 
-// Accents that are not typed are skipped, so `e` finds `Égypte`. Accents that
-// are typed have to match.
+// Separates letters from their accents, but keeps Hangul and kana whole
+function splitLetters(text: string) {
+  return Array.from(text
+    .normalize('NFC')
+    .replace(/[\u00C0-\u1FFF]/g, letter => letter.normalize('NFD'))
+    .toLowerCase())
+}
+
+// `e` finds `Égypte`, but an accent that is typed has to match
 function startsWith(text: string, search: string) {
-  const letters = text.normalize('NFD')
+  const letters = splitLetters(text)
   let index = 0
-  for (const letter of search.normalize('NFD').split('')) {
-    while (letters[index] !== letter && MARK.test(letters.charAt(index)))
+  for (const letter of splitLetters(search)) {
+    while (letters[index] !== letter && OPTIONAL_MARK.test(letters[index] ?? ''))
       index++
     if (letters[index] !== letter)
       return false
@@ -107,7 +116,7 @@ export function getNextMatch<T>(
   if (excludeCurrentMatch)
     wrappedValues = wrappedValues.filter(v => v !== currentMatch)
   const nextMatch = wrappedValues.find(value =>
-    startsWith(getText(value).toLowerCase(), normalizedSearch.toLowerCase()),
+    startsWith(getText(value), normalizedSearch),
   )
   return nextMatch !== currentMatch ? nextMatch : undefined
 }

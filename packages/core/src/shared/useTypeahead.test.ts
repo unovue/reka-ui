@@ -47,6 +47,18 @@ describe('getNextMatch', () => {
     expect(getNextMatch(['Élève'], 'elé')).toBeUndefined()
   })
 
+  it('does not confuse letters of scripts where marks are not accents', () => {
+    expect(getNextMatch(['काम', 'कम'], 'कम')).toBe('कम')
+    expect(getNextMatch(['กิน', 'กน'], 'กน')).toBe('กน')
+    expect(getNextMatch(['한국', '하와이'], '하')).toBe('하와이')
+  })
+
+  it('skips vowels and variation selectors that are not typed', () => {
+    expect(getNextMatch(['مُحَمَّد'], 'محمد')).toBe('مُحَمَّد')
+    expect(getNextMatch(['שָׁלוֹם'], 'שלום')).toBe('שָׁלוֹם')
+    expect(getNextMatch(['葛\u{E0100}飾区'], '葛飾')).toBe('葛\u{E0100}飾区')
+  })
+
   it('cycles through accented and unaccented text in order', () => {
     const values = ['Espagne', 'Égypte', 'Estonie']
     expect(getNextMatch(values, 'e', 'Espagne')).toBe('Égypte')
