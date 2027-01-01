@@ -34,7 +34,7 @@ export const [injectComboboxContentContext, provideComboboxContentContext]
 import { computed, nextTick, onMounted, onUnmounted, ref, toRefs, watch } from 'vue'
 import { DismissableLayer } from '@/DismissableLayer'
 import { FocusScope } from '@/FocusScope'
-import { focus } from '@/FocusScope/utils'
+import { returnFocus } from '@/FocusScope/utils'
 import { ListboxContent } from '@/Listbox'
 import { PopperContent } from '@/Popper'
 import { Primitive } from '@/Primitive'
@@ -131,14 +131,14 @@ watch(() => props.present, async (isPresent, wasPresent) => {
     return
 
   await nextTick()
-  focus(rootContext.triggerElement.value)
+  returnFocus(rootContext.triggerElement.value)
 })
 
 onUnmounted(() => {
   rootContext.onContentUnmount(contentId)
   const activeElement = getActiveElement()
   if (isInputWithinContent.value && (!activeElement || activeElement === document.body)) {
-    focus(rootContext.triggerElement.value)
+    returnFocus(rootContext.triggerElement.value)
   }
 })
 

@@ -65,6 +65,7 @@ import {
   getTabbableEdges,
   getTabStopsAfter,
   hasFocusLeftScope,
+  returnFocus,
 } from './utils'
 
 const props = withDefaults(defineProps<FocusScopeProps>(), {
@@ -353,7 +354,7 @@ watchEffect(async (cleanupFn) => {
       // Focus goes back to where it was, unless something else took it meanwhile, e.g. a
       // layer opened by the click that closed this one.
       if (!unmountEvent.defaultPrevented && !hasFocusLeftScope(container))
-        focus(previouslyFocusedElement ?? document.body, { select: true })
+        returnFocus(previouslyFocusedElement ?? document.body, { select: true })
 
       // we need to remove the listener after we `dispatchEvent`
       container.removeEventListener(AUTOFOCUS_ON_UNMOUNT, unmountEventHandler)

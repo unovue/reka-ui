@@ -63,6 +63,7 @@ import {
   Primitive,
 } from '@/Primitive'
 import {
+  isFocusMoveOfClosingLayer,
   useFocusOutside,
   usePointerDownOutside,
 } from './utils'
@@ -151,7 +152,7 @@ const focusOutside = useFocusOutside(event => pointerDownOutside.runAfterTouchPr
   emits('interactOutside', event)
   if (!event.defaultPrevented)
     emits('dismiss')
-}), layerElement)
+}), layerElement, true, isFocusMoveOfClosingLayer)
 useEventListener(layerElement, 'focus', focusOutside.onFocusCapture, { capture: true })
 useEventListener(layerElement, 'blur', focusOutside.onBlurCapture, { capture: true })
 

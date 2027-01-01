@@ -20,7 +20,7 @@ export interface ContextMenuContentProps
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { hasFocusLeftScope } from '@/FocusScope/utils'
+import { hasFocusLeftScope, returnFocus } from '@/FocusScope/utils'
 import { injectMenuContext, MenuContent } from '@/Menu'
 import { omitEntryFocusListener } from '@/Menu/utils'
 import { injectContextMenuRootContext } from './ContextMenuRoot.vue'
@@ -48,7 +48,7 @@ const hasInteractedOutside = ref(false)
 // no `closeAutoFocus` returns focus. Return it to where it was before opening, as on unmount.
 injectMenuContext().onContentHide(({ container, focusedBeforeShow }) => {
   if (!hasInteractedOutside.value && !hasFocusLeftScope(container ?? null))
-    focusedBeforeShow?.focus({ preventScroll: true })
+    returnFocus(focusedBeforeShow)
   hasInteractedOutside.value = false
 })
 </script>
