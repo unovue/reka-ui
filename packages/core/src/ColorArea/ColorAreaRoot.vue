@@ -100,7 +100,11 @@ const color = computed({
     const parsed = normalizeColor(modelValue.value ?? '#000000')
     if (xChannel.value !== 'saturation' && yChannel.value !== 'saturation')
       return parsed
-    return colorSpace.value === 'hsb' ? convertToHsb(parsed) : convertToHsl(parsed)
+    // A lightness axis makes setChannelValues write HSL saturation.
+    const useHsb = colorSpace.value === 'hsb' && xChannel.value !== 'lightness' && yChannel.value !== 'lightness'
+    const converted = useHsb ? convertToHsb(parsed) : convertToHsl(parsed)
+    // Conversion through RGB loses the hue of a gray color.
+    return parsed.space === 'rgb' ? converted : { ...converted, h: parsed.h }
   },
   set: (newColor: Color) => {
     const hexString = colorToString(newColor, 'hex')
