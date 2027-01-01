@@ -51,6 +51,7 @@ describe('getNextMatch', () => {
     expect(getNextMatch(['काम', 'कम'], 'कम')).toBe('कम')
     expect(getNextMatch(['กิน', 'กน'], 'กน')).toBe('กน')
     expect(getNextMatch(['한국', '하와이'], '하')).toBe('하와이')
+    expect(getNextMatch(['কোরিয়া', 'কেনিয়া'], 'কে')).toBe('কেনিয়া')
   })
 
   it('skips vowels and variation selectors that are not typed', () => {

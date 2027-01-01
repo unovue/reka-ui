@@ -51,11 +51,12 @@ export function useTypeahead(callback?: (search: string) => void) {
 // variation selectors. In Devanagari or Thai, marks are part of the spelling.
 const OPTIONAL_MARK = /(?=\p{M})[\u0300-\u06FF\p{Variation_Selector}]/u
 
-// Separates letters from their accents, but keeps Hangul and kana whole
+// Separates the letters of these scripts from their accents. In other scripts
+// a composed character can be two letters, such as the Bengali `ো`.
 function splitLetters(text: string) {
   return Array.from(text
     .normalize('NFC')
-    .replace(/[\u00C0-\u1FFF]/g, letter => letter.normalize('NFD'))
+    .replace(/[\u00C0-\u06FF\u1E00-\u1FFF]/g, letter => letter.normalize('NFD'))
     .toLowerCase())
 }
 
