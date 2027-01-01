@@ -3,6 +3,13 @@
 <llm-exclude>
 <PropsTable :data="[
   {
+    'name': 'bodyPointerEvents',
+    'description': '<p>How modal primitives keep pointer events away from the rest of the page. <code>true</code> sets <code>pointer-events: none</code> on the body.\n<code>false</code> leaves the body\'s style alone and stops pointer and touch input outside the open layers with capture listeners on the window\ninstead, which avoids restyling the whole document on every open and close. The listeners honour inline <code>pointer-events</code> values,\nas the inherited style would, but not ones set in stylesheets or inside closed shadow roots. They cannot stop CSS <code>:hover</code> styles,\nthe cursor, the wheel scrolling a container on the page, or input inside iframes.</p>\n',
+    'type': 'boolean',
+    'required': false,
+    'default': 'true'
+  },
+  {
     'name': 'dir',
     'description': '<p>The global reading direction of your application. This will be inherited by all primitives.</p>\n',
     'type': '\'ltr\' | \'rtl\'',
@@ -56,6 +63,7 @@
 
 | Name | Description | Type | Required | Default |
 | --- | --- | --- | --- | --- |
+| `bodyPointerEvents` | How modal primitives keep pointer events away from the rest of the page. true sets pointer-events: none on the body. false leaves the body's style alone and stops pointer and touch input outside the open layers with capture listeners on the window instead, which avoids restyling the whole document on every open and close. The listeners honour inline pointer-events values, as the inherited style would, but not ones set in stylesheets or inside closed shadow roots. They cannot stop CSS :hover styles, the cursor, the wheel scrolling a container on the page, or input inside iframes. | `boolean` | No | `true` |
 | `dir` | The global reading direction of your application. This will be inherited by all primitives. | `"ltr" \| "rtl"` | No | `"ltr"` |
 | `locale` | The global locale of your application. This will be inherited by all primitives. | `string` | No | `"en"` |
 | `nonce` | The global nonce value of your application. This will be inherited by the related primitives. | `string` | No | - |

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { acquireBodyPointerEvents, releaseBodyPointerEvents } from './bodyPointerEvents'
 
 describe('bodyPointerEvents', () => {
@@ -71,5 +71,55 @@ describe('bodyPointerEvents', () => {
 
     releaseBodyPointerEvents(document, owner)
     expect(document.body.style.pointerEvents).toBe('')
+  })
+})
+
+// What the guard lets through needs trusted input: see DismissableLayerGuard.browser.test.ts.
+describe('bodyPointerEvents with the guard (useBodyStyle: false)', () => {
+  it('should leave the body style alone', () => {
+    const owner = {}
+    acquireBodyPointerEvents(document, owner, false)
+    expect(document.body.style.pointerEvents).toBe('')
+    releaseBodyPointerEvents(document, owner)
+    expect(document.body.style.pointerEvents).toBe('')
+  })
+
+  it('should save the current inline declaration when a styled owner joins a guard', () => {
+    const styled = {}
+    const anotherStyled = {}
+    const guarded = {}
+    acquireBodyPointerEvents(document, guarded, false)
+    document.body.style.setProperty('pointer-events', 'auto', 'important')
+
+    acquireBodyPointerEvents(document, styled)
+    acquireBodyPointerEvents(document, anotherStyled)
+    expect(document.body.style.pointerEvents).toBe('none')
+    expect(document.body.style.getPropertyPriority('pointer-events')).toBe('')
+
+    releaseBodyPointerEvents(document, styled)
+    expect(document.body.style.pointerEvents).toBe('none')
+
+    releaseBodyPointerEvents(document, anotherStyled)
+    expect(document.body.style.pointerEvents).toBe('auto')
+    expect(document.body.style.getPropertyPriority('pointer-events')).toBe('important')
+
+    document.body.style.pointerEvents = 'inherit'
+    releaseBodyPointerEvents(document, guarded)
+    expect(document.body.style.pointerEvents).toBe('inherit')
+  })
+
+  it('should let synthetic events through, as the body style does', () => {
+    const button = document.createElement('button')
+    document.body.appendChild(button)
+    onTestFinished(() => button.remove())
+    const onClick = vi.fn()
+    button.addEventListener('click', onClick)
+    const owner = {}
+    acquireBodyPointerEvents(document, owner, false)
+    onTestFinished(() => releaseBodyPointerEvents(document, owner))
+
+    button.click()
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    expect(onClick).toHaveBeenCalledTimes(2)
   })
 })

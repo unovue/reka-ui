@@ -10,6 +10,7 @@ import {
   nextTick,
   watch,
 } from 'vue'
+import { injectConfigProviderContext } from '@/ConfigProvider/ConfigProvider.vue'
 import { useForwardExpose } from '@/shared'
 import { acquireBodyPointerEvents, releaseBodyPointerEvents } from '@/shared/bodyPointerEvents'
 import { context } from './context'
@@ -91,6 +92,7 @@ const props = withDefaults(defineProps<DismissableLayerProps & {
 })
 
 const emits = defineEmits<DismissableLayerPrivateEmits>()
+const config = injectConfigProviderContext({})
 
 // In the layer stack: present and not leaving.
 const isActive = computed(() => props.present && !props.exiting)
@@ -176,13 +178,13 @@ onKeyStroke('Escape', (event) => {
 // layer would re-run this effect and its cleanup could prematurely restore the
 // body's `pointer-events` while an ancestor layer is still open (#2674).
 watch(
-  [layerElement, () => props.disableOutsidePointerEvents, () => props.present],
-  ([element, disableOutsidePointerEvents, present], _, onCleanup) => {
+  [layerElement, () => props.disableOutsidePointerEvents, () => props.present, () => config.bodyPointerEvents?.value ?? true],
+  ([element, disableOutsidePointerEvents, present, bodyPointerEvents], _, onCleanup) => {
     if (!element || !present)
       return
     if (disableOutsidePointerEvents) {
       const doc = element.ownerDocument
-      acquireBodyPointerEvents(doc, element)
+      acquireBodyPointerEvents(doc, element, bodyPointerEvents)
       context.layersWithOutsidePointerEventsDisabled.add(element)
 
       // Remove this layer from the set and release its share of the body's

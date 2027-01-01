@@ -11,6 +11,7 @@ interface ConfigProviderContextValue {
   scrollBody?: Ref<boolean | ScrollBodyOption>
   nonce?: Ref<string | undefined>
   teleportTo?: Ref<string | HTMLElement | undefined>
+  bodyPointerEvents?: Ref<boolean>
   useId?: () => string
   translate?: Translate
 }
@@ -54,6 +55,15 @@ export interface ConfigProviderProps {
    */
   useId?: () => string
   /**
+   * How modal primitives keep pointer events away from the rest of the page. `true` sets `pointer-events: none` on the body.
+   * `false` leaves the body's style alone and stops pointer and touch input outside the open layers with capture listeners on the window
+   * instead, which avoids restyling the whole document on every open and close. The listeners honour inline `pointer-events` values,
+   * as the inherited style would, but not ones set in stylesheets or inside closed shadow roots. They cannot stop CSS `:hover` styles,
+   * the cursor, the wheel scrolling a container on the page, or input inside iframes.
+   * @defaultValue true
+   */
+  bodyPointerEvents?: boolean
+  /**
    * The text the primitives give to assistive technology on their own, by key, in place of the built-in English:
    * a string, with a `{name}` placeholder for each value the message is given, or a function of those values.
    * Keys that are left out keep the text of the nearest `ConfigProvider` above, then the built-in one.
@@ -78,9 +88,10 @@ const props = withDefaults(defineProps<ConfigProviderProps>(), {
   nonce: undefined,
   teleportTo: undefined,
   useId: undefined,
+  bodyPointerEvents: true,
 })
 
-const { dir, locale, scrollBody, nonce, teleportTo } = toRefs(props)
+const { dir, locale, scrollBody, nonce, teleportTo, bodyPointerEvents } = toRefs(props)
 
 // One function for every primitive below: none of them keeps anything of its own to translate.
 const translate = createTranslate(() => props.translations, injectConfigProviderContext(null)?.translate)
@@ -91,6 +102,7 @@ provideConfigProviderContext({
   scrollBody,
   nonce,
   teleportTo,
+  bodyPointerEvents,
   useId: props.useId,
   translate,
 })
