@@ -690,3 +690,17 @@ it('keeps the hue of a gray HSL color when raising HSB saturation', async () => 
   await keydown(wrapper, 'ArrowUp')
   expect(wrapper.emitted('update:color')?.[0][0]).toMatchObject({ h: 200, s: 1 })
 })
+
+it('uses HSB saturation when brightness is an axis even with the default color space', async () => {
+  const wrapper = mount(ColorAreaRoot, {
+    props: {
+      modelValue: { space: 'hsb', h: 0, s: 50, b: 60, alpha: 1 },
+      xChannel: 'saturation',
+      yChannel: 'brightness',
+    },
+    slots: { default: () => h(ColorAreaArea, null, () => h(ColorAreaThumb)) },
+  })
+  expect(getXValue(wrapper)).toBe(50)
+  await keydown(wrapper, 'ArrowRight')
+  expect(wrapper.emitted('update:color')?.[0][0]).toMatchObject({ s: 51, b: 60 })
+})

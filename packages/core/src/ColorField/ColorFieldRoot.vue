@@ -63,8 +63,6 @@ import { computed, ref, toRefs, watch } from 'vue'
 import { Primitive } from '@/Primitive'
 import {
   colorToString,
-  convertToHsb,
-  convertToHsl,
   convertToRgb,
   getChannelRange,
   getChannelValue,
@@ -73,6 +71,7 @@ import {
   parseColor,
   setChannelValue,
 } from '@/shared/color'
+import { getSaturationColor } from '@/shared/color/channel'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 
 const props = withDefaults(defineProps<ColorFieldRootProps>(), {
@@ -102,9 +101,7 @@ const color = computed({
     const parsed = normalizeColor(modelValue.value ?? '#000000')
     if (channel.value !== 'saturation')
       return parsed
-    const converted = colorSpace.value === 'hsb' ? convertToHsb(parsed) : convertToHsl(parsed)
-    // Conversion through RGB loses the hue of a gray color.
-    return parsed.space === 'rgb' ? converted : { ...converted, h: parsed.h }
+    return getSaturationColor(parsed, colorSpace.value)
   },
   set: (newColor: Color) => {
     const hexString = colorToString(newColor, 'hex')

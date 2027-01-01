@@ -199,6 +199,16 @@ export function getAreaBackgroundStyle(
   const hsl = convertToHsl(color)
   const hsb = convertToHsb(color)
 
+  const axes = [xChannel, yChannel]
+  if (colorSpace === 'hsb' && axes.includes('hue') && axes.includes('saturation')) {
+    const horizontal = xChannel === 'hue'
+    const stops = [0, 60, 120, 180, 240, 300, 360].map(h =>
+      colorToString({ ...hsb, h, s: 100, alpha: 1 }, 'hex'))
+    const neutral = colorToString({ ...hsb, s: 0, alpha: 1 }, 'rgb')
+    const fade = `linear-gradient(${horizontal ? 'to bottom' : 'to left'}, transparent, ${neutral})`
+    return { backgroundImage: `${fade}, linear-gradient(${horizontal ? 'to right' : 'to top'}, ${stops.join(', ')})` }
+  }
+
   // Hue-based color picker (Hue/Saturation, Hue/Lightness, Hue/Brightness)
   // Shows full rainbow spectrum horizontally
   if (xChannel === 'hue') {
@@ -231,7 +241,8 @@ export function getAreaBackgroundStyle(
 
   // Classic color picker gradients for saturation-based pickers
   if (xChannel === 'saturation' && (yChannel === 'lightness' || yChannel === 'brightness')) {
-    if (colorSpace === 'hsl') {
+    const space = colorSpace === 'hsl' && yChannel === 'brightness' ? 'hsb' : colorSpace
+    if (space === 'hsl') {
       // HSL: Base is pure hue at 50% lightness
       // Saturation x-axis: gray (S=0) at left fading to transparent (shows pure hue at S=100)
       // Lightness y-axis: black at bottom (L=0), transparent at middle (L=50), white at top (L=100)
@@ -246,7 +257,7 @@ export function getAreaBackgroundStyle(
       }
     }
 
-    if (colorSpace === 'hsb') {
+    if (space === 'hsb') {
       // HSB: Base is pure hue (full sat, full brightness)
       // Top edge: white (0% sat) → pure hue (100% sat)
       // Bottom edge: always black (0% brightness)

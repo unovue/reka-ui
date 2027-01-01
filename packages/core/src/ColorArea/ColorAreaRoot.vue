@@ -64,6 +64,7 @@ import {
   normalizeColor,
   setChannelValues,
 } from '@/shared/color'
+import { getSaturationColor } from '@/shared/color/channel'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 
 const props = withDefaults(defineProps<ColorAreaRootProps>(), {
@@ -94,17 +95,17 @@ const modelValue = useVModel(props, 'modelValue', emits, {
   passive: (props.modelValue === undefined) as false,
 })
 
+const otherAxis = computed(() => {
+  if (xChannel.value === 'saturation')
+    return yChannel.value
+  return yChannel.value === 'saturation' ? xChannel.value : undefined
+})
+
 // The actual color object for rendering
 const color = computed({
   get: () => {
     const parsed = normalizeColor(modelValue.value ?? '#000000')
-    if (xChannel.value !== 'saturation' && yChannel.value !== 'saturation')
-      return parsed
-    // A lightness axis makes setChannelValues write HSL saturation.
-    const useHsb = colorSpace.value === 'hsb' && xChannel.value !== 'lightness' && yChannel.value !== 'lightness'
-    const converted = useHsb ? convertToHsb(parsed) : convertToHsl(parsed)
-    // Conversion through RGB loses the hue of a gray color.
-    return parsed.space === 'rgb' ? converted : { ...converted, h: parsed.h }
+    return otherAxis.value ? getSaturationColor(parsed, colorSpace.value, otherAxis.value) : parsed
   },
   set: (newColor: Color) => {
     const hexString = colorToString(newColor, 'hex')
@@ -123,9 +124,10 @@ const xValue = ref(Math.round(getChannelValue(color.value, xChannel.value)))
 const yValue = ref(Math.round(getChannelValue(color.value, yChannel.value)))
 
 // Store the hue separately to preserve it when saturation is 0 (grayscale)
-const hueValue = ref(colorSpace.value === 'hsl'
+const initialSpace = otherAxis.value === 'brightness' ? 'hsb' : colorSpace.value
+const hueValue = ref(initialSpace === 'hsl'
   ? convertToHsl(color.value).h
-  : colorSpace.value === 'hsb'
+  : initialSpace === 'hsb'
     ? convertToHsb(color.value).h
     : 0)
 
@@ -172,7 +174,8 @@ const areaStyles = computed(() => {
       bgColor = { space: 'hsl', h: hueValue.value, s: 100, l: 50, alpha: 1 }
     }
     else {
-      bgColor = { space: 'hsb', h: hueValue.value, s: 100, b: 100, alpha: 1 }
+      const b = otherAxis.value === 'hue' ? convertToHsb(color.value).b : 100
+      bgColor = { space: 'hsb', h: hueValue.value, s: 100, b, alpha: 1 }
     }
   }
   return getAreaBackgroundStyle(bgColor, xChannel.value, yChannel.value, colorSpace.value)
