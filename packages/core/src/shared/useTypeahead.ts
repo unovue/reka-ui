@@ -47,13 +47,21 @@ export function useTypeahead(callback?: (search: string) => void) {
   }
 }
 
-const MARKS = /\p{M}/gu
+const MARK = /\p{M}/u
 
-// Letters typed without accents also find accented text (`e` finds `Égypte`).
-// Accents that are typed have to match.
+// Accents that are not typed are skipped, so `e` finds `Égypte`. Accents that
+// are typed have to match.
 function startsWith(text: string, search: string) {
-  return text.startsWith(search)
-    || text.normalize('NFD').replace(MARKS, '').startsWith(search)
+  const letters = text.normalize('NFD')
+  let index = 0
+  for (const letter of search.normalize('NFD').split('')) {
+    while (letters[index] !== letter && MARK.test(letters.charAt(index)))
+      index++
+    if (letters[index] !== letter)
+      return false
+    index++
+  }
+  return true
 }
 
 /**

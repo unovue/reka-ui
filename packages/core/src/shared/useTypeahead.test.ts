@@ -43,6 +43,8 @@ describe('getNextMatch', () => {
     expect(getNextMatch(['Ano', 'Año'], 'añ')).toBe('Año')
     expect(getNextMatch(['Oslo', 'Örebro'], 'ö')).toBe('Örebro')
     expect(getNextMatch(['Oslo'], 'ö')).toBeUndefined()
+    expect(getNextMatch(['Élève'], 'éle')).toBe('Élève')
+    expect(getNextMatch(['Élève'], 'elé')).toBeUndefined()
   })
 
   it('cycles through accented and unaccented text in order', () => {
