@@ -161,7 +161,7 @@ export function setChannelValues(
   if (hasRgb) {
     workingColor = convertToRgb(color)
   }
-  else if (hasBrightness) {
+  else if (hasBrightness || (!hasLightness && color.space === 'hsb' && channelNames.includes('saturation'))) {
     // HSB mode
     workingColor = convertToHsb(color)
   }

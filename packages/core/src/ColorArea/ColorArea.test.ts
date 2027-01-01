@@ -657,3 +657,21 @@ describe('colorArea changeEnd', () => {
     wrapper.unmount()
   })
 })
+
+it('reads HSB saturation from a hex color before the first step', async () => {
+  const wrapper = mount(ColorArea, {
+    props: { defaultValue: '#3b82f6', colorSpace: 'hsb', xChannel: 'saturation', yChannel: 'brightness' },
+  })
+  expect(getXValue(wrapper)).toBe(76)
+  await keydown(wrapper, 'ArrowRight')
+  expect(getXValue(wrapper)).toBe(77)
+})
+
+it('keeps HSB saturation when the other axis is hue', async () => {
+  const wrapper = mount(ColorArea, {
+    props: { defaultValue: '#3b82f6', colorSpace: 'hsb', xChannel: 'hue', yChannel: 'saturation' },
+  })
+  await keydown(wrapper, 'ArrowUp')
+  const root = wrapper.getComponent(ColorAreaRoot)
+  expect(root.emitted('update:color')?.[0][0]).toMatchObject({ space: 'hsb', s: 77 })
+})

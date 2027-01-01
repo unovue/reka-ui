@@ -63,6 +63,8 @@ import { computed, ref, toRefs, watch } from 'vue'
 import { Primitive } from '@/Primitive'
 import {
   colorToString,
+  convertToHsb,
+  convertToHsl,
   convertToRgb,
   getChannelRange,
   getChannelValue,
@@ -96,7 +98,12 @@ const modelValue = useVModel(props, 'modelValue', emits, {
 })
 
 const color = computed({
-  get: () => normalizeColor(modelValue.value ?? '#000000'),
+  get: () => {
+    const parsed = normalizeColor(modelValue.value ?? '#000000')
+    if (channel.value !== 'saturation')
+      return parsed
+    return colorSpace.value === 'hsb' ? convertToHsb(parsed) : convertToHsl(parsed)
+  },
   set: (newColor: Color) => {
     const hexString = colorToString(newColor, 'hex')
     modelValue.value = hexString

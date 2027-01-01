@@ -96,7 +96,12 @@ const modelValue = useVModel(props, 'modelValue', emits, {
 
 // The actual color object for rendering
 const color = computed({
-  get: () => normalizeColor(modelValue.value ?? '#000000'),
+  get: () => {
+    const parsed = normalizeColor(modelValue.value ?? '#000000')
+    if (xChannel.value !== 'saturation' && yChannel.value !== 'saturation')
+      return parsed
+    return colorSpace.value === 'hsb' ? convertToHsb(parsed) : convertToHsl(parsed)
+  },
   set: (newColor: Color) => {
     const hexString = colorToString(newColor, 'hex')
     modelValue.value = hexString
