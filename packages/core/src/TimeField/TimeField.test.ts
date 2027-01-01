@@ -2,7 +2,7 @@ import type { DateFields, TimeFields } from '@internationalized/date'
 
 import type { TimeFieldRootProps } from './TimeFieldRoot.vue'
 import type { TimeValue } from '@/shared/date'
-import { CalendarDateTime, now, parseAbsoluteToLocal, Time, toZoned } from '@internationalized/date'
+import { CalendarDateTime, now, parseAbsoluteToLocal, parseZonedDateTime, Time, toZoned } from '@internationalized/date'
 import userEvent from '@testing-library/user-event'
 import { render } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
@@ -1641,5 +1641,21 @@ describe('timeField - value announced by the segments', () => {
       expect(segment).toHaveAttribute('aria-valuenow', '0')
       expect(segment).toHaveAttribute('aria-valuetext', '0')
     }
+  })
+
+  it.each([
+    { name: '24', placeholder: new Time(9, 30), part: 'hour', keys: '24', text: '23', now: '23' },
+    { name: 'an hour skipped by DST', placeholder: parseZonedDateTime('2026-03-08T05:30[America/New_York]'), part: 'hour', keys: '2', text: '03', now: '3' },
+    { name: 'a minute skipped by DST', placeholder: parseZonedDateTime('2026-10-04T02:45[Australia/Lord_Howe]'), part: 'minute', keys: '10', text: '40', now: '40' },
+  ])('announces the value that is shown for a typed value the field adjusts - $name', async ({ placeholder, part, keys, text, now }) => {
+    const { user, getByTestId } = setup({ timeFieldProps: { placeholder, hourCycle: 24 } })
+    const segment = getByTestId(part)
+
+    await user.click(segment)
+    await user.keyboard(keys)
+
+    expect(segment).toHaveTextContent(text)
+    expect(segment).toHaveAttribute('aria-valuenow', now)
+    expect(segment).toHaveAttribute('aria-valuetext', now)
   })
 })

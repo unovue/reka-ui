@@ -262,7 +262,8 @@ function hourSegmentAttrs(props: SegmentAttrProps) {
   const is12Hour = hourCycle === 'h11' || hourCycle === 'h12'
   const valueMin = hourCycle === 'h12' ? 1 : 0
   const valueMax = is12Hour ? valueMin + 11 : 23
-  const valueNow = getDisplayedHour(segmentValues.hour ?? placeholder.hour, hourCycle)
+  // Read through `set`, as the shown text is: a typed 24 becomes 23, and a time skipped by DST moves past the gap
+  const valueNow = getDisplayedHour(placeholder.set({ hour: segmentValues.hour ?? placeholder.hour }).hour, hourCycle)
   const filledText = is12Hour ? `${valueNow} ${segmentValues.dayPeriod ?? ''}`.trim() : `${valueNow}`
   const valueText = isEmpty ? props.t('dateFieldEmpty') : filledText
 
@@ -282,7 +283,7 @@ function minuteSegmentAttrs(props: SegmentAttrProps) {
   if (!('minute' in segmentValues) || !('minute' in placeholder))
     return {}
   const isEmpty = segmentValues.minute === null
-  const valueNow = segmentValues.minute ?? placeholder.minute
+  const valueNow = placeholder.set({ minute: segmentValues.minute ?? placeholder.minute }).minute
   const valueMin = 0
   const valueMax = 59
   const valueText = isEmpty ? props.t('dateFieldEmpty') : `${valueNow}`
@@ -303,7 +304,7 @@ function secondSegmentAttrs(props: SegmentAttrProps) {
   if (!('second' in segmentValues) || !('second' in placeholder))
     return {}
   const isEmpty = segmentValues.second === null
-  const valueNow = segmentValues.second ?? placeholder.second
+  const valueNow = placeholder.set({ second: segmentValues.second ?? placeholder.second }).second
   const valueMin = 0
   const valueMax = 59
   const valueText = isEmpty ? props.t('dateFieldEmpty') : `${valueNow}`
