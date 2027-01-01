@@ -757,3 +757,27 @@ describe('given a range slider whose first thumb is removed', () => {
     }
   })
 })
+
+describe('given a range slider whose Home or End key changes nothing', () => {
+  it.each([
+    { start: [0, 60], focus: 'b', keys: ['Home', 'ArrowRight'], expected: [0, 61] },
+    { start: [40, 100], focus: 'a', keys: ['End', 'ArrowLeft'], expected: [39, 100] },
+  ])('should keep stepping the focused thumb after $keys.0', async ({ start, focus, keys, expected }) => {
+    const thumbs = ref(['a', 'b'])
+    const value = ref(start)
+    const wrapper = mountRangeSlider(thumbs, value)
+    try {
+      await nextTick()
+      const thumb = wrapper.find(`[data-key="${focus}"]`)
+      ;(thumb.element as HTMLElement).focus()
+      for (const key of keys)
+        await thumb.trigger('keydown', { key })
+
+      expect(value.value).toEqual(expected)
+      expect(document.activeElement).toBe(thumb.element)
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
+})
