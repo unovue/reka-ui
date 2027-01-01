@@ -47,6 +47,15 @@ export function useTypeahead(callback?: (search: string) => void) {
   }
 }
 
+const MARKS = /\p{M}/gu
+
+// Letters typed without accents also find accented text (`e` finds `Égypte`).
+// Accents that are typed have to match.
+function startsWith(text: string, search: string) {
+  return text.startsWith(search)
+    || text.normalize('NFD').replace(MARKS, '').startsWith(search)
+}
+
 /**
  * Wraps an array around itself at a given start index
  * Example: `wrapArray(['a', 'b', 'c', 'd'], 2) === ['c', 'd', 'a', 'b']`
@@ -90,7 +99,7 @@ export function getNextMatch<T>(
   if (excludeCurrentMatch)
     wrappedValues = wrappedValues.filter(v => v !== currentMatch)
   const nextMatch = wrappedValues.find(value =>
-    getText(value).toLowerCase().startsWith(normalizedSearch.toLowerCase()),
+    startsWith(getText(value).toLowerCase(), normalizedSearch.toLowerCase()),
   )
   return nextMatch !== currentMatch ? nextMatch : undefined
 }

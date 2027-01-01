@@ -31,6 +31,26 @@ describe('getNextMatch', () => {
     expect(getNextMatch(['apple', 'banana', 'cherry'], 'BA')).toBe('banana')
   })
 
+  it('finds accented text when the accents are not typed', () => {
+    expect(getNextMatch(['Danemark', 'Égypte', 'Espagne'], 'e')).toBe('Égypte')
+    expect(getNextMatch(['Danemark', 'Égypte', 'Espagne'], 'eg')).toBe('Égypte')
+    expect(getNextMatch(['Ankara', 'İzmir'], 'i')).toBe('İzmir')
+    expect(getNextMatch(['Ankara', 'E\u0301vora'], 'ev')).toBe('E\u0301vora')
+    expect(getNextMatch(['باريس', 'أسوان'], 'ا')).toBe('أسوان')
+  })
+
+  it('matches the accents that are typed', () => {
+    expect(getNextMatch(['Ano', 'Año'], 'añ')).toBe('Año')
+    expect(getNextMatch(['Oslo', 'Örebro'], 'ö')).toBe('Örebro')
+    expect(getNextMatch(['Oslo'], 'ö')).toBeUndefined()
+  })
+
+  it('cycles through accented and unaccented text in order', () => {
+    const values = ['Espagne', 'Égypte', 'Estonie']
+    expect(getNextMatch(values, 'e', 'Espagne')).toBe('Égypte')
+    expect(getNextMatch(values, 'ee', 'Égypte')).toBe('Estonie')
+  })
+
   it('cycles to the NEXT value on repeated-character search, excluding current match', () => {
     // 'aa' normalizes to 'a' (single char => exclude current match)
     expect(
