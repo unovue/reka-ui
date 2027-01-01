@@ -1,6 +1,6 @@
 import { BuddhistCalendar, CalendarDate, PersianCalendar, toCalendar } from '@internationalized/date'
 import { describe, expect, it } from 'vitest'
-import { createDecade, getWeekNumber } from './calendar'
+import { createDecade, createYear, getWeekNumber } from './calendar'
 
 describe('createDecade', () => {
   const dateObj = new CalendarDate(2025, 8, 18)
@@ -17,6 +17,20 @@ describe('createDecade', () => {
   it('keeps the years in chronological order across eras', () => {
     const years = createDecade({ dateObj: new CalendarDate(1, 8, 18), startIndex: -2, endIndex: 2 })
     expect(years.map(date => [date.era, date.year])).toEqual([['BC', 2], ['BC', 1], ['AD', 1], ['AD', 2]])
+  })
+})
+
+describe('createYear', () => {
+  const dateObj = new CalendarDate(2025, 8, 18)
+
+  it('includes the last partial page when pagedNavigation does not divide the year', () => {
+    const months = createYear({ dateObj, numberOfMonths: 5, pagedNavigation: true })
+    expect(months.map(date => date.month)).toEqual([1, 6, 11])
+  })
+
+  it('returns the first page when numberOfMonths exceeds the months in a year', () => {
+    const months = createYear({ dateObj, numberOfMonths: 13, pagedNavigation: true })
+    expect(months.map(date => date.month)).toEqual([1])
   })
 })
 
