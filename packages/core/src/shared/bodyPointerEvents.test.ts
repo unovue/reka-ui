@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { acquireBodyPointerEvents, releaseBodyPointerEvents } from './bodyPointerEvents'
 
-describe('bodyPointerEvents', () => {
-  afterEach(() => {
-    document.body.style.pointerEvents = ''
-  })
+afterEach(() => {
+  document.body.style.removeProperty('pointer-events')
+})
 
+describe('bodyPointerEvents', () => {
   it('should restore the original value only when the last owner releases', () => {
     document.body.style.pointerEvents = 'auto'
     const first = {}
