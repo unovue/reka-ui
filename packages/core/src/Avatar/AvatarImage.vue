@@ -51,7 +51,7 @@ onUnmounted(() => {
 <template>
   <Primitive
     v-show="imageLoadingStatus === 'loaded'"
-    role="img"
+    :role="$attrs.alt === '' ? undefined : 'img'"
     :as-child="asChild"
     :as="as"
     :src="src"
