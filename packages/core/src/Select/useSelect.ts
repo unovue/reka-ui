@@ -31,7 +31,7 @@ import { getterRef } from '@/shared/partSurface'
 import { SelectionSelector } from '@/shared/selectionSelector'
 import { resolveDirection } from '@/shared/useDirection'
 import { isFocusGuard } from '@/shared/useFocusGuards'
-import { getNextMatch, wrapArray } from '@/shared/useTypeahead'
+import { getNextMatch, startsWithSearch, wrapArray } from '@/shared/useTypeahead'
 import { SelectClosedItems } from './closedItems'
 import { TextObserver } from './textObserver'
 import { OPEN_KEYS, SELECTION_KEYS, shouldShowPlaceholder } from './utils'
@@ -489,8 +489,7 @@ function findTypeaheadMatch<T>(context: SelectRootContext<T>, term: string, all:
   const match = (list: typeof all) => getNextMatch(list, term, current, item => item.textValue)
   const next = match(items)
   const singleKey = Array.from(term).every(char => char === term[0])
-  const prefix = (singleKey ? term[0] ?? '' : term).toLowerCase()
-  const inCycle = !!current && current.textValue.toLowerCase().startsWith(prefix)
+  const inCycle = !!current && startsWithSearch(current.textValue, singleKey ? term[0] ?? '' : term)
   const unsure = next
     ? (inCycle && singleKey && items.indexOf(next) < items.indexOf(current!))
     || (all.some(item => item.remembered) && match(all.filter(item => !item.disabled || item.remembered)) !== next)

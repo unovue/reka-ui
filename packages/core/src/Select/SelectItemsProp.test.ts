@@ -102,6 +102,20 @@ describe('items prop', () => {
     expect(model.value).toBe('c')
   })
 
+  it('items mixed with SelectItem children: a repeated key reaches the extra child after an accented option', async () => {
+    const items = [{ value: 'es', label: 'Espagne' }, { value: 'eg', label: 'Égypte' }]
+    const children = [{ value: 'es', text: 'Espagne' }, { value: 'eg', text: 'Égypte' }, { value: 'ee', text: 'Estonie' }]
+    // Without a `name`, the items are not rendered until a key needs them.
+    const model = make(() => ({ items, name: undefined }), () => children)
+    await settle()
+    const selected = []
+    for (let press = 0; press < 3; press++) {
+      await type('e')
+      selected.push(model.value)
+    }
+    expect(selected).toEqual(['es', 'eg', 'ee'])
+  })
+
   it('object values with `by`', async () => {
     const items = [{ value: { id: 1, n: 'x' }, label: 'One' }, { value: { id: 2, n: 'y' }, label: 'Two' }]
     const model = make(() => ({ items, by: 'id' }), () => [], ref({ id: 2 }))
