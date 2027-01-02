@@ -244,14 +244,16 @@ const dayAdapter: CalendarUnitAdapter = {
     const startParts = formatter.toParts(grid[0].value, monthAndYear)
     const endParts = formatter.toParts(grid.at(-1)!.value, monthAndYear)
     const toText = (parts: Intl.DateTimeFormatPart[]) => parts.map(part => part.value).join('')
-    const toYear = (parts: Intl.DateTimeFormatPart[]) => toText(parts.filter(part => part.type === 'year' || part.type === 'era'))
+    // The Chinese and Dangi calendars name their years: "2025乙巳年" has no `year` part.
+    const isYear = (part: Intl.DateTimeFormatPart) => ['year', 'relatedYear', 'yearName'].includes(part.type)
+    const toYear = (parts: Intl.DateTimeFormatPart[]) => toText(parts.filter(part => isYear(part) || part.type === 'era'))
     if (toYear(startParts) !== toYear(endParts))
       return `${toText(startParts)} - ${toText(endParts)}`
 
     // Show the shared year once, on the side where the locale writes it:
     // "January - February 2026" in English, "2026. január - február" in Hungarian.
     const isMonth = (part: Intl.DateTimeFormatPart) => part.type === 'month'
-    const isYearFirst = endParts.findIndex(part => part.type === 'year') < endParts.findIndex(isMonth)
+    const isYearFirst = endParts.findIndex(isYear) < endParts.findIndex(isMonth)
     return isYearFirst
       ? `${toText(startParts)} - ${toText(endParts.slice(endParts.findIndex(isMonth)))}`
       : `${toText(startParts.slice(0, startParts.findIndex(isMonth) + 1))} - ${toText(endParts)}`

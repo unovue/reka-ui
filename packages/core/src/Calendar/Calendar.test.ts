@@ -1342,6 +1342,17 @@ describe('numberOfMonths > 1', () => {
     expect(december.getByTestId('heading')).toHaveTextContent(twoYears)
   })
 
+  // These calendars name their years, so the formatted date has no `year` part.
+  it('compares the named years of the Chinese calendar in the heading', () => {
+    const placeholder = (date: string) => Temporal.PlainDate.from(date).withCalendar('chinese')
+    const twoYears = setup({ calendarProps: { placeholder: placeholder('2026-01-20'), numberOfMonths: 2, locale: 'zh-CN' } })
+    expect(twoYears.getByTestId('heading')).toHaveTextContent('2025乙巳年腊月 - 2026丙午年正月')
+    twoYears.unmount()
+
+    const sameYear = setup({ calendarProps: { placeholder: placeholder('2026-02-20'), numberOfMonths: 2, locale: 'zh-CN' } })
+    expect(sameYear.getByTestId('heading')).toHaveTextContent('2026丙午年正月 - 二月')
+  })
+
   it('writes both years of the heading in the time zone of a ZonedDateTime', () => {
     // 31 December in Los Angeles, already 1 January in every zone ahead of it.
     const placeholder = Temporal.ZonedDateTime.from('2025-12-31T23:30[America/Los_Angeles]')
