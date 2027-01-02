@@ -10,6 +10,11 @@ const HOLD_DELAY = 400
 const REPEAT_INTERVAL = 60
 const TOUCH_MOVE_TOLERANCE = 10
 
+// Presses that started on a stepper and are still down.
+const handledPointers = new Set<number>()
+// A handled press was released, so its click must not step again. Shared by all steppers, as the click can land on another one.
+let skipNextClick = false
+
 export function usePressedHold(options: { target?: MaybeComputedElementRef, disabled: Ref<boolean> }) {
   const { disabled } = options
   const timeout = ref<number>()
@@ -21,6 +26,7 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
   let startX = 0
   let startY = 0
   let holdTriggered = false
+  let isForwarded = false
 
   const resetTimeout = () => {
     if (timeout.value === undefined)
@@ -59,6 +65,10 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
 
   // Handle press event, modified version of useMousePressed
   const onPressStart = (event: PointerEvent) => {
+    // Another mouse button gets no click, so it must not swallow the next one.
+    if (event.button === 0)
+      handledPointers.add(event.pointerId)
+
     // Only handle left clicks, and ignore events that bubbled through portals.
     if (event.button !== 0 || isPressed.value || disabled.value)
       return
@@ -93,7 +103,15 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
       resetPress()
   }
 
+  // The click usually comes after the release.
+  const markReleased = (event: PointerEvent) => {
+    if (handledPointers.delete(event.pointerId))
+      skipNextClick = true
+  }
+
   const onPressRelease = (event: PointerEvent) => {
+    markReleased(event)
+
     if (event.pointerId !== activePointerId)
       return
 
@@ -105,15 +123,53 @@ export function usePressedHold(options: { target?: MaybeComputedElementRef, disa
   }
 
   const onPressCancel = (event: PointerEvent) => {
+    // A cancelled press gets no click.
+    handledPointers.delete(event.pointerId)
+
     if (event.pointerId === activePointerId)
       resetPress()
   }
 
+  // A label around the field forwards its clicks to the first button in it.
+  const onLabelClick = (event: MouseEvent) => {
+    const button = target.value
+    const path = event.composedPath()
+
+    if (!button || path.includes(button) || !path.some(node => node instanceof HTMLLabelElement && node.control === button))
+      return
+
+    isForwarded = true
+    // A prevented click is not forwarded, so it must not swallow a later one.
+    window.setTimeout(() => {
+      isForwarded = false
+    })
+  }
+
+  // Some taps only reach the button as a click, without a pointerdown before it.
+  const onClick = (event: PointerEvent) => {
+    // With a second mouse button down, the click comes before the release.
+    const skip = skipNextClick || handledPointers.delete(event.pointerId) || isForwarded
+    skipNextClick = false
+    isForwarded = false
+
+    if (!skip)
+      trigger()
+  }
+
   if (isClient) {
+    useEventListener(window, 'pointerdown', (event: PointerEvent) => {
+      // The last press of this pointer is over, even if we missed its end.
+      handledPointers.delete(event.pointerId)
+      skipNextClick = false
+    }, { capture: true })
+    useEventListener(window, 'click', onLabelClick, { capture: true })
     useEventListener(target || window, 'pointerdown', onPressStart)
     useEventListener(window, 'pointermove', onPressMove)
     useEventListener(window, 'pointerup', onPressRelease)
     useEventListener(window, 'pointercancel', onPressCancel)
+    // The release may never reach the window, e.g. when an ancestor stops it.
+    useEventListener(target, 'pointerup', markReleased)
+    useEventListener(target, 'click', onClick)
   }
 
   onScopeDispose(resetPress)
