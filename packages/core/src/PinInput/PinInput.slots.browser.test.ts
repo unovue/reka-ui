@@ -84,6 +84,35 @@ it('keeps a disabled digit when backspacing from the following empty slot', asyn
   expect(new FormData(form).get('pin')).toBe('19')
 })
 
+it('keeps a read-only digit when deleting it directly or from the next slot', async () => {
+  const { form, inputs, wrapper } = mountPin([1, 9])
+  const [, second, third] = inputs()
+  second.element.readOnly = true
+  await userEvent.click(second.element)
+  await userEvent.keyboard('{Backspace}{Delete}')
+  await userEvent.click(third.element)
+  await userEvent.keyboard('{Backspace}')
+  expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  expect(new FormData(form).get('pin')).toBe('19')
+})
+
+it('ignores a paste into a read-only slot and preserves it when pasting across it', async () => {
+  const { form, inputs, wrapper } = mountPin([1, 9])
+  const [first, second] = inputs()
+  second.element.readOnly = true
+  const source = form.appendChild(document.createElement('input'))
+  await userEvent.fill(source, '4567')
+  source.select()
+  await userEvent.copy()
+  await userEvent.click(second.element)
+  await userEvent.paste()
+  expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+  await userEvent.click(first.element)
+  await userEvent.paste()
+  expect(new FormData(form).get('pin')).toBe('4967')
+})
+
 it('moves focus and clears the previous visible digit across a gap', async () => {
   const { indices, inputs, wrapper } = mountPin([9, undefined, undefined, undefined], true)
   indices.value = [1, 2, 3]

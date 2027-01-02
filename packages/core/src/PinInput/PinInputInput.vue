@@ -136,9 +136,15 @@ function handleKeydown(event: KeyboardEvent) {
   })
 }
 
+function isLocked(input: HTMLInputElement) {
+  return input.readOnly || input.matches(':disabled, [data-disabled]')
+}
+
 function handleBackspace(event: KeyboardEvent) {
   event.preventDefault()
   const target = event.target as HTMLInputElement
+  if (isLocked(target))
+    return
   const value = target.value
 
   if (value) {
@@ -147,7 +153,7 @@ function handleBackspace(event: KeyboardEvent) {
   else {
     const previousPosition = mountedPosition.value - 1
     const prevEl = inputElements.value[previousPosition]
-    if (prevEl && !prevEl.matches(':disabled, [data-disabled]')) {
+    if (prevEl && !isLocked(prevEl)) {
       prevEl.focus()
       updateModelValueAt(context.getModelIndex(prevEl, previousPosition), '')
     }
@@ -155,7 +161,7 @@ function handleBackspace(event: KeyboardEvent) {
 }
 
 function handleDelete(event: KeyboardEvent) {
-  if (event.key === 'Delete') {
+  if (event.key === 'Delete' && !isLocked(event.target as HTMLInputElement)) {
     event.preventDefault()
     updateModelValueAt(props.index, '')
   }
@@ -214,7 +220,7 @@ function handleBlur(event: FocusEvent) {
 function handlePaste(event: ClipboardEvent) {
   event.preventDefault()
   const clipboardData = event.clipboardData
-  if (!clipboardData)
+  if (!clipboardData || isLocked(event.target as HTMLInputElement))
     return
 
   const rawValues = clipboardData.getData('text')
@@ -232,7 +238,7 @@ function handleMultipleCharacter(values: string) {
   const lastIndex = Math.min(initialIndex + values.length, inputElements.value.length)
   for (let i = initialIndex; i < lastIndex; i++) {
     const input = inputElements.value[i]
-    if (input.matches(':disabled, [data-disabled]'))
+    if (isLocked(input))
       continue
     const modelIndex = context.getModelIndex(input, i)
     const value = values[i - initialIndex]
