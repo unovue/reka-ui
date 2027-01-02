@@ -513,6 +513,19 @@ describe('year picker - tabindex states', () => {
     })
   }
 
+  it('keeps an enabled year in the tab order when the placeholder year is disabled', async () => {
+    const { getByTestId, user } = setup({
+      pickerProps: { defaultPlaceholder: new CalendarDate(1986, 1, 1), minValue: new CalendarDate(1982, 1, 1), maxValue: new CalendarDate(1985, 12, 31) },
+    })
+    expect(getByTestId('year-1986')).not.toHaveAttribute('tabindex')
+
+    // Both navigation buttons are disabled, so the grid is the first tab stop.
+    await user.tab()
+    expect(getByTestId('year-1982')).toHaveFocus()
+    await user.keyboard(kbd.ARROW_RIGHT)
+    expect(getByTestId('year-1983')).toHaveFocus()
+  })
+
   it('omits tabindex on disabled years rendered as the default div', () => {
     const { getByTestId } = renderPicker()
     expect(getByTestId('year-2000')).toHaveAttribute('tabindex', '0')

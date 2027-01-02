@@ -74,7 +74,8 @@ const isCurrentMonth = computed(() => {
 const isDisabled = computed(() => rootContext.isMonthDisabled(props.month))
 
 const isFocusedMonth = computed(() => {
-  return !rootContext.disabled.value && isSameYearMonth(props.month, rootContext.placeholder.value)
+  const focusableMonth = rootContext.focusableMonth.value
+  return !!focusableMonth && isSameYearMonth(props.month, focusableMonth)
 })
 
 const isSelectedMonth = computed(() => rootContext.isSelected(props.month))

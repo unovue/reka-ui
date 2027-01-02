@@ -8,7 +8,7 @@ import type { DateRange } from '@/shared/date'
 import type { Direction } from '@/shared/types'
 import { compareYearMonth, isSameYearMonth } from '@/date'
 import { useMonthPicker } from '@/MonthPicker/useMonthPicker'
-import { createRekaContext, useDirection, useId, useKbd, useLocale } from '@/shared'
+import { createRekaContext, getFocusableCell, useDirection, useId, useKbd, useLocale } from '@/shared'
 import { getDefaultDate, handleCalendarInitialFocus } from '@/shared/date'
 import { useRangeMonthPickerState } from './useRangeMonthPicker'
 
@@ -18,6 +18,7 @@ type MonthRangePickerRootContext = {
   endValue: Ref<DateValue | undefined>
   locale: Ref<string>
   placeholder: Ref<DateValue>
+  focusableMonth: Ref<DateValue | undefined>
   preventDeselect: Ref<boolean>
   grid: Ref<Grid<DateValue>>
   disabled: Ref<boolean>
@@ -241,6 +242,9 @@ const {
   maximumMonths,
 })
 
+const focusableMonth = computed(() =>
+  getFocusableCell(grid.value.cells, cell => isSameYearMonth(cell, placeholder.value), rangeIsMonthDisabled))
+
 watch(modelValue, (_modelValue) => {
   const next = normalizeRange(_modelValue)
 
@@ -317,6 +321,7 @@ provideMonthRangePickerRootContext({
   formatter,
   modelValue: normalizedModelValue,
   placeholder,
+  focusableMonth,
   disabled,
   initialFocus,
   grid,

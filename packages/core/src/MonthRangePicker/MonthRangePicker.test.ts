@@ -690,6 +690,30 @@ describe('month range picker - tabindex states', () => {
     })
   }
 
+  it('keeps an enabled month in the tab order when the placeholder month is disabled', async () => {
+    const { getByTestId, user } = setup({
+      pickerProps: { defaultPlaceholder: new CalendarDate(1980, 6, 1), minValue: new CalendarDate(1980, 2, 1), maxValue: new CalendarDate(1980, 5, 31) },
+    })
+    expect(getByTestId('month-6')).not.toHaveAttribute('tabindex')
+
+    // Both navigation buttons are disabled, so the grid is the first tab stop.
+    await user.tab()
+    expect(getByTestId('month-2')).toHaveFocus()
+    await user.keyboard(kbd.ARROW_RIGHT)
+    expect(getByTestId('month-3')).toHaveFocus()
+  })
+
+  it('keeps an enabled month in the tab order when `maximumMonths` disables the placeholder month', async () => {
+    const { getByTestId, user } = setup({
+      pickerProps: { defaultPlaceholder: new CalendarDate(1980, 11, 1), maximumMonths: 3 },
+    })
+    await user.click(getByTestId('month-11'))
+    await user.click(getByTestId('next-button'))
+
+    expect(getByTestId('month-11')).not.toHaveAttribute('tabindex')
+    expect(getByTestId('month-1')).toHaveAttribute('tabindex', '0')
+  })
+
   it('omits tabindex on disabled months rendered as the default div', () => {
     const { getByTestId } = renderPicker()
     expect(getByTestId('month-1')).toHaveAttribute('tabindex', '0')
