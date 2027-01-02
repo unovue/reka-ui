@@ -37,9 +37,9 @@ export interface RatingRootProps extends Omit<RadioGroupRootProps, 'modelValue' 
 }
 export type RatingRootEmits = {
   /** Event handler called before the value changes; `details.cancel()` vetoes the change. */
-  'beforeUpdate:modelValue': [payload: number, details: ChangeEventDetails<RatingChangeReason>]
-  /** Event handler called when the value changes */
-  'update:modelValue': [payload: number, details: ChangeEventDetails<RatingChangeReason>]
+  'beforeUpdate:modelValue': [payload: number | undefined, details: ChangeEventDetails<RatingChangeReason>]
+  /** Event handler called when the value changes. The value is `undefined` when a form reset clears a rating without a `defaultValue`. */
+  'update:modelValue': [payload: number | undefined, details: ChangeEventDetails<RatingChangeReason>]
 }
 
 export const [injectRatingRootContext, provideRatingRootContext]
@@ -47,6 +47,8 @@ export const [injectRatingRootContext, provideRatingRootContext]
 </script>
 
 <script setup lang="ts">
+import { provideFormResetOwner } from '@/shared/formReset'
+import { resetControllableState } from '@/shared/useControllableState'
 import { useRating } from './useRating'
 
 const props = withDefaults(defineProps<RatingRootProps>(), {
@@ -66,7 +68,7 @@ defineSlots<{
 const { forwardRef, expose } = useForwardElement()
 defineExpose(expose)
 
-const { modelValue, items, root, context } = useRating({
+const { modelValue, items, root, context, isControlled } = useRating({
   modelValue: () => props.modelValue,
   defaultValue: props.defaultValue,
   length: () => props.length,
@@ -78,6 +80,9 @@ const { modelValue, items, root, context } = useRating({
 })
 
 provideRatingRootContext(context)
+// A native reset of the owning form puts the value back to `defaultValue`.
+// The inner `RadioGroupRoot` binds it on the element they share.
+provideFormResetOwner((event: Event) => { resetControllableState(isControlled, event) })
 
 const radioGroupProps = reactiveOmit(props, 'length', 'clearable', 'hoverable', 'step', 'modelValue', 'defaultValue')
 

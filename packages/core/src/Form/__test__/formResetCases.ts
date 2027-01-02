@@ -17,6 +17,7 @@ import { ListboxContent, ListboxItem, ListboxRoot } from '@/Listbox'
 import { NumberFieldInput, NumberFieldRoot } from '@/NumberField'
 import { PinInputInput, PinInputRoot } from '@/PinInput'
 import { RadioGroupItem, RadioGroupRoot } from '@/RadioGroup'
+import { RatingItem, RatingItemIndicator, RatingRoot } from '@/Rating'
 import { SelectContent, SelectItem, SelectItemText, SelectPortal, SelectRoot, SelectTrigger, SelectValue, SelectViewport } from '@/Select'
 import { SliderRange, SliderRoot, SliderThumb, SliderTrack } from '@/Slider'
 import { SwitchRoot, SwitchThumb } from '@/Switch'
@@ -103,6 +104,15 @@ export const formResetCases: FormResetCase[] = [
     defaultDisplay: 'true,false',
     defaultData: [['field', 'a']],
     change: root => userEvent.click(all(root, '[role="radio"]')[1]),
+    display: root => attrs(root, '[role="radio"]', 'aria-checked'),
+  },
+  {
+    name: 'Rating',
+    render: props => h(RatingRoot, props, () => [1, 2, 3].map(item => h(RatingItem, { item }, () => h(RatingItemIndicator, { 'step': item, 'aria-label': `${item}` }, () => '★')))),
+    defaultValue: 1,
+    defaultDisplay: 'true,false,false',
+    defaultData: [['field', '1']],
+    change: root => userEvent.click(all(root, '[role="radio"]')[2]),
     display: root => attrs(root, '[role="radio"]', 'aria-checked'),
   },
   {

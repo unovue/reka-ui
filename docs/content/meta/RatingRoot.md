@@ -96,12 +96,12 @@
   {
     'name': 'beforeUpdate:modelValue',
     'description': '<p>Event handler called before the value changes; <code>details.cancel()</code> vetoes the change.</p>\n',
-    'type': '[payload: number, details: ChangeEventDetails&lt;\'item-press\', Event&gt;]'
+    'type': '[payload: number | undefined, details: ChangeEventDetails&lt;\'item-press\', Event&gt;]'
   },
   {
     'name': 'update:modelValue',
-    'description': '<p>Event handler called when the value changes</p>\n',
-    'type': '[payload: number, details: ChangeEventDetails&lt;\'item-press\', Event&gt;]'
+    'description': '<p>Event handler called when the value changes. The value is <code>undefined</code> when a form reset clears a rating without a <code>defaultValue</code>.</p>\n',
+    'type': '[payload: number | undefined, details: ChangeEventDetails&lt;\'item-press\', Event&gt;]'
   }
 ]" />
 
@@ -144,8 +144,8 @@
 
 | Name | Description | Type |
 | --- | --- | --- |
-| `beforeUpdate:modelValue` | Event handler called before the value changes; `details.cancel()` vetoes the change. | `[payload: number, details: ChangeEventDetails<"item-press", Event>]` |
-| `update:modelValue` | Event handler called when the value changes | `[payload: number, details: ChangeEventDetails<"item-press", Event>]` |
+| `beforeUpdate:modelValue` | Event handler called before the value changes; `details.cancel()` vetoes the change. | `[payload: number \| undefined, details: ChangeEventDetails<"item-press", Event>]` |
+| `update:modelValue` | Event handler called when the value changes. The value is `undefined` when a form reset clears a rating without a `defaultValue`. | `[payload: number \| undefined, details: ChangeEventDetails<"item-press", Event>]` |
 
 **Slots**
 
