@@ -183,6 +183,8 @@ const agentContext = provideTagsInputRootContext({
       return
     const target = event.target as HTMLInputElement
     const collection = getItems().map(i => i.ref).filter(i => i.dataset.disabled !== '')
+    if (selectedElement.value && !collection.includes(selectedElement.value))
+      selectedElement.value = undefined
     if (!collection.length)
       return
     const lastTag = collection.at(-1)
@@ -195,7 +197,7 @@ const agentContext = provideTagsInputRootContext({
         if (selectedElement.value) {
           const index = collection.findIndex(i => i === selectedElement.value)
           handleRemoveItem(selectedElement.value)
-          selectedElement.value = selectedElement.value === lastTag ? collection.at(index - 1) : collection.at(index + 1)
+          selectedElement.value = selectedElement.value === lastTag ? collection[index - 1] : collection[index + 1]
           event.preventDefault()
         }
         else if (event.key === 'Backspace') {
