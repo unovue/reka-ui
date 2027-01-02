@@ -92,7 +92,7 @@ watch([() => props.toast, isContentMounted], ([toast, mounted]) => {
   >
     <ToastRootImpl
       :ref="forwardRef"
-      v-slot="{ remaining, duration: _duration }"
+      v-slot="slotProps"
       :open="isOpen"
       :type="resolvedType"
       :as="as"
@@ -111,11 +111,7 @@ watch([() => props.toast, isContentMounted], ([toast, mounted]) => {
       @swipe-cancel="emits('swipeCancel', $event)"
       @swipe-end="emits('swipeEnd', $event)"
     >
-      <slot
-        :remaining="remaining"
-        :duration="_duration"
-        :open="isOpen"
-      />
+      <slot v-bind="slotProps" />
     </ToastRootImpl>
   </Presence>
 </template>

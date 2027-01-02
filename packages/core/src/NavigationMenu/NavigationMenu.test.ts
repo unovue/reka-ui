@@ -528,3 +528,47 @@ describe('given a NavigationMenuContent with outside interaction listeners', () 
     wrapper.unmount()
   })
 })
+
+describe('given an open NavigationMenu and a click on a link', () => {
+  beforeEach(() => {
+    // @ts-expect-error simple mock
+    vi.mocked(useDebounceFn).mockImplementation((cb: (val: string) => void) => (arg: string) => cb(arg))
+  })
+
+  async function mountOpenMenu() {
+    document.body.innerHTML = ''
+    const value = ref('')
+    const onSelect = vi.fn()
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(NavigationMenuRoot, {
+        'modelValue': value.value,
+        'onUpdate:modelValue': (next: string) => { value.value = next },
+      }, () => h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'learn' }, () => [
+        h(NavigationMenuTrigger, () => 'Learn'),
+        h(NavigationMenuContent, () => h(NavigationMenuLink, { href: '#', onSelect }, () => 'Docs')),
+      ]))),
+    }), { attachTo: document.body })
+    await wrapper.get('[data-navigation-menu-trigger]').trigger('click')
+    await vi.waitFor(() => expect(document.querySelector('a[href="#"]')).not.toBeNull())
+    // Vue ignores bubbling events stamped in the same millisecond its listeners were attached
+    const mountedAt = Date.now()
+    await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(mountedAt))
+    return { wrapper, value, onSelect, link: document.querySelector('a[href="#"]')! }
+  }
+
+  it.each([
+    { click: 'plain click', init: {}, expected: '' },
+    { click: 'Cmd+click', init: { metaKey: true }, expected: 'learn' },
+    { click: 'Ctrl+click', init: { ctrlKey: true }, expected: 'learn' },
+  ])('should emit select once and leave the value at "$expected" on $click', async ({ init, expected }) => {
+    const { wrapper, value, onSelect, link } = await mountOpenMenu()
+    expect(value.value).toBe('learn')
+
+    await fireEvent.click(link, init)
+    await nextTick()
+
+    expect(value.value).toBe(expected)
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+})

@@ -43,6 +43,7 @@ const { visible, root } = useAvatarImage(injectAvatarRootContext(), {
     v-show="visible"
     :ref="forwardRef"
     v-bind="root.attrs.value"
+    :role="$attrs.alt === '' ? undefined : 'img'"
   >
     <template
       v-if="rendersChildren(as, asChild)"

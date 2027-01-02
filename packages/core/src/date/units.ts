@@ -240,16 +240,23 @@ const dayAdapter: CalendarUnitAdapter = {
     if (grid.length === 1)
       return formatter.fullMonthAndYear(grid[0].value, options)
 
-    const startMonth = grid[0].value
-    const endMonth = grid.at(-1)!.value
-    const startMonthName = formatter.fullMonth(startMonth, options)
-    const endMonthName = formatter.fullMonth(endMonth, options)
-    const startMonthYear = formatter.fullYear(startMonth, options)
-    const endMonthYear = formatter.fullYear(endMonth, options)
+    const monthAndYear: DateFormatterOptions = { month: 'long', year: 'numeric', ...options }
+    const startParts = formatter.toParts(grid[0].value, monthAndYear)
+    const endParts = formatter.toParts(grid.at(-1)!.value, monthAndYear)
+    const toText = (parts: Intl.DateTimeFormatPart[]) => parts.map(part => part.value).join('')
+    // The Chinese and Dangi calendars name their years: "2025乙巳年" has no `year` part.
+    const isYear = (part: Intl.DateTimeFormatPart) => ['year', 'relatedYear', 'yearName'].includes(part.type)
+    const toYear = (parts: Intl.DateTimeFormatPart[]) => toText(parts.filter(part => isYear(part) || part.type === 'era'))
+    if (toYear(startParts) !== toYear(endParts))
+      return `${toText(startParts)} - ${toText(endParts)}`
 
-    return startMonthYear === endMonthYear
-      ? `${startMonthName} - ${endMonthName} ${endMonthYear}`
-      : `${startMonthName} ${startMonthYear} - ${endMonthName} ${endMonthYear}`
+    // Show the shared year once, on the side where the locale writes it:
+    // "January - February 2026" in English, "2026. január - február" in Hungarian.
+    const isMonth = (part: Intl.DateTimeFormatPart) => part.type === 'month'
+    const isYearFirst = endParts.findIndex(isYear) < endParts.findIndex(isMonth)
+    return isYearFirst
+      ? `${toText(startParts)} - ${toText(endParts.slice(endParts.findIndex(isMonth)))}`
+      : `${toText(startParts.slice(0, startParts.findIndex(isMonth) + 1))} - ${toText(endParts)}`
   },
   defaultLabel: 'Event Date',
 }
@@ -328,11 +335,22 @@ const yearAdapter: CalendarUnitAdapter = {
   nextPageStart: (grid, _layout, fn) => {
     const lastPage = grid.at(-1)!
     const lastYearInView = lastPage.cells.at(-1) ?? lastPage.value
-    return startOfYear(fn ? fn(lastYearInView, 'year') : lastYearInView.add({ years: 1 }))
+    const firstYearAfterView = startOfYear(lastYearInView.add({ years: 1 }))
+    if (!fn)
+      return firstYearAfterView
+    // Like `pageTarget`, the function pages from the first year in view.
+    const nextPage = startOfYear(fn(grid[0].value, 'year'))
+    // The first year the next page adds: the two pages may overlap.
+    return daysBetween(firstYearAfterView, nextPage) > 0 ? nextPage : firstYearAfterView
   },
-  prevPageEnd: (grid, _layout, fn) => {
+  prevPageEnd: (grid, layout, fn) => {
     const firstYearInView = grid[0].value
-    return endOfYear(fn ? fn(firstYearInView, 'year') : firstYearInView.subtract({ years: 1 }))
+    const lastYearBeforeView = endOfYear(firstYearInView.subtract({ years: 1 }))
+    if (!fn)
+      return lastYearBeforeView
+    // The last year the previous page adds: the two pages may overlap.
+    const lastYearOfPrevPage = endOfYear(fn(firstYearInView, 'year').add({ years: layout.yearsPerPage - 1 }))
+    return daysBetween(lastYearOfPrevPage, lastYearBeforeView) > 0 ? lastYearOfPrevPage : lastYearBeforeView
   },
   formatCell: (formatter, d) => formatter.custom(d, YEAR_OPTIONS),
   formatLabel: (formatter, d) => formatter.custom(d, YEAR_OPTIONS),

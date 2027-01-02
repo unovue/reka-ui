@@ -70,7 +70,7 @@ export const [injectToastRootContext, provideToastRootContext]
 
 <script setup lang="ts">
 import { onKeyStroke, useResizeObserver } from '@vueuse/core'
-import { computed, mergeProps, onMounted, onUnmounted, reactive, shallowRef, toRef, watch, watchEffect } from 'vue'
+import { computed, mergeProps, onMounted, onUnmounted, reactive, ref, shallowRef, toRef, watch, watchEffect } from 'vue'
 import { renderAs } from '@/Primitive/renderAs'
 import ToastAnnounce from './ToastAnnounce.vue'
 import { injectToastPositionerContext } from './ToastPositioner.vue'
@@ -168,6 +168,32 @@ const { remaining: remainingTime, pause, resume } = useToastTimer({
   onResume: () => emits('resume'),
 })
 
+// The countdown changes on every frame, so it reaches the render only when the content of the toast
+// reads `remaining`. Otherwise the whole slot would be rendered on every frame for nothing.
+let latestRemainingTime = remainingTime.value
+let isRemainingTimeRead = false
+const renderedRemainingTime = ref(latestRemainingTime)
+watch(remainingTime, (value) => {
+  latestRemainingTime = value
+  if (isRemainingTimeRead)
+    renderedRemainingTime.value = value
+}, { flush: 'sync' })
+
+function createSlotProps() {
+  // Read here to render the slot again when the countdown changes.
+  void renderedRemainingTime.value
+  let remaining: number | undefined
+  return {
+    open: props.open,
+    duration: duration.value,
+    // Does not change once read: Vue compares it with the slot props of the next render.
+    get remaining() {
+      isRemainingTimeRead = true
+      return remaining ??= latestRemainingTime
+    },
+  }
+}
+
 watchEffect((cleanupFn) => {
   const viewport = providerContext.viewport.value
   if (viewport) {
@@ -262,10 +288,7 @@ provideToastRootContext({ onClose: handleClose, toast: toRef(props, 'toast') })
       v-bind="mergeProps(COLLECTION_ITEM_ATTRS, $attrs, toastSurface.attrs.value, swipe.attrs.value, { tabindex: $attrs.tabindex ?? '0' })"
       :ref="forwardRef"
     >
-      <slot
-        :remaining="remainingTime"
-        :duration="duration"
-      />
+      <slot v-bind="createSlotProps()" />
     </component>
   </Teleport>
 </template>

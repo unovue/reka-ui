@@ -151,7 +151,7 @@ export function createYear(props: SetYearProps): DateValue[] {
   const monthsInYear = firstMonth.monthsInYear
 
   if (numberOfMonths && pagedNavigation)
-    return Array.from({ length: Math.floor(monthsInYear / numberOfMonths) }, (_, i) => startOfMonth(firstMonth.add({ months: i * numberOfMonths })))
+    return Array.from({ length: Math.ceil(monthsInYear / numberOfMonths) }, (_, i) => startOfMonth(firstMonth.add({ months: i * numberOfMonths })))
 
   return Array.from({ length: monthsInYear }, (_, i) => startOfMonth(firstMonth.add({ months: i })))
 }

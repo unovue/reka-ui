@@ -260,6 +260,9 @@ export function useTagsInput<T extends AcceptableInputValue = string>(props: Use
       return
     const target = event.target as HTMLInputElement
     const collection = getItems().map(i => i.ref).filter(i => !isDisabledItem(i))
+    // The selected tag can be removed without the keyboard, e.g. by its delete button.
+    if (selectedElement.value && !collection.includes(selectedElement.value))
+      selectedElement.value = undefined
     if (!collection.length)
       return
     const lastTag = collection.at(-1)
@@ -275,7 +278,7 @@ export function useTagsInput<T extends AcceptableInputValue = string>(props: Use
           const reason = event.key === 'Delete' ? 'delete-key' : 'backspace-key'
           // A cancelled (or no-op) removal keeps the current tag selected.
           if (selectedItem && removeItem(selectedItem.ref, selectedItem.value as T, selectedItem.modelIndex, reason, event))
-            selectedElement.value = selectedElement.value === lastTag ? collection.at(index - 1) : collection.at(index + 1)
+            selectedElement.value = selectedElement.value === lastTag ? collection[index - 1] : collection[index + 1]
           event.preventDefault()
         }
         else if (event.key === 'Backspace') {

@@ -599,7 +599,7 @@ export function useSplitter(props: UseSplitterProps): UseSplitterReturn {
 
       // Support RTL layouts
       const isHorizontal = direction === 'horizontal'
-      if ((toValue(props.dir) || dirFallback?.value) === 'rtl' && isHorizontal)
+      if ((toValue(props.dir) || dirFallback?.value) === 'rtl' && isHorizontal && (!isKeyDown(event) || event.key === 'ArrowLeft' || event.key === 'ArrowRight'))
         delta = -delta
 
       const panelConstraints = getPanelConstraintsInPercent()

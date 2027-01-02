@@ -1,4 +1,5 @@
 import { useKbd } from '@/shared'
+import { toLatinDigits } from '@/shared/toLatinDigits'
 
 export function isSegmentNavigationKey(key: string) {
   const kbd = useKbd()
@@ -8,7 +9,7 @@ export function isSegmentNavigationKey(key: string) {
 }
 
 export function isNumberString(value: string) {
-  if (Number.isNaN(Number.parseInt(value)))
+  if (Number.isNaN(Number.parseInt(toLatinDigits(value))))
     return false
   return true
 }

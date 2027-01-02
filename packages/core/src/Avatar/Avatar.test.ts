@@ -189,3 +189,37 @@ describe('given an Avatar whose image unmounts and remounts', () => {
     wrapper.unmount()
   })
 })
+
+describe('given an AvatarImage with an empty alt', () => {
+  async function mountLoaded(attrs: Record<string, unknown>) {
+    ;(window.Image as any) = ImgClass
+    const wrapper = mount({
+      components: { AvatarRoot, AvatarImage, AvatarFallback },
+      setup: () => ({ attrs }),
+      template: `
+        <AvatarRoot>
+          <AvatarImage src="https://example.com/avatar.png" v-bind="attrs" />
+          <AvatarFallback>${FALLBACK}</AvatarFallback>
+        </AvatarRoot>
+      `,
+    }, { attachTo: document.body })
+    // axe skips the image while it is hidden
+    await waitForElementToBeRemoved(() => queryByText(wrapper.element as HTMLElement, FALLBACK))
+    return wrapper
+  }
+
+  it('should not expose the decorative image with an img role', async () => {
+    const wrapper = await mountLoaded({ alt: '' })
+    const image = wrapper.find('img')
+    expect(image.attributes('alt')).toBe('')
+    expect(image.attributes('role')).toBeUndefined()
+    expect(await axe(wrapper.element)).toHaveNoViolations()
+    wrapper.unmount()
+  })
+
+  it('should keep the img role when the alt describes the image', async () => {
+    const wrapper = await mountLoaded({ alt: 'User' })
+    expect(wrapper.find('img').attributes('role')).toBe('img')
+    wrapper.unmount()
+  })
+})

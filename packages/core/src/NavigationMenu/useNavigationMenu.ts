@@ -1098,7 +1098,7 @@ export function useNavigationMenuLink(options: UseNavigationMenuLinkOptions = {}
     })
     options.onSelect?.(linkSelectEvent)
 
-    if (!linkSelectEvent.defaultPrevented && !ev.metaKey) {
+    if (!linkSelectEvent.defaultPrevented && !ev.metaKey && !ev.ctrlKey) {
       const rootContentDismissEvent = new CustomEvent<NavigationMenuDismissDetail>(
         EVENT_ROOT_CONTENT_DISMISS,
         {
