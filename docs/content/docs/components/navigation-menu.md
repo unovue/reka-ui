@@ -589,6 +589,8 @@ import {
 }
 ```
 
+`Viewport` also exposes its `width`, `height`, `left` and `top` measurements as slot props, for use with JavaScript animation libraries.
+
 ## Accessibility
 
 Adheres to the [`navigation` role requirements](https://www.w3.org/TR/wai-aria-1.2/#navigation).

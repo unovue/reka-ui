@@ -371,6 +371,32 @@ describe('given an open NavigationMenuTrigger', () => {
   })
 })
 
+describe('given a NavigationMenuRoot with a scoped slot', () => {
+  it('should expose the open state', async () => {
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(NavigationMenuRoot, { disableHoverTrigger: true }, {
+        default: ({ open }: { open: boolean }) => [
+          h('output', String(open)),
+          h(NavigationMenuList, () => h(NavigationMenuItem, { value: 'learn' }, () => [
+            h(NavigationMenuTrigger, () => 'Learn'),
+            h(NavigationMenuContent, () => h(NavigationMenuLink, { href: '#' }, () => 'Docs')),
+          ])),
+        ],
+      }),
+    }), { attachTo: document.body })
+    const output = wrapper.find('output')
+    const trigger = wrapper.find('button')
+    expect(output.text()).toBe('false')
+
+    await trigger.trigger('click')
+    expect(output.text()).toBe('true')
+
+    await trigger.trigger('click')
+    expect(output.text()).toBe('false')
+    wrapper.unmount()
+  })
+})
+
 describe('given NavigationMenu and the Space key', () => {
   beforeEach(() => {
     // @ts-expect-error simple mock

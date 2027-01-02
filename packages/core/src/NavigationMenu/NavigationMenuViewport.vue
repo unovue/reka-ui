@@ -44,6 +44,19 @@ const props = withDefaults(defineProps<NavigationMenuViewportProps>(), {
   align: 'center',
 })
 
+defineSlots<{
+  default?: (props: {
+    /** Width of the active content in pixels, `undefined` until it is measured */
+    width: number | undefined
+    /** Height of the active content in pixels, `undefined` until it is measured */
+    height: number | undefined
+    /** Value of `--reka-navigation-menu-viewport-left` in pixels, `undefined` until it is measured */
+    left: number | undefined
+    /** Value of `--reka-navigation-menu-viewport-top` in pixels, `undefined` until it is measured */
+    top: number | undefined
+  }) => any
+}>()
+
 const { forwardRef, currentElement } = useForwardExpose()
 
 const menuContext = injectNavigationMenuContext()
@@ -407,7 +420,12 @@ useEventListener(globalThis.window, 'scroll', updateClippedPositionOnChange, { c
       @pointerenter="menuContext.onContentEnter(menuContext.modelValue.value)"
       @pointerleave="whenMouse(() => menuContext.onContentLeave())($event)"
     >
-      <slot />
+      <slot
+        :width="size?.width"
+        :height="size?.height"
+        :left="position?.left"
+        :top="position?.top"
+      />
     </Primitive>
   </Presence>
 </template>

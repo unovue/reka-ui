@@ -96,6 +96,11 @@
     'name': 'modelValue',
     'description': '<p>Current input values</p>\n',
     'type': 'string'
+  },
+  {
+    'name': 'open',
+    'description': '<p>Current open state</p>\n',
+    'type': 'boolean'
   }
 ]" />
 </llm-exclude>
@@ -130,5 +135,6 @@
 | Name | Description | Type |
 | --- | --- | --- |
 | `modelValue` | Current input values | `string` |
+| `open` | Current open state | `boolean` |
 
 </llm-only>

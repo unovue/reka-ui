@@ -119,6 +119,8 @@ defineSlots<{
   default?: (props: {
     /** Current input values */
     modelValue: typeof modelValue.value
+    /** Current open state */
+    open: boolean
   }) => any
 }>()
 
@@ -234,7 +236,10 @@ function onItemDismiss() {
       :dir="dir"
       data-reka-navigation-menu
     >
-      <slot :model-value="modelValue" />
+      <slot
+        :model-value="modelValue"
+        :open="!!modelValue"
+      />
     </Primitive>
   </CollectionSlot>
 </template>
