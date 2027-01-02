@@ -31,6 +31,41 @@ describe('getNextMatch', () => {
     expect(getNextMatch(['apple', 'banana', 'cherry'], 'BA')).toBe('banana')
   })
 
+  it('finds accented text when the accents are not typed', () => {
+    expect(getNextMatch(['Danemark', 'Égypte', 'Espagne'], 'e')).toBe('Égypte')
+    expect(getNextMatch(['Danemark', 'Égypte', 'Espagne'], 'eg')).toBe('Égypte')
+    expect(getNextMatch(['Ankara', 'İzmir'], 'i')).toBe('İzmir')
+    expect(getNextMatch(['Ankara', 'E\u0301vora'], 'ev')).toBe('E\u0301vora')
+    expect(getNextMatch(['باريس', 'أسوان'], 'ا')).toBe('أسوان')
+  })
+
+  it('matches the accents that are typed', () => {
+    expect(getNextMatch(['Ano', 'Año'], 'añ')).toBe('Año')
+    expect(getNextMatch(['Oslo', 'Örebro'], 'ö')).toBe('Örebro')
+    expect(getNextMatch(['Oslo'], 'ö')).toBeUndefined()
+    expect(getNextMatch(['Élève'], 'éle')).toBe('Élève')
+    expect(getNextMatch(['Élève'], 'elé')).toBeUndefined()
+  })
+
+  it('does not confuse letters of scripts where marks are not accents', () => {
+    expect(getNextMatch(['काम', 'कम'], 'कम')).toBe('कम')
+    expect(getNextMatch(['กิน', 'กน'], 'กน')).toBe('กน')
+    expect(getNextMatch(['한국', '하와이'], '하')).toBe('하와이')
+    expect(getNextMatch(['কোরিয়া', 'কেনিয়া'], 'কে')).toBe('কেনিয়া')
+  })
+
+  it('skips vowels and variation selectors that are not typed', () => {
+    expect(getNextMatch(['مُحَمَّد'], 'محمد')).toBe('مُحَمَّد')
+    expect(getNextMatch(['שָׁלוֹם'], 'שלום')).toBe('שָׁלוֹם')
+    expect(getNextMatch(['葛\u{E0100}飾区'], '葛飾')).toBe('葛\u{E0100}飾区')
+  })
+
+  it('cycles through accented and unaccented text in order', () => {
+    const values = ['Espagne', 'Égypte', 'Estonie']
+    expect(getNextMatch(values, 'e', 'Espagne')).toBe('Égypte')
+    expect(getNextMatch(values, 'ee', 'Égypte')).toBe('Estonie')
+  })
+
   it('cycles to the NEXT value on repeated-character search, excluding current match', () => {
     // 'aa' normalizes to 'a' (single char => exclude current match)
     expect(
