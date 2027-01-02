@@ -19,6 +19,7 @@ import {
   getTabbableEdges,
   getTabStopsAfter,
   hasFocusLeftScope,
+  returnFocus,
 } from './utils'
 
 const FOCUS_SCOPE_NODE_KEY = Symbol.for('reka-ui:FocusScopeNode')
@@ -337,7 +338,7 @@ export function useFocusScope(options: UseFocusScopeOptions) {
       // Focus goes back to where it was, unless something else took it meanwhile, e.g. a
       // layer opened by the click that closed this one.
       if (!unmountEvent.defaultPrevented && !hasFocusLeftScope(container))
-        focus(previouslyFocusedElement ?? getOwnerDocument(container).body, { select: true })
+        returnFocus(previouslyFocusedElement ?? getOwnerDocument(container).body, { select: true })
 
       // we need to remove the listener after we `dispatchEvent`
       container.removeEventListener(AUTOFOCUS_ON_UNMOUNT, unmountEventHandler)

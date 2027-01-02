@@ -139,8 +139,9 @@ describe('useColorArea', () => {
     expect(event.defaultPrevented).toBe(true)
     expect(area.xValue.value).toBe(0)
     expect(area.modelValue.value).toBe('#ff0000')
-    expect(area.lastChangeDetails.value).toMatchObject({ reason: 'keyboard', event, isCanceled: true })
+    expect(area.lastChangeDetails.value).toMatchObject({ reason: 'keyboard', isCanceled: true })
     expect(emit.mock.calls.map(call => call[0])).toEqual(['beforeUpdate:modelValue'])
+    expect(emit.mock.calls[0][2]).toMatchObject({ reason: 'keyboard', event })
   })
 
   it('keeps controlled ownership and writes a standalone ref-owned model', async () => {

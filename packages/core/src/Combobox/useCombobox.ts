@@ -2,11 +2,11 @@ import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ComboboxItems } from './comboboxItems'
 import type { ComboboxRootContext } from './ComboboxRoot.vue'
 import type { ListboxChangeReason, ListboxFilterFunction, ListboxItemState, ListboxState, UseListboxRootProps, UseListboxRootReturn } from '@/Listbox/useListbox'
-import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, DisclosureState, LastChangeDetails, PartSurface } from '@/shared'
 import type { AcceptableValue } from '@/shared/types'
 import { createEventHook, tryOnScopeDispose } from '@vueuse/core'
 import { computed, isRef, nextTick, ref, toValue } from 'vue'
-import { focus } from '@/FocusScope/utils'
+import { returnFocus } from '@/FocusScope/utils'
 import { useListboxRoot } from '@/Listbox/useListbox'
 import { createPartSurface, defineReactiveIds, disclosureState, getActiveElement, getElementByIdFrom, useComposing, useControllableState, useFilter, useTranslations } from '@/shared'
 import { comboboxMessages } from '@/shared/translations'
@@ -130,11 +130,11 @@ function getInteractionType(event?: Event): ComboboxInteractionType {
 /** Inputs being focused by the content on close: their focus must not reopen the popup (`openOnFocus`). */
 const restoringFocus = new WeakSet<Element>()
 
-/** Focuses an element without its focus opening the popup again. */
+/** Gives focus back on close, without that focus opening the popup again. */
 export function focusWithoutOpening(element: HTMLElement) {
   restoringFocus.add(element)
   try {
-    focus(element)
+    returnFocus(element)
   }
   finally {
     restoringFocus.delete(element)
@@ -574,7 +574,7 @@ export interface UseComboboxRootReturn<T = AcceptableValue> extends Pick<UseList
   /** Returns `false` when the change was cancelled via `beforeUpdate:open`. */
   onOpenChange: (value: boolean, reason?: ComboboxOpenChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Details of the last open change attempt; initially `{ reason: 'none' }`. */
-  lastOpenChangeDetails: Readonly<Ref<ChangeEventDetails<ComboboxOpenChangeReason>>>
+  lastOpenChangeDetails: Readonly<Ref<LastChangeDetails<ComboboxOpenChangeReason>>>
   /** The search term the filter runs against (writable). */
   filterSearch: Ref<string>
   /** Puts the input's text back to the text of the current value, dropping what was typed. */

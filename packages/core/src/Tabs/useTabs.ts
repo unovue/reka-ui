@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { TabsRootContext } from './TabsRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface, SelectionState } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface, SelectionState } from '@/shared'
 import type { DataOrientation, Direction, StringOrNumber } from '@/shared/types'
 import { computed, ref, shallowReactive, shallowRef, toValue, watchEffect } from 'vue'
 import { createPartSurface, getterRef, selectionState, useControllableState } from '@/shared'
@@ -223,7 +223,7 @@ export interface UseTabsReturn {
    */
   selectTab: (value: StringOrNumber, reason?: TabsChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Details of the last change attempt; initially `{ reason: 'none' }`. */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<TabsChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<TabsChangeReason>>>
   isControlled: ComputedRef<boolean>
   registerContent: (value: StringOrNumber) => void
   unregisterContent: (value: StringOrNumber) => void

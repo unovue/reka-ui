@@ -1,7 +1,7 @@
 import type { ComputedRef, MaybeRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { DateRangeFieldRootContext, DateRangeType } from './DateRangeFieldRoot.vue'
 import type { DateValue, Matcher } from '@/date'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { DateRange, DateStep, Granularity, HourCycle, SegmentContents, SegmentFieldRootState, SegmentFieldSegmentState, SegmentPart, SegmentValueObj } from '@/shared/date'
 import type { Direction } from '@/shared/types'
 import { computed, ref, toValue, unref, watch } from 'vue'
@@ -104,7 +104,7 @@ export interface UseDateRangeFieldReturn {
   focusFirstSegment: () => void
   refreshSegmentElements: () => void
   segmentElements: Ref<Set<HTMLElement>>
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<DateRangeFieldChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<DateRangeFieldChangeReason>>>
   isControlled: ComputedRef<boolean>
   root: PartSurface<DateRangeFieldRootState>
   /** Builds the surface of one segment of the start or end date. Call it once per rendered segment. */

@@ -42,12 +42,14 @@ describe('useColorField', () => {
 
   it('cancels keyboard and blur commits and preserves the native event', () => {
     const onUpdate = vi.fn()
-    const field = setup({ onUpdate, onBeforeUpdate: (_, details) => details.cancel() })
+    const onBeforeUpdate = vi.fn((_, details) => details.cancel())
+    const field = setup({ onUpdate, onBeforeUpdate })
     const input = field.createInputSurface()
     const event = new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true })
     input.props.value.onKeydown(event)
     expect(field.modelValue.value).toBe('#000000')
-    expect(field.lastChangeDetails.value).toMatchObject({ reason: 'keyboard', event, isCanceled: true })
+    expect(onBeforeUpdate.mock.calls[0][1]).toMatchObject({ reason: 'keyboard', event })
+    expect(field.lastChangeDetails.value).toMatchObject({ reason: 'keyboard', isCanceled: true })
     field.updateValue('#ffffff')
     input.props.value.onBlur(new FocusEvent('blur'))
     expect(field.inputValue.value).toBe('#000000')

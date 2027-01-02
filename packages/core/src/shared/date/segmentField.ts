@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { SegmentFieldChangeReason } from './useDateFieldSegment'
-import type { BaseChangeReason, ChangeEventDetails, Formatter, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, Formatter, LastChangeDetails, PartSurface } from '@/shared'
 import type { DateStep, DateValue, HourCycle, SegmentPart, SegmentValueObj } from '@/shared/date/types'
 import type { Direction } from '@/shared/types'
 import { computed, getCurrentInstance, nextTick, onMounted, ref, toValue, watch } from 'vue'
@@ -310,7 +310,7 @@ export function isSameTemporalValue(a: DateValue | Temporal.PlainTime | null | u
  *
  * @internal
  */
-export function wasCanceled(lastChangeDetails: Readonly<Ref<ChangeEventDetails<string>>>, before: ChangeEventDetails<string>) {
+export function wasCanceled(lastChangeDetails: Readonly<Ref<LastChangeDetails<string>>>, before: LastChangeDetails<string>) {
   return lastChangeDetails.value !== before && lastChangeDetails.value.isCanceled
 }
 
@@ -325,7 +325,7 @@ export function wasCanceled(lastChangeDetails: Readonly<Ref<ChangeEventDetails<s
  */
 export function bridgeChange<T, R extends string>(
   setState: (value: T, reason?: R | BaseChangeReason, event?: Event) => boolean,
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<R>>>,
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<R>>>,
 ) {
   return (value: T, details: ChangeEventDetails<R>) => {
     const before = lastChangeDetails.value

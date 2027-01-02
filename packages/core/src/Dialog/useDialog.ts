@@ -1,7 +1,7 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { DialogOpenChangeReason, DialogRootContext } from './DialogRoot.vue'
 import type { DialogHandle } from './handle'
-import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, DisclosureState, LastChangeDetails, PartSurface } from '@/shared'
 import type { PopupRootStore } from '@/shared/popupHandle'
 import { computed, nextTick, ref, toValue } from 'vue'
 import { createPartSurface, disclosureState, getActiveElement, setGeneratedIds, useControllableState } from '@/shared'
@@ -181,7 +181,7 @@ export interface UseDialogReturn<Payload = unknown> {
   /** Returns `false` when the change was a no-op or cancelled via `beforeUpdate:open`. */
   openModal: (reason?: DialogOpenChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Details of the last change attempt; initially `{ reason: 'none' }`. */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<DialogOpenChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<DialogOpenChangeReason>>>
   isControlled: ComputedRef<boolean>
   trigger: PartSurface<DialogTriggerState>
   close: PartSurface<Record<string, never>>

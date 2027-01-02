@@ -193,7 +193,8 @@ describe('useTabs — trigger surface', () => {
   })
 
   it('onMousedown selects nothing in manual mode (the default); onClick selects with reason trigger-press', () => {
-    const t = useTabs({ defaultValue: 'a', baseId: 'x' })
+    const onUpdate = vi.fn()
+    const t = useTabs({ defaultValue: 'a', baseId: 'x', onUpdate })
     const trig = t.getTriggerSurface('b')
     const press = new MouseEvent('mousedown', { button: 0, cancelable: true })
     trig.props.value.onMousedown(press)
@@ -203,7 +204,7 @@ describe('useTabs — trigger surface', () => {
     const click = new MouseEvent('click', { detail: 1 })
     trig.props.value.onClick(click)
     expect(t.modelValue.value).toBe('b')
-    expect(t.lastChangeDetails.value).toMatchObject({ reason: 'trigger-press', event: click })
+    expect(onUpdate).toHaveBeenCalledWith('b', expect.objectContaining({ reason: 'trigger-press', event: click }))
   })
 
   it('onClick does not select a disabled trigger', () => {

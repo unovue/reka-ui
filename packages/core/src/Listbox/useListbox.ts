@@ -1,7 +1,7 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { SelectEvent } from './ListboxItem.vue'
 import type { ListboxRootContext } from './ListboxRoot.vue'
-import type { BaseChangeReason, By, ChangeEventDetails, LabelRegistry, PartSurface, SelectionState } from '@/shared'
+import type { BaseChangeReason, By, ChangeEventDetails, LabelRegistry, LastChangeDetails, PartSurface, SelectionState } from '@/shared'
 import type { AcceptableValue, DataOrientation, Direction } from '@/shared/types'
 import { createEventHook } from '@vueuse/core'
 import { isClient, refAutoReset } from '@vueuse/shared'
@@ -468,7 +468,7 @@ export interface UseListboxRootReturn<T = AcceptableValue> {
   setFilterSearch: (search: string) => void
   /** The filtering result: search term, whether it is active, and the match count. */
   filterState: ComputedRef<ListboxFilterState>
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<ListboxChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<ListboxChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** The root surface: `dir` + the pointer-leave / focus-out highlight release. */
   root: PartSurface<ListboxState>

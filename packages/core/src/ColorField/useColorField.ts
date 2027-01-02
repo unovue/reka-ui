@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ColorFieldRootContext, ColorFieldRootProps } from './ColorFieldRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { Color } from '@/shared/color'
 import { computed, ref, toValue, watch } from 'vue'
 import { createPartSurface, snapValueToStep, useComposing, useControllableState } from '@/shared'
@@ -32,7 +32,7 @@ export interface UseColorFieldReturn {
   readonly color: ComputedRef<Readonly<Color>>
   readonly disabled: ComputedRef<boolean>
   readonly isControlled: ComputedRef<boolean>
-  readonly lastChangeDetails: Readonly<Ref<ChangeEventDetails<ColorFieldChangeReason>>>
+  readonly lastChangeDetails: Readonly<Ref<LastChangeDetails<ColorFieldChangeReason>>>
   setColor: (color: Color, reason?: ColorFieldChangeReason | BaseChangeReason, event?: Event) => boolean
   /**
    * Puts the value back to `defaultValue` and drops text typed without committing, as a native form reset does.

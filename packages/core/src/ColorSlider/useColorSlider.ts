@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ColorSliderRootContext, ColorSliderRootProps } from './ColorSliderRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { Color } from '@/shared/color'
 import type { SliderRootProps } from '@/Slider'
 import { computed, toValue } from 'vue'
@@ -32,7 +32,7 @@ export interface UseColorSliderReturn {
   readonly color: ComputedRef<Readonly<Color>>
   readonly disabled: ComputedRef<boolean>
   readonly isControlled: ComputedRef<boolean>
-  readonly lastChangeDetails: Readonly<Ref<ChangeEventDetails<ColorSliderChangeReason>>>
+  readonly lastChangeDetails: Readonly<Ref<LastChangeDetails<ColorSliderChangeReason>>>
   setColor: (color: Color, reason?: ColorSliderChangeReason | BaseChangeReason, event?: Event) => boolean
   readonly root: PartSurface<ColorSliderRootState>
   readonly context: { readonly [K in keyof ColorSliderRootContext]: ColorSliderRootContext[K] extends Ref ? Readonly<ColorSliderRootContext[K]> : ColorSliderRootContext[K] }

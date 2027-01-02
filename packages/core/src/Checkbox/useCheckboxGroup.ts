@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { CheckboxGroupItem, CheckboxGroupRootContext } from './CheckboxGroupRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails } from '@/shared'
 import type { AcceptableValue } from '@/shared/types'
 import { computed, isRef, shallowReactive, toValue } from 'vue'
 import { getterRef, useControllableState } from '@/shared'
@@ -52,7 +52,7 @@ export interface UseCheckboxGroupReturn<T extends AcceptableValue = AcceptableVa
   /** Add `value` when absent, remove it when present (structural `isEqual`); returns `false` when cancelled. */
   toggleValue: (value: T, reason?: CheckboxGroupChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Details of the last change attempt; initially `{ reason: 'none' }`. */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<CheckboxGroupChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<CheckboxGroupChangeReason>>>
   isControlled: ComputedRef<boolean>
   context: CheckboxGroupRootContext
 }

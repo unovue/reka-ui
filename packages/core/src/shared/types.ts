@@ -91,4 +91,11 @@ interface ChangeEventDetails<Reason extends string = string, E extends Event = E
   readonly isCanceled: boolean
 }
 
-export type { BaseChangeReason, ChangeEventDetails }
+/**
+ * What `lastChangeDetails` holds: the details of the last change, without its
+ * native `event`. The event leads to its target, which is often inside content
+ * the change just closed, so keeping it would keep that content in memory (#3726).
+ */
+type LastChangeDetails<Reason extends string = string> = Omit<ChangeEventDetails<Reason>, 'event'>
+
+export type { BaseChangeReason, ChangeEventDetails, LastChangeDetails }

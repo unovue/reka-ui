@@ -1,6 +1,6 @@
 import type { ComputedRef, CSSProperties, MaybeRefOrGetter, Ref } from 'vue'
 import type { ColorAreaRootContext, ColorAreaRootProps } from './ColorAreaRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { Color, ColorChannel } from '@/shared/color'
 import { computed, nextTick, ref, toValue } from 'vue'
 import { createPartSurface, getterRef, snapValueToStep, translationKey, useControllableState, useTranslations } from '@/shared'
@@ -35,7 +35,7 @@ export interface UseColorAreaReturn {
   readonly color: ComputedRef<Readonly<Color>>
   readonly disabled: ComputedRef<boolean>
   readonly isControlled: ComputedRef<boolean>
-  readonly lastChangeDetails: Readonly<Ref<ChangeEventDetails<ColorAreaChangeReason>>>
+  readonly lastChangeDetails: Readonly<Ref<LastChangeDetails<ColorAreaChangeReason>>>
   setColor: (color: Color, reason?: ColorAreaChangeReason | BaseChangeReason, event?: Event) => boolean
   readonly root: PartSurface<ColorAreaRootState>
   readonly context: { readonly [K in keyof ColorAreaRootContext]: ColorAreaRootContext[K] extends Ref ? Readonly<ColorAreaRootContext[K]> : ColorAreaRootContext[K] }

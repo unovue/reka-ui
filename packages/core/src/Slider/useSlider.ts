@@ -1,7 +1,7 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref, WatchHandle } from 'vue'
 import type { SliderRootContext } from './SliderRoot.vue'
 import type { SliderOrientation } from './utils'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { DataOrientation, Direction } from '@/shared/types'
 import { computed, getCurrentScope, ref, toValue, watch } from 'vue'
 import { clamp, createPartSurface, fieldRef, getDecimalCount, getterRef, useControllableState, useTranslations } from '@/shared'
@@ -204,7 +204,7 @@ export interface UseSliderReturn {
   /** The model as an array (`[]` while the model is `null`). */
   currentModelValue: ComputedRef<number[]>
   disabled: ComputedRef<boolean>
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<SliderChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<SliderChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** Index of the thumb the next keyboard step or drag moves. */
   valueIndexToChangeRef: Ref<number>
@@ -335,16 +335,19 @@ export function useSlider(props: UseSliderProps = {}): UseSliderReturn {
     if (!hasMinStepsBetweenValues(nextValues, minStepsBetweenThumbs.value * step.value))
       return false
 
-    valueIndexToChangeRef.value = nextValues.indexOf(nextValue)
+    const nextIndex = nextValues.indexOf(nextValue)
     const hasChanged = String(nextValues) !== String(modelValue.value)
+    // A keyboard step that changes nothing keeps the focused thumb active.
+    if (hasChanged || !options.commit)
+      valueIndexToChangeRef.value = nextIndex
     if (!hasChanged)
       return false
 
-    pending = { commit: options.commit ? nextValues : null, focusIndex: valueIndexToChangeRef.value }
+    pending = { commit: options.commit ? nextValues : null, focusIndex: nextIndex }
     const changed = setState(nextValues, options.reason ?? 'imperative-action', options.event)
     if (changed) {
       flushPending() // no listeners to hook: run the side effects now
-      followSortedThumbs(atIndex, valueIndexToChangeRef.value)
+      followSortedThumbs(atIndex, nextIndex)
     }
     else {
       // Cancelled in `beforeUpdate`: the values did not move, so the thumb

@@ -121,11 +121,12 @@ describe('useListSelection — multiple', () => {
 
 describe('useListSelection — model plumbing', () => {
   it('setModelValue writes the whole model with the given reason', () => {
-    const s = useListSelection<string, 'select-all'>({ multiple: true })
+    const onUpdate = vi.fn()
+    const s = useListSelection<string, 'select-all'>({ multiple: true, onUpdate })
     const event = new KeyboardEvent('keydown', { key: 'a' })
     expect(s.setModelValue(['a', 'b'], 'select-all', event)).toBe(true)
     expect(s.modelValue.value).toEqual(['a', 'b'])
-    expect(s.lastChangeDetails.value).toMatchObject({ reason: 'select-all', event })
+    expect(onUpdate).toHaveBeenCalledWith(['a', 'b'], expect.objectContaining({ reason: 'select-all', event }))
   })
 
   it('ref-owned mode writes through the passed ref', () => {

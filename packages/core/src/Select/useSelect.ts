@@ -4,7 +4,7 @@ import type { SelectContentContext } from './SelectContentImpl.vue'
 import type { SelectEvent, SelectItemContext } from './SelectItem.vue'
 import type { SelectRootContext } from './SelectRoot.vue'
 import type { ListboxNavigationIntent } from '@/Listbox/useListbox'
-import type { BaseChangeReason, By, ChangeEventDetails, DisclosureState, PartSurface, SelectionState } from '@/shared'
+import type { BaseChangeReason, By, ChangeEventDetails, DisclosureState, LastChangeDetails, PartSurface, SelectionState } from '@/shared'
 import type { ListItemData, ListItemGroupData, ListItems } from '@/shared/listItems'
 import type { AcceptableValue, Direction } from '@/shared/types'
 import { computed, getCurrentScope, isRef, nextTick, onBeforeUnmount, onMounted, onScopeDispose, onUpdated, ref, shallowRef, toValue, watch, watchEffect } from 'vue'
@@ -244,9 +244,9 @@ export interface UseSelectRootReturn<T = AcceptableValue> {
   /** Text of each selected value: `displayValue`, then the label registry; empty labels are left out. */
   selectedLabels: ComputedRef<string[]>
   /** Details of the last value change attempt; initially `{ reason: 'none' }`. */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<SelectChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<SelectChangeReason>>>
   /** Details of the last open change attempt; initially `{ reason: 'none' }`. */
-  lastOpenChangeDetails: Readonly<Ref<ChangeEventDetails<SelectOpenChangeReason>>>
+  lastOpenChangeDetails: Readonly<Ref<LastChangeDetails<SelectOpenChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** The context value — the SFC provides it verbatim. */
   context: SelectRootContext<T>
@@ -1190,8 +1190,11 @@ export function useSelectContent<T extends AcceptableValue = AcceptableValue>(op
     },
     selectedItem,
     selectedItemText,
+    // Here and in the items: a closed content that is still animating out does not
+    // take focus from what opened since.
     onItemLeave: () => {
-      contentElement.value?.focus()
+      if (context.open.value)
+        contentElement.value?.focus()
     },
     itemTextRefCallback: (node, value, disabled, selected) => {
       // Texts register before their items, so the flag is set by every
@@ -1331,7 +1334,7 @@ export function useSelectItem<T extends AcceptableValue = AcceptableValue>(optio
     if (disabled.value) {
       contentContext?.onItemLeave?.()
     }
-    else if (!isTouch(event)) {
+    else if (!isTouch(event) && context.open.value) {
       // even though safari doesn't support this option, it's acceptable
       // as it only means it might scroll a few pixels when using the pointer.
       (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true })

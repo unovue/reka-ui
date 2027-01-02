@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { HoverCardOpenChangeReason, HoverCardRootContext } from './HoverCardRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, DisclosureState, LastChangeDetails, PartSurface } from '@/shared'
 import { computed, getCurrentInstance, getCurrentScope, onDeactivated, onScopeDispose, ref, toValue } from 'vue'
 import { createPartSurface, disclosureState, useControllableState } from '@/shared'
 import { excludeTouch } from './utils'
@@ -166,7 +166,7 @@ export interface UseHoverCardReturn {
   /** Cancels a pending open and closes immediately. Returns `false` when the change was a no-op or cancelled via `beforeUpdate:open`. */
   onDismiss: (reason?: HoverCardOpenChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Details of the last change attempt; initially `{ reason: 'none' }`. */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<HoverCardOpenChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<HoverCardOpenChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** `data-grace-area-trigger` + the hover/leave/touch/focus/blur listeners; `data-popup-open`. */
   trigger: PartSurface<HoverCardTriggerState>

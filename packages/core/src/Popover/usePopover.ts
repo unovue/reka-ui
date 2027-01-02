@@ -1,7 +1,7 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { PopoverHandle } from './handle'
 import type { PopoverOpenChangeReason, PopoverRootContext } from './PopoverRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, DisclosureState, LastChangeDetails, PartSurface } from '@/shared'
 import type { PopupRootStore } from '@/shared/popupHandle'
 import { computed, ref, toValue } from 'vue'
 import { createPartSurface, disclosureState, getterRef, setGeneratedIds, useControllableState } from '@/shared'
@@ -152,7 +152,7 @@ export interface UsePopoverReturn<Payload = unknown> {
   /** Returns `false` when the change was a no-op or cancelled via `beforeUpdate:open`. */
   onOpenToggle: (reason?: PopoverOpenChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Details of the last change attempt; initially `{ reason: 'none' }`. */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<PopoverOpenChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<PopoverOpenChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** `id` / `aria-haspopup` / `aria-expanded` / `aria-controls` + the toggling `onClick`. */
   trigger: PartSurface<PopoverTriggerState>

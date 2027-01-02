@@ -253,7 +253,42 @@ describe('useControllableState', () => {
     const { setState, lastChangeDetails } = useControllableState<boolean>({ defaultValue: false })
     setState(true)
     expect(lastChangeDetails.value.reason).toBe('imperative-action')
-    expect(lastChangeDetails.value.event).toBeUndefined()
+  })
+
+  it('lastChangeDetails keeps the reason and trigger of the change, but not its event', () => {
+    const onUpdate = vi.fn()
+    const { setState, lastChangeDetails } = useControllableState<boolean>({ defaultValue: false, onUpdate })
+    const event = new Event('click')
+    const trigger = document.createElement('button')
+
+    setState(true, 'trigger-press', event, { trigger })
+
+    expect(onUpdate.mock.calls[0][1].event).toBe(event)
+    expect(lastChangeDetails.value).toEqual({ reason: 'trigger-press', trigger, cancel: expect.any(Function), isCanceled: false })
+    expect(lastChangeDetails.value).not.toHaveProperty('event')
+  })
+
+  it('lastChangeDetails does not keep the event of a cancelled change', () => {
+    const { setState, lastChangeDetails } = useControllableState<boolean>({
+      defaultValue: false,
+      onBeforeUpdate: (_value, details) => details.cancel(),
+    })
+
+    setState(true, 'trigger-press', new Event('click'))
+
+    expect(lastChangeDetails.value).toMatchObject({ reason: 'trigger-press', isCanceled: true })
+    expect(lastChangeDetails.value).not.toHaveProperty('event')
+  })
+
+  it('lastChangeDetails is a new object for every attempt', () => {
+    const { setState, lastChangeDetails } = useControllableState<boolean>({
+      defaultValue: false,
+      onBeforeUpdate: (_value, details) => details.cancel(),
+    })
+    setState(true)
+    const before = lastChangeDetails.value
+    setState(true)
+    expect(lastChangeDetails.value).not.toBe(before)
   })
 
   it('late cancel() is a no-op that warns in dev', () => {

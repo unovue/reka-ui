@@ -6,7 +6,7 @@ import type { ComboboxChangeReason, ComboboxInteractionType, ComboboxOpenChangeR
 import type { ListboxRootProps } from '@/Listbox'
 import type { ListboxRootContext } from '@/Listbox/ListboxRoot.vue'
 import type { ListboxFilterFunction, ListboxFilterState, ListboxNavigationIntent } from '@/Listbox/useListbox'
-import type { BaseChangeReason, By, ChangeEventDetails } from '@/shared'
+import type { BaseChangeReason, By, ChangeEventDetails, LastChangeDetails } from '@/shared'
 import type { AcceptableValue } from '@/shared/types'
 import { compare, createRekaContext, mergeExpose, useDirection, useFormControl, useForwardElement, useId } from '@/shared'
 
@@ -58,7 +58,7 @@ export interface ComboboxRootContext<T = AcceptableValue> extends ListboxRootCon
   /** Registers an input's clear handler (removed with its scope); returning `false` vetoes the clear. */
   onClearInput: (handler: (event?: Event) => boolean | void) => void
   /** The details of the last value change (or cancelled attempt). */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<ComboboxChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<ComboboxChangeReason>>>
   /** The resolved filter: `null` while client filtering is off (`filter: null`). */
   filter: ComputedRef<ListboxFilterFunction<T> | null>
   /** The search term the filter runs against. */

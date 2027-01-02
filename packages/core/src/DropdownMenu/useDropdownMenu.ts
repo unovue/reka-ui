@@ -4,11 +4,11 @@ import type { DropdownMenuHandle } from './handle'
 import type { FocusOutsideEvent, PointerDownOutsideEvent } from '@/DismissableLayer'
 import type { MenuOpenChangeReason, UseMenuRootProps } from '@/Menu'
 import type { MenuContentHideEvent, MenuContext, MenuRootContext } from '@/Menu/MenuRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { PopupRootStore } from '@/shared/popupHandle'
 import { computed, nextTick, ref, toValue } from 'vue'
 import { isTriggerPressInFlight, trackTriggerPresses } from '@/DismissableLayer/utils'
-import { focus, hasFocusLeftScope } from '@/FocusScope/utils'
+import { hasFocusLeftScope, returnFocus } from '@/FocusScope/utils'
 import { useMenuRoot } from '@/Menu/useMenu'
 import { containsComposed, createPartSurface } from '@/shared'
 import { createPopupRootStore, definePopupRootIds, getPopupRootStore } from '@/shared/popupHandle'
@@ -127,7 +127,7 @@ export function createDropdownMenuContentSurface(
       setTimeout(() => {
         // Focus that something else took meanwhile, e.g. a layer opened by the same click, stays there
         if (!hasFocusLeftScope(scope))
-          focus(context.triggerElement.value)
+          returnFocus(context.triggerElement.value)
       }, 0)
     }
     hasInteractedOutside.value = false
@@ -168,7 +168,7 @@ export function createDropdownMenuContentSurface(
 
   function onContentHide({ focusLeft }: MenuContentHideEvent) {
     if (!hasInteractedOutside.value && !focusLeft)
-      focus(context.triggerElement.value)
+      returnFocus(context.triggerElement.value)
     hasInteractedOutside.value = false
   }
 
@@ -212,7 +212,7 @@ export interface UseDropdownMenuReturn<Payload = unknown> {
   onOpenChange: (value: boolean, reason?: DropdownMenuOpenChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Returns `false` when the change was a no-op or cancelled via `beforeUpdate:open`. */
   onOpenToggle: (reason?: DropdownMenuOpenChangeReason | BaseChangeReason, event?: Event) => boolean
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<DropdownMenuOpenChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<DropdownMenuOpenChangeReason>>>
   isControlled: ComputedRef<boolean>
   trigger: PartSurface<DropdownMenuTriggerState>
   /** The content surface (`id` / `aria-labelledby`) plus the `MenuContent` focus-restore handlers. */

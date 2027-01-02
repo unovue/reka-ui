@@ -2,7 +2,7 @@ import type { EventHook } from '@vueuse/core'
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { SelectEvent, ToggleEvent } from './TreeItem.vue'
 import type { FlattenedItem, TreeRootContext } from './TreeRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { Direction } from '@/shared/types'
 import { createEventHook } from '@vueuse/core'
 import { computed, getCurrentScope, nextTick, ref, toRaw, toValue } from 'vue'
@@ -382,8 +382,8 @@ export interface UseTreeReturn<T extends Record<string, any> = Record<string, an
   toggle: (value: T, reason?: TreeExpandedChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Write the expanded keys. Returns `false` when unchanged or cancelled. */
   setExpanded: (value: string[], reason?: TreeExpandedChangeReason | BaseChangeReason, event?: Event) => boolean
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<TreeChangeReason>>>
-  lastExpandedChangeDetails: Readonly<Ref<ChangeEventDetails<TreeExpandedChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<TreeChangeReason>>>
+  lastExpandedChangeDetails: Readonly<Ref<LastChangeDetails<TreeExpandedChangeReason>>>
   isControlled: ComputedRef<boolean>
   isExpandedControlled: ComputedRef<boolean>
   /** The `role="tree"` surface, with the typeahead and Shift-range keydown. */
@@ -572,7 +572,6 @@ export function useTree<T extends Record<string, any> = Record<string, any>>(pro
     warnSelectWithoutMultiple()
     const current = toRaw(modelValue.value)
     const condition = (baseValue: T | undefined) => baseValue != null && getKey(baseValue) === getKey(val)
-    const exist = multiple.value && Array.isArray(current) ? current.findIndex(condition) !== -1 : undefined
     const { value, anchor } = nextSelection(current, val, condition)
     let next = value
 
@@ -585,11 +584,11 @@ export function useTree<T extends Record<string, any> = Record<string, any>>(pro
     if (propagateSelect.value && multiple.value && Array.isArray(next)) {
       const children = flatten(getChildren(val) ?? [], getChildren)
       const selected = next
-      next = exist
-        // remove all child
-        ? selected.filter(i => !children.some(child => getKey(i) === getKey(child)))
+      next = selected.some(condition)
         // select all child, skipping the ones already selected
-        : [...selected, ...children.filter(child => !selected.some(i => getKey(i) === getKey(child)))]
+        ? [...selected, ...children.filter(child => !selected.some(i => getKey(i) === getKey(child)))]
+        // remove all child
+        : selected.filter(i => !children.some(child => getKey(i) === getKey(child)))
     }
 
     // The anchor follows every press that is not cancelled: a committed

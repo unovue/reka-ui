@@ -2,7 +2,7 @@ import type { CSSProperties, MaybeRefOrGetter, Ref } from 'vue'
 import type { PanelGroupContext, PanelGroupStorage } from './SplitterGroup.vue'
 import type { PanelConstraints, PanelData } from './SplitterPanel.vue'
 import type { Direction, DragState, ResizeEvent } from './utils/types'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import { computed, nextTick, ref, toValue, watch, watchEffect } from 'vue'
 import { areEqual, createPartSurface, useControllableState } from '@/shared'
 import { injectDirectionFallback } from '@/shared/useDirection'
@@ -106,7 +106,7 @@ export interface UseSplitterReturn {
   layout: Readonly<Ref<number[]>>
   /** The layout model, in each panel's `sizeUnit` (what `update:layout` carries). */
   modelValue: Readonly<Ref<number[]>>
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<SplitterLayoutChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<SplitterLayoutChangeReason>>>
   isControlled: Readonly<Ref<boolean>>
   groupId: string
   root: PartSurface<SplitterGroupState>
@@ -599,7 +599,7 @@ export function useSplitter(props: UseSplitterProps): UseSplitterReturn {
 
       // Support RTL layouts
       const isHorizontal = direction === 'horizontal'
-      if ((toValue(props.dir) || dirFallback?.value) === 'rtl' && isHorizontal)
+      if ((toValue(props.dir) || dirFallback?.value) === 'rtl' && isHorizontal && (!isKeyDown(event) || event.key === 'ArrowLeft' || event.key === 'ArrowRight'))
         delta = -delta
 
       const panelConstraints = getPanelConstraintsInPercent()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createDecade, getWeekNumber } from './calendar'
+import { createDecade, createYear, getWeekNumber } from './calendar'
 
 describe('createDecade', () => {
   const dateObj = new Temporal.PlainDate(2025, 8, 18)
@@ -19,6 +19,20 @@ describe('createDecade', () => {
   it('keeps the years in chronological order across eras', () => {
     const years = createDecade({ dateObj: Temporal.PlainDate.from({ year: 1, month: 8, day: 18, calendar: 'gregory' }), startIndex: -2, endIndex: 2 })
     expect(years.map(date => [date.era, date.eraYear])).toEqual([['bce', 2], ['bce', 1], ['ce', 1], ['ce', 2]])
+  })
+})
+
+describe('createYear', () => {
+  const dateObj = new Temporal.PlainDate(2025, 8, 18)
+
+  it('includes the last partial page when pagedNavigation does not divide the year', () => {
+    const months = createYear({ dateObj, numberOfMonths: 5, pagedNavigation: true })
+    expect(months.map(date => date.month)).toEqual([1, 6, 11])
+  })
+
+  it('returns the first page when numberOfMonths exceeds the months in a year', () => {
+    const months = createYear({ dateObj, numberOfMonths: 13, pagedNavigation: true })
+    expect(months.map(date => date.month)).toEqual([1])
   })
 })
 

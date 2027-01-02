@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { TooltipContext, TooltipOpenChangeReason } from './TooltipRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, DisclosureState, LastChangeDetails, PartSurface } from '@/shared'
 import { computed, getCurrentInstance, getCurrentScope, onDeactivated, onScopeDispose, ref, toValue, watch } from 'vue'
 import { createPartSurface, defineReactiveIds, disclosureState, useControllableState } from '@/shared'
 import { createTimeout } from '@/shared/timeout'
@@ -257,7 +257,7 @@ export interface UseTooltipReturn {
   /** Pointer left the trigger: closes with reason `trigger-leave` when hoverable content is disabled, else only cancels a pending delayed open. */
   onTriggerLeave: (event?: PointerEvent) => void
   /** Details of the last change attempt; initially `{ reason: 'none' }`. */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<TooltipOpenChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<TooltipOpenChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** `aria-describedby` + `data-grace-area-trigger` + the pointer/focus/click listeners; `data-popup-open` / `data-delayed`. */
   trigger: PartSurface<TooltipTriggerState>

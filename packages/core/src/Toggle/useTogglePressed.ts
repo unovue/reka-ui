@@ -1,5 +1,5 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface, SelectionState, UseControllableStateOptions } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface, SelectionState, UseControllableStateOptions } from '@/shared'
 import { computed, toValue } from 'vue'
 import { createPartSurface, selectionState, useControllableState } from '@/shared'
 
@@ -41,7 +41,7 @@ export interface UseTogglePressedReturn {
   disabled: ComputedRef<boolean>
   toggle: (reason?: ToggleChangeReason | BaseChangeReason, event?: Event) => void
   setPressed: (pressed: boolean, reason?: ToggleChangeReason | BaseChangeReason, event?: Event) => void
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<ToggleChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<ToggleChangeReason>>>
   isControlled: ComputedRef<boolean>
   root: PartSurface<ToggleState>
 }

@@ -65,7 +65,8 @@ const { state: checked, setState: setChecked } = useControllableState<boolean, S
   parent's `update:` handler does. A writable `Ref` with neither is "ref-owned" and
   is written back (the standalone-consumer convenience).
 - `lastChangeDetails` is a read-only ref of the most recent details (initially
-  `{ reason: 'none' }`); pass it to `Presence`-style consumers that need the reason
+  `{ reason: 'none' }`), without the native `event`, which would keep closed
+  content in memory; pass it to `Presence`-style consumers that need the reason
   after the fact.
 
 ### `data-state` is two axes

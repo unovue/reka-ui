@@ -119,3 +119,19 @@ it('rechecks completeness when an empty slot unmounts and remounts', async () =>
   expect(form.checkValidity()).toBe(false)
   wrapper.unmount()
 })
+
+it('submits a numeric PIN typed with Arabic digits as a number', async () => {
+  const wrapper = mount(() => h('form', [
+    h(PinInputRoot, { name: 'pin', type: 'number' }, () =>
+      Array.from({ length: 4 }, (_, index) => h(PinInputInput, { index }))),
+  ]), { attachTo: document.body })
+  const inputs = wrapper.findAll<HTMLInputElement>('input:not([aria-hidden])')
+
+  await userEvent.click(inputs[0].element)
+  await userEvent.keyboard('٠٣۵٧')
+
+  expect(inputs.map(input => input.element.value)).toEqual(['0', '3', '5', '7'])
+  expect(document.activeElement).toBe(inputs[3].element)
+  expect(new FormData(wrapper.element as HTMLFormElement).get('pin')).toBe('0357')
+  wrapper.unmount()
+})

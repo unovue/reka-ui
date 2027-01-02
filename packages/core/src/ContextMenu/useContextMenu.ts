@@ -4,8 +4,9 @@ import type { FocusOutsideEvent, PointerDownOutsideEvent } from '@/DismissableLa
 import type { MenuOpenChangeReason, UseMenuRootProps } from '@/Menu'
 import type { MenuContentHideEvent, MenuContext, MenuRootContext } from '@/Menu/MenuRoot.vue'
 import type { Point } from '@/Menu/utils'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import { computed, nextTick, ref, toValue, watch } from 'vue'
+import { returnFocus } from '@/FocusScope/utils'
 import { useMenuRoot } from '@/Menu/useMenu'
 import { containsComposed, createPartSurface } from '@/shared'
 import { claimedLongPressEvents, isTouchOrPen } from './utils'
@@ -208,7 +209,7 @@ export function createContextMenuContentHandlers(
     },
     onContentHide: ({ focusedBeforeShow, focusLeft }) => {
       if (!hasInteractedOutside && !focusLeft)
-        focusedBeforeShow?.focus({ preventScroll: true })
+        returnFocus(focusedBeforeShow)
       hasInteractedOutside = false
     },
   }
@@ -229,7 +230,7 @@ export interface UseContextMenuReturn {
   open: ComputedRef<boolean>
   /** Returns `false` when the change was a no-op or cancelled via `beforeUpdate:open`. */
   onOpenChange: (value: boolean, reason?: ContextMenuOpenChangeReason | BaseChangeReason, event?: Event) => boolean
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<ContextMenuOpenChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<ContextMenuOpenChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** The trigger surface: bind `attrs` on the trigger area and pass `reference` to `MenuAnchor`. */
   trigger: ContextMenuTriggerSurface

@@ -73,6 +73,18 @@ describe.runIf(server.browser === 'chromium')('segments typed into from a virtua
     expect([text('day'), text('month'), text('year')]).toEqual(['15', '06', '2027'])
   })
 
+  it('takes the digits of an Arabic keyboard, whichever event reports them', async () => {
+    mountFields()
+    await nextTick()
+    await userEvent.click(get('day'))
+    for (const char of '١٥٠٦')
+      await virtualKey(char)
+    for (const char of '٢٠٢٧')
+      await imePassThroughKey(char)
+    await nextTick()
+    expect([text('day'), text('month'), text('year')]).toEqual(['15', '06', '2027'])
+  })
+
   it('deletes backwards from a deletion delivered through beforeinput', async () => {
     mountFields()
     await nextTick()

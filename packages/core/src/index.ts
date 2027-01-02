@@ -59,6 +59,7 @@ export {
   disclosureState,
   type ElementExpose,
   type Formatter,
+  type LastChangeDetails,
   type MergeableRef,
   mergeExpose,
   type PartState,

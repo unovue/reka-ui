@@ -156,6 +156,8 @@ type Emits = {
 
 Each family's headless composable (`useSwitch()`, `useDialog()`, …) returns `lastChangeDetails`, a read-only ref holding the details of the last change, including a cancelled one. Before the first change its `reason` is `'none'`.
 
+It doesn't keep the native `event`: the event's target is often inside content the change just closed, and keeping it would keep that content in memory. Read `details.event` in `onBeforeUpdate` / `onUpdate`, or in the `beforeUpdate:*` / `update:*` listener, when the change happens. The type is `LastChangeDetails`, which is `ChangeEventDetails` without `event`.
+
 The components do not expose it as a slot prop: listen to `update:<name>` (or `beforeUpdate:<name>`) on a component, and read `lastChangeDetails` only when you build on the composable.
 
 ## Common Mistakes & Fixes

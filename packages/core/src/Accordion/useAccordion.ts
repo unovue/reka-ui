@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { AccordionRootContext, AccordionRootProps } from './AccordionRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, DisclosureState, LastChangeDetails, PartSurface } from '@/shared'
 import type { DataOrientation, Direction, SingleOrMultipleType } from '@/shared/types'
 import { computed, ref, toValue } from 'vue'
 import { getCollapsibleTriggerProps } from '@/Collapsible/useCollapsible'
@@ -46,7 +46,7 @@ export interface UseAccordionReturn {
   isSingle: ComputedRef<boolean>
   /** Toggle a value; returns false when the change is cancelled. */
   changeModelValue: (value: string, reason?: AccordionChangeReason | BaseChangeReason, event?: Event) => boolean
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<AccordionChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<AccordionChangeReason>>>
   isControlled: ComputedRef<boolean>
   getItemSurface: (value: MaybeRefOrGetter<string>, options?: AccordionItemSurfaceOptions) => AccordionItemSurfaceReturn
   context: AccordionRootContext<AccordionRootProps>

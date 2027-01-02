@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ToggleGroupRootContext } from './ToggleGroupRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface, SelectionState } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface, SelectionState } from '@/shared'
 import type { AcceptableValue, DataOrientation, Direction, SingleOrMultipleType } from '@/shared/types'
 import { computed, toValue } from 'vue'
 import { createPartSurface, isValueEqualOrExist, selectionState, useControllableState } from '@/shared'
@@ -87,7 +87,7 @@ export interface UseToggleGroupReturn {
    * `false` when unchanged or cancelled.
    */
   changeModelValue: (value: AcceptableValue, reason?: ToggleGroupChangeReason | BaseChangeReason, event?: Event) => boolean
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<ToggleGroupChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<ToggleGroupChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** The `role="group"` surface. */
   root: PartSurface<Record<string, never>>

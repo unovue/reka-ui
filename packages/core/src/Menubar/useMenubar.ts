@@ -3,7 +3,7 @@ import type { MenubarMenuContext } from './MenubarMenu.vue'
 import type { MenubarRootContext } from './MenubarRoot.vue'
 import type { MenuOpenChangeReason } from '@/Menu'
 import type { MenuContentHideEvent, MenuContext, MenuRootContext } from '@/Menu/MenuRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { Direction } from '@/shared/types'
 import { computed, nextTick, ref, toValue, watch } from 'vue'
 import { isTriggerPressInFlight, trackTriggerPress } from '@/DismissableLayer/utils'
@@ -82,7 +82,7 @@ export interface UseMenubarReturn {
   onMenuToggle: (value: string, reason?: MenubarChangeReason | BaseChangeReason, event?: Event) => boolean
   /** The `RovingFocusGroup` tab stop (`v-model:current-tab-stop-id`). */
   currentTabStopId: Ref<string | null>
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<MenubarChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<MenubarChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** `role="menubar"` for the root element. */
   root: PartSurface<Record<string, never>>

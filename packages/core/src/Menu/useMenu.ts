@@ -2,7 +2,7 @@ import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { MenuContentContext } from './MenuContentImpl.vue'
 import type { MenuContext, MenuRootContext } from './MenuRoot.vue'
 import type { Direction, GraceIntent, Side } from './utils'
-import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface, SetStateOptions } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, DisclosureState, LastChangeDetails, PartSurface, SetStateOptions } from '@/shared'
 import { computed, nextTick, onBeforeUnmount, onUnmounted, ref, shallowRef, toValue, watch } from 'vue'
 import { hasFocusLeftScope } from '@/FocusScope/utils'
 import { createPartSurface, disclosureState, getActiveElement, getterRef, useArrowNavigation, useControllableState, useTypeahead } from '@/shared'
@@ -85,7 +85,7 @@ export interface UseMenuRootReturn {
   onOpenChange: (value: boolean, reason?: MenuOpenChangeReason | BaseChangeReason, event?: Event, options?: SetStateOptions) => boolean
   /** Returns `false` when the change was a no-op or cancelled via `beforeUpdate:open`. */
   onClose: (reason?: MenuOpenChangeReason | BaseChangeReason, event?: Event) => boolean
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<MenuOpenChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<MenuOpenChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** The `MenuContext` value — the SFC provides this verbatim. */
   menuContext: MenuContext
@@ -642,12 +642,13 @@ export function useMenuContent(options: UseMenuContentOptions): UseMenuContentRe
   })
 
   const contentContext: MenuContentContext = {
-    onItemEnter: event => isPointerMovingToSubmenu(event),
+    // A closed menu that is still animating out does not take focus from what opened since.
+    onItemEnter: event => !menuContext.open.value || isPointerMovingToSubmenu(event),
     onItemLeave: (event) => {
       if (isPointerMovingToSubmenu(event))
         return true
       const isInputFocused = ['INPUT', 'TEXTAREA'].includes(getActiveElement()?.tagName || '')
-      if (!isInputFocused)
+      if (menuContext.open.value && !isInputFocused)
         contentElement.value?.focus()
       currentItemId.value = null
       return false
