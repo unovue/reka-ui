@@ -8,6 +8,7 @@ import {
 import { computed, getCurrentScope, onScopeDispose } from 'vue'
 import { getDaysInMonth, toDate } from '@/date'
 import { getActiveElement, snapValueToStep, useKbd, useTranslations } from '@/shared'
+import { toLatinDigits } from '@/shared/toLatinDigits'
 import { isSegmentDayValid } from './parser'
 import { isSegmentPart } from './parts'
 import { isAcceptableSegmentKey, isNumberString, isSegmentNavigationKey } from './segment'
@@ -39,6 +40,7 @@ const pendingInputScopeCounts = new WeakMap<() => void, number>()
 let isReplayingInput = false
 
 function getDedupKey(key: string, allowDayPeriod = true): string | null {
+  key = toLatinDigits(key)
   if (key === 'Backspace' || DIGIT_REG.test(key))
     return key
   return allowDayPeriod && DAY_PERIOD_REG.test(key) ? key.toLowerCase() : null
@@ -108,7 +110,7 @@ function dispatchReplayedKeydown(target: HTMLElement, key: string) {
 
 function replaySegmentChars(data: string): string | null {
   let lastDispatched: string | null = null
-  for (const char of data) {
+  for (const char of toLatinDigits(data)) {
     // Dispatch to the focused segment so subsequent digits follow focus
     // after `focusNext()` advances to the next segment (e.g. "34" → 3 in day, 4 in month).
     const target = getActiveElement()
@@ -773,7 +775,7 @@ export function useDateField(props: UseDateFieldProps) {
     }
 
     if (isNumberString(e.key)) {
-      const num = Number.parseInt(e.key)
+      const num = Number.parseInt(toLatinDigits(e.key))
       // allow any day a month of this calendar can have, whether it exists in the month is checked once every segment is filled
       const { value, moveToNext } = updateDayOrMonth(getDaysInLongestMonth(props.placeholder.value), num, prevValue)
 
@@ -801,7 +803,7 @@ export function useDateField(props: UseDateFieldProps) {
     }
 
     if (isNumberString(e.key)) {
-      const num = Number.parseInt(e.key)
+      const num = Number.parseInt(toLatinDigits(e.key))
       const { value, moveToNext } = updateDayOrMonth(12, num, prevValue)
 
       props.segmentValues.value.month = value
@@ -828,7 +830,7 @@ export function useDateField(props: UseDateFieldProps) {
     }
 
     if (isNumberString(e.key)) {
-      const num = Number.parseInt(e.key)
+      const num = Number.parseInt(toLatinDigits(e.key))
       const { value, moveToNext } = updateYear(num, prevValue)
 
       props.segmentValues.value.year = value
@@ -881,7 +883,7 @@ export function useDateField(props: UseDateFieldProps) {
     }
 
     if (isNumberString(e.key)) {
-      const num = Number.parseInt(e.key)
+      const num = Number.parseInt(toLatinDigits(e.key))
       const max = is12Hour ? 12 : 24
 
       let displayPrev = prevValue
@@ -920,7 +922,7 @@ export function useDateField(props: UseDateFieldProps) {
     }
 
     if (isNumberString(e.key)) {
-      const num = Number.parseInt(e.key)
+      const num = Number.parseInt(toLatinDigits(e.key))
 
       const { value, moveToNext } = updateMinuteOrSecond(num, prevValue)
 
@@ -949,7 +951,7 @@ export function useDateField(props: UseDateFieldProps) {
     }
 
     if (isNumberString(e.key)) {
-      const num = Number.parseInt(e.key)
+      const num = Number.parseInt(toLatinDigits(e.key))
       const { value, moveToNext } = updateMinuteOrSecond(num, prevValue)
 
       props.segmentValues.value.second = value
@@ -1024,7 +1026,7 @@ export function useDateField(props: UseDateFieldProps) {
     // (copy, paste, select all, find, reload), not input for the segment. Named keys are handled
     // as before, modifier or not: an arrow still steps. Control with Alt is AltGr on Windows,
     // which some layouts type characters with.
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.length === 1)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && toLatinDigits(e.key).length === 1)
       return
     // Segments don't use Escape; leave it to an enclosing layer such as a Dialog.
     if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE)
@@ -1123,7 +1125,8 @@ export function useDateField(props: UseDateFieldProps) {
     const doc = (e.target as Node | null)?.ownerDocument
 
     if (e.inputType === 'insertText' || e.inputType === 'insertReplacementText') {
-      const data = e.data ?? e.dataTransfer?.getData('text/plain')
+      // Converted first: some scripts have digits of two UTF-16 units, such as Adlam.
+      const data = toLatinDigits(e.data ?? e.dataTransfer?.getData('text/plain') ?? '')
       if (data) {
         if (data.length === 1 && consumePendingInputKey(props.focusNext, true, data))
           return

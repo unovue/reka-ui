@@ -2214,3 +2214,80 @@ describe('mobile virtual keyboard input (#3622)', () => {
     }
   })
 })
+
+describe('digits of other numbering systems', () => {
+  function setup(props: Partial<DateFieldRootProps> = {}) {
+    const user = userEvent.setup()
+    const onUpdate = vi.fn()
+    const rendered = render(DateField, {
+      props: { dateFieldProps: { placeholder: new CalendarDate(2024, 1, 1), ...props }, emits: { 'onUpdate:modelValue': onUpdate } },
+    })
+    return { user, onUpdate, ...rendered }
+  }
+
+  it.each([
+    ['Arabic-Indic', '٠١٢٣٤٥٦٧٨٩'],
+    ['Extended Arabic-Indic', '۰۱۲۳۴۵۶۷۸۹'],
+    ['Devanagari', '०१२३४५६७८९'],
+    ['fullwidth', '０１２３４５６７８９'],
+  ])('types a date with %s digits', async (_, digits) => {
+    const { user, onUpdate, getByTestId } = setup({ locale: 'en-GB' })
+
+    await user.click(getByTestId('day'))
+    await user.keyboard(Array.from('25122026', digit => digits[Number(digit)]).join(''))
+
+    expect(onUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ year: 2026, month: 12, day: 25 }))
+  })
+
+  it('types a date in a locale that displays its own digits', async () => {
+    const { user, onUpdate, getByTestId } = setup({ locale: 'ar-EG' })
+
+    await user.click(getByTestId('day'))
+    await user.keyboard('٢٥')
+
+    expect(getByTestId('day')).toHaveTextContent('٢٥')
+    expect(getByTestId('month')).toHaveFocus()
+
+    await user.keyboard('١٢٢٠٢٦')
+    expect(onUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ year: 2026, month: 12, day: 25 }))
+  })
+
+  it('takes them from a composition and from beforeinput', async () => {
+    const { user, getByTestId } = setup({ locale: 'en-GB' })
+    const day = getByTestId('day')
+    await user.click(day)
+
+    await fireEvent(day, new CompositionEvent('compositionend', { data: '٢' }))
+    expect(day).toHaveTextContent('2')
+
+    await fireEvent(day, new InputEvent('beforeinput', { data: '٥', inputType: 'insertText', cancelable: true, bubbles: true }))
+    expect(day).toHaveTextContent('25')
+    expect(getByTestId('month')).toHaveFocus()
+  })
+
+  it.each(['٢', '𞥒'])('leaves %s typed with Control to the browser', async (digit) => {
+    const { user, getByTestId } = setup({ locale: 'en-GB' })
+    const day = getByTestId('day')
+    await user.click(day)
+    const before = day.textContent
+
+    await fireEvent(day, new KeyboardEvent('keydown', { key: digit, ctrlKey: true, bubbles: true, cancelable: true }))
+
+    expect(day.textContent).toBe(before)
+    expect(day).toHaveFocus()
+  })
+
+  // An Adlam digit has a `length` of 2.
+  it.each(['٢', '𞥒'])('applies %s once when keydown (keyCode 229) and beforeinput both report it', async (digit) => {
+    const { user, getByTestId } = setup({ locale: 'en-GB' })
+    const day = getByTestId('day')
+    await user.click(day)
+
+    await fireEvent(day, new KeyboardEvent('keydown', { key: digit, keyCode: 229, bubbles: true, cancelable: true }))
+    await fireEvent(day, new InputEvent('beforeinput', { data: digit, inputType: 'insertText', cancelable: true, bubbles: true }))
+
+    // `en-GB` pads the day. A digit applied twice would read 22.
+    expect(day).toHaveTextContent('02')
+    expect(day).toHaveFocus()
+  })
+})

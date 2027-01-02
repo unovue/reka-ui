@@ -1611,6 +1611,19 @@ describe('mobile virtual keyboard input (#3622)', () => {
   })
 })
 
+it('types a time with digits of another numbering system', async () => {
+  const { user, hour, getByTestId } = setup({
+    timeFieldProps: { locale: 'en-GB', granularity: 'second', defaultValue: new Time(1, 2, 3) },
+  })
+
+  await user.click(hour)
+  await user.keyboard('٢٣٤٥۵۶')
+
+  expect(hour).toHaveTextContent('23')
+  expect(getByTestId('minute')).toHaveTextContent('45')
+  expect(getByTestId('second')).toHaveTextContent('56')
+})
+
 describe('timeField - value announced by the segments', () => {
   it.each([
     { name: '2 PM', props: { modelValue: new Time(14, 0) }, text: '2', now: '2', max: '12', valueText: '2 PM' },

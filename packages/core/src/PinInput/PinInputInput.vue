@@ -3,6 +3,7 @@ import type { PinInputContextValue } from './PinInputRoot.vue'
 import type { PrimitiveProps } from '@/Primitive'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 import { disabledAttr, getActiveElement, useArrowNavigation, useComposing, useTranslations } from '@/shared'
+import { toLatinDigits } from '@/shared/toLatinDigits'
 import { injectPinInputRootContext } from './PinInputRoot.vue'
 
 export interface PinInputInputProps extends PrimitiveProps {
@@ -47,7 +48,7 @@ const { isComposing, handleCompositionStart, handleCompositionEnd } = useComposi
   const value = event.data || target.value
 
   if (context.isNumericMode.value) {
-    const filtered = value.replace(NON_NUMBER_REG, '')
+    const filtered = toLatinDigits(value).replace(NON_NUMBER_REG, '')
     if (!filtered) {
       target.value = ''
       return
@@ -77,8 +78,14 @@ function handleInput(event: InputEvent) {
   if (isComposing.value || event.isComposing)
     return
   const target = event.target as HTMLInputElement
+  let data = event.data
 
-  if ((event.data?.length ?? 0) > 1) {
+  if (context.isNumericMode.value) {
+    data = data && toLatinDigits(data)
+    target.value = toLatinDigits(target.value)
+  }
+
+  if ((data?.length ?? 0) > 1) {
     handleMultipleCharacter(target.value)
     return
   }
@@ -88,7 +95,7 @@ function handleInput(event: InputEvent) {
     return
   }
 
-  target.value = event.data || target.value.slice(-1)
+  target.value = data || target.value.slice(-1)
   updateModelValueAt(props.index, target.value)
 
   // Removing the value (e.g. cutting it) keeps the focus on this input
@@ -212,7 +219,7 @@ function handlePaste(event: ClipboardEvent) {
 
   const rawValues = clipboardData.getData('text')
   const values = context.isNumericMode.value
-    ? rawValues.replace(NON_NUMBER_REG, '')
+    ? toLatinDigits(rawValues).replace(NON_NUMBER_REG, '')
     : rawValues
   handleMultipleCharacter(values)
 }
