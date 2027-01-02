@@ -487,6 +487,105 @@ describe('given a `ComboboxInput` rendered as a `TagsInputInput`', () => {
   })
 })
 
+// Renders the input itself, so that a change of it updates nothing around it.
+const Nested = defineComponent({ props: ['input'], setup: props => () => props.input() })
+
+describe.each([
+  ['as a `div`', { as: 'div' }, (input: () => VNode) => input()],
+  ['as a `div` around a component', { as: 'div' }, (input: () => VNode) => h(Nested, { input })],
+  ['as-child on a `div`', { asChild: true }, (input: () => VNode) => h('div', [input()])],
+  ['as-child on a `div` around a component', { asChild: true }, (input: () => VNode) => h('div', [h(Nested, { input })])],
+])('given a `TagsInputInput` rendered %s around the input', (_, props, wrap) => {
+  const visible = () => document.querySelector<HTMLInputElement>('input[data-testid="visible"]')!
+  /** Lets a render, and then the observer of the wrapper, run. */
+  const settle = () => new Promise(resolve => setTimeout(resolve))
+
+  async function mountWrapped(rootForm?: string, ownForm?: string, inField = false) {
+    const form = ref(rootForm)
+    const own = ref(ownForm)
+    const inputKey = ref('a')
+    // Stable slots, as a template compiles them: a change inside one does not update its component.
+    const slot = (render: () => VNode) => ({ default: render, $stable: true })
+    const input = () => h('input', { 'key': inputKey.value, 'data-testid': 'visible', 'form': own.value })
+    const control = () => h(TagsInputRoot, { form: form.value }, slot(() =>
+      h(TagsInputInput, { 'data-testid': 'wrapper', ...props }, slot(() => wrap(input)))))
+    mountForm(() => h('div', [
+      h('form', { id: 'owner' }),
+      h('form', { id: 'other' }),
+      h('form', { id: 'around' }, inField ? h(FieldRoot, control) : control()),
+    ]))
+    await settle()
+    return { form, own, inputKey }
+  }
+
+  it.each([false, true])('associates that input, not the wrapper (in a field: %s)', async (inField) => {
+    await mountWrapped('owner', undefined, inField)
+    expect(visible().form!.id).toBe('owner')
+    expect(document.querySelector('[data-testid="wrapper"]')!.hasAttribute('form')).toBe(false)
+  })
+
+  it('follows the `form` prop', async () => {
+    const { form } = await mountWrapped()
+    expect(visible().form!.id).toBe('around')
+    for (const [value, expected] of [['owner', 'owner'], ['other', 'other'], [undefined, 'around']]) {
+      form.value = value
+      await settle()
+      expect(visible().form!.id).toBe(expected)
+    }
+  })
+
+  it('associates an input that replaces it', async () => {
+    const { inputKey } = await mountWrapped('owner')
+    const first = visible()
+    inputKey.value = 'b'
+    await settle()
+    expect(visible()).not.toBe(first)
+    expect(visible().form!.id).toBe('owner')
+  })
+
+  it('keeps a `form` of its own, for as long as it has one', async () => {
+    const { own } = await mountWrapped('owner', 'other')
+    expect(visible().form!.id).toBe('other')
+    own.value = undefined
+    await settle()
+    expect(visible().form!.id).toBe('owner')
+  })
+})
+
+describe.each([
+  ['as a `textarea`', { 'as': 'textarea', 'data-testid': 'visible' }, undefined],
+  ['as-child on a `textarea`', { asChild: true }, 'textarea'],
+  ['as-child on an `input`', { asChild: true }, 'input'],
+  ['as a `template` on an `input`', { as: 'template' }, 'input'],
+])('given a `TagsInputInput` rendered %s', (_, props, child) => {
+  it('belongs to the form the root names', async () => {
+    mountForm(() => h('div', [
+      h('form', { id: 'owner' }),
+      h('form', { id: 'around' }, h(TagsInputRoot, { form: 'owner' }, () => h(TagsInputInput, props, child && (() => h(child, { 'data-testid': 'visible' }))))),
+    ]))
+    await nextTick()
+    expect(document.querySelector<HTMLInputElement>('[data-testid="visible"]')!.form!.id).toBe('owner')
+  })
+})
+
+describe('given a `TagsInputInput` with a custom element as `as`', () => {
+  it('passes the `form` of the root on to it', async () => {
+    mountForm(() => h('form', { id: 'owner' }, h(TagsInputRoot, { form: 'owner' }, () => h(TagsInputInput, { 'as': 'my-input', 'data-testid': 'visible' }))))
+    await nextTick()
+    expect(document.querySelector('[data-testid="visible"]')!.getAttribute('form')).toBe('owner')
+  })
+})
+
+describe('given a plain `TagsInputInput`', () => {
+  it.each([undefined, 'owner'])('renders once with the root\'s `form` set to %s', async (form) => {
+    const onVnodeUpdated = vi.fn()
+    mountForm(() => h('form', { id: 'owner' }, h(TagsInputRoot, { form }, () => h(TagsInputInput, { onVnodeUpdated }))))
+    await nextTick()
+    await nextTick()
+    expect(onVnodeUpdated).not.toHaveBeenCalled()
+  })
+})
+
 describe('given radios with a `name` in a group with a `form`', () => {
   it('submit with that form, and are reset with it', async () => {
     const { form } = mountForm(() => h('div', [

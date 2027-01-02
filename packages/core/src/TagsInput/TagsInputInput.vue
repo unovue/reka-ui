@@ -84,6 +84,49 @@ if (fieldContext) {
   onUpdated(labelWrappedInput)
 }
 
+// A wrapper (a plain tag such as a `div`, or an as-child one) doesn't belong to a form: the root's
+// `form` goes on the input inside it, unless that input has one of its own. A component or custom
+// element given as `as` receives `form` like any other attribute. The element is only read when it
+// decides something, so that a plain input renders once.
+const isWrapperTag = (tag: unknown) => isPlainTag(tag) && tag !== 'input' && tag !== 'textarea'
+function isFormWrapper() {
+  // `as="template"` renders its child, as `asChild` does.
+  if (!props.asChild && props.as !== 'template')
+    return isWrapperTag(props.as)
+  const element = context.form?.value ? currentElement.value : undefined
+  return !!element && isWrapperTag(element.localName)
+}
+const ownFormAttrs = () => isFormWrapper() ? {} : formAttrs(context.form)
+
+// Observed, as the wrapper's content can change without an update of this component.
+watch([() => context.form?.value, () => context.form?.value && isFormWrapper() ? currentElement.value : undefined], ([form, wrapper], _, onCleanup) => {
+  if (!form || !wrapper)
+    return
+  let associated: HTMLInputElement | undefined
+  const release = () => {
+    if (associated?.getAttribute('form') === form)
+      associated.removeAttribute('form')
+  }
+  const associate = () => {
+    const inner = wrapper.querySelector('input') ?? undefined
+    if (inner !== associated) {
+      release()
+      associated = undefined
+    }
+    if (inner && !inner.hasAttribute('form')) {
+      inner.setAttribute('form', form)
+      associated = inner
+    }
+  }
+  associate()
+  const observer = new MutationObserver(associate)
+  observer.observe(wrapper, { childList: true, subtree: true, attributeFilter: ['form'] })
+  onCleanup(() => {
+    observer.disconnect()
+    release()
+  })
+}, { flush: 'post' })
+
 // Rendered as a plain non-control tag (a wrapper `div`), the element has no `disabled` property:
 // drop `disabled: false` (it would render `disabled="false"`) and expose the disabled state with
 // `aria-disabled`, as `Primitive` does. `asChild` renders `Slot`, which does the same for its child.
@@ -105,7 +148,7 @@ function fieldAttrs(attrs: Record<string, unknown>) {
   const element = currentElement.value
   const isWrapper = element ? element.nodeName !== 'INPUT' : (!props.asChild && props.as !== 'input')
   return field.fillDataAttributes(mergeProps(
-    formAttrs(context.form),
+    ownFormAttrs(),
     input.attrs.value,
     attrs,
     { ...field.ariaAttrs(attrs, context.disabled.value) },
@@ -118,7 +161,7 @@ function fieldAttrs(attrs: Record<string, unknown>) {
   <component
     :is="renderAsEmpty(as, asChild)"
     :ref="forwardRef"
-    v-bind="controlAttrs(fieldContext ? fieldAttrs($attrs) : mergeProps(formAttrs(context.form), input.attrs.value, $attrs))"
+    v-bind="controlAttrs(fieldContext ? fieldAttrs($attrs) : mergeProps(ownFormAttrs(), input.attrs.value, $attrs))"
   >
     <template
       v-if="rendersChildren(as, asChild)"
