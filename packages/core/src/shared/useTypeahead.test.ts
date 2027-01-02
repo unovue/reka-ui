@@ -54,6 +54,13 @@ describe('getNextMatch', () => {
     expect(getNextMatch(['কোরিয়া', 'কেনিয়া'], 'কে')).toBe('কেনিয়া')
   })
 
+  it('keeps Cyrillic letters apart that have a key of their own', () => {
+    expect(getNextMatch(['Йемен', 'Индия'], 'и')).toBe('Индия')
+    expect(getNextMatch(['Їжак', 'Іспанія'], 'і')).toBe('Іспанія')
+    expect(getNextMatch(['Индия', 'Йемен'], 'й')).toBe('Йемен')
+    expect(getNextMatch(['Ялта', 'Ёлка'], 'е')).toBe('Ёлка')
+  })
+
   it('skips vowels and variation selectors that are not typed', () => {
     expect(getNextMatch(['مُحَمَّد'], 'محمد')).toBe('مُحَمَّد')
     expect(getNextMatch(['שָׁלוֹם'], 'שלום')).toBe('שָׁלוֹם')

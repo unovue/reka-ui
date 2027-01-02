@@ -52,16 +52,17 @@ export function useTypeahead(callback?: (search: string) => void) {
 const OPTIONAL_MARK = /(?=\p{M})[\u0300-\u06FF\p{Variation_Selector}]/u
 
 // Separates the letters of these scripts from their accents. In other scripts
-// a composed character can be two letters, such as the Bengali `ো`.
+// a composed character can be two letters, such as the Bengali `ো`. The Cyrillic
+// `й`, `ї`, `ў`, `ѓ` and `ќ` are letters with a key of their own, not accented ones.
 function splitLetters(text: string) {
   return Array.from(text
     .normalize('NFC')
-    .replace(/[\u00C0-\u06FF\u1E00-\u1FFF]/g, letter => letter.normalize('NFD'))
-    .toLowerCase())
+    .toLowerCase()
+    .replace(/(?![йїўѓќ])[\u00C0-\u06FF\u1E00-\u1FFF]/g, letter => letter.normalize('NFD')))
 }
 
 // `e` finds `Égypte`, but an accent that is typed has to match
-function startsWith(text: string, search: string) {
+export function startsWithSearch(text: string, search: string) {
   const letters = splitLetters(text)
   let index = 0
   for (const letter of splitLetters(search)) {
@@ -117,7 +118,7 @@ export function getNextMatch<T>(
   if (excludeCurrentMatch)
     wrappedValues = wrappedValues.filter(v => v !== currentMatch)
   const nextMatch = wrappedValues.find(value =>
-    startsWith(getText(value), normalizedSearch),
+    startsWithSearch(getText(value), normalizedSearch),
   )
   return nextMatch !== currentMatch ? nextMatch : undefined
 }
