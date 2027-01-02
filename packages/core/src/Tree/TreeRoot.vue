@@ -260,7 +260,6 @@ provideTreeRootContext({
   selectedKeySet,
   onSelect: (val) => {
     const condition = (baseValue: U) => baseValue != null && props.getKey(baseValue as any) === props.getKey(val)
-    const exist = props.multiple && Array.isArray(modelValue.value) ? modelValue.value?.findIndex(condition) !== -1 : undefined
     onSelectItem(val, condition)
 
     if (props.bubbleSelect && props.multiple && Array.isArray(modelValue.value)) {
@@ -275,15 +274,15 @@ provideTreeRootContext({
     if (props.propagateSelect && props.multiple && Array.isArray(modelValue.value)) {
       const children = getDescendants(val, props.getChildren)
 
-      if (exist) {
-        // remove all child
-        modelValue.value = [...modelValue.value]
-          .filter(i => !children.some(child => props.getKey(i as any) === props.getKey(child)))
-      }
-      else {
+      if (selectedKeySet.value.has(props.getKey(val))) {
         // select all child
         const unselectedChildren = children.filter(child => !selectedKeySet.value.has(props.getKey(child)))
         modelValue.value = [...modelValue.value, ...unselectedChildren] as U[]
+      }
+      else {
+        // remove all child
+        modelValue.value = [...modelValue.value]
+          .filter(i => !children.some(child => props.getKey(i as any) === props.getKey(child)))
       }
     }
   },
