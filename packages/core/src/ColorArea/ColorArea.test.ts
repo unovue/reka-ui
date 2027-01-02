@@ -773,3 +773,50 @@ describe('colorArea changeEnd', () => {
     wrapper.unmount()
   })
 })
+
+it('reads HSB saturation from a hex color before the first step', async () => {
+  const wrapper = mount(ColorArea, {
+    props: { defaultValue: '#3b82f6', colorSpace: 'hsb', xChannel: 'saturation', yChannel: 'brightness' },
+  })
+  expect(getXValue(wrapper)).toBe(76)
+  await keydown(wrapper, 'ArrowRight')
+  expect(getXValue(wrapper)).toBe(77)
+})
+
+it('keeps HSB saturation when the other axis is hue', async () => {
+  const wrapper = mount(ColorArea, {
+    props: { defaultValue: '#3b82f6', colorSpace: 'hsb', xChannel: 'hue', yChannel: 'saturation' },
+  })
+  await keydown(wrapper, 'ArrowUp')
+  const root = wrapper.getComponent(ColorAreaRoot)
+  expect(root.emitted('update:color')?.[0][0]).toMatchObject({ space: 'hsb', s: 77 })
+})
+
+it('keeps the hue of a gray HSL color when raising HSB saturation', async () => {
+  const wrapper = mount(ColorAreaRoot, {
+    props: {
+      modelValue: { space: 'hsl', h: 200, s: 0, l: 50, alpha: 1 },
+      colorSpace: 'hsb',
+      xChannel: 'hue',
+      yChannel: 'saturation',
+    },
+    slots: { default: () => h(ColorAreaArea, null, () => h(ColorAreaThumb)) },
+  })
+  expect(getXValue(wrapper)).toBe(200)
+  await keydown(wrapper, 'ArrowUp')
+  expect(wrapper.emitted('update:color')?.[0][0]).toMatchObject({ h: 200, s: 1 })
+})
+
+it('uses HSB saturation when brightness is an axis even with the default color space', async () => {
+  const wrapper = mount(ColorAreaRoot, {
+    props: {
+      modelValue: { space: 'hsb', h: 0, s: 50, b: 60, alpha: 1 },
+      xChannel: 'saturation',
+      yChannel: 'brightness',
+    },
+    slots: { default: () => h(ColorAreaArea, null, () => h(ColorAreaThumb)) },
+  })
+  expect(getXValue(wrapper)).toBe(50)
+  await keydown(wrapper, 'ArrowRight')
+  expect(wrapper.emitted('update:color')?.[0][0]).toMatchObject({ s: 51, b: 60 })
+})

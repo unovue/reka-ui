@@ -1638,3 +1638,65 @@ describe('mobile virtual keyboard input (#3622)', () => {
     expect(dayPeriod.textContent?.trim()).toBe('PM')
   })
 })
+
+it('types a time with digits of another numbering system', async () => {
+  const { user, hour, getByTestId } = setup({
+    timeFieldProps: { locale: 'en-GB', granularity: 'second', defaultValue: new Temporal.PlainTime(1, 2, 3) },
+  })
+
+  await user.click(hour)
+  await user.keyboard('٢٣٤٥۵۶')
+
+  expect(hour).toHaveTextContent('23')
+  expect(getByTestId('minute')).toHaveTextContent('45')
+  expect(getByTestId('second')).toHaveTextContent('56')
+})
+
+describe('timeField - value announced by the segments', () => {
+  it.each([
+    { name: '2 PM', props: { modelValue: new Temporal.PlainTime(14, 0) }, text: '2', now: '2', max: '12', valueText: '2 PM' },
+    { name: 'midnight', props: { modelValue: new Temporal.PlainTime(0, 0) }, text: '12', now: '12', max: '12', valueText: '12 AM' },
+    { name: 'noon with `hourCycle`', props: { modelValue: new Temporal.PlainTime(12, 0), hourCycle: 12 as const }, text: '12', now: '12', max: '12', valueText: '12 PM' },
+    { name: '14:00', props: { modelValue: new Temporal.PlainTime(14, 0), hourCycle: 24 as const }, text: '14', now: '14', max: '23', valueText: '14' },
+  ])('announces the hour that is shown - $name', ({ props, text, now, max, valueText }) => {
+    const { hour } = setup({ timeFieldProps: props })
+
+    expect(hour).toHaveTextContent(text)
+    expect(hour).toHaveAttribute('aria-valuenow', now)
+    expect(hour).toHaveAttribute('aria-valuemax', max)
+    expect(hour).toHaveAttribute('aria-valuetext', valueText)
+  })
+
+  it('announces a typed 0, not the value of the placeholder', async () => {
+    const { user, getByTestId } = setup({
+      timeFieldProps: { placeholder: new Temporal.PlainTime(9, 30, 45), hourCycle: 24, granularity: 'second' },
+    })
+
+    for (const part of ['hour', 'minute', 'second']) {
+      const segment = getByTestId(part)
+      expect(segment).toHaveAttribute('aria-valuetext', 'Empty')
+      await user.click(segment)
+      await user.keyboard('0')
+
+      expect(segment).toHaveTextContent('00')
+      expect(segment).toHaveAttribute('aria-valuenow', '0')
+      expect(segment).toHaveAttribute('aria-valuetext', '0')
+    }
+  })
+
+  it.each([
+    { name: '24', placeholder: new Temporal.PlainTime(9, 30), part: 'hour', keys: '24', text: '23', now: '23' },
+    { name: 'an hour skipped by DST', placeholder: Temporal.ZonedDateTime.from('2026-03-08T05:30[America/New_York]'), part: 'hour', keys: '2', text: '03', now: '3' },
+    { name: 'a minute skipped by DST', placeholder: Temporal.ZonedDateTime.from('2026-10-04T02:45[Australia/Lord_Howe]'), part: 'minute', keys: '10', text: '40', now: '40' },
+  ])('announces the value that is shown for a typed value the field adjusts - $name', async ({ placeholder, part, keys, text, now }) => {
+    const { user, getByTestId } = setup({ timeFieldProps: { placeholder, hourCycle: 24 } })
+    const segment = getByTestId(part)
+
+    await user.click(segment)
+    await user.keyboard(keys)
+
+    expect(segment).toHaveTextContent(text)
+    expect(segment).toHaveAttribute('aria-valuenow', now)
+    expect(segment).toHaveAttribute('aria-valuetext', now)
+  })
+})

@@ -296,6 +296,46 @@ describe('calendar — granularity="year" (replaces YearPicker)', () => {
     expect(getByTestId('cell-2020-01-01')).toHaveTextContent('2020')
   })
 
+  it.each([
+    { navigation: 'default', paging: {} },
+    { navigation: 'custom', paging: { nextPage: (date: DateValue) => date.add({ years: 12 }), prevPage: (date: DateValue) => date.subtract({ years: 12 }) } },
+  ])('can open a page that is only partly in range with $navigation navigation', async ({ paging }) => {
+    const { user, getByTestId } = setupUnit({
+      granularity: 'year',
+      defaultPlaceholder: new Temporal.PlainDate(1980, 1, 20),
+      minValue: new Temporal.PlainDate(1975, 6, 1),
+      maxValue: new Temporal.PlainDate(1995, 6, 1),
+      ...paging,
+    })
+    const next = getByTestId('next-button')
+    const prev = getByTestId('prev-button')
+    expect(getByTestId('heading')).toHaveTextContent('1980 - 1991')
+    expect(next).not.toHaveAttribute('data-disabled')
+    expect(prev).not.toHaveAttribute('data-disabled')
+
+    await user.click(next)
+    expect(getByTestId('heading')).toHaveTextContent('1992 - 2003')
+    expect(next).toHaveAttribute('data-disabled')
+
+    await user.click(prev)
+    await user.click(prev)
+    expect(getByTestId('heading')).toHaveTextContent('1968 - 1979')
+    expect(prev).toHaveAttribute('data-disabled')
+  })
+
+  it('disables a custom page button when it brings no selectable year into view', () => {
+    const { getByTestId } = setupUnit({
+      granularity: 'year',
+      defaultPlaceholder: new Temporal.PlainDate(1980, 1, 20),
+      minValue: new Temporal.PlainDate(1982, 6, 1),
+      maxValue: new Temporal.PlainDate(1985, 6, 1),
+      nextPage: (date: DateValue) => date.add({ years: 1 }),
+      prevPage: (date: DateValue) => date.subtract({ years: 1 }),
+    })
+    expect(getByTestId('next-button')).toHaveAttribute('data-disabled')
+    expect(getByTestId('prev-button')).toHaveAttribute('data-disabled')
+  })
+
   it('selects a year and keeps the placeholder month and day', async () => {
     const onUpdate = vi.fn()
     const { user, getByTestId } = setupUnit({ granularity: 'year', defaultPlaceholder: sep5 }, { 'onUpdate:modelValue': onUpdate })

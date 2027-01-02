@@ -7,6 +7,7 @@ import { toValue } from 'vue'
 import { getDaysInMonth } from '@/date/comparators'
 import { cycleField, getFieldValue, setFields } from '@/date/temporal'
 import { snapValueToStep, useKbd } from '@/shared'
+import { toLatinDigits } from '@/shared/toLatinDigits'
 import { dateFieldMessages, messagesTranslate } from '@/shared/translations'
 import { clearPendingInputKey, consumePendingInputKey, dispatchReplayedKeydown, getDedupKey, getReplayTarget, isReplayingInput, recordPendingInputKey, registerPendingInputScope, replaySegmentChars } from './inputReplay'
 import { isSegmentDayValid } from './parser'
@@ -37,10 +38,31 @@ type DateTimeValueIncrementation = {
   prevValue: number | null
 }
 
+type DisplayedHourCycle = Intl.ResolvedDateTimeFormatOptions['hourCycle']
+
+/**
+ * The hour the user sees for an hour stored as 0-23: 15 is 3 in a 12-hour field.
+ * Midnight and noon are shown as 12 in `h12`, and as 0 in `h11`.
+ */
+function getDisplayedHour(hour: number, hourCycle: DisplayedHourCycle) {
+  if (hourCycle === 'h12')
+    return hour % 12 || 12
+  return hourCycle === 'h11' ? hour % 12 : hour
+}
+
+/** The hour cycle of each locale. The segments read it in their render, and resolving it is slow. */
+const localeHourCycles = new Map<string, DisplayedHourCycle>()
+function getLocaleHourCycle(locale: string) {
+  if (!localeHourCycles.has(locale))
+    localeHourCycles.set(locale, new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hourCycle)
+  return localeHourCycles.get(locale)
+}
+
 type SegmentAttrProps = {
   disabled: boolean
   segmentValues: SegmentValueObj
-  hourCycle: HourCycle
+  /** The hour cycle the hour is shown in. Only set for the hour segment. */
+  hourCycle: DisplayedHourCycle
   placeholder: DateValue
   formatter: Formatter
   t: Translate
@@ -135,11 +157,13 @@ function hourSegmentAttrs(props: SegmentAttrProps) {
   if (!('hour' in segmentValues) || !('hour' in placeholder))
     return {}
   const isEmpty = segmentValues.hour === null
-  const date = segmentValues.hour ? setFields(placeholder, { hour: segmentValues.hour }) : placeholder
-  const valueMin = hourCycle === 12 ? 1 : 0
-  const valueMax = hourCycle === 12 ? 12 : 23
-  const valueNow = date.hour
-  const valueText = isEmpty ? props.t('dateFieldEmpty') : `${valueNow} ${segmentValues.dayPeriod ?? ''}`
+  const is12Hour = hourCycle === 'h11' || hourCycle === 'h12'
+  const valueMin = hourCycle === 'h12' ? 1 : 0
+  const valueMax = is12Hour ? valueMin + 11 : 23
+  // Read through `setFields`, as the shown text is: a typed 24 becomes 23, and a time skipped by DST moves past the gap
+  const valueNow = getDisplayedHour(setFields(placeholder, { hour: segmentValues.hour ?? placeholder.hour }).hour, hourCycle)
+  const filledText = is12Hour ? `${valueNow} ${segmentValues.dayPeriod ?? ''}`.trim() : `${valueNow}`
+  const valueText = isEmpty ? props.t('dateFieldEmpty') : filledText
 
   return {
     ...commonSegmentAttrs(props),
@@ -156,10 +180,7 @@ function minuteSegmentAttrs(props: SegmentAttrProps) {
   if (!('minute' in segmentValues) || !('minute' in placeholder))
     return {}
   const isEmpty = segmentValues.minute === null
-  const date = segmentValues.minute
-    ? setFields(placeholder, { minute: segmentValues.minute })
-    : placeholder
-  const valueNow = date.minute
+  const valueNow = setFields(placeholder, { minute: segmentValues.minute ?? placeholder.minute }).minute
   const valueMin = 0
   const valueMax = 59
   const valueText = isEmpty ? props.t('dateFieldEmpty') : `${valueNow}`
@@ -179,10 +200,7 @@ function secondSegmentAttrs(props: SegmentAttrProps) {
   if (!('second' in segmentValues) || !('second' in placeholder))
     return {}
   const isEmpty = segmentValues.second === null
-  const date = segmentValues.second
-    ? setFields(placeholder, { second: segmentValues.second })
-    : placeholder
-  const valueNow = date.second
+  const valueNow = setFields(placeholder, { second: segmentValues.second ?? placeholder.second }).second
   const valueMin = 0
   const valueMax = 59
   const valueText = isEmpty ? props.t('dateFieldEmpty') : `${valueNow}`
@@ -687,7 +705,7 @@ export class DateFieldSegmentController {
     return segmentBuilders[toValue(props.part)]?.attrs({
       disabled: props.disabled.value,
       placeholder: props.placeholder.value,
-      hourCycle: props.context.hourCycle,
+      hourCycle: toValue(props.part) === 'hour' ? this.getDisplayedHourCycle() : undefined,
       segmentValues: props.segmentValues.value,
       formatter: props.formatter,
       t: props.translate ?? messagesTranslate(dateFieldMessages),
@@ -707,7 +725,7 @@ export class DateFieldSegmentController {
     }
 
     if (isNumberString(e.key)) {
-      const num = Number.parseInt(e.key)
+      const num = Number.parseInt(toLatinDigits(e.key))
       // Any day a month of this calendar can have: whether the month has it is checked once every segment is filled.
       const { value, moveToNext } = this.updateDayOrMonth(getDaysInLongestMonth(this.props.placeholder.value), num, prevValue, e)
 
@@ -735,7 +753,7 @@ export class DateFieldSegmentController {
     }
 
     if (isNumberString(e.key)) {
-      const num = Number.parseInt(e.key)
+      const num = Number.parseInt(toLatinDigits(e.key))
       const { value, moveToNext } = this.updateDayOrMonth(12, num, prevValue, e)
 
       this.props.segmentValues.value.month = value
@@ -762,7 +780,7 @@ export class DateFieldSegmentController {
     }
 
     if (isNumberString(e.key)) {
-      const num = Number.parseInt(e.key)
+      const num = Number.parseInt(toLatinDigits(e.key))
       const { value, moveToNext } = this.updateYear(num, prevValue)
 
       this.props.segmentValues.value.year = value
@@ -777,24 +795,21 @@ export class DateFieldSegmentController {
     }
   }
 
-  getLocaleHourCycle() {
-    return new Intl.DateTimeFormat(this.props.formatter.getLocale(), { hour: 'numeric' }).resolvedOptions().hourCycle
+  getDisplayedHourCycle(): DisplayedHourCycle {
+    const { hourCycle } = this.props.context
+    if (hourCycle !== undefined)
+      return hourCycle === 12 ? 'h12' : 'h23'
+    return getLocaleHourCycle(this.props.formatter.getLocale())
   }
 
   is12Hour() {
-    const { hourCycle } = this.props.context
-    if (hourCycle !== undefined)
-      return hourCycle === 12
-    const localeHourCycle = this.getLocaleHourCycle()
-    return localeHourCycle === 'h11' || localeHourCycle === 'h12'
+    const hourCycle = this.getDisplayedHourCycle()
+    return hourCycle === 'h11' || hourCycle === 'h12'
   }
 
-  /** The hour as the segment shows it: 3 PM is stored as 15. An `h11` locale starts at 0. */
+  /** The hour as the segment shows it: 3 PM is stored as 15. */
   toDisplayHour(value: number | null) {
-    if (value === null || !this.is12Hour())
-      return value
-    const isZeroBased = this.props.context.hourCycle === undefined && this.getLocaleHourCycle() === 'h11'
-    return value % 12 || (isZeroBased ? 0 : 12)
+    return value === null ? value : getDisplayedHour(value, this.getDisplayedHourCycle())
   }
 
   /** The 24-hour value of an hour as the segment shows it. */
@@ -833,7 +848,7 @@ export class DateFieldSegmentController {
     }
 
     if (isNumberString(e.key)) {
-      const num = Number.parseInt(e.key)
+      const num = Number.parseInt(toLatinDigits(e.key))
       const is12Hour = this.is12Hour()
       const max = is12Hour ? 12 : 24
 
@@ -873,7 +888,7 @@ export class DateFieldSegmentController {
     }
 
     if (isNumberString(e.key)) {
-      const num = Number.parseInt(e.key)
+      const num = Number.parseInt(toLatinDigits(e.key))
 
       const { value, moveToNext } = this.updateMinuteOrSecond(num, prevValue)
 
@@ -902,7 +917,7 @@ export class DateFieldSegmentController {
     }
 
     if (isNumberString(e.key)) {
-      const num = Number.parseInt(e.key)
+      const num = Number.parseInt(toLatinDigits(e.key))
       const { value, moveToNext } = this.updateMinuteOrSecond(num, prevValue)
 
       this.props.segmentValues.value.second = value
@@ -980,7 +995,7 @@ export class DateFieldSegmentController {
     // (copy, paste, select all, find, reload), not input for the segment. Named keys are handled
     // as before, modifier or not: an arrow still steps. Control with Alt is AltGr on Windows,
     // which some layouts type characters with.
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.length === 1)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && toLatinDigits(e.key).length === 1)
       return
     // Segments don't use Escape; leave it to an enclosing layer such as a Dialog.
     if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE)
@@ -1097,7 +1112,8 @@ export class DateFieldSegmentController {
     const doc = (e.target as Node | null)?.ownerDocument
 
     if (e.inputType === 'insertText' || e.inputType === 'insertReplacementText') {
-      const data = e.data ?? e.dataTransfer?.getData('text/plain')
+      // Converted first: some scripts have digits of two UTF-16 units, such as Adlam.
+      const data = toLatinDigits(e.data ?? e.dataTransfer?.getData('text/plain') ?? '')
       if (data) {
         if (data.length === 1 && consumePendingInputKey(focusNext, true, data))
           return
