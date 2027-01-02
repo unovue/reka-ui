@@ -318,6 +318,26 @@ async function createAccount(values) {
 
 Pass the errors the server returned as `errors`, keyed by field `name`. Each one shows in its field's `FieldError` (one without `match`) until the user edits that field. When errors arrive in answer to a submission, focus moves to the first field they invalidate.
 
+### A control outside its form
+
+Like a native `input`, a Reka UI control belongs to the `<form>` it is inside. To place it elsewhere on the page, such as in a toolbar or a table row, give it the form's `id` as its `form` prop. It then submits and resets with that form, and the form's native validation covers it.
+
+```vue
+<template>
+  <form id="checkout" action="/orders" method="post">
+    <button type="submit">
+      Order
+    </button>
+  </form>
+
+  <SwitchRoot name="gift" form="checkout">
+    <SwitchThumb />
+  </SwitchRoot>
+</template>
+```
+
+`form` covers the native form only. A `FormRoot` validates, and passes to `@form-submit`, the fields rendered inside it.
+
 ### Resetting
 
 A native reset, from a `type="reset"` button or `form.reset()`, puts every Reka UI control of the form back to its `defaultValue`, the way a native input goes back to its default. A control without a `defaultValue` goes back to its empty value. Every `FieldRoot` in the form clears its touched, dirty and validation state, and `filled` follows the value the reset left. This works in a plain `<form>` too, with or without a `FieldRoot`.
@@ -368,7 +388,7 @@ A control bound with `v-model` receives the default through `update:modelValue`,
 The rules follow the native ones:
 
 - Every Reka UI form control inside the form is reset, named or not, and disabled or not. A control inside another control, such as the checkboxes of a `CheckboxGroupRoot`, is reset by the outer one.
-- A control whose root is a `<button>` (Checkbox, Switch, Toggle) follows that button's `form` attribute: outside the form and naming it, it is reset with it; inside the form and naming another one, it is not.
+- A control with a [`form` prop](#a-control-outside-its-form) is reset with the form it names, and not with one it is inside.
 - Calling `preventDefault()` on the `reset` event keeps every value and every field's state.
 - Text typed into a control but not committed is dropped: a `ComboboxInput` shows the selected value again, and a date or time field loses the segments typed without completing a value.
 

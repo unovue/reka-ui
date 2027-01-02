@@ -34,6 +34,12 @@
     'required': false
   },
   {
+    'name': 'form',
+    'description': '<p>The <code>id</code> of the form that owns the field. Use it when the control is not inside that form.\nBy default, the field belongs to the form it is inside.</p>\n',
+    'type': 'string',
+    'required': false
+  },
+  {
     'name': 'id',
     'description': '<p>Id of the element</p>\n',
     'type': 'string',
@@ -130,6 +136,7 @@
 | `defaultValue` | The default value of the pin inputs when it is initially rendered. Use when you do not need to control its checked state. | `PinInputValue<Type>` | No | - |
 | `dir` | The reading direction of the combobox when applicable. \<br> If omitted, inherits globally from `ConfigProvider` or assumes LTR (left-to-right) reading mode. | `"ltr" \| "rtl"` | No | - |
 | `disabled` | When `true`, prevents the user from interacting with the pin input | `boolean` | No | - |
+| `form` | The `id` of the form that owns the field. Use it when the control is not inside that form. By default, the field belongs to the form it is inside. | `string` | No | - |
 | `id` | Id of the element | `string` | No | - |
 | `mask` | When `true`, pin inputs will be treated as password. | `boolean` | No | - |
 | `modelValue` | The controlled checked state of the pin input. Can be binded as `v-model`. | `PinInputValue<Type> \| null` | No | - |

@@ -113,7 +113,7 @@ defineSlots<{
 
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 const dir = useDirection(() => props.dir)
 
 // Optional Field participation: `null` outside a `FieldRoot`, so every
@@ -156,7 +156,7 @@ if (field)
 const focusWithin = useFieldFocusWithin(field, currentElement as Ref<HTMLElement | undefined>)
 const fieldAttrs = focusWithin && { onFocusin: focusWithin.onFocusin, onFocusout: focusWithin.onFocusout }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -176,6 +176,7 @@ const bindFormReset = formResetBinder(onFormReset)
         type="text"
         :value="colorToString(color, 'hex')"
         :name="(field ? field.name(name) : name)!"
+        :form="form || undefined"
         :disabled="context.disabled.value"
         :required="field ? field.required(required) : required"
       />
@@ -184,6 +185,7 @@ const bindFormReset = formResetBinder(onFormReset)
         type="text"
         :value="xValue"
         :name="xName"
+        :form="form || undefined"
         :disabled="context.disabled.value"
       />
       <VisuallyHiddenInput
@@ -191,6 +193,7 @@ const bindFormReset = formResetBinder(onFormReset)
         type="text"
         :value="yValue"
         :name="yName"
+        :form="form || undefined"
         :disabled="context.disabled.value"
       />
     </template>

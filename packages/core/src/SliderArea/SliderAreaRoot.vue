@@ -128,7 +128,7 @@ const { minX, maxX, minY, maxY, stepX, stepY, minXStepsBetweenThumbs, minYStepsB
 const dir = useDirection(propDir)
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 const { getItems } = useCollection({ isProvider: true })
 useCollectionSlot(currentElement)
 
@@ -175,7 +175,7 @@ const { state: modelValue, setState, isControlled } = useControllableState<numbe
 
 // A native reset of the owning form puts the value back to `defaultValue`.
 function onFormReset(event: Event) { resetControllableState(isControlled, event) }
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 
 const currentModelValue = computed(() => Array.isArray(modelValue.value) ? [...modelValue.value] : [])
 
@@ -476,6 +476,7 @@ provideSliderAreaRootContext({
       type="hidden"
       :value="JSON.stringify(modelValue)"
       :name="name"
+      :form="form || undefined"
       :required="required"
       :disabled="disabled"
     />

@@ -150,7 +150,7 @@ const dir = useDirection(() => props.dir)
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
 const { focused } = useFocusWithin(currentElement)
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 const { getItems } = useCollection({ isProvider: true })
 useCollectionSlot(currentElement)
@@ -226,7 +226,7 @@ const focusWithin = useFieldFocusWithin(field && {
 }, currentElement as Ref<HTMLElement | undefined>)
 const fieldFocusHandlers = focusWithin && { onFocusin: focusWithin.onFocusin, onFocusout: focusWithin.onFocusout }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -241,6 +241,7 @@ const bindFormReset = formResetBinder(onFormReset)
     <VisuallyHiddenInput
       v-if="resolvedName() && isFormControl"
       :name="resolvedName()!"
+      :form="form || undefined"
       :value="modelValue"
       :required="resolvedRequired()"
       :disabled="resolvedDisabled()"

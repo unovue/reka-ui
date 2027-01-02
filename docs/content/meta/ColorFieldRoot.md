@@ -50,6 +50,12 @@
     'default': 'false'
   },
   {
+    'name': 'form',
+    'description': '<p>The <code>id</code> of the form that owns the field. Use it when the control is not inside that form.\nBy default, the field belongs to the form it is inside.</p>\n',
+    'type': 'string',
+    'required': false
+  },
+  {
     'name': 'locale',
     'description': '<p>The locale to use for number formatting.</p>\n',
     'type': 'string',
@@ -141,6 +147,7 @@
 | `defaultValue` | The default color value (uncontrolled). A string is parsed once. | `string \| Color` | No | `"#000000"` |
 | `disabled` | When `true`, prevents the user from interacting with the field. | `boolean` | No | `false` |
 | `disableWheelChange` | When `true`, prevents the value from changing on wheel scroll. | `boolean` | No | `false` |
+| `form` | The `id` of the form that owns the field. Use it when the control is not inside that form. By default, the field belongs to the form it is inside. | `string` | No | - |
 | `locale` | The locale to use for number formatting. | `string` | No | - |
 | `modelValue` | The color value (controlled). A string is parsed once; emitted values are always `Color` objects. | `string \| Color` | No | - |
 | `name` | The name of the field. Submitted with its owning form as part of a name/value pair. | `string` | No | - |

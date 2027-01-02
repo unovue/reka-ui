@@ -43,6 +43,7 @@ export interface UseDateRangePickerProps {
   dir?: MaybeRefOrGetter<Direction | undefined>
   id?: MaybeRefOrGetter<string | undefined>
   name?: MaybeRefOrGetter<string | undefined>
+  form?: MaybeRefOrGetter<string | undefined>
   required?: MaybeRefOrGetter<boolean | undefined>
   disabled?: MaybeRefOrGetter<boolean | undefined>
   readonly?: MaybeRefOrGetter<boolean | undefined>
@@ -243,6 +244,7 @@ export function useDateRangePicker(props: UseDateRangePickerProps = {}): UseDate
   const context: DateRangePickerRootContext = {
     id: getterRef(() => toValue(props.id)),
     name: getterRef(() => toValue(props.name)),
+    form: getterRef(() => toValue(props.form)),
     minValue: getterRef(() => toValue(props.minValue)),
     maxValue: getterRef(() => toValue(props.maxValue)),
     hourCycle: getterRef(() => toValue(props.hourCycle)),

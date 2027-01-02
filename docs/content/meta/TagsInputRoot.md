@@ -79,6 +79,12 @@
     'required': false
   },
   {
+    'name': 'form',
+    'description': '<p>The <code>id</code> of the form that owns the field. Use it when the control is not inside that form.\nBy default, the field belongs to the form it is inside.</p>\n',
+    'type': 'string',
+    'required': false
+  },
+  {
     'name': 'id',
     'description': '',
     'type': 'string',
@@ -166,6 +172,7 @@
 | `disabled` | When `true`, prevents the user from interacting with the tags input. | `boolean` | No | - |
 | `displayValue` | Display the value of the tag. Useful when you want to apply modifications to the value like adding a suffix or when using object as values | `((value: string) => string)` | No | `value.toString()` |
 | `duplicate` | When `true`, allow duplicated tags. | `boolean` | No | - |
+| `form` | The `id` of the form that owns the field. Use it when the control is not inside that form. By default, the field belongs to the form it is inside. | `string` | No | - |
 | `id` |  | `string` | No | - |
 | `max` | Maximum number of tags. | `number` | No | `0` |
 | `modelValue` | The controlled value of the tags input. Can be bind as `v-model`. | `string[] \| null` | No | - |

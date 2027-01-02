@@ -106,7 +106,7 @@ const roving = useRovingFocusItem({
   active: () => checked.value,
 })!
 
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 // Fallthrough attrs, read in render only: an attrs change re-renders the part.
 const attrs = useUntrackedAttrs()
@@ -182,6 +182,7 @@ function elementProps() {
     :value="value"
     :checked="!!checked"
     :name="name"
+    :form="form || undefined"
     :disabled="disabled"
     :required="required"
   />

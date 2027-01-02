@@ -5,9 +5,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { CheckboxGroupRoot, CheckboxRoot } from '@/Checkbox'
+import { ColorSwatchPickerRoot } from '@/ColorSwatchPicker'
 import { FieldRoot } from '@/Field'
 import { FormRoot, useForm } from '@/Form'
+import { ListboxRoot } from '@/Listbox'
+import { RadioGroupItem, RadioGroupRoot } from '@/RadioGroup'
+import { RatingRoot } from '@/Rating'
+import { SliderAreaRoot } from '@/SliderArea'
 import { SwitchRoot } from '@/Switch'
+import { ToolbarRoot, ToolbarToggleGroup } from '@/Toolbar'
 import { formResetBinder } from './formReset'
 
 // The delegated `reset` listener and the controls bound to it, in jsdom: what a
@@ -318,6 +324,122 @@ describe('given `useForm().reset()`', () => {
     expect(checkbox.getAttribute('aria-checked')).toBe('false')
     expect(onUpdate).not.toHaveBeenCalled()
     expect(state()).toEqual([])
+  })
+})
+
+describe('given the `form` prop', () => {
+  const press = async (testId: string) => {
+    document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!.click()
+    await nextTick()
+  }
+  const checked = (testId: string) => document.querySelector(`[data-testid="${testId}"]`)!.getAttribute('aria-checked')
+  const checkbox = (testId: string, props: Record<string, unknown> = {}) => h(CheckboxRoot, { 'data-testid': testId, 'defaultValue': true, ...props })
+
+  it('follows the prop when it changes', async () => {
+    const owner = ref<string | undefined>('a')
+    wrapper = mount({ render: () => [h('form', { id: 'a' }), h('form', { id: 'b' }), checkbox('box', { form: owner.value, name: 'box' })] }, { attachTo: document.body })
+    const [a, b] = Array.from(document.querySelectorAll('form'))
+    const names = (form: HTMLFormElement) => Array.from(new FormData(form).keys())
+    expect(names(a)).toEqual(['box'])
+
+    owner.value = 'b'
+    await nextTick()
+    expect(names(a)).toEqual([])
+    expect(names(b)).toEqual(['box'])
+    await press('box')
+    a.reset()
+    await nextTick()
+    expect(checked('box')).toBe('false')
+    b.reset()
+    await nextTick()
+    expect(checked('box')).toBe('true')
+
+    owner.value = undefined
+    await nextTick()
+    expect(document.querySelector('input[name="box"]')).toBeNull()
+  })
+
+  it('leaves a control in the form it is inside when empty', async () => {
+    const { form } = mountForm(() => h('form', checkbox('box', { form: '', name: 'box' })))
+    expect(Array.from(new FormData(form).keys())).toEqual(['box'])
+    await press('box')
+    form.reset()
+    await nextTick()
+    expect(checked('box')).toBe('true')
+  })
+
+  it('resets the `FieldRoot` of a control outside the form, and leaves one of another form', async () => {
+    const field = (testId: string, form?: string) => h(FieldRoot, { 'data-testid': `${testId}-field` }, () => checkbox(testId, { form }))
+    const { form } = mountForm(() => h('div', [h('form', { id: 'a' }), field('associated', 'a'), field('unrelated')]))
+    const dirty = (testId: string) => document.querySelector(`[data-testid="${testId}-field"]`)!.hasAttribute('data-dirty')
+    await press('associated')
+    await press('unrelated')
+    expect([dirty('associated'), dirty('unrelated')]).toEqual([true, true])
+
+    form.reset()
+    await afterReset()
+    expect([checked('associated'), checked('unrelated')]).toEqual(['true', 'false'])
+    expect([dirty('associated'), dirty('unrelated')]).toEqual([false, true])
+  })
+
+  it('leaves the `FieldRoot` of a control that names another form', async () => {
+    mountForm(() => h('div', [
+      h('form', { id: 'a' }),
+      h('form', { id: 'b' }, h(FieldRoot, { 'data-testid': 'field' }, () => checkbox('box', { form: 'a' }))),
+    ]))
+    const [a, b] = Array.from(document.querySelectorAll('form'))
+    const dirty = () => document.querySelector('[data-testid="field"]')!.hasAttribute('data-dirty')
+    await press('box')
+
+    b.reset()
+    await afterReset()
+    expect([checked('box'), dirty()]).toEqual(['false', true])
+
+    a.reset()
+    await afterReset()
+    expect([checked('box'), dirty()]).toEqual(['true', false])
+  })
+
+  it('resets a control inside another one that is not in the form', async () => {
+    const { form } = mountForm(() => h('div', [
+      h('form', { id: 'a' }),
+      h(ListboxRoot, () => checkbox('box', { form: 'a' })),
+    ]))
+    await press('box')
+    expect(checked('box')).toBe('false')
+
+    form.reset()
+    await nextTick()
+    expect(checked('box')).toBe('true')
+  })
+
+  it('renders the hidden input on the server with it', async () => {
+    const html = await renderToString(createSSRApp({ render: () => checkbox('box', { form: 'a', name: 'box' }) }))
+    expect(html).toMatch(/<input[^>]* form="a"/)
+  })
+})
+
+// The controls `Form/FormReset.browser.test.ts` has no case for.
+describe.each<[string, (props: Record<string, unknown>) => VNode, unknown, [string, string][]]>([
+  ['ColorSwatchPicker', props => h(ColorSwatchPickerRoot, props), '#ff0000', [['field', '#ff0000']]],
+  ['Rating', props => h(RatingRoot, props), 3, [['field', '3']]],
+  ['SliderArea', props => h(SliderAreaRoot, props), [[10, 20]], [['field', '[[10,20]]']]],
+  ['ToolbarToggleGroup', props => h(ToolbarRoot, () => h(ToolbarToggleGroup, { type: 'single', ...props })), 'bold', [['field', 'bold']]],
+  ['RadioGroupItem', ({ defaultValue, ...props }) => h(RadioGroupRoot, { defaultValue: defaultValue as string }, () => h(RadioGroupItem, { value: 'on', ...props })), 'on', [['field', 'on']]],
+])('given a %s outside the form its `form` prop names', (_, render, defaultValue, data) => {
+  it('submits with that form', () => {
+    const { form } = mountForm(() => h('div', [h('form', { id: 'owner' }), render({ name: 'field', form: 'owner', defaultValue })]))
+    expect(Array.from(new FormData(form).entries())).toEqual(data)
+  })
+})
+
+describe('given a control around the form', () => {
+  it('resets the controls inside the form, not the one around it', async () => {
+    const reset = { around: vi.fn(), inside: vi.fn() }
+    const { form } = mountForm(() => h('div', { onVnodeMounted: formResetBinder(reset.around) }, h('form', h('div', { onVnodeMounted: formResetBinder(reset.inside) }))))
+    form.reset()
+    expect(reset.around).not.toHaveBeenCalled()
+    expect(reset.inside).toHaveBeenCalledTimes(1)
   })
 })
 

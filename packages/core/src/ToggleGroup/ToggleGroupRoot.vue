@@ -128,7 +128,7 @@ const { modelValue, root, context, isControlled } = useToggleGroup({
   loop: () => props.loop,
   rovingFocus: () => props.rovingFocus,
 })
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 provideToggleGroupRootContext(context)
 // A group with no value has no pressed item. Without roving focus there is no group to tell.
@@ -156,7 +156,7 @@ function renderAttrs(attrs: Record<string, unknown>) {
   ), Object.keys(attrs))
 }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -175,6 +175,7 @@ const bindFormReset = formResetBinder(onFormReset)
       <VisuallyHiddenInput
         v-if="resolvedName() && isFormControl"
         :name="resolvedName()!"
+        :form="form || undefined"
         :required="resolvedRequired()"
         :disabled="resolvedDisabled()"
         :value="modelValue"

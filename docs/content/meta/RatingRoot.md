@@ -40,6 +40,12 @@
     'required': false
   },
   {
+    'name': 'form',
+    'description': '<p>The <code>id</code> of the form that owns the field. Use it when the control is not inside that form.\nBy default, the field belongs to the form it is inside.</p>\n',
+    'type': 'string',
+    'required': false
+  },
+  {
     'name': 'hoverable',
     'description': '<p>When <code>true</code>, the rating previews the value under the pointer on hover.</p>\n',
     'type': 'boolean',
@@ -131,6 +137,7 @@
 | `defaultValue` | The rating value when initially rendered. Use when you do not need to control the state of the rating. | `number` | No | - |
 | `dir` | The reading direction of the combobox when applicable. \<br> If omitted, inherits globally from `ConfigProvider` or assumes LTR (left-to-right) reading mode. | `"ltr" \| "rtl"` | No | - |
 | `disabled` | When `true`, prevents the user from interacting with radio items. | `boolean` | No | - |
+| `form` | The `id` of the form that owns the field. Use it when the control is not inside that form. By default, the field belongs to the form it is inside. | `string` | No | - |
 | `hoverable` | When `true`, the rating previews the value under the pointer on hover. | `boolean` | No | - |
 | `length` | The number of rating items to render. | `number` | No | `5` |
 | `loop` | When `true`, keyboard navigation will loop from last item to first, and vice versa. | `boolean` | No | - |

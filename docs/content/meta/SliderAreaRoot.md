@@ -36,6 +36,12 @@
     'default': 'false'
   },
   {
+    'name': 'form',
+    'description': '<p>The <code>id</code> of the form that owns the field. Use it when the control is not inside that form.\nBy default, the field belongs to the form it is inside.</p>\n',
+    'type': 'string',
+    'required': false
+  },
+  {
     'name': 'invertedX',
     'description': '<p>Whether the X axis is visually inverted.</p>\n',
     'type': 'boolean',
@@ -170,6 +176,7 @@
 | `defaultValue` | The value of the slider area when initially rendered. Use when you do not need to control the state. | `number[][]` | No | `[[0, 0]] as number[][]` |
 | `dir` | The reading direction. If omitted, inherits globally from `ConfigProvider` or assumes LTR. | `"ltr" \| "rtl"` | No | - |
 | `disabled` | When `true`, prevents the user from interacting with the slider area. | `boolean` | No | `false` |
+| `form` | The `id` of the form that owns the field. Use it when the control is not inside that form. By default, the field belongs to the form it is inside. | `string` | No | - |
 | `invertedX` | Whether the X axis is visually inverted. | `boolean` | No | `false` |
 | `invertedY` | Whether the Y axis is visually inverted. | `boolean` | No | `false` |
 | `maxX` | The maximum value for the X axis. | `number` | No | `100` |

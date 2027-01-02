@@ -116,7 +116,7 @@ if (field)
 if (!toggleGroupContext)
   useAgentRegistration('toggle', pressed, props, currentElement, setPressed)
 
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 // A native reset of the owning form puts the value back to `defaultValue`. A
 // toggle in a group is reset by the group.
@@ -146,7 +146,7 @@ function renderAttrs(attrs: Record<string, unknown>) {
   ))
 }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -170,6 +170,7 @@ const bindFormReset = formResetBinder(onFormReset)
     v-if="resolvedName() && !toggleGroupContext && isFormControl"
     type="checkbox"
     :name="resolvedName()!"
+    :form="form || undefined"
     :value="modelValue"
     :checked="!!modelValue"
     :disabled="disabled"

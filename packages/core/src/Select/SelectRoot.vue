@@ -235,7 +235,7 @@ const modelValue = select.modelValue as unknown as Ref<M extends true ? T[] : T 
 if (field)
   watch(modelValue, value => field.sync(value))
 
-const isFormControl = useFormControl(context.triggerElement)
+const isFormControl = useFormControl(context.triggerElement, props)
 
 // The mounted items, in document order, for the closed trigger's typeahead.
 const closedItems = context.closedItems!
@@ -341,7 +341,7 @@ useAgentRegistration('select', context, props)
 // Read off the composable's return here: a closure over that object would keep
 // all of it alive for the life of the component.
 const { isControlled } = select
-provideFormResetOwner((event: Event) => { resetControllableState(isControlled, event) })
+provideFormResetOwner((event: Event) => { resetControllableState(isControlled, event) }, props)
 
 providePopperRoot('select')
 </script>
@@ -359,6 +359,7 @@ providePopperRoot('select')
     :multiple="multiple"
     :required="context.required.value"
     :name="resolvedName()"
+    :form="form || undefined"
     :autocomplete="autocomplete"
     :disabled="context.disabled.value"
     :value="modelValue"

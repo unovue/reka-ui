@@ -132,8 +132,11 @@ export interface PartMeta {
   listenedEvents: Set<string>
 }
 
-/** Props the element API does not expose: the host is always the rendered element. */
-const HIDDEN_PROPS = new Set(['as', 'asChild'])
+/**
+ * Props the element API does not expose: the host is always the rendered element, and its
+ * native `form` attribute associates it (its `form` property is the form, not an id).
+ */
+const HIDDEN_PROPS = new Set(['as', 'asChild', 'form'])
 
 /** HTML boolean attribute names: presence means `true`, whatever the value. */
 export const NATIVE_BOOLEAN_ATTRIBUTES = new Set([
@@ -267,7 +270,6 @@ function parseTemporalAttribute(prop: Pick<PropMeta, 'kind' | 'attribute'>, valu
     // A missing `Temporal` is the app's to fix: let its error through.
     if (!(error instanceof RangeError || error instanceof TypeError))
       throw error
-    // eslint-disable-next-line node/prefer-global/process
     if (process.env.NODE_ENV !== 'production')
       console.warn(`[reka-ui] ${prop.attribute}="${value}" is not a valid ISO 8601 ${prop.kind}: ignored.`)
     return undefined

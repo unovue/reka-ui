@@ -40,6 +40,12 @@
     'required': false
   },
   {
+    'name': 'form',
+    'description': '<p>The <code>id</code> of the form that owns the field. Use it when the control is not inside that form.\nBy default, the field belongs to the form it is inside.</p>\n',
+    'type': 'string',
+    'required': false
+  },
+  {
     'name': 'loop',
     'description': '<p>Whether keyboard navigation should loop around</p>\n',
     'type': 'boolean',
@@ -110,6 +116,7 @@
 | `defaultValue` | The value of the checkbox when it is initially rendered. Use when you do not need to control its value. | `AcceptableValue[]` | No | - |
 | `dir` | The direction of navigation between items. | `"ltr" \| "rtl"` | No | - |
 | `disabled` | When `true`, prevents the user from interacting with the checkboxes | `boolean` | No | - |
+| `form` | The `id` of the form that owns the field. Use it when the control is not inside that form. By default, the field belongs to the form it is inside. | `string` | No | - |
 | `loop` | Whether keyboard navigation should loop around | `boolean` | No | - |
 | `max` | The maximum number of values that can be selected. Once reached, the unchecked checkboxes get `aria-disabled` but stay focusable, so consider telling users about the limit. Style them with `[aria-disabled="true"]`. | `number \| null` | No | - |
 | `modelValue` | The controlled value of the checkbox. Can be binded with v-model. | `AcceptableValue[]` | No | - |

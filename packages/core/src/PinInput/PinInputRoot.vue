@@ -247,7 +247,7 @@ function getRootAttrs() {
   )
 }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -268,6 +268,7 @@ const bindFormReset = formResetBinder(onFormReset)
       tabindex="-1"
       :value="mountedValues.join('')"
       :name="resolvedName() ?? ''"
+      :form="form || undefined"
       :disabled="resolvedDisabled()"
       :required="resolvedRequired()"
       @focus="firstInput()?.focus()"

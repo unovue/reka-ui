@@ -13,6 +13,7 @@ import { createRekaContext, getElementByIdFrom, useDirection, useId, useLocale }
 export type DateRangePickerRootContext = {
   id: Ref<string | undefined>
   name: Ref<string | undefined>
+  form: Ref<string | undefined>
   minValue: Ref<DateValue | undefined>
   maxValue: Ref<DateValue | undefined>
   hourCycle: Ref<HourCycle | undefined>
@@ -208,6 +209,7 @@ const { context, popover, modelValue, open } = useDateRangePicker({
   dir,
   id: () => props.id,
   name: () => props.name,
+  form: () => props.form,
   required: () => props.required,
   disabled: () => props.disabled,
   readonly: () => props.readonly,

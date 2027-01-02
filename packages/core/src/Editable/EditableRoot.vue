@@ -156,7 +156,7 @@ defineSlots<{
 // `dir` resolution (ConfigProvider-aware) stays in the shell.
 const dir = useDirection(() => props.dir)
 const { forwardRef, currentElement, expose } = useForwardElement()
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 // Optional Field participation: `null` outside a `FieldRoot`, so every binding
 // below is inert without a Field. The editable input is hidden while
@@ -347,7 +347,7 @@ function onFormReset(event: Event) {
   context.inputValue.value = modelValue.value
 }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -380,6 +380,7 @@ const bindFormReset = formResetBinder(onFormReset)
       tabindex="-1"
       :value="modelValue ?? ''"
       :name="resolvedName()"
+      :form="form || undefined"
       :disabled="resolvedDisabled()"
       :required="field ? field.required(required) : required"
       @focus="focusControl"
@@ -389,6 +390,7 @@ const bindFormReset = formResetBinder(onFormReset)
       type="text"
       :value="modelValue"
       :name="name"
+      :form="form || undefined"
       :disabled="disabled"
       :required="required"
     />

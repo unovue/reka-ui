@@ -45,6 +45,12 @@
     'required': false
   },
   {
+    'name': 'form',
+    'description': '<p>The <code>id</code> of the form that owns the field. Use it when the control is not inside that form.\nBy default, the field belongs to the form it is inside.</p>\n',
+    'type': 'string',
+    'required': false
+  },
+  {
     'name': 'getNavigationIntent',
     'description': '<p>Resolves what a keydown in the content means for keyboard navigation. Return <code>undefined</code> to fall back to the\ndefault mapping (ArrowUp, ArrowDown, Home, End), <code>null</code> to opt the key out (for Enter and Space this also skips the\nselection), or <code>\'select\'</code> to select the focused item as Enter does.</p>\n',
     'type': '((event: KeyboardEvent) =&gt; ListboxNavigationIntent | null | undefined)',
@@ -150,6 +156,7 @@
 | `dir` | The reading direction of the combobox when applicable. \<br> If omitted, inherits globally from `ConfigProvider` or assumes LTR (left-to-right) reading mode. | `"ltr" \| "rtl"` | No | - |
 | `disabled` | When `true`, prevents the user from interacting with Select | `boolean` | No | - |
 | `displayValue` | The text shown for a selected value. Wins over the text of its `SelectItemText`, so the value can be shown before the content ever rendered; with it set, the closed content is not rendered just to collect the item texts. The cost: until the content has been opened once, the hidden native `select` only holds the selected values (so browser autofill cannot pick another one) and the closed trigger's typeahead has no items to match. | `((value: AcceptableValue) => string)` | No | - |
+| `form` | The `id` of the form that owns the field. Use it when the control is not inside that form. By default, the field belongs to the form it is inside. | `string` | No | - |
 | `getNavigationIntent` | Resolves what a keydown in the content means for keyboard navigation. Return `undefined` to fall back to the default mapping (ArrowUp, ArrowDown, Home, End), `null` to opt the key out (for Enter and Space this also skips the selection), or `'select'` to select the focused item as Enter does. | `((event: KeyboardEvent) => ListboxNavigationIntent \| null \| undefined)` | No | - |
 | `items` | The options as data: a record of value → label, or an array of `{ value, label, disabled? }` (optionally in groups, `{ items: [...] }`). `SelectValue`, the closed trigger's typeahead and the hidden native `select` then read its labels, so a selected value needs no closed render and its label also renders on the server. The `SelectItem`s still render the open list; rendered items it does not list still count. | `SelectItems<AcceptableValue>` | No | - |
 | `modelValue` | The controlled value of the Select. Can be bind as `v-model`. | `AcceptableValue \| AcceptableValue[]` | No | - |

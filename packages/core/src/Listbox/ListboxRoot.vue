@@ -228,7 +228,7 @@ provideListboxHighlightScrollContext({
   onHighlightScrollRequest: () => {},
 })
 
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 // Optional Field participation: `null` outside a `FieldRoot`, so every
 // binding below is inert without a Field. The root owns the value;
@@ -318,7 +318,7 @@ if (field)
 const focusWithin = useFieldFocusWithin(field, currentElement as Ref<HTMLElement | undefined>)
 const fieldFocusHandlers = focusWithin && { onFocusin: focusWithin.onFocusin, onFocusout: focusWithin.onFocusout }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -333,6 +333,7 @@ const bindFormReset = formResetBinder(onFormReset)
     <VisuallyHiddenInput
       v-if="(field ? field.name(name) : name) && isFormControl"
       :name="(field ? field.name(name) : name)!"
+      :form="form || undefined"
       :value="modelValue"
       :disabled="resolvedDisabled()"
       :required="field ? field.required(required) : required"

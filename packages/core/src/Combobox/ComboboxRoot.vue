@@ -264,7 +264,7 @@ if (process.env.NODE_ENV !== 'production') {
 const { getItems, getItem } = useCollection<{ value: T }>({ isProvider: true })
 const { forwardRef, currentElement, expose } = useForwardElement()
 const dir = useDirection(toRef(() => props.dir))
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 function isSameValue(a: any, b: any): boolean {
   return Array.isArray(a) && Array.isArray(b)
@@ -408,7 +408,7 @@ function onFormReset(event: Event) {
   resetSearchTerm('none')
 }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 
 providePopperRoot('combobox')
 
@@ -431,6 +431,7 @@ providePopperRoot('combobox')
     <VisuallyHiddenInput
       v-if="(field ? field.name(name) : name) && isFormControl"
       :name="(field ? field.name(name) : name)!"
+      :form="form || undefined"
       :value="modelValue"
       :disabled="resolvedDisabled()"
       :required="(field ? field.required(required) : required) && !(multiple && hasComboboxValue(modelValue))"

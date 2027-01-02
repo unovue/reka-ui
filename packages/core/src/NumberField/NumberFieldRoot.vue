@@ -124,7 +124,7 @@ defineExpose(expose)
 // ConfigProvider-aware locale resolution stays in the shell; the composable owns
 // the model (`useControllableState`), formatting, clamping and the emits.
 const locale = useLocale(toRef(() => props.locale))
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 // Optional Field participation (Base UI parity): `null` outside a `FieldRoot`,
 // so every binding below is inert without a Field. The input takes the field's
@@ -191,7 +191,7 @@ function focusInput() {
   context.inputEl.value?.focus()
 }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -218,6 +218,7 @@ const bindFormReset = formResetBinder(onFormReset)
       step="any"
       :value="modelValue ?? ''"
       :name="resolvedName()"
+      :form="form || undefined"
       :min="context.min.value"
       :max="context.max.value"
       :disabled="disabled"
@@ -230,6 +231,7 @@ const bindFormReset = formResetBinder(onFormReset)
       type="text"
       :value="modelValue"
       :name="name"
+      :form="form || undefined"
       :disabled="disabled"
       :readonly="readonly"
       :required="required"

@@ -88,7 +88,7 @@ defineExpose(expose)
 // `dir` resolution (ConfigProvider-aware) stays in the shell; the composable
 // owns the controlled/uncontrolled model (`useControllableState`) and emits.
 const dir = useDirection(() => props.dir)
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 // The Field reads the `id` attr through `attrs` from other components' render
 // (a `FieldLabel`'s `for`), so that read stays tracked; it only happens inside
 // a Field. Every other read is in this part's render, which an attrs change
@@ -175,7 +175,7 @@ function renderAttrs(attrs: Record<string, unknown>) {
   ))
 }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -193,6 +193,7 @@ const bindFormReset = formResetBinder(onFormReset)
       :disabled="disabled"
       :value="modelValue"
       :name="resolvedName()!"
+      :form="form || undefined"
     />
   </component>
 </template>

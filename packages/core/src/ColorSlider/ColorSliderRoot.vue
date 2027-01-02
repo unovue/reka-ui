@@ -89,7 +89,7 @@ const emits = defineEmits<ColorSliderRootEmits>()
 
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 const dir = useDirection(() => props.dir)
 
 // Optional Field participation: `null` outside a `FieldRoot`, so every
@@ -143,6 +143,7 @@ if (field) {
     :dir="dir"
     :as="as"
     :as-child="asChild"
+    :form="form"
   >
     <slot />
 
@@ -151,6 +152,7 @@ if (field) {
       type="text"
       :value="colorToString(color, 'hex')"
       :name="resolvedName()!"
+      :form="form || undefined"
       :disabled="disabled"
       :required="resolvedRequired()"
     />

@@ -25,6 +25,8 @@ describe('element typings', () => {
     })
     // @ts-expect-error `as` is not part of the element API
     expectTypeOf(el.as).toBeUnknown()
+    // The form the element belongs to, as on a native control, not the `form` prop's id.
+    expectTypeOf(el.form).toEqualTypeOf<HTMLFormElement | null>()
   })
 
   it('types Temporal, number-array and color values, and the read-only slot props', () => {
