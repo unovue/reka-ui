@@ -358,6 +358,37 @@ describe('getAreaBackgroundStyle', () => {
   })
 })
 
+describe('getAreaBackgroundStyle with swapped axes', () => {
+  const hue = '#ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000'
+  const gray = 'rgb(128, 128, 128)'
+
+  it.each([
+    ['hsl', 'saturation', 'hue', `linear-gradient(to left, transparent, ${gray}), linear-gradient(to top, ${hue})`],
+    ['hsl', 'lightness', 'hue', `linear-gradient(to right, #000000, transparent, #ffffff), linear-gradient(to top, ${hue})`],
+    ['hsl', 'lightness', 'saturation', `linear-gradient(to right, #000000, transparent, #ffffff), linear-gradient(to top, ${gray}, transparent)`],
+    ['hsb', 'brightness', 'hue', `linear-gradient(to right, #000000, transparent), linear-gradient(to top, ${hue})`],
+    ['hsb', 'brightness', 'saturation', 'linear-gradient(to right, #000000, transparent), linear-gradient(to top, #ffffff, transparent)'],
+  ] as const)('%s: %s(x) / %s(y) turns each layer with its channel', (space, x, y, image) => {
+    const color = parseColor('hsl(120, 100%, 50%)')
+    expect(getAreaBackgroundStyle(color, x, y, space).backgroundImage).toBe(image)
+    expect(getAreaBackgroundStyle(color, x, y, space).backgroundColor).toBe(getAreaBackgroundStyle(color, y, x, space).backgroundColor)
+  })
+
+  it('mirrors only the x axis in RTL', () => {
+    const color = parseColor('hsl(120, 100%, 50%)')
+    expect(getAreaBackgroundStyle(color, 'saturation', 'hue', 'hsl', 'rtl').backgroundImage)
+      .toBe(`linear-gradient(to right, transparent, ${gray}), linear-gradient(to top, ${hue})`)
+    expect(getAreaBackgroundStyle(color, 'brightness', 'saturation', 'hsb', 'rtl').backgroundImage)
+      .toBe('linear-gradient(to left, #000000, transparent), linear-gradient(to top, #ffffff, transparent)')
+  })
+
+  it('paints brightness and saturation in HSB even in the default HSL mode', () => {
+    const color = parseColor('hsl(120, 100%, 50%)')
+    expect(getAreaBackgroundStyle(color, 'brightness', 'saturation', 'hsl'))
+      .toEqual(getAreaBackgroundStyle(color, 'brightness', 'saturation', 'hsb'))
+  })
+})
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Slider track layout: orientation, inverted and direction
 // ─────────────────────────────────────────────────────────────────────────────
