@@ -35,11 +35,16 @@ const rootContext = injectScrollAreaRootContext()
 const scrollbarContext = injectScrollAreaScrollbarContext()
 const { forwardRef } = useForwardExpose()
 
-const sizes = ref<Sizes>({
+const measuredSizes = ref<Sizes>({
   content: 0,
   viewport: 0,
   scrollbar: { size: 0, paddingStart: 0, paddingEnd: 0 },
 })
+
+const sizes = computed(() => ({
+  ...measuredSizes.value,
+  minThumbSize: scrollbarContext.minThumbSize.value,
+}))
 
 const hasThumb = computed(() => {
   const thumbRatio = getThumbRatio(sizes.value.viewport, sizes.value.content)
@@ -48,6 +53,7 @@ const hasThumb = computed(() => {
 
 const thumbRef = ref<HTMLElement>()
 const pointerOffset = ref(0)
+let dragStart: { pointer: number, scroll: number } | undefined
 
 function handleWheelScroll(event: WheelEvent, payload: number) {
   if (isShowingScrollbarX.value) {
@@ -76,6 +82,7 @@ function handleWheelScroll(event: WheelEvent, payload: number) {
 }
 
 function setThumbPointerOffset(event: PointerEvent) {
+  dragStart = undefined
   const thumb = thumbRef.value
   if (thumb?.contains(event.target as Node)) {
     const rect = thumb.getBoundingClientRect()
@@ -87,15 +94,21 @@ function setThumbPointerOffset(event: PointerEvent) {
 }
 
 function handleSizeChange(payload: Sizes) {
-  sizes.value = payload
+  measuredSizes.value = payload
 }
 
 function getScrollPosition(pointerPos: number, dir?: Direction) {
+  const viewport = rootContext.viewport.value!
+  dragStart ??= {
+    pointer: pointerPos,
+    scroll: isShowingScrollbarX.value ? viewport.scrollLeft : viewport.scrollTop,
+  }
   return getScrollPositionFromPointer(
     pointerPos,
     pointerOffset.value,
     sizes.value,
     dir,
+    dragStart,
   )
 }
 

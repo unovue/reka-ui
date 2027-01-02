@@ -1,13 +1,61 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { commands, userEvent } from 'vitest/browser'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { ScrollAreaRoot, ScrollAreaScrollbar, ScrollAreaThumb, ScrollAreaViewport } from '.'
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
 
 describe('scroll area thumb in a real browser', () => {
+  it.each(['vertical', 'horizontal'] as const)('uses the minimum %s thumb size for dragging and positioning', async (orientation) => {
+    const vertical = orientation === 'vertical'
+    const minThumbSize = ref<number>()
+    const wrapper = mount(defineComponent({
+      setup: () => () => h(ScrollAreaRoot, { type: 'always', style: 'width: 200px; height: 200px;' }, () => [
+        h(ScrollAreaViewport, { style: 'width: 100%; height: 100%;' }, () => h('div', { style: 'width: 4000px; height: 4000px;' })),
+        h(ScrollAreaScrollbar, { orientation, minThumbSize: minThumbSize.value, style: vertical ? 'width: 10px; height: 200px;' : 'width: 200px; height: 10px;' }, () => h(ScrollAreaThumb, { 'data-testid': 'thumb', 'style': vertical ? 'width: 10px;' : 'height: 10px;' })),
+      ]),
+    }), { attachTo: document.body })
+    const viewport = wrapper.get('[data-reka-scroll-area-viewport]').element as HTMLElement
+    const thumb = wrapper.get('[data-testid=thumb]').element as HTMLElement
+    const length = () => thumb.getBoundingClientRect()[vertical ? 'height' : 'width']
+    const offset = vertical ? 'scrollTop' : 'scrollLeft'
+    const drag = async (distance: number) => {
+      const rect = thumb.getBoundingClientRect()
+      const x = rect.x + rect.width / 2
+      const y = rect.y + rect.height / 2
+      await commands.mouseDrag(x, y, vertical ? x : x + distance, vertical ? y + distance : y, 4)
+    }
+    try {
+      await expect.poll(length).toBe(18)
+      minThumbSize.value = 28
+      await expect.poll(length).toBe(28)
+      await drag(172)
+      await expect.poll(() => viewport[offset]).toBe(3800)
+      const position = () => new DOMMatrixReadOnly(thumb.style.transform)[vertical ? 'm42' : 'm41']
+      await expect.poll(position).toBe(172)
+      minThumbSize.value = 40
+      await expect.poll(position).toBe(160)
+      await drag(-160)
+      await expect.poll(() => viewport[offset]).toBe(0)
+      minThumbSize.value = 300
+      await expect.poll(length).toBe(200)
+
+      // When the thumb fills the track, grabbing it must not reset the viewport.
+      viewport[offset] = 950
+      await drag(0)
+      expect(viewport[offset]).toBe(950)
+      await drag(100)
+      await expect.poll(() => viewport[offset]).toBe(3800)
+      await drag(-100)
+      await expect.poll(() => viewport[offset]).toBe(0)
+    }
+    finally {
+      wrapper.unmount()
+    }
+  })
+
   it.each(['vertical', 'horizontal'] as const)('tracks %s wheel scrolling before and after an idle period', async (orientation) => {
     const wrapper = mount(defineComponent({
       setup: () => () => h(ScrollAreaRoot, { type: 'always', style: 'width: 200px; height: 200px;' }, () => [

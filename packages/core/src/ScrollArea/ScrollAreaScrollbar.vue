@@ -4,6 +4,8 @@ import type { PrimitiveProps } from '@/Primitive'
 import { createRekaContext, useForwardExpose } from '@/shared'
 
 export interface ScrollAreaScrollbarProps extends PrimitiveProps {
+  /** Minimum thumb length in pixels, capped at the available track length. Defaults to 18. */
+  minThumbSize?: number
   /** The orientation of the scrollbar */
   orientation?: 'vertical' | 'horizontal'
   /**
@@ -14,6 +16,7 @@ export interface ScrollAreaScrollbarProps extends PrimitiveProps {
 }
 
 export interface ScrollAreaScrollbarContext {
+  minThumbSize: Ref<number | undefined>
   as: Ref<PrimitiveProps['as']>
   orientation: Ref<'vertical' | 'horizontal'>
   forceMount?: Ref<boolean>
@@ -70,6 +73,7 @@ onUnmounted(() => {
 
 const { orientation, forceMount, asChild, as } = toRefs(props)
 provideScrollAreaScrollbarContext({
+  minThumbSize: computed(() => props.minThumbSize),
   orientation,
   forceMount,
   isHorizontal,

@@ -77,6 +77,8 @@ Virtualizes large collections within the viewport. Place `ScrollAreaVirtualizer`
 
 The vertical scrollbar. Add a second `Scrollbar` with an `orientation` prop to enable horizontal scrolling.
 
+Set `min-thumb-size` on each scrollbar to make the thumb easier to grab in long documents. For example, `:min-thumb-size="28"` sets a minimum height of 28 pixels on a vertical scrollbar or a minimum width of 28 pixels on a horizontal one. The thumb cannot exceed the available track length.
+
 <PresenceCallout />
 
 <!-- @include: @/meta/ScrollAreaScrollbar.md -->

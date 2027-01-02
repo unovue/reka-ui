@@ -6,7 +6,6 @@ export interface ScrollAreaThumbProps extends PrimitiveProps {}
 </script>
 
 <script setup lang="ts">
-import { watchOnce } from '@vueuse/core'
 import { computed, watch } from 'vue'
 import { Primitive } from '@/Primitive'
 import { injectScrollAreaRootContext } from './ScrollAreaRoot.vue'
@@ -39,7 +38,7 @@ watch(thumbElement, (thumb) => {
   }
 }, { flush: 'post' })
 
-watchOnce(scrollbarContextVisible.sizes, scrollbarContextVisible.onThumbPositionChange)
+watch(scrollbarContextVisible.sizes, scrollbarContextVisible.onThumbPositionChange)
 </script>
 
 <template>

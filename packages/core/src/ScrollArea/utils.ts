@@ -18,9 +18,12 @@ export function getThumbSize(sizes: Sizes) {
   const ratio = getThumbRatio(sizes.viewport, sizes.content)
   const scrollbarPadding
     = sizes.scrollbar.paddingStart + sizes.scrollbar.paddingEnd
-  const thumbSize = (sizes.scrollbar.size - scrollbarPadding) * ratio
-  // minimum of 18 matches macOS minimum
-  return Math.max(thumbSize, 18)
+  const trackSize = Math.max(0, sizes.scrollbar.size - scrollbarPadding)
+  const thumbSize = trackSize * ratio
+  // Preserve the native macOS minimum when no override is provided.
+  if (sizes.minThumbSize === undefined)
+    return Math.max(thumbSize, 18)
+  return Math.min(trackSize, Math.max(thumbSize, sizes.minThumbSize))
 }
 
 export function getThumbRatio(viewportSize: number, contentSize: number) {
@@ -101,6 +104,7 @@ export function getScrollPositionFromPointer(
   pointerOffset: number,
   sizes: Sizes,
   dir: Direction = 'ltr',
+  dragStart?: { pointer: number, scroll: number },
 ) {
   const thumbSizePx = getThumbSize(sizes)
   const thumbCenter = thumbSizePx / 2
@@ -112,6 +116,14 @@ export function getScrollPositionFromPointer(
   const maxScrollPos = sizes.content - sizes.viewport
   const scrollRange
     = dir === 'ltr' ? [0, maxScrollPos] : [maxScrollPos * -1, 0]
+  // A full-track thumb has no travel. Map each side of the grab point to
+  // the corresponding scroll limit, starting at the current scroll position.
+  if (dragStart && maxPointerPos <= minPointerPos) {
+    const towardStart = pointerPos < dragStart.pointer
+    const edge = towardStart ? sizes.scrollbar.paddingStart : sizes.scrollbar.size - sizes.scrollbar.paddingEnd
+    const limit = towardStart ? scrollRange[0] : scrollRange[1]
+    return linearScale([dragStart.pointer, edge], [dragStart.scroll, limit])(pointerPos)
+  }
   const interpolate = linearScale(
     [minPointerPos, maxPointerPos],
     scrollRange as [number, number],

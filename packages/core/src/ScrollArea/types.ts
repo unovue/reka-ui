@@ -1,5 +1,6 @@
 export type Direction = 'ltr' | 'rtl'
 export interface Sizes {
+  minThumbSize?: number
   content: number
   viewport: number
   scrollbar: {
