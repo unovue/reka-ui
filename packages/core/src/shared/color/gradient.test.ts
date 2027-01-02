@@ -87,6 +87,14 @@ describe('getSliderGradient', () => {
   })
 })
 
+describe('getSliderGradient with a color space that has no saturation', () => {
+  it.each(['rgb', 'oklch'] as const)('keeps the lightness of the color: %s', (colorSpace) => {
+    const color = parseColor('hsl(200, 60%, 20%)')
+    expect(getSliderGradient(color, 'saturation', colorSpace))
+      .toBe(getSliderGradient(color, 'saturation', 'hsl'))
+  })
+})
+
 // ─────────────────────────────────────────────────────────────────────────────
 // getAreaBackgroundStyle — Hue-based pickers (no blend mode, transparent stacking)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -137,6 +145,12 @@ describe('getAreaBackgroundStyle', () => {
     const color = parseColor('#ff0000')
     expect(getAreaBackgroundStyle(color, 'saturation', 'brightness', 'hsl'))
       .toEqual(getAreaBackgroundStyle(color, 'saturation', 'brightness', 'hsb'))
+  })
+
+  it.each(['hsl', 'hsb', 'oklch'] as const)('paints red and green in RGB when the color space is %s', (colorSpace) => {
+    const color = parseColor('#800080')
+    expect(getAreaBackgroundStyle(color, 'red', 'green', colorSpace))
+      .toEqual(getAreaBackgroundStyle(color, 'red', 'green', 'rgb'))
   })
 
   describe('hue(x) / Lightness(y) — HSL', () => {
