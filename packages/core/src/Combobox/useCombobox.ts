@@ -6,7 +6,7 @@ import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface
 import type { AcceptableValue } from '@/shared/types'
 import { createEventHook, tryOnScopeDispose } from '@vueuse/core'
 import { computed, isRef, nextTick, ref, toValue } from 'vue'
-import { focus } from '@/FocusScope/utils'
+import { returnFocus } from '@/FocusScope/utils'
 import { useListboxRoot } from '@/Listbox/useListbox'
 import { createPartSurface, defineReactiveIds, disclosureState, getActiveElement, getElementByIdFrom, useComposing, useControllableState, useFilter, useTranslations } from '@/shared'
 import { comboboxMessages } from '@/shared/translations'
@@ -130,11 +130,11 @@ function getInteractionType(event?: Event): ComboboxInteractionType {
 /** Inputs being focused by the content on close: their focus must not reopen the popup (`openOnFocus`). */
 const restoringFocus = new WeakSet<Element>()
 
-/** Focuses an element without its focus opening the popup again. */
+/** Gives focus back on close, without that focus opening the popup again. */
 export function focusWithoutOpening(element: HTMLElement) {
   restoringFocus.add(element)
   try {
-    focus(element)
+    returnFocus(element)
   }
   finally {
     restoringFocus.delete(element)
