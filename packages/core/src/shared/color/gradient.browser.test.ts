@@ -1,6 +1,7 @@
-import type { OKLCHColor } from './types'
+import type { Color, OKLCHColor } from './types'
 import { describe, expect, it } from 'vitest'
 import { page, server } from 'vitest/browser'
+import { getChannelRange, setChannelValues } from './channel'
 import { convertToOklch, convertToRgb } from './convert'
 import { getAreaBackgroundStyle, getSliderBackgroundStyle } from './gradient'
 
@@ -14,7 +15,11 @@ async function paint(style: Record<string, string>) {
   const base64 = await page.screenshot({ element, save: false })
   element.remove()
   const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
-  const context = new OffscreenCanvas(SIZE, SIZE).getContext('2d')!
+  // Not an `OffscreenCanvas`, which Playwright's WebKit lacks on Windows.
+  const canvas = document.createElement('canvas')
+  canvas.width = SIZE
+  canvas.height = SIZE
+  const context = canvas.getContext('2d')!
   context.drawImage(image, 0, 0, SIZE, SIZE)
   return (x: number, y: number) => [...context.getImageData(x, y, 1, 1).data].slice(0, 3)
 }
@@ -55,6 +60,34 @@ describe.runIf(server.browser === 'chromium')('oklch gradients, in a real browse
         const [l, alpha] = xChannel === 'alpha' ? [vertical, horizontal] : [horizontal, vertical]
         const { r } = convertToRgb({ ...color, l: 100 * l })
         expect(Math.abs(pixelAt(x, y)[0] - (r * alpha + 255 * (1 - alpha)))).toBeLessThan(4)
+      }
+    }
+  })
+})
+
+describe('area gradients with swapped axes, in a real browser', () => {
+  const hsl: Color = { space: 'hsl', h: 200, s: 100, l: 50, alpha: 1 }
+  const hsb: Color = { space: 'hsb', h: 200, s: 100, b: 100, alpha: 1 }
+
+  it.each([
+    ['saturation', 'hue', 'ltr', hsl],
+    ['lightness', 'hue', 'ltr', hsl],
+    ['lightness', 'saturation', 'ltr', hsl],
+    ['brightness', 'hue', 'ltr', hsb],
+    ['brightness', 'saturation', 'ltr', hsb],
+    ['saturation', 'hue', 'rtl', hsl],
+    ['brightness', 'saturation', 'rtl', hsb],
+  ] as const)('paints the %s and %s area in the colors it selects, in %s', async (xChannel, yChannel, dir, color) => {
+    const pixelAt = await paint(getAreaBackgroundStyle(color, xChannel, yChannel, color.space, dir))
+    for (let y = 5; y < SIZE; y += 30) {
+      for (let x = 5; x < SIZE; x += 30) {
+        const horizontal = (x + 0.5) / SIZE
+        const { r, g, b } = convertToRgb(setChannelValues(color, [
+          { channel: xChannel, value: getChannelRange(xChannel).max * (dir === 'rtl' ? 1 - horizontal : horizontal) },
+          { channel: yChannel, value: getChannelRange(yChannel).max * (1 - (y + 0.5) / SIZE) },
+        ]))
+        const pixel = pixelAt(x, y)
+        expect(Math.max(Math.abs(pixel[0] - r), Math.abs(pixel[1] - g), Math.abs(pixel[2] - b))).toBeLessThan(4)
       }
     }
   })

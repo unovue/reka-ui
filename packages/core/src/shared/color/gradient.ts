@@ -284,59 +284,61 @@ export function getAreaBackgroundStyle(
   const hsl = convertToHsl(color)
   const hsb = convertToHsb(color)
 
-  // HSB saturation fades to white at the current brightness, not to the gray of HSL.
+  // The layers belong to a channel, so each one follows the axis that holds its channel.
   const axes = [xChannel, yChannel]
+  const directionOf = (channel: ColorChannel) => channel === xChannel ? toX : 'to top'
+  const toLowSaturation = yChannel === 'saturation' ? 'to bottom' : dir === 'rtl' ? 'to right' : 'to left'
+
+  // HSB saturation fades to white at the current brightness, not to the gray of HSL.
   if (space === 'hsb' && axes.includes('hue') && axes.includes('saturation')) {
-    const isHueHorizontal = xChannel === 'hue'
     const stops = [0, 60, 120, 180, 240, 300, 360].map(h =>
       colorToString({ ...hsb, h, s: 100, alpha: 1 }, 'hex'))
     const neutral = colorToString({ ...hsb, s: 0, alpha: 1 }, 'rgb')
-    const toLowSaturation = isHueHorizontal ? 'to bottom' : dir === 'rtl' ? 'to right' : 'to left'
     return {
-      backgroundImage: `linear-gradient(${toLowSaturation}, transparent, ${neutral}), linear-gradient(${isHueHorizontal ? toX : 'to top'}, ${stops.join(', ')})`,
+      backgroundImage: `linear-gradient(${toLowSaturation}, transparent, ${neutral}), linear-gradient(${directionOf('hue')}, ${stops.join(', ')})`,
     }
   }
 
   // Hue-based color picker (Hue/Saturation, Hue/Lightness, Hue/Brightness)
-  // Shows full rainbow spectrum horizontally
-  if (xChannel === 'hue') {
+  // Shows full rainbow spectrum along the hue axis
+  if (axes.includes('hue')) {
     // Full hue gradient as background (rainbow spectrum)
-    const hueGradient = `linear-gradient(${toX}, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)`
+    const hueGradient = getHueGradient(directionOf('hue'))
 
-    if (yChannel === 'saturation') {
-      // Vertical: gray at bottom (0% sat) fading to transparent at top (100% sat shows hue)
+    if (axes.includes('saturation')) {
+      // Gray (0% sat) fading to transparent (100% sat shows hue)
       // No blend mode needed — transparent stacking is correct
       const desatColor = colorToString({ space: 'hsl', h: hsl.h, s: 0, l: hsl.l, alpha: 1 }, 'rgb')
       return {
-        backgroundImage: `linear-gradient(to bottom, transparent, ${desatColor}), ${hueGradient}`,
+        backgroundImage: `linear-gradient(${toLowSaturation}, transparent, ${desatColor}), ${hueGradient}`,
       }
     }
 
-    if (yChannel === 'lightness') {
-      // Vertical: black at bottom (L=0) → transparent at middle (L=50, shows hue) → white at top (L=100)
+    if (axes.includes('lightness')) {
+      // Black (L=0) → transparent at middle (L=50, shows hue) → white (L=100)
       return {
-        backgroundImage: `linear-gradient(to top, #000000, transparent, #ffffff), ${hueGradient}`,
+        backgroundImage: `linear-gradient(${directionOf('lightness')}, #000000, transparent, #ffffff), ${hueGradient}`,
       }
     }
 
-    if (yChannel === 'brightness') {
-      // Vertical: black at bottom (B=0) → transparent at top (B=100, shows hue)
+    if (axes.includes('brightness')) {
+      // Black (B=0) → transparent (B=100, shows hue)
       return {
-        backgroundImage: `linear-gradient(to top, #000000, transparent), ${hueGradient}`,
+        backgroundImage: `linear-gradient(${directionOf('brightness')}, #000000, transparent), ${hueGradient}`,
       }
     }
   }
 
   // Classic color picker gradients for saturation-based pickers
-  if (xChannel === 'saturation' && (yChannel === 'lightness' || yChannel === 'brightness')) {
+  if (axes.includes('saturation') && (axes.includes('lightness') || axes.includes('brightness'))) {
     if (space === 'hsl') {
       // HSL: Base is pure hue at 50% lightness
-      // Saturation x-axis: gray (S=0) at left fading to transparent (shows pure hue at S=100)
-      // Lightness y-axis: black at bottom (L=0), transparent at middle (L=50), white at top (L=100)
+      // Saturation axis: gray (S=0) fading to transparent (shows pure hue at S=100)
+      // Lightness axis: black (L=0), transparent at middle (L=50), white (L=100)
       const hueColor = colorToString({ space: 'hsl', h: hsl.h, s: 100, l: 50, alpha: 1 }, 'rgb')
       const grayColor = colorToString({ space: 'hsl', h: hsl.h, s: 0, l: 50, alpha: 1 }, 'rgb')
-      const satGradient = `linear-gradient(${toX}, ${grayColor}, transparent)`
-      const lightGradient = `linear-gradient(to top, #000000, transparent, #ffffff)`
+      const satGradient = `linear-gradient(${directionOf('saturation')}, ${grayColor}, transparent)`
+      const lightGradient = `linear-gradient(${directionOf('lightness')}, #000000, transparent, #ffffff)`
 
       return {
         backgroundColor: hueColor,
@@ -346,13 +348,13 @@ export function getAreaBackgroundStyle(
 
     if (space === 'hsb') {
       // HSB: Base is pure hue (full sat, full brightness)
-      // Top edge: white (0% sat) → pure hue (100% sat)
-      // Bottom edge: always black (0% brightness)
+      // Full brightness: white (0% sat) → pure hue (100% sat)
+      // Zero brightness: always black
       const hueColor = colorToString({ space: 'hsb', h: hsb.h, s: 100, b: 100, alpha: 1 }, 'rgb')
-      // White to transparent (left to right)
-      const satGradient = `linear-gradient(${toX}, #ffffff, transparent)`
-      // Black gradient from bottom up
-      const brightGradient = `linear-gradient(to top, #000000, transparent)`
+      // White to transparent along the saturation axis
+      const satGradient = `linear-gradient(${directionOf('saturation')}, #ffffff, transparent)`
+      // Black to transparent along the brightness axis
+      const brightGradient = `linear-gradient(${directionOf('brightness')}, #000000, transparent)`
 
       return {
         backgroundColor: hueColor,
