@@ -318,11 +318,11 @@ describe('useToastManager', () => {
     await flush()
 
     // Announce text renders after two animation frames.
-    await new Promise(resolve => setTimeout(resolve, 50))
-    await flush()
-    const alert = document.querySelector('[role="alert"]')!
-    expect(alert.textContent).toContain('Saved')
-    expect(alert.textContent).not.toContain('Saving')
+    await vi.waitFor(() => {
+      const alert = document.querySelector('[role="alert"]')!
+      expect(alert.textContent).toContain('Saved')
+      expect(alert.textContent).not.toContain('Saving')
+    })
   })
 
   it('renders actionProps and calls onClick', async () => {
@@ -357,12 +357,34 @@ describe('useToastManager', () => {
     expect(api.toasts.value[0].open).toBe(true)
   })
 
+  it('fills an empty status region a frame later, then removes it', async () => {
+    vi.useFakeTimers()
+    const { api } = mountToaster()
+    api.add({ title: 'Background sync', type: 'background' })
+    await flush()
+
+    // `status` regions are only announced for changes made after they exist
+    const region = () => document.querySelector('[role="status"][aria-live]')
+    expect(region()!.textContent).toBe('')
+
+    vi.advanceTimersToNextFrame()
+    vi.advanceTimersToNextFrame()
+    await flush()
+    expect(region()!.textContent).toContain('Background sync')
+
+    vi.advanceTimersByTime(1000)
+    await flush()
+    expect(region()).toBeNull()
+  })
+
   it('uses the toast type for the announcement politeness', async () => {
     const { api } = mountToaster()
     api.add({ title: 'Background sync', type: 'background' })
     await flush()
     await new Promise(resolve => setTimeout(resolve, 50))
-    expect(document.querySelector('[role="alert"]')!.getAttribute('aria-live')).toBe('polite')
+    // `alert` is implicitly assertive, which some screen readers follow over `aria-live`
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+    expect(document.querySelector('[role="status"][aria-live]')!.getAttribute('aria-live')).toBe('polite')
   })
 })
 
