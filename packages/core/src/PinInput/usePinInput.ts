@@ -4,6 +4,7 @@ import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurfa
 import type { Direction } from '@/shared/types'
 import { computed, nextTick, ref, shallowRef, toValue, triggerRef, watch } from 'vue'
 import { createPartSurface, getActiveElement, useArrowNavigation, useComposing, useControllableState, useTranslations } from '@/shared'
+import { toLatinDigits } from '@/shared/toLatinDigits'
 import { pinInputMessages } from '@/shared/translations'
 import { resolveDirection } from '@/shared/useDirection'
 
@@ -375,7 +376,7 @@ export function createPinInputInputSurface(
     const value = event.data || target.value
 
     if (context.isNumericMode.value) {
-      const filtered = value.replace(NON_NUMBER_REG, '')
+      const filtered = toLatinDigits(value).replace(NON_NUMBER_REG, '')
       if (!filtered) {
         target.value = ''
         return
@@ -404,8 +405,14 @@ export function createPinInputInputSurface(
     if (isComposing.value || event.isComposing)
       return
     const target = event.target as HTMLInputElement
+    let data = event.data
 
-    if ((event.data?.length ?? 0) > 1) {
+    if (context.isNumericMode.value) {
+      data = data && toLatinDigits(data)
+      target.value = toLatinDigits(target.value)
+    }
+
+    if ((data?.length ?? 0) > 1) {
       handleMultipleCharacter(target.value, 'input', event)
       return
     }
@@ -415,7 +422,7 @@ export function createPinInputInputSurface(
       return
     }
 
-    target.value = event.data || target.value.slice(-1)
+    target.value = data || target.value.slice(-1)
     // Removing the value (e.g. cutting it) keeps the focus on this input.
     if (!writeAt(index(), target.value, 'input', event, target.value ? focusNext : undefined))
       syncInput(target)
@@ -539,7 +546,7 @@ export function createPinInputInputSurface(
 
     const rawValues = clipboardData.getData('text')
     const values = context.isNumericMode.value
-      ? rawValues.replace(NON_NUMBER_REG, '')
+      ? toLatinDigits(rawValues).replace(NON_NUMBER_REG, '')
       : rawValues
     handleMultipleCharacter(values, 'paste', event)
   }

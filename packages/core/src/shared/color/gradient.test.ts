@@ -126,6 +126,19 @@ describe('getAreaBackgroundStyle', () => {
     })
   })
 
+  it('desaturates to the current brightness in HSB mode', () => {
+    const red = getAreaBackgroundStyle(parseColor('#ff0000'), 'hue', 'saturation', 'hsb')
+    expect(red.backgroundImage).toContain('linear-gradient(to bottom, transparent, rgb(255, 255, 255))')
+    const dark = getAreaBackgroundStyle(parseColor('#400000'), 'saturation', 'hue', 'hsb')
+    expect(dark.backgroundImage).toContain('linear-gradient(to left, transparent, rgb(64, 64, 64))')
+  })
+
+  it('paints saturation and brightness in HSB even in the default HSL mode', () => {
+    const color = parseColor('#ff0000')
+    expect(getAreaBackgroundStyle(color, 'saturation', 'brightness', 'hsl'))
+      .toEqual(getAreaBackgroundStyle(color, 'saturation', 'brightness', 'hsb'))
+  })
+
   describe('hue(x) / Lightness(y) — HSL', () => {
     const color = parseColor('hsl(180, 100%, 50%)')
 

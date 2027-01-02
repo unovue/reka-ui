@@ -572,7 +572,6 @@ export function useTree<T extends Record<string, any> = Record<string, any>>(pro
     warnSelectWithoutMultiple()
     const current = toRaw(modelValue.value)
     const condition = (baseValue: T | undefined) => baseValue != null && getKey(baseValue) === getKey(val)
-    const exist = multiple.value && Array.isArray(current) ? current.findIndex(condition) !== -1 : undefined
     const { value, anchor } = nextSelection(current, val, condition)
     let next = value
 
@@ -585,11 +584,11 @@ export function useTree<T extends Record<string, any> = Record<string, any>>(pro
     if (propagateSelect.value && multiple.value && Array.isArray(next)) {
       const children = flatten(getChildren(val) ?? [], getChildren)
       const selected = next
-      next = exist
-        // remove all child
-        ? selected.filter(i => !children.some(child => getKey(i) === getKey(child)))
+      next = selected.some(condition)
         // select all child, skipping the ones already selected
-        : [...selected, ...children.filter(child => !selected.some(i => getKey(i) === getKey(child)))]
+        ? [...selected, ...children.filter(child => !selected.some(i => getKey(i) === getKey(child)))]
+        // remove all child
+        : selected.filter(i => !children.some(child => getKey(i) === getKey(child)))
     }
 
     // The anchor follows every press that is not cancelled: a committed

@@ -306,6 +306,7 @@ export function useFocusOutside(
   onFocusOutside?: (event: FocusOutsideEvent) => void,
   element?: Readonly<Ref<HTMLElement | null | undefined>>,
   enabled: MaybeRefOrGetter<boolean> = true,
+  shouldIgnore?: () => boolean,
 ) {
   const subscriber: OutsideSubscriber = {
     // Focus has NO arming today (the `focusin` listener attaches synchronously),
@@ -319,6 +320,10 @@ export function useFocusOutside(
     // changed, and a stale snapshot would diverge from today's behavior.
     handleFocus: async (event, ctx) => {
       if (!element?.value || element.value.ownerDocument !== ctx.document)
+        return
+      // Called before the first `await`: what it reads about the focus move, e.g. that
+      // `focus()` is still running, no longer holds afterwards.
+      if (shouldIgnore?.())
         return
 
       await nextTick()

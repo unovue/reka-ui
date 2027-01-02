@@ -642,12 +642,13 @@ export function useMenuContent(options: UseMenuContentOptions): UseMenuContentRe
   })
 
   const contentContext: MenuContentContext = {
-    onItemEnter: event => isPointerMovingToSubmenu(event),
+    // A closed menu that is still animating out does not take focus from what opened since.
+    onItemEnter: event => !menuContext.open.value || isPointerMovingToSubmenu(event),
     onItemLeave: (event) => {
       if (isPointerMovingToSubmenu(event))
         return true
       const isInputFocused = ['INPUT', 'TEXTAREA'].includes(getActiveElement()?.tagName || '')
-      if (!isInputFocused)
+      if (menuContext.open.value && !isInputFocused)
         contentElement.value?.focus()
       currentItemId.value = null
       return false

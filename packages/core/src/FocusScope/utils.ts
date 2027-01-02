@@ -233,3 +233,25 @@ export function focus(
     }
   }
 }
+
+let returningFocus = false
+
+/**
+ * Gives focus back on behalf of a closing layer. `focusin` fires synchronously inside
+ * `focus()`, so another layer can tell that focus move apart from the user leaving it.
+ */
+export function returnFocus(element?: FocusableTarget | null, options?: Parameters<typeof focus>[1]) {
+  const wasReturningFocus = returningFocus
+  returningFocus = true
+  try {
+    focus(element, options)
+  }
+  finally {
+    returningFocus = wasReturningFocus
+  }
+}
+
+/** Whether focus is being given back by a closing layer, see `returnFocus`. */
+export function isReturningFocus() {
+  return returningFocus
+}

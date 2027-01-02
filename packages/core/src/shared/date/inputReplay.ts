@@ -5,6 +5,7 @@
  */
 import { getCurrentScope, onScopeDispose } from 'vue'
 import { getActiveElement, useKbd } from '@/shared'
+import { toLatinDigits } from '@/shared/toLatinDigits'
 
 const DIGIT_REG = /^\d$/
 const DAY_PERIOD_REG = /^[ap]$/i
@@ -37,6 +38,7 @@ export function isReplayingInput(): boolean {
 }
 
 export function getDedupKey(key: string, allowDayPeriod = true): string | null {
+  key = toLatinDigits(key)
   if (key === kbd.BACKSPACE || DIGIT_REG.test(key))
     return key
   return allowDayPeriod && DAY_PERIOD_REG.test(key) ? key.toLowerCase() : null
@@ -115,7 +117,7 @@ export function getReplayTarget(origin: EventTarget | null): HTMLElement | null 
 /** Types `data` into the focused segment, and returns the last character it took. */
 export function replaySegmentChars(data: string, origin: EventTarget | null): string | null {
   let lastDispatched: string | null = null
-  for (const char of data) {
+  for (const char of toLatinDigits(data)) {
     // Dispatch to the focused segment so subsequent digits follow focus
     // after `focusNext()` advances to the next segment (e.g. "34" → 3 in day, 4 in month).
     const target = getReplayTarget(origin)

@@ -6,6 +6,7 @@ import type { MenuContentHideEvent, MenuContext, MenuRootContext } from '@/Menu/
 import type { Point } from '@/Menu/utils'
 import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import { computed, nextTick, ref, toValue, watch } from 'vue'
+import { returnFocus } from '@/FocusScope/utils'
 import { useMenuRoot } from '@/Menu/useMenu'
 import { containsComposed, createPartSurface } from '@/shared'
 import { claimedLongPressEvents, isTouchOrPen } from './utils'
@@ -208,7 +209,7 @@ export function createContextMenuContentHandlers(
     },
     onContentHide: ({ focusedBeforeShow, focusLeft }) => {
       if (!hasInteractedOutside && !focusLeft)
-        focusedBeforeShow?.focus({ preventScroll: true })
+        returnFocus(focusedBeforeShow)
       hasInteractedOutside = false
     },
   }
