@@ -37,9 +37,9 @@ export interface RatingRootProps extends Omit<RadioGroupRootProps, 'modelValue' 
 }
 export type RatingRootEmits = {
   /** Event handler called before the value changes; `details.cancel()` vetoes the change. */
-  'beforeUpdate:modelValue': [payload: number, details: ChangeEventDetails<RatingChangeReason>]
-  /** Event handler called when the value changes */
-  'update:modelValue': [payload: number, details: ChangeEventDetails<RatingChangeReason>]
+  'beforeUpdate:modelValue': [payload: number | undefined, details: ChangeEventDetails<RatingChangeReason>]
+  /** Event handler called when the value changes. The value is `undefined` when a form reset clears a rating without a `defaultValue`. */
+  'update:modelValue': [payload: number | undefined, details: ChangeEventDetails<RatingChangeReason>]
 }
 
 export const [injectRatingRootContext, provideRatingRootContext]

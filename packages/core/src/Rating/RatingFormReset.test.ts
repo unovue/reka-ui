@@ -44,6 +44,25 @@ describe('given a Rating in a form that is reset', () => {
     expect(onUpdate).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({ reason: 'none', event: expect.objectContaining({ type: 'reset' }) }))
   })
 
+  it('is unset without a `defaultValue`, and reports `undefined`', async () => {
+    const onUpdate = vi.fn<(value: number | undefined) => void>()
+    const onBeforeUpdate = vi.fn<(value: number | undefined) => void>()
+    const { press, isChecked, submitted, reset } = setup({ 'onBeforeUpdate:modelValue': onBeforeUpdate, 'onUpdate:modelValue': onUpdate })
+    const unset = submitted()
+    await press('star-3')
+    expect(submitted()).toBe('3')
+    onBeforeUpdate.mockClear()
+    onUpdate.mockClear()
+
+    await reset()
+
+    expect(isChecked('star-3')).toBe(false)
+    expect(submitted()).toBe(unset)
+    const details = expect.objectContaining({ reason: 'none', event: expect.objectContaining({ type: 'reset' }) })
+    expect(onBeforeUpdate).toHaveBeenCalledExactlyOnceWith(undefined, details)
+    expect(onUpdate).toHaveBeenCalledExactlyOnceWith(undefined, details)
+  })
+
   it('keeps its value when `beforeUpdate:modelValue` cancels the reset', async () => {
     const { press, submitted, reset } = setup({
       'defaultValue': 1,

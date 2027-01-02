@@ -116,12 +116,12 @@ describe('ratingRoot — change details', () => {
         'defaultValue': props.defaultValue,
         'clearable': props.clearable,
         'length': 3,
-        'onBeforeUpdate:modelValue': (value: number, details: any) => {
+        'onBeforeUpdate:modelValue': (value: number | undefined, details: any) => {
           if (props.cancel)
             details.cancel()
           emit('beforeUpdate:modelValue', value, details)
         },
-        'onUpdate:modelValue': (value: number, details: any) => emit('update:modelValue', value, details),
+        'onUpdate:modelValue': (value: number | undefined, details: any) => emit('update:modelValue', value, details),
       }, {
         default: ({ items }: { items: number[] }) => items.map(item =>
           h(RatingItem, { key: item, item }, {
