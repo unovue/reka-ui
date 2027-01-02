@@ -122,7 +122,7 @@ import { reactiveOmit } from '@vueuse/core'
 import { computed, getCurrentInstance, mergeProps, watch } from 'vue'
 import { DISMISSABLE_LAYER_WRAPPER, dismissableLayerOptions, useDismissableLayer } from '@/DismissableLayer/useDismissableLayer'
 import { FOCUS_SCOPE_WRAPPER, focusScopeOptions, useFocusScope } from '@/FocusScope/useFocusScope'
-import { hasFocusLeftScope } from '@/FocusScope/utils'
+import { hasFocusLeftScope, returnFocus } from '@/FocusScope/utils'
 import { PopperContent } from '@/Popper'
 import { renderAs } from '@/Primitive/renderAs'
 import { createWrapperEmit, liveWrapperProp, splitWrapperAttrs } from '@/shared/splitWrapperAttrs'
@@ -246,7 +246,7 @@ const focusScopeWrapper = computed(() => splitWrapperAttrs(mergeProps(instance.p
     // Tab already moved focus past the trigger (Base UI): leave it there. So does
     // focus that something else took meanwhile, e.g. a layer opened by the same click.
     if (!hasFocusedOut() && !hasFocusLeftScope(event.target))
-      (rootContext.triggerElement.value ?? returnFocusTo)?.focus({ preventScroll: true })
+      returnFocus(rootContext.triggerElement.value ?? returnFocusTo)
     event.preventDefault()
   },
 }), FOCUS_SCOPE_WRAPPER))

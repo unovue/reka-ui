@@ -4,6 +4,7 @@ import type { StackLayer } from './layerStack'
 import type { FocusOutsideEvent, PointerDownOutsideEvent } from './utils'
 import type { SplitWrapperAttrs, WrapperSpec } from '@/shared/splitWrapperAttrs'
 import { computed, nextTick, watch } from 'vue'
+import { isReturningFocus } from '@/FocusScope/utils'
 import { containsComposed } from '@/shared'
 import { createWrapperEmit } from '@/shared/splitWrapperAttrs'
 import { blockPositioningWrapper, getInternalBackdrop, mountInternalBackdrop } from './internalBackdrop'
@@ -129,6 +130,7 @@ export function useDismissableLayer(options: UseDismissableLayerOptions) {
       options.onDismiss?.({ reason: 'outside-press', event })
   }, element, () => present())
 
+  // Focus that a closing layer gives back is not the user leaving this one.
   // A focus move during a touch press outside is handled after that press's deferred
   // `pointerDownOutside`, the order a mouse press produces (see `runAfterTouchPress`).
   useFocusOutside(event => pointerDownOutside.runAfterTouchPress(() => {
@@ -142,7 +144,7 @@ export function useDismissableLayer(options: UseDismissableLayerOptions) {
     options.onInteractOutside?.(event)
     if (!event.defaultPrevented)
       options.onDismiss?.({ reason: 'focus-outside', event })
-  }), element, () => present())
+  }), element, () => present(), isReturningFocus)
 
   // Internal backdrop (#2822, replaces the body `pointer-events: none` lock of
   // #2674/#2867). `watch` with explicit sources (not `watchEffect`) so it re-runs

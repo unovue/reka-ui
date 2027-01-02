@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DialogContentImplEmits, DialogContentImplProps } from './DialogContentImpl.vue'
 import { computed, ref, watch } from 'vue'
-import { focus, hasFocusLeftScope } from '@/FocusScope/utils'
+import { hasFocusLeftScope, returnFocus } from '@/FocusScope/utils'
 import { containsComposed, useEmitAsProps, useForwardElement } from '@/shared'
 import { getPopupRootStore } from '@/shared/popupHandle'
 import DialogContentImpl from './DialogContentImpl.vue'
@@ -32,7 +32,7 @@ const forwardedProps = computed(() => {
 watch(() => props.present, (isPresent, wasPresent) => {
   if (!isPresent && wasPresent) {
     if (!hasInteractedOutsideRef.value && !hasFocusLeftScope(currentElement.value ?? null))
-      focus(getReturnFocusElement(rootContext))
+      returnFocus(getReturnFocusElement(rootContext))
     hasInteractedOutsideRef.value = false
     hasPointerDownOutsideRef.value = false
   }
@@ -50,7 +50,7 @@ watch(() => props.present, (isPresent, wasPresent) => {
       (event) => {
         if (!event.defaultPrevented) {
           // Focus that something else took meanwhile, e.g. a layer opened by the same click, stays there
-          if (!hasInteractedOutsideRef && !hasFocusLeftScope(event.target)) focus(getReturnFocusElement(rootContext));
+          if (!hasInteractedOutsideRef && !hasFocusLeftScope(event.target)) returnFocus(getReturnFocusElement(rootContext));
           // Always prevent auto focus because we either focus manually or want user agent focus
           event.preventDefault();
         }

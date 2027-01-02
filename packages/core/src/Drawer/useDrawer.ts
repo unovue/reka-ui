@@ -12,7 +12,7 @@ import type { BaseChangeReason, ChangeEventDetails, DisclosureState, PartSurface
 import { useResizeObserver } from '@vueuse/core'
 import { computed, nextTick, onMounted, onScopeDispose, onUnmounted, ref, toValue, watch } from 'vue'
 import { isOwnBackdropPress } from '@/DismissableLayer/internalBackdrop'
-import { focus } from '@/FocusScope/utils'
+import { focus, returnFocus } from '@/FocusScope/utils'
 import { containsComposed, createPartSurface, disclosureState, getActiveElement, getElementByIdFrom, isHTMLElement, setGeneratedIds, useControllableState } from '@/shared'
 import { useDrawerSnapPoints } from './composables/useDrawerSnapPoints'
 import { useSwipeDismiss } from './composables/useSwipeDismiss'
@@ -959,7 +959,7 @@ export function useDrawerContentModality(options: UseDrawerContentModalityOption
     onCloseAutoFocusModal(e) {
       if (!e.defaultPrevented) {
         e.preventDefault()
-        focus(finalFocusElement())
+        returnFocus(finalFocusElement())
       }
     },
     onPointerDownOutsideModal(e) {
@@ -976,7 +976,7 @@ export function useDrawerContentModality(options: UseDrawerContentModalityOption
     onCloseAutoFocusNonModal(e) {
       if (!e.defaultPrevented) {
         if (!hasInteractedOutside.value)
-          focus(finalFocusElement())
+          returnFocus(finalFocusElement())
         e.preventDefault()
       }
       hasInteractedOutside.value = false
@@ -1003,7 +1003,7 @@ export function useDrawerContentModality(options: UseDrawerContentModalityOption
       const active = getActiveElement(content)
       const focusIsOurs = !active || active === active.ownerDocument.body || !!content?.contains(active)
       if (focusIsOurs && (isFullModal.value || !hasInteractedOutside.value))
-        focus(finalFocusElement())
+        returnFocus(finalFocusElement())
       hasInteractedOutside.value = false
       hasPointerDownOutside.value = false
     },

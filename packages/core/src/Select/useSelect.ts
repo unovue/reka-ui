@@ -1190,8 +1190,11 @@ export function useSelectContent<T extends AcceptableValue = AcceptableValue>(op
     },
     selectedItem,
     selectedItemText,
+    // Here and in the items: a closed content that is still animating out does not
+    // take focus from what opened since.
     onItemLeave: () => {
-      contentElement.value?.focus()
+      if (context.open.value)
+        contentElement.value?.focus()
     },
     itemTextRefCallback: (node, value, disabled, selected) => {
       // Texts register before their items, so the flag is set by every
@@ -1331,7 +1334,7 @@ export function useSelectItem<T extends AcceptableValue = AcceptableValue>(optio
     if (disabled.value) {
       contentContext?.onItemLeave?.()
     }
-    else if (!isTouch(event)) {
+    else if (!isTouch(event) && context.open.value) {
       // even though safari doesn't support this option, it's acceptable
       // as it only means it might scroll a few pixels when using the pointer.
       (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true })
