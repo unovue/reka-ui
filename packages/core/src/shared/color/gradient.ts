@@ -1,6 +1,6 @@
 import type { Color, ColorChannel, ColorSpace, RGBColor } from './types'
 import { getChannelColorSpace, getChannelRange, setChannelValue } from './channel'
-import { colorToString, convertToHsb, convertToHsl, convertToOklch, convertToRgb } from './convert'
+import { colorToString, convertToHsb, convertToHsl, convertToOklch, convertToRgb, convertToSpace } from './convert'
 
 /**
  * Layout of a slider track. The gradient runs from the track's minimum edge to its
@@ -142,6 +142,18 @@ function getOklchAreaStyle(color: Color, xChannel: ColorChannel, yChannel: Color
   }
 }
 
+/**
+ * An HSL, HSB or RGB area with alpha on one axis: the gradient of the other channel, faded
+ * to white. Between its stops, every channel changes red, green and blue evenly.
+ */
+function getAlphaAreaStyle(color: Color, xChannel: ColorChannel, yChannel: ColorChannel, toX: string): Record<string, string> {
+  const [channel, direction, toOpaque] = xChannel === 'alpha' ? [yChannel, 'to top', toX] : [xChannel, toX, 'to top']
+  const { min, max } = getChannelRange(channel)
+  const values = channel === 'hue' ? [0, 60, 120, 180, 240, 300, 360] : channel === 'lightness' ? [0, 50, 100] : [min, max]
+  const stops = values.map(value => colorToString({ ...setChannelValue(color, channel, value), alpha: 1 }, 'rgb'))
+  return { backgroundImage: `linear-gradient(${toOpaque}, #ffffff, transparent), linear-gradient(${direction}, ${stops.join(', ')})` }
+}
+
 function getHueGradient(direction: string): string {
   return `linear-gradient(${direction}, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)`
 }
@@ -280,6 +292,8 @@ export function getAreaBackgroundStyle(
   const space = getChannelColorSpace([xChannel, yChannel], colorSpace)
   if (space === 'oklch')
     return getOklchAreaStyle(color, xChannel, yChannel, toX)
+  if (xChannel === 'alpha' || yChannel === 'alpha')
+    return getAlphaAreaStyle(convertToSpace(color, space), xChannel, yChannel, toX)
 
   const hsl = convertToHsl(color)
   const hsb = convertToHsb(color)

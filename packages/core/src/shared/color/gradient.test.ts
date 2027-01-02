@@ -380,6 +380,33 @@ describe('getSliderGradientDirection', () => {
   })
 })
 
+describe('getAreaBackgroundStyle with an alpha axis', () => {
+  const color = parseColor('hsl(120, 100%, 50%)')
+
+  it('fades the gradient of the other channel to white', () => {
+    expect(getAreaBackgroundStyle(color, 'lightness', 'alpha', 'hsl')).toEqual({
+      backgroundImage: 'linear-gradient(to top, #ffffff, transparent), linear-gradient(to right, rgb(0, 0, 0), rgb(0, 255, 0), rgb(255, 255, 255))',
+    })
+    expect(getAreaBackgroundStyle(color, 'alpha', 'red', 'rgb')).toEqual({
+      backgroundImage: 'linear-gradient(to right, #ffffff, transparent), linear-gradient(to top, rgb(0, 255, 0), rgb(255, 255, 0))',
+    })
+  })
+
+  it('mirrors only the x axis in RTL', () => {
+    expect(getAreaBackgroundStyle(color, 'alpha', 'red', 'rgb', 'rtl').backgroundImage)
+      .toBe('linear-gradient(to left, #ffffff, transparent), linear-gradient(to top, rgb(0, 255, 0), rgb(255, 255, 0))')
+  })
+
+  it('paints the same area at every alpha of the color', () => {
+    expect(getAreaBackgroundStyle({ ...color, alpha: 0 }, 'hue', 'alpha', 'hsl')).toEqual(getAreaBackgroundStyle(color, 'hue', 'alpha', 'hsl'))
+  })
+
+  it('keeps the hue of a gray color', () => {
+    const gray = { space: 'hsl', h: 120, s: 0, l: 50, alpha: 1 } as const
+    expect(getAreaBackgroundStyle(gray, 'saturation', 'alpha', 'hsl').backgroundImage).toContain('linear-gradient(to right, rgb(128, 128, 128), rgb(0, 255, 0))')
+  })
+})
+
 describe('getSliderGradient layout', () => {
   const color = parseColor('hsl(200, 60%, 40%)')
   const channels = ['hue', 'saturation', 'lightness', 'brightness', 'red', 'green', 'blue', 'alpha'] as const
