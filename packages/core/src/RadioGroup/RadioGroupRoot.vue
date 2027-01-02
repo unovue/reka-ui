@@ -52,7 +52,7 @@ import { useFieldBinding } from '@/Field/useFieldBinding'
 import { useFieldFocusWithin } from '@/Field/useFieldFocusWithin'
 import { renderAs } from '@/Primitive/renderAs'
 import { useRovingFocusGroup } from '@/RovingFocus/useRovingFocusGroup'
-import { formResetBinder } from '@/shared/formReset'
+import { formResetBinder, injectParentFormResetOwner } from '@/shared/formReset'
 import { useUntrackedAttrs } from '@/shared/splitWrapperAttrs'
 import { useAgentRegistration } from '@/shared/useAgentRegistration'
 import { resetControllableState } from '@/shared/useControllableState'
@@ -139,7 +139,8 @@ provideRadioGroupRootContext(context)
 useAgentRegistration('radio-group', context, props, currentElement)
 
 // A native reset of the owning form puts the value back to `defaultValue`.
-function onFormReset(event: Event) { resetControllableState(isControlled, event) }
+// Inside a rating the reset is the rating's, which owns the value.
+const onFormReset = injectParentFormResetOwner() ?? ((event: Event) => { resetControllableState(isControlled, event) })
 
 if (field)
   watch(modelValue, value => field.sync(value))

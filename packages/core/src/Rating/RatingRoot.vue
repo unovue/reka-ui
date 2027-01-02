@@ -47,6 +47,8 @@ export const [injectRatingRootContext, provideRatingRootContext]
 </script>
 
 <script setup lang="ts">
+import { provideFormResetOwner } from '@/shared/formReset'
+import { resetControllableState } from '@/shared/useControllableState'
 import { useRating } from './useRating'
 
 const props = withDefaults(defineProps<RatingRootProps>(), {
@@ -66,7 +68,7 @@ defineSlots<{
 const { forwardRef, expose } = useForwardElement()
 defineExpose(expose)
 
-const { modelValue, items, root, context } = useRating({
+const { modelValue, items, root, context, isControlled } = useRating({
   modelValue: () => props.modelValue,
   defaultValue: props.defaultValue,
   length: () => props.length,
@@ -78,6 +80,9 @@ const { modelValue, items, root, context } = useRating({
 })
 
 provideRatingRootContext(context)
+// A native reset of the owning form puts the value back to `defaultValue`.
+// The inner `RadioGroupRoot` binds it on the element they share.
+provideFormResetOwner((event: Event) => { resetControllableState(isControlled, event) })
 
 const radioGroupProps = reactiveOmit(props, 'length', 'clearable', 'hoverable', 'step', 'modelValue', 'defaultValue')
 
