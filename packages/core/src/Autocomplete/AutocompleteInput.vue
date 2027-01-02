@@ -20,6 +20,7 @@ import { createComboboxInputSurface } from '@/Combobox/useCombobox'
 import { getComboboxInputFieldAttrs, injectComboboxFieldContext } from '@/Combobox/useComboboxField'
 import { renderAsEmpty, rendersChildren } from '@/Primitive/renderAs'
 import { useControllableState, useForwardElement, useRenderedContentId } from '@/shared'
+import { formAttrs } from '@/shared/useFormControl'
 import { injectAutocompleteRootContext } from './AutocompleteRoot.vue'
 
 // `$attrs` are merged in the render (as the fall-through did) so the Field's
@@ -75,6 +76,8 @@ const surface = createComboboxInputSurface(rootContext, {
     || value === (autocompleteContext.modelValue.value ?? ''),
 })
 
+const inputAttrs = () => ({ ...formAttrs(rootContext.form), ...surface.attrs.value })
+
 onMounted(() => {
   // The input owns the keyboard: the items are highlighted, never focused.
   rootContext.focusable.value = false
@@ -119,7 +122,7 @@ watch(rootContext.filterState, (_newValue, oldValue) => {
   <component
     :is="renderAsEmpty(as, asChild)"
     :ref="forwardRef"
-    v-bind="fieldContext ? getComboboxInputFieldAttrs(fieldContext, surface.attrs.value, $attrs) : mergeProps(surface.attrs.value, $attrs)"
+    v-bind="fieldContext ? getComboboxInputFieldAttrs(fieldContext, inputAttrs(), $attrs) : mergeProps(inputAttrs(), $attrs)"
     :aria-controls="rootContext.open.value ? contentId : undefined"
   >
     <template

@@ -76,6 +76,12 @@
     'default': 'false'
   },
   {
+    'name': 'form',
+    'description': '<p>The <code>id</code> of the form that owns the field. Use it when the control is not inside that form.\nBy default, the field belongs to the form it is inside.</p>\n',
+    'type': 'string',
+    'required': false
+  },
+  {
     'name': 'granularity',
     'description': '<p>The granularity to use for formatting times. Defaults to day if a <code>Temporal.PlainDate</code> is provided, otherwise defaults to minute. The field will render segments for each part of the date up to and including the specified granularity</p>\n',
     'type': '\'day\' | \'hour\' | \'minute\' | \'second\'',
@@ -343,6 +349,7 @@
 | `disabled` | Whether or not the date field is disabled | `boolean` | No | `false` |
 | `fixedDate` | Which part of the range should be fixed | `"start" \| "end"` | No | - |
 | `fixedWeeks` | Whether or not to always display 6 weeks in the calendar | `boolean` | No | `false` |
+| `form` | The `id` of the form that owns the field. Use it when the control is not inside that form. By default, the field belongs to the form it is inside. | `string` | No | - |
 | `granularity` | The granularity to use for formatting times. Defaults to day if a `Temporal.PlainDate` is provided, otherwise defaults to minute. The field will render segments for each part of the date up to and including the specified granularity | `"day" \| "hour" \| "minute" \| "second"` | No | - |
 | `hideTimeZone` | Whether or not to hide the time zone segment of the field | `boolean` | No | - |
 | `hourCycle` | The hour cycle used for formatting times. Defaults to the local preference | `12 \| 24` | No | - |

@@ -47,6 +47,12 @@
     'default': 'true'
   },
   {
+    'name': 'form',
+    'description': '<p>The <code>id</code> of the form that owns the field. Use it when the control is not inside that form.\nBy default, the field belongs to the form it is inside.</p>\n',
+    'type': 'string',
+    'required': false
+  },
+  {
     'name': 'formatOptions',
     'description': '<p>Formatting options for the value displayed in the number field. This also affects what characters are allowed to be typed by the user.</p>\n',
     'type': 'Intl.NumberFormatOptions',
@@ -184,6 +190,7 @@
 | `disabled` | When `true`, prevents the user from interacting with the Number Field. | `boolean` | No | - |
 | `disableWheelChange` | When `true`, prevents the value from changing on wheel scroll. | `boolean` | No | - |
 | `focusOnChange` | When `true`, the input will be focused when the value changes. | `boolean` | No | `true` |
+| `form` | The `id` of the form that owns the field. Use it when the control is not inside that form. By default, the field belongs to the form it is inside. | `string` | No | - |
 | `formatOptions` | Formatting options for the value displayed in the number field. This also affects what characters are allowed to be typed by the user. | `Intl.NumberFormatOptions` | No | - |
 | `id` | Id of the element | `string` | No | - |
 | `invertWheelChange` | When `true`, inverts the direction of the wheel change. | `boolean` | No | - |

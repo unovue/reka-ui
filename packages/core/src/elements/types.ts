@@ -548,10 +548,11 @@ export type RekaElementEventMap<Emits> = {
 type OwnPropAttribute = 'id' | 'part' | 'tabindex'
 
 /**
- * The element's props as properties: everything but `as` / `asChild` and the HTML
- * attributes `PrimitiveProps` types for templates, which `HTMLElement` already has.
+ * The element's props as properties: everything but `as` / `asChild`, `form` (the
+ * native attribute, whose property is the form) and the HTML attributes
+ * `PrimitiveProps` types for templates, which `HTMLElement` already has.
  */
-export type RekaElementProps<Props> = Partial<Omit<Props, 'as' | 'asChild' | Exclude<keyof PrimitiveHTMLAttributes, OwnPropAttribute>>>
+export type RekaElementProps<Props> = Partial<Omit<Props, 'as' | 'asChild' | 'form' | Exclude<keyof PrimitiveHTMLAttributes, OwnPropAttribute>>>
 
 /**
  * A Reka element instance: its props as properties, and typed `addEventListener`

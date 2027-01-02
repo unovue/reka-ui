@@ -35,6 +35,12 @@
     'default': '(() => false) as unknown as undefined'
   },
   {
+    'name': 'form',
+    'description': '<p>The <code>id</code> of the form that owns the field. Use it when the control is not inside that form.\nBy default, the field belongs to the form it is inside.</p>\n',
+    'type': 'string',
+    'required': false
+  },
+  {
     'name': 'id',
     'description': '<p>Id of the element</p>\n',
     'type': 'string',
@@ -118,6 +124,7 @@
 | `defaultValue` | The value of the checkbox when it is initially rendered. Use when you do not need to control its value. | `"indeterminate" \| NoInfer<TrueValue \| FalseValue>` | No | - |
 | `disabled` | When `true`, prevents the user from interacting with the checkbox | `boolean` | No | - |
 | `falseValue` | The value used when the checkbox is unchecked. Defaults to `false`. | `FalseValue` | No | `(() => false) as unknown as undefined` |
+| `form` | The `id` of the form that owns the field. Use it when the control is not inside that form. By default, the field belongs to the form it is inside. | `string` | No | - |
 | `id` | Id of the element | `string` | No | - |
 | `modelValue` | The controlled value of the checkbox. Can be binded with v-model. | `"indeterminate" \| NoInfer<TrueValue \| FalseValue> \| null` | No | - |
 | `name` | The name of the field. Submitted with its owning form as part of a name/value pair. | `string` | No | - |

@@ -49,6 +49,8 @@ export type ListboxRootContext<T> = {
   changeHighlight: (el: HTMLElement, scrollIntoView?: boolean, focus?: boolean) => void
   /** Returns `true` when the key was handled, so the caller prevents the default only then. Pass an already-resolved `intent` to skip resolving it again. */
   onKeydownNavigation: (event: KeyboardEvent, intent?: ListboxNavigationIntent | null) => boolean
+  /** The root's `form` prop: the `id` of the form its visible input belongs to as well. */
+  form?: Readonly<Ref<string | undefined>>
   onKeydownEnter: (event: KeyboardEvent) => void
   onKeydownTypeAhead: (event: KeyboardEvent) => void
   onCompositionStart: () => void
@@ -228,7 +230,7 @@ provideListboxHighlightScrollContext({
   onHighlightScrollRequest: () => {},
 })
 
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 // Optional Field participation: `null` outside a `FieldRoot`, so every
 // binding below is inert without a Field. The root owns the value;
@@ -295,6 +297,8 @@ defineExpose(mergeExpose(expose, {
   filtered: filterState,
 }))
 
+// The visible input belongs to the same form: Enter in it submits that one.
+context.form = toRef(() => props.form)
 provideListboxRootContext(context)
 useAgentRegistration('listbox', context, props, currentElement)
 
@@ -318,7 +322,7 @@ if (field)
 const focusWithin = useFieldFocusWithin(field, currentElement as Ref<HTMLElement | undefined>)
 const fieldFocusHandlers = focusWithin && { onFocusin: focusWithin.onFocusin, onFocusout: focusWithin.onFocusout }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -333,6 +337,7 @@ const bindFormReset = formResetBinder(onFormReset)
     <VisuallyHiddenInput
       v-if="(field ? field.name(name) : name) && isFormControl"
       :name="(field ? field.name(name) : name)!"
+      :form="form || undefined"
       :value="modelValue"
       :disabled="resolvedDisabled()"
       :required="field ? field.required(required) : required"

@@ -234,7 +234,7 @@ defineExpose(mergeExpose(expose, {
   setFocusedElement,
 }))
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -258,6 +258,7 @@ const bindFormReset = formResetBinder(onFormReset)
       tabindex="-1"
       :value="toRangeFormValue(modelValue)"
       :name="resolvedName()"
+      :form="form || undefined"
       :disabled="disabled()"
       :required="resolvedRequired()"
       @focus="focusFirstSegment"

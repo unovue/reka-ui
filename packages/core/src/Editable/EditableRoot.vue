@@ -13,6 +13,8 @@ export type EditableState = 'edit' | 'submit' | 'cancel'
 
 export type EditableRootContext = {
   id: Ref<string | undefined>
+  /** The root's `form` prop: the `id` of the form its visible input belongs to as well. */
+  form?: Readonly<Ref<string | undefined>>
   name: Ref<string | undefined>
   maxLength: Ref<number | undefined>
   disabled: Ref<boolean>
@@ -107,7 +109,7 @@ export const [injectEditableFieldControl, provideEditableFieldControl]
 </script>
 
 <script setup lang="ts">
-import { mergeProps, ref, shallowRef, watch } from 'vue'
+import { mergeProps, ref, shallowRef, toRef, watch } from 'vue'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
 import { isTriggerPressInFlight, startTriggerPress } from '@/DismissableLayer/utils'
 import { createPendingFieldInput } from '@/Field/pendingFieldInput'
@@ -156,7 +158,7 @@ defineSlots<{
 // `dir` resolution (ConfigProvider-aware) stays in the shell.
 const dir = useDirection(() => props.dir)
 const { forwardRef, currentElement, expose } = useForwardElement()
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 // Optional Field participation: `null` outside a `FieldRoot`, so every binding
 // below is inert without a Field. The editable input is hidden while
@@ -333,6 +335,8 @@ defineExpose(mergeExpose(expose, {
   edit,
 }))
 
+// The visible input belongs to the same form: Enter in it submits that one.
+context.form = toRef(() => props.form)
 provideEditableRootContext(context)
 
 // A native reset of the owning form puts the value back to `defaultValue`,
@@ -347,7 +351,7 @@ function onFormReset(event: Event) {
   context.inputValue.value = modelValue.value
 }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -380,6 +384,7 @@ const bindFormReset = formResetBinder(onFormReset)
       tabindex="-1"
       :value="modelValue ?? ''"
       :name="resolvedName()"
+      :form="form || undefined"
       :disabled="resolvedDisabled()"
       :required="field ? field.required(required) : required"
       @focus="focusControl"
@@ -389,6 +394,7 @@ const bindFormReset = formResetBinder(onFormReset)
       type="text"
       :value="modelValue"
       :name="name"
+      :form="form || undefined"
       :disabled="disabled"
       :required="required"
     />

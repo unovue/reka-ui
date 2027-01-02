@@ -310,7 +310,7 @@ defineExpose(mergeExpose(expose, {
   setFocusedElement,
 }))
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -339,6 +339,7 @@ const bindFormReset = formResetBinder(onFormReset)
       :value="inputValue"
       :autocomplete="autocomplete"
       :name="isZonedDateTime(modelValue) ? undefined : resolvedName"
+      :form="form || undefined"
       :disabled="disabled"
       :required="resolvedRequired"
       :max="inputMaxValue"
@@ -351,6 +352,7 @@ const bindFormReset = formResetBinder(onFormReset)
       type="hidden"
       :value="toIsoString(modelValue)"
       :name="resolvedName"
+      :form="form || undefined"
       :disabled="disabled"
     >
   </component>

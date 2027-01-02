@@ -64,6 +64,12 @@
     'required': false
   },
   {
+    'name': 'form',
+    'description': '<p>The <code>id</code> of the form that owns the field. Use it when the control is not inside that form.\nBy default, the field belongs to the form it is inside.</p>\n',
+    'type': 'string',
+    'required': false
+  },
+  {
     'name': 'getNavigationIntent',
     'description': '<p>Resolves what a keydown in the input means for keyboard navigation. Return <code>undefined</code> to fall back to the default\nmapping, <code>null</code> to opt the key out (for Enter this also skips the selection), or <code>\'select\'</code> to select the\nhighlighted item as Enter does. A <code>\'next\'</code> or <code>\'prev\'</code> intent also opens a closed popup. Unmodified printable keys,\nArrowLeft and ArrowRight always stay text input.</p>\n',
     'type': '((event: KeyboardEvent) =&gt; ListboxNavigationIntent | null | undefined)',
@@ -236,6 +242,7 @@
 | `disabled` | When `true`, prevents the user from interacting with listbox | `boolean` | No | - |
 | `displayValue` | The text the input shows for the selected value of a single combobox, when `ComboboxInput` has no `displayValue` of its own. Without either, the text comes from `items`, then from the `label` key of an object value; a primitive value shows as its string form and any other object value as an empty input. | `((value: AcceptableValue) => string)` | No | - |
 | `filter` | Whether an item matches the search term: called as `filter(text, search, value)` with the item's `textValue` (or its text content; in a `ComboboxVirtualizer`, `textContent(option)`). Omitted, items are matched with `useFilter`'s `contains` (base sensitivity). `null` turns client filtering off: filter the items yourself, or on a server. | `ListboxFilterFunction<AcceptableValue> \| null` | No | - |
+| `form` | The `id` of the form that owns the field. Use it when the control is not inside that form. By default, the field belongs to the form it is inside. | `string` | No | - |
 | `getNavigationIntent` | Resolves what a keydown in the input means for keyboard navigation. Return `undefined` to fall back to the default mapping, `null` to opt the key out (for Enter this also skips the selection), or `'select'` to select the highlighted item as Enter does. A `'next'` or `'prev'` intent also opens a closed popup. Unmodified printable keys, ArrowLeft and ArrowRight always stay text input. | `((event: KeyboardEvent) => ListboxNavigationIntent \| null \| undefined)` | No | - |
 | `highlightOnHover` | When `true`, hover over item will trigger highlight | `boolean` | No | `true` |
 | `items` | The items as data: an array of items, an array of groups of them (`{ items: [...] }`), or a collection made with `createComboboxItems()`. It is where the label of the selected value comes from, so the input and `ComboboxValue` need no rendered item: they are right before the first open and on the server. A collection resolves a value (an id) to its label; in an array, `by` matches an object value to its item, whose `label` is shown. `displayValue` wins over it. The `ComboboxItem`s still render the list and are what the filter matches. | `readonly T[] \| readonly ComboboxItemGroup<T>[] \| ComboboxItemCollection<T, AcceptableValue>` | No | - |

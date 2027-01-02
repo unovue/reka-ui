@@ -2,6 +2,7 @@
 import type { PrimitiveProps } from '@/Primitive'
 import { renderAsEmpty, rendersChildren } from '@/Primitive/renderAs'
 import { disabledAttr, useForwardElement } from '@/shared'
+import { formAttrs } from '@/shared/useFormControl'
 import { injectPinInputFieldSlots, injectPinInputRootContext } from './PinInputRoot.vue'
 import { createPinInputInputSurface } from './usePinInput'
 
@@ -71,7 +72,7 @@ if (fieldSlots) {
     :is="renderAsEmpty(as, asChild)"
     :ref="forwardRef"
     data-reka-pin-input=""
-    v-bind="input.attrs.value"
+    v-bind="{ ...formAttrs(context.form), ...input.attrs.value }"
     :disabled="disabledAttr(input.attrs.value.disabled as boolean | undefined, as, asChild)"
   >
     <template

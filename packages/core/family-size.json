@@ -12,7 +12,7 @@
   {
     "name": "Select",
     "import": "{ SelectRoot, SelectTrigger, SelectContent, SelectItem, SelectViewport, SelectPortal }",
-    "limit": "39 kB"
+    "limit": "41 kB"
   },
   {
     "name": "Combobox",

@@ -84,6 +84,8 @@ export interface NumberFieldRootContext {
   isDecreaseDisabled: Ref<boolean>
   isIncreaseDisabled: Ref<boolean>
   id: Ref<string | undefined>
+  /** The root's `form` prop: the `id` of the form its visible input belongs to as well. */
+  form?: Readonly<Ref<string | undefined>>
   /** The nearest `ConfigProvider`'s translate function, for the built-in labels. */
   t: Translate
 }
@@ -124,7 +126,7 @@ defineExpose(expose)
 // ConfigProvider-aware locale resolution stays in the shell; the composable owns
 // the model (`useControllableState`), formatting, clamping and the emits.
 const locale = useLocale(toRef(() => props.locale))
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 // Optional Field participation (Base UI parity): `null` outside a `FieldRoot`,
 // so every binding below is inert without a Field. The input takes the field's
@@ -169,6 +171,8 @@ const { modelValue, textValue, readonly, disabled, root, context, resetValue } =
   onUpdate: pendingInput?.record,
 })
 
+// The visible input belongs to the same form: Enter in it submits that one.
+context.form = toRef(() => props.form)
 provideNumberFieldRootContext(context)
 useAgentRegistration('number-field', context, props, currentElement)
 
@@ -191,7 +195,7 @@ function focusInput() {
   context.inputEl.value?.focus()
 }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -218,6 +222,7 @@ const bindFormReset = formResetBinder(onFormReset)
       step="any"
       :value="modelValue ?? ''"
       :name="resolvedName()"
+      :form="form || undefined"
       :min="context.min.value"
       :max="context.max.value"
       :disabled="disabled"
@@ -230,6 +235,7 @@ const bindFormReset = formResetBinder(onFormReset)
       type="text"
       :value="modelValue"
       :name="name"
+      :form="form || undefined"
       :disabled="disabled"
       :readonly="readonly"
       :required="required"

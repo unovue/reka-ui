@@ -82,6 +82,8 @@ export interface TagsInputRootContext<T = AcceptableInputValue> {
   dir: Ref<Direction>
   max: Ref<number>
   id: Ref<string | undefined> | undefined
+  /** The root's `form` prop: the `id` of the form its visible input belongs to as well. */
+  form?: Readonly<Ref<string | undefined>>
   displayValue: (value: T) => string
 }
 
@@ -113,7 +115,7 @@ function resolveFieldInput(element: HTMLElement | undefined) {
 </script>
 
 <script setup lang="ts" generic="T extends AcceptableInputValue = string">
-import { mergeProps, nextTick, shallowRef, watch } from 'vue'
+import { mergeProps, nextTick, shallowRef, toRef, watch } from 'vue'
 import { getCollectionMeta, useCollection, useCollectionSlot } from '@/Collection'
 import { useFieldBinding } from '@/Field/useFieldBinding'
 import { useFieldFocusWithin } from '@/Field/useFieldFocusWithin'
@@ -150,7 +152,7 @@ const dir = useDirection(() => props.dir)
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
 const { focused } = useFocusWithin(currentElement)
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 const { getItems } = useCollection({ isProvider: true })
 useCollectionSlot(currentElement)
@@ -202,6 +204,8 @@ const { modelValue, root, context, isControlled } = useTagsInput<T>({
   onUpdate: field?.change,
 })
 
+// The visible input belongs to the same form: Enter in it submits that one.
+context.form = toRef(() => props.form)
 provideTagsInputRootContext(context as unknown as TagsInputRootContext)
 useAgentRegistration('tags-input', context, props, currentElement)
 provideTagsInputFieldContext(field ? { field, inputElement: fieldInput } : null)
@@ -226,7 +230,7 @@ const focusWithin = useFieldFocusWithin(field && {
 }, currentElement as Ref<HTMLElement | undefined>)
 const fieldFocusHandlers = focusWithin && { onFocusin: focusWithin.onFocusin, onFocusout: focusWithin.onFocusout }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -241,6 +245,7 @@ const bindFormReset = formResetBinder(onFormReset)
     <VisuallyHiddenInput
       v-if="resolvedName() && isFormControl"
       :name="resolvedName()!"
+      :form="form || undefined"
       :value="modelValue"
       :required="resolvedRequired()"
       :disabled="resolvedDisabled()"

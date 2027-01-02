@@ -1,5 +1,6 @@
 import type { MaybeElementRef } from '@vueuse/core'
 import type { ComputedRef, EffectScope, Ref } from 'vue'
+import type { FormOwnerProps } from './formReset'
 import { unrefElement } from '@vueuse/core'
 import { computed, getCurrentScope, toValue } from 'vue'
 
@@ -16,7 +17,7 @@ class FormControlRef {
   // The component's scope, so a computed created after setup still stops on unmount.
   private readonly scope: EffectScope | undefined = getCurrentScope()
 
-  constructor(private readonly el: MaybeElementRef) {}
+  constructor(private readonly el: MaybeElementRef, private readonly props: FormOwnerProps | undefined) {}
 
   get value(): boolean {
     // `run` returns nothing once the scope has stopped: a read after unmount.
@@ -24,10 +25,11 @@ class FormControlRef {
   }
 
   private create(): ComputedRef<boolean> {
-    const el = this.el
+    const { el, props } = this
     // We set this to true by default so that events bubble to forms without JS (SSR)
     return computed(() => {
-      if (!toValue(el))
+      // The `form` prop associates the hidden input itself, wherever the control is.
+      if (props?.form || !toValue(el))
         return true
       const element = unrefElement(el) as (HTMLElement & { form?: HTMLFormElement | null }) | null | undefined
       // `form`: a control associated with a form it is not inside (`form="id"` on a
@@ -37,6 +39,15 @@ class FormControlRef {
   }
 }
 
-export function useFormControl(el: MaybeElementRef): Readonly<Ref<boolean>> {
-  return new FormControlRef(el) as unknown as Readonly<Ref<boolean>>
+/**
+ * The `form` attribute of a control's visible input, from its root's `form` prop. No key
+ * when unset: merged into an input that has one (`as-child`), it would clear it.
+ */
+export function formAttrs(form: Readonly<Ref<string | undefined>> | undefined): { form?: string } {
+  return form?.value ? { form: form.value } : {}
+}
+
+/** `props`: the control's props, read for its `form`. */
+export function useFormControl(el: MaybeElementRef, props?: FormOwnerProps): Readonly<Ref<boolean>> {
+  return new FormControlRef(el, props) as unknown as Readonly<Ref<boolean>>
 }

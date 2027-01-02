@@ -55,6 +55,7 @@ function setFieldRef(el: Element | ComponentPublicInstance | null) {
     v-bind="{
       id: rootContext.id.value,
       name: rootContext.name.value,
+      form: rootContext.form.value,
       disabled: rootContext.disabled.value,
       minValue: rootContext.minValue.value,
       maxValue: rootContext.maxValue.value,

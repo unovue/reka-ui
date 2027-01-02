@@ -5,7 +5,7 @@ import type { PrimitiveProps } from '@/Primitive'
 import type { AcceptableValue, FormFieldProps } from '@/shared/types'
 import { createRekaContext, getRootNode, useFormControl, useForwardElement, useForwardScopeId } from '@/shared'
 
-export interface RadioGroupItemProps extends PrimitiveProps, FormFieldProps {
+export interface RadioGroupItemProps extends PrimitiveProps, Omit<FormFieldProps, 'form'> {
   id?: string
   /** The value given as data when submitted with a `name`. */
   value?: AcceptableValue
@@ -106,7 +106,7 @@ const roving = useRovingFocusItem({
   active: () => checked.value,
 })!
 
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, { get form() { return rootContext.form?.value } })
 
 // Fallthrough attrs, read in render only: an attrs change re-renders the part.
 const attrs = useUntrackedAttrs()
@@ -182,6 +182,7 @@ function elementProps() {
     :value="value"
     :checked="!!checked"
     :name="name"
+    :form="rootContext.form?.value || undefined"
     :disabled="disabled"
     :required="required"
   />

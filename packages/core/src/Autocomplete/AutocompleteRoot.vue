@@ -35,6 +35,11 @@ export interface AutocompleteRootProps<T extends AcceptableValue = string> exten
   dir?: Direction
   /** The name of the field. Submitted with its owning form as part of a name/value pair. */
   name?: string
+  /**
+   * The `id` of the form that owns the field. Use it when the control is not inside that form.
+   * By default, the field belongs to the form it is inside.
+   */
+  form?: string
   /** When `true`, indicates that the user must set the value before the owning form can be submitted. */
   required?: boolean
   /**
@@ -143,7 +148,7 @@ defineSlots<{
 const { getItems, getItem } = useCollection<{ value: string }>({ isProvider: true })
 const { forwardRef, currentElement, expose } = useForwardElement()
 const dir = useDirection(toRef(() => props.dir))
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 // Optional Field participation: `null` outside a `FieldRoot`, so every
 // binding below is inert without a Field. The root owns the value; the input
@@ -229,6 +234,8 @@ defineExpose(mergeExpose(expose, {
   highlightSelected,
 }))
 
+// The visible input belongs to the same form: Enter in it submits that one.
+context.form = toRef(() => props.form)
 provideListboxRootContext(context)
 provideComboboxRootContext(context)
 provideComboboxField(field, context)
@@ -240,7 +247,7 @@ provideAutocompleteRootContext({
   onModelValueChange: (value, reason, event) => combobox.setModelValue(value, reason, event),
 })
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 
 providePopperRoot('combobox')
 </script>
@@ -260,6 +267,7 @@ providePopperRoot('combobox')
     <VisuallyHiddenInput
       v-if="resolvedName() && isFormControl"
       :name="resolvedName()!"
+      :form="form || undefined"
       :value="modelValue"
       :disabled="resolvedDisabled()"
       :required="resolvedRequired()"

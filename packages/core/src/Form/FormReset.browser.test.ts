@@ -319,6 +319,39 @@ describe('given `useForm().reset()` in a `FormRoot`', () => {
   })
 })
 
+describe.each(formResetCases.map(item => [item.name, item] as [string, FormResetCase]))('given a %s outside the form its `form` prop names', (_, item) => {
+  it('submits with that form, and is reset with it', async () => {
+    const { events, ...listeners } = recorder()
+    mountForm(() => h('div', [
+      h('form', { id: 'form-owner' }),
+      // Inside another form, which it does not belong to.
+      h('form', { id: 'form-around' }, item.render({ name: 'field', form: 'form-owner', defaultValue: item.defaultValue, ...listeners })),
+    ]))
+    const owner = document.querySelector<HTMLFormElement>('#form-owner')!
+    const around = document.querySelector<HTMLFormElement>('#form-around')!
+    const data = (form: HTMLFormElement) => Array.from(new FormData(form).entries())
+    await settle()
+    expect(data(owner)).toEqual(item.defaultData)
+    expect(data(around)).toEqual([])
+
+    await item.change(around)
+    await settle()
+    expect(data(owner)).not.toEqual(item.defaultData)
+    events.length = 0
+
+    around.reset()
+    await settle()
+    expect(events).toEqual([])
+    expect(data(owner)).not.toEqual(item.defaultData)
+
+    owner.reset()
+    await settle()
+    expect(data(owner)).toEqual(item.defaultData)
+    expect(item.display(around)).toBe(item.defaultDisplay)
+    expect(events.map(({ reason, type }) => ({ reason, type }))).toEqual([{ reason: 'none', type: 'reset' }])
+  })
+})
+
 describe('given controls associated like native ones', () => {
   const checked = (root: ParentNode, testId: string) => root.querySelector(`[data-testid="${testId}"]`)!.getAttribute('aria-checked')
 

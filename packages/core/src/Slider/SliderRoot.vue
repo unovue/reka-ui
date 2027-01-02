@@ -114,7 +114,7 @@ defineSlots<{
 const dir = useDirection(() => props.dir)
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 useCollection({ isProvider: true })
 useCollectionSlot(currentElement)
@@ -240,7 +240,7 @@ function elementProps(consumerAttrs: Record<string, unknown>) {
   return field ? field.fillDataAttributes(merged) : merged
 }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -258,6 +258,7 @@ const bindFormReset = formResetBinder(onFormReset)
       type="number"
       :value="modelValue"
       :name="resolvedName()!"
+      :form="form || undefined"
       :required="resolvedRequired()"
       :disabled="resolvedDisabled()"
       :step="step"

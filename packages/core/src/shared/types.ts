@@ -57,6 +57,11 @@ type GenericComponentInstance<T> = T extends new (...args: any[]) => infer R
 interface FormFieldProps {
   /** The name of the field. Submitted with its owning form as part of a name/value pair. */
   name?: string
+  /**
+   * The `id` of the form that owns the field. Use it when the control is not inside that form.
+   * By default, the field belongs to the form it is inside.
+   */
+  form?: string
   /** When `true`, indicates that the user must set the value before the owning form can be submitted. */
   required?: boolean
 }

@@ -49,6 +49,12 @@
     'default': 'false'
   },
   {
+    'name': 'form',
+    'description': '<p>The <code>id</code> of the form that owns the field. Use it when the control is not inside that form.\nBy default, the field belongs to the form it is inside.</p>\n',
+    'type': 'string',
+    'required': false
+  },
+  {
     'name': 'id',
     'description': '<p>The id of the field</p>\n',
     'type': 'string',
@@ -202,6 +208,7 @@
 | `defaultValue` | The default value of the editable field | `string` | No | - |
 | `dir` | The reading direction of the calendar when applicable. \<br> If omitted, inherits globally from `ConfigProvider` or assumes LTR (left-to-right) reading mode. | `"ltr" \| "rtl"` | No | - |
 | `disabled` | Whether the editable field is disabled | `boolean` | No | `false` |
+| `form` | The `id` of the form that owns the field. Use it when the control is not inside that form. By default, the field belongs to the form it is inside. | `string` | No | - |
 | `id` | The id of the field | `string` | No | - |
 | `maxLength` | The maximum number of characters allowed | `number` | No | - |
 | `modelValue` | The value of the editable field | `string \| null` | No | - |

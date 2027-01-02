@@ -216,7 +216,7 @@ if (field && !checkboxGroupContext)
 // checkbox in a group is reset by the group.
 const onFormReset = checkboxGroupContext ? undefined : (event: Event) => { resetControllableState(isControlled, event) }
 
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 // The hidden form input is rendered as a sibling (not nested) of the interactive
 // control to avoid the `nested-interactive` a11y violation. That makes this a
 // multi-root component, so the parent's scoped-style id must be forwarded manually.
@@ -280,7 +280,7 @@ function renderAttrs() {
 // exactly that order; the explicit bindings that follow it in the template win
 // over all of them, as they did before.
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -301,6 +301,7 @@ const bindFormReset = formResetBinder(onFormReset)
     type="checkbox"
     :checked="!!checkboxState"
     :name="resolvedName()!"
+    :form="form || undefined"
     :value="value"
     :disabled="disabled"
     :required="resolvedRequired()"

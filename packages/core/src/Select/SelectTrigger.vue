@@ -27,7 +27,7 @@ const props = withDefaults(defineProps<SelectTriggerProps>(), {
 })
 const rootContext = injectSelectRootContext()
 // The root's form reset (see the effect below).
-const onFormReset = injectFormResetOwner()
+const formResetOwner = injectFormResetOwner()
 const { forwardRef, currentElement: triggerElement, expose } = useForwardElement()
 defineExpose(expose)
 
@@ -44,7 +44,7 @@ watchPostEffect(() => {
   rootContext.onTriggerChange(triggerElement.value)
   popperRootContext.onAnchorChange(props.reference ?? triggerElement.value)
   // The root renders no element: its form reset is bound on the trigger.
-  bindFormReset(triggerElement.value, onFormReset)
+  bindFormReset(triggerElement.value, formResetOwner)
 })
 // An unmounted trigger must not stay the element the root (and a Field
 // focusing its control) reaches, nor the anchor. Only what this trigger still

@@ -105,7 +105,7 @@ const emits = defineEmits<ColorFieldRootEmits>()
 
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 // Optional Field participation: `null` outside a `FieldRoot`, so every binding
 // below is inert without a Field. The input is the field's control (id, label,
@@ -149,7 +149,7 @@ if (field) {
   watch(color, value => field.sync(value))
 }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -166,6 +166,7 @@ const bindFormReset = formResetBinder(onFormReset)
       type="text"
       :value="colorToString(color, 'hex')"
       :name="(field ? field.name(name) : name)!"
+      :form="form || undefined"
       :disabled="disabled"
       :required="field ? field.required(required) : required"
     />

@@ -79,7 +79,7 @@ defineSlots<{
 const { forwardRef, currentElement, expose } = useForwardElement()
 defineExpose(expose)
 const scopeIdAttrs = useForwardScopeId()
-const isFormControl = useFormControl(currentElement)
+const isFormControl = useFormControl(currentElement, props)
 
 // Optional Field participation: `null` outside a `FieldRoot`, so every
 // binding below is inert without a Field.
@@ -154,7 +154,7 @@ function renderAttrs(attrs: Record<string, unknown>) {
   ))
 }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 
 // Fallthrough attrs, read in render only: an attrs change re-renders the part.
 const consumerAttrs = useUntrackedAttrs()
@@ -182,6 +182,7 @@ const consumerAttrs = useUntrackedAttrs()
     v-if="resolvedName() && isFormControl"
     type="checkbox"
     :name="resolvedName()!"
+    :form="form || undefined"
     :disabled="disabled"
     :required="resolvedRequired()"
     :value="value"

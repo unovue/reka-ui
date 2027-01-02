@@ -68,6 +68,8 @@ export interface PinInputRootContext<Type extends PinInputType = 'text'> {
   type: Readonly<Ref<PinInputType>>
   dir: Readonly<Ref<Direction>>
   disabled: Readonly<Ref<boolean>>
+  /** The root's `form` prop: the `id` of the form its visible input belongs to as well. */
+  form?: Readonly<Ref<string | undefined>>
   isCompleted: ComputedRef<boolean>
   inputElements?: Ref<Set<HTMLInputElement>>
   /** Registers an input with its `index`, which orders the inputs. */
@@ -94,7 +96,7 @@ export const [injectPinInputFieldSlots, providePinInputFieldSlots]
 </script>
 
 <script setup lang="ts" generic="Type extends PinInputType">
-import { mergeProps, useAttrs, watch, watchEffect } from 'vue'
+import { mergeProps, toRef, useAttrs, watch, watchEffect } from 'vue'
 import { useFieldBinding } from '@/Field/useFieldBinding'
 import { useFieldFocusWithin } from '@/Field/useFieldFocusWithin'
 import { usePrimitiveElement } from '@/Primitive'
@@ -200,6 +202,8 @@ const { modelValue: model, mountedValues, isCompleted, root, context, isControll
 })
 const modelValue = model as unknown as Readonly<Ref<PinInputValue<Type>>>
 
+// The visible inputs belong to the same form: Enter in one submits that one.
+context.form = toRef(() => props.form)
 providePinInputRootContext(context)
 
 // `requireComplete` (the default): a required PIN is only valid once every mounted input is filled.
@@ -247,7 +251,7 @@ function getRootAttrs() {
   )
 }
 
-const bindFormReset = formResetBinder(onFormReset)
+const bindFormReset = formResetBinder(onFormReset, false, props)
 </script>
 
 <template>
@@ -268,6 +272,7 @@ const bindFormReset = formResetBinder(onFormReset)
       tabindex="-1"
       :value="mountedValues.join('')"
       :name="resolvedName() ?? ''"
+      :form="form || undefined"
       :disabled="resolvedDisabled()"
       :required="resolvedRequired()"
       @focus="firstInput()?.focus()"
