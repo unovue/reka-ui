@@ -105,6 +105,11 @@ projects:
     url: https://kliv.dev
     image: /showcase/kliv.jpg
 
+  - title: BlindPay
+    description: Stablecoin API for global payments. The dashboard and the website are built with Reka UI.
+    url: https://blindpay.com
+    image: https://blindpay.com/images/og-default.png
+
 starters:
   - title: shadcn-docs
     description: A Nuxt content docs theme built with `shadcn-vue`
