@@ -17,7 +17,7 @@ A two-dimensional area control that allows users to select color values by inter
 
 <Highlights
   :features="[
-    'Supports HSL, HSB, and RGB color spaces.',
+    'Supports HSL, HSB, RGB, and OKLCH color spaces.',
     'Configurable channels for horizontal (x) and vertical (y) axes.',
     'Full keyboard navigation support.',
     'Pointer/touch interaction for value selection.',
@@ -210,6 +210,39 @@ const color = ref('#ff0000')
     color-space="rgb"
     x-channel="red"
     y-channel="green"
+  >
+    <ColorAreaArea :style="style">
+      <ColorAreaThumb />
+    </ColorAreaArea>
+  </ColorAreaRoot>
+</template>
+```
+
+### OKLCH Chroma/Lightness
+
+OKLCH has a `chroma` channel that runs from 0 to 0.4 in steps of 0.001. Its range is wider than sRGB: the emitted `Color` keeps the chroma as picked, and converting it to hex reduces the chroma to a color that sRGB can show. One step of chroma is finer than hex, so keep the emitted `Color`: if you feed `update:hex` back as the model, a step can round back to the same value.
+
+Pair `chroma` with `lightness`, `hue` or `alpha`, and set both channels: the default y channel is `saturation`, and no color space has it together with `chroma`, so the component throws an error.
+
+```vue
+<script setup>
+import {
+  ColorAreaArea,
+  ColorAreaRoot,
+  ColorAreaThumb,
+} from 'reka-ui'
+import { ref } from 'vue'
+
+const color = ref('oklch(60% 0.15 250)')
+</script>
+
+<template>
+  <ColorAreaRoot
+    v-slot="{ style }"
+    v-model="color"
+    color-space="oklch"
+    x-channel="chroma"
+    y-channel="lightness"
   >
     <ColorAreaArea :style="style">
       <ColorAreaThumb />

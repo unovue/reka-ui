@@ -1,15 +1,17 @@
 // Channel operations
-export { getChannelColorSpace, getChannelName, getChannelRange, getChannelValue, setChannelValue, setChannelValues } from './channel'
+export { getChannelColorSpace, getChannelName, getChannelRange, getChannelValue, roundChannelValue, setChannelValue, setChannelValues } from './channel'
 
 // Conversion
 export {
   colorToHex,
   colorToHsb,
   colorToHsl,
+  colorToOklch,
   colorToRgb,
   colorToString,
   convertToHsb,
   convertToHsl,
+  convertToOklch,
   convertToRgb,
   convertToSpace,
 } from './convert'
@@ -33,6 +35,7 @@ export type {
   ColorSpace,
   HSBColor,
   HSLColor,
+  OKLCHColor,
   RGBColor,
 } from './types'
 

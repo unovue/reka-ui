@@ -19,6 +19,18 @@ describe('getChannelColorSpace', () => {
     expect(getChannelColorSpace(['hue', 'lightness'])).toBe('hsl')
     expect(getChannelColorSpace('saturation', 'rgb')).toBe('hsl')
   })
+
+  it.each([
+    ['chroma', 'saturation'],
+    ['chroma', 'brightness'],
+    ['chroma', 'red'],
+    ['red', 'saturation'],
+    ['lightness', 'brightness'],
+  ] as const)('throws for %s with %s, which no space holds together', (x, y) => {
+    const message = `No color space has the channels: ${x}, ${y}`
+    expect(() => getChannelColorSpace([x, y], 'hsl')).toThrow(message)
+    expect(() => setChannelValues(rgb, [{ channel: x, value: 0.15 }, { channel: y, value: 70 }])).toThrow(message)
+  })
 })
 
 describe('getChannelValue', () => {
@@ -36,7 +48,7 @@ describe('getChannelValue', () => {
   })
 
   it('throws for unknown channels', () => {
-    expect(() => getChannelValue(rgb, 'chroma' as never)).toThrow()
+    expect(() => getChannelValue(rgb, 'cyan' as never)).toThrow()
   })
 })
 

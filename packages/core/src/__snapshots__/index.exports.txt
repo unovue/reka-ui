@@ -1,4 +1,4 @@
-# values (595)
+# values (596)
 AccordionContent
 AccordionHeader
 AccordionItem
@@ -403,6 +403,7 @@ colorToHex
 colorToString
 convertToHsb
 convertToHsl
+convertToOklch
 convertToRgb
 createAlertDialogHandle
 createChangeEventDetails
@@ -595,7 +596,7 @@ useTooltip
 useTree
 withDefault
 
-# types (992)
+# types (993)
 AcceptableInputValue
 AcceptableValue
 AccordionChangeReason
@@ -1112,6 +1113,7 @@ NumberFieldInputState
 NumberFieldRootEmits
 NumberFieldRootProps
 NumberFieldRootState
+OKLCHColor
 PaginationChangeReason
 PaginationEllipsisProps
 PaginationEllipsisState

@@ -97,6 +97,6 @@
   {
     "name": "Full library",
     "import": "*",
-    "limit": "209 kB"
+    "limit": "211 kB"
   }
 ]

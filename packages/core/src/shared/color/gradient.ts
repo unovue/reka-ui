@@ -1,5 +1,6 @@
 import type { Color, ColorChannel, ColorSpace, RGBColor } from './types'
-import { colorToString, convertToHsb, convertToHsl, convertToRgb } from './convert'
+import { getChannelColorSpace, getChannelRange, setChannelValue } from './channel'
+import { colorToString, convertToHsb, convertToHsl, convertToOklch, convertToRgb } from './convert'
 
 /**
  * Layout of a slider track. The gradient runs from the track's minimum edge to its
@@ -35,18 +36,23 @@ export function getSliderGradient(
   colorSpace: ColorSpace = color.space as ColorSpace,
   layout: SliderGradientLayout = {},
 ): string {
+  const direction = getSliderGradientDirection(layout)
+  // The space the channel belongs to: `colorSpace` unless the channel is outside it.
+  const space = getChannelColorSpace(channel, colorSpace)
+  if (channel !== 'alpha' && space === 'oklch')
+    return getOklchGradient(color, channel, direction)
+
   const hsl = convertToHsl(color)
   const hsb = convertToHsb(color)
-  const direction = getSliderGradientDirection(layout)
 
   switch (channel) {
     case 'hue':
       return getHueGradient(direction)
     case 'saturation':
       // A gray HSL color loses its hue on the way through RGB.
-      if (colorSpace === 'hsb')
+      if (space === 'hsb')
         return getHsbSaturationGradient(color.space === 'hsl' ? { ...hsb, h: color.h } : hsb, direction)
-      return getSaturationGradient(hsl, colorSpace, direction)
+      return getSaturationGradient(hsl, direction)
     case 'lightness':
       return getLightnessGradient(hsl, direction)
     case 'brightness':
@@ -91,13 +97,58 @@ export function getAreaGradient(
   }
 }
 
+/** Sweeps one channel over its range, interpolated by the browser in OKLCH. */
+function getOklchGradient(color: Color, channel: ColorChannel, direction: string): string {
+  const { min, max } = getChannelRange(channel)
+  const colorAt = (value: number) => colorToString({ ...setChannelValue(convertToOklch(color), channel, value), alpha: 1 }, 'oklch')
+  let stops = [colorAt(min), colorAt(max)]
+  // Hue takes the shorter arc between two stops, so the full circle needs more of them.
+  if (channel === 'hue')
+    stops = [0, 120, 240, 360].map(colorAt)
+  // A grey stop has no hue, and Chromium loses the hue of one that is almost grey. Either
+  // bends the hue of the whole gradient, so it starts at 1%, with the chroma of that point.
+  else if (channel === 'chroma')
+    stops = [`${colorAt(max / 100)} 1%`, colorAt(max)]
+  return `linear-gradient(${direction} in oklch, ${stops.join(', ')})`
+}
+
+const OKLCH_AREA_ROWS = 32
+
+/**
+ * Two OKLCH gradients cannot be blended into a plane without changing hue and chroma, so
+ * the y axis is sampled in rows. Each row reaches down to the bottom edge, under the rows
+ * below it, which leaves no seam between them.
+ */
+function getOklchAreaStyle(color: Color, xChannel: ColorChannel, yChannel: ColorChannel, toX: string): Record<string, string> {
+  // Alpha fades the gradient of the other channel to white. Translucent rows would show the rows under them.
+  if (xChannel === 'alpha' || yChannel === 'alpha') {
+    const [channel, direction, toOpaque] = xChannel === 'alpha' ? [yChannel, 'to top', toX] : [xChannel, toX, 'to top']
+    return { backgroundImage: `linear-gradient(${toOpaque}, #ffffff, transparent), ${getOklchGradient(color, channel, direction)}` }
+  }
+
+  const { min, max } = getChannelRange(yChannel)
+  const images: string[] = []
+  const sizes: string[] = []
+  for (let row = 1; row <= OKLCH_AREA_ROWS; row++) {
+    const y = min + (max - min) * (row - 0.5) / OKLCH_AREA_ROWS
+    images.push(getOklchGradient(setChannelValue(convertToOklch(color), yChannel, y), xChannel, toX))
+    sizes.push(`100% ${100 * row / OKLCH_AREA_ROWS}%`)
+  }
+  return {
+    backgroundImage: images.join(', '),
+    backgroundSize: sizes.join(', '),
+    backgroundPosition: 'bottom',
+    backgroundRepeat: 'no-repeat',
+  }
+}
+
 function getHueGradient(direction: string): string {
   return `linear-gradient(${direction}, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000)`
 }
 
-function getSaturationGradient(hsl: { h: number, s: number, l: number, alpha: number }, colorSpace: ColorSpace, direction: string): string {
-  const start = colorToString({ space: 'hsl', h: hsl.h, s: 0, l: colorSpace === 'hsl' ? hsl.l : 50, alpha: 1 }, 'hsl')
-  const end = colorToString({ space: 'hsl', h: hsl.h, s: 100, l: colorSpace === 'hsl' ? hsl.l : 50, alpha: 1 }, 'hsl')
+function getSaturationGradient(hsl: { h: number, s: number, l: number, alpha: number }, direction: string): string {
+  const start = colorToString({ space: 'hsl', h: hsl.h, s: 0, l: hsl.l, alpha: 1 }, 'hsl')
+  const end = colorToString({ space: 'hsl', h: hsl.h, s: 100, l: hsl.l, alpha: 1 }, 'hsl')
   return `linear-gradient(${direction}, ${start}, ${end})`
 }
 
@@ -224,13 +275,18 @@ export function getAreaBackgroundStyle(
   colorSpace: ColorSpace = color.space as ColorSpace,
   dir: 'ltr' | 'rtl' = 'ltr',
 ): Record<string, string> {
+  const toX = dir === 'rtl' ? 'to left' : 'to right'
+  // The space that holds both axes: `colorSpace` unless an axis is outside it.
+  const space = getChannelColorSpace([xChannel, yChannel], colorSpace)
+  if (space === 'oklch')
+    return getOklchAreaStyle(color, xChannel, yChannel, toX)
+
   const hsl = convertToHsl(color)
   const hsb = convertToHsb(color)
-  const toX = dir === 'rtl' ? 'to left' : 'to right'
 
   // HSB saturation fades to white at the current brightness, not to the gray of HSL.
   const axes = [xChannel, yChannel]
-  if (colorSpace === 'hsb' && axes.includes('hue') && axes.includes('saturation')) {
+  if (space === 'hsb' && axes.includes('hue') && axes.includes('saturation')) {
     const isHueHorizontal = xChannel === 'hue'
     const stops = [0, 60, 120, 180, 240, 300, 360].map(h =>
       colorToString({ ...hsb, h, s: 100, alpha: 1 }, 'hex'))
@@ -273,8 +329,6 @@ export function getAreaBackgroundStyle(
 
   // Classic color picker gradients for saturation-based pickers
   if (xChannel === 'saturation' && (yChannel === 'lightness' || yChannel === 'brightness')) {
-    // A brightness axis is always HSB.
-    const space = colorSpace === 'hsl' && yChannel === 'brightness' ? 'hsb' : colorSpace
     if (space === 'hsl') {
       // HSL: Base is pure hue at 50% lightness
       // Saturation x-axis: gray (S=0) at left fading to transparent (shows pure hue at S=100)
@@ -310,7 +364,7 @@ export function getAreaBackgroundStyle(
   // RGB color picker (Red/Green, Red/Blue, Green/Blue)
   // Uses screen blend mode to combine gradients additively (like React Spectrum)
   // Formula: 1 - (1 - a) * (1 - b), effectively adds RGB values
-  if (colorSpace === 'rgb'
+  if (space === 'rgb'
     && (xChannel === 'red' || xChannel === 'green' || xChannel === 'blue')
     && (yChannel === 'red' || yChannel === 'green' || yChannel === 'blue')) {
     const rgb = convertToRgb(color)

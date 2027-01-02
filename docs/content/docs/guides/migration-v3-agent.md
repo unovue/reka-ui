@@ -314,7 +314,7 @@ One case breaks: a wrapper that already passed its own `filter` prop down to `Li
 
 ### 12. Color utilities removed from the package root
 
-**What changed.** The package root keeps `parseColor`, `normalizeColor`, `isValidColor`, `isEqualColor`, `colorToHex`, `colorToString`, `convertToRgb`, `convertToHsl`, `convertToHsb` and the types `Color`, `RGBColor`, `HSLColor`, `HSBColor`, `ColorSpace`, `ColorChannel`, `ColorFormat`. These exports are removed:
+**What changed.** The package root keeps `parseColor`, `normalizeColor`, `isValidColor`, `isEqualColor`, `colorToHex`, `colorToString`, `convertToRgb`, `convertToHsl`, `convertToHsb`, `convertToOklch` and the types `Color`, `RGBColor`, `HSLColor`, `HSBColor`, `OKLCHColor`, `ColorSpace`, `ColorChannel`, `ColorFormat`. These exports are removed:
 
 | Removed | Replacement |
 | --- | --- |

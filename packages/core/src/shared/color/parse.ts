@@ -1,4 +1,4 @@
-import type { Color, HSBColor, HSLColor, RGBColor } from './types'
+import type { Color, HSBColor, HSLColor, OKLCHColor, RGBColor } from './types'
 import { clamp } from '../clamp'
 
 const HEX3_RE = /^[0-9A-F]{3}$/i
@@ -8,6 +8,8 @@ const HEX8_RE = /^[0-9A-F]{8}$/i
 const RGB_RE = /^rgba?\(\s*([+-]?[\d.]+)\s*,\s*([+-]?[\d.]+)\s*,\s*([+-]?[\d.]+)\s*(?:,\s*([+-]?[\d.]+)\s*)?\)$/
 const HSL_RE = /^hsla?\(\s*([+-]?[\d.]+)\s*,\s*([+-]?[\d.]+)%\s*,\s*([+-]?[\d.]+)%\s*(?:,\s*([+-]?[\d.]+)\s*)?\)$/
 const HSB_RE = /^hs[bv]a?\(\s*([+-]?[\d.]+)\s*,\s*([+-]?[\d.]+)%?\s*,\s*([+-]?[\d.]+)%?\s*(?:,\s*([+-]?[\d.]+)\s*)?\)$/
+const OKLCH_RE = /^oklch\(\s*([^\s/]+)\s+([^\s/]+)\s+([^\s/]+)\s*(?:\/\s*([^\s/]+)\s*)?\)$/
+const CSS_NUMBER_RE = /^([+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?)([a-z%]*)$/
 
 /** Hue is an angle: 400 is 40 and -30 is 330. 360 itself is kept, as the hue channel's range allows it. */
 function wrapHue(hue: number): number {
@@ -24,7 +26,7 @@ function assertChannels(channels: number[], message: string) {
 
 /**
  * Parses a color string into a Color object.
- * Supports hex (#rrggbb, #rgb), rgb(), hsl(), and hsb()/hsv() formats.
+ * Supports hex (#rrggbb, #rgb), rgb(), hsl(), hsb()/hsv(), and oklch() formats.
  */
 export function parseColor(value: string): Color {
   const trimmed = value.trim().toLowerCase()
@@ -47,6 +49,11 @@ export function parseColor(value: string): Color {
   // hsb() or hsv() format
   if (trimmed.startsWith('hsb') || trimmed.startsWith('hsv')) {
     return parseHsb(trimmed)
+  }
+
+  // oklch() format
+  if (trimmed.startsWith('oklch')) {
+    return parseOklch(trimmed)
   }
 
   throw new Error(`Unable to parse color: ${value}`)
@@ -140,6 +147,32 @@ function parseHsb(hsb: string): HSBColor {
     alpha: match[4] ? clamp(Number(match[4]), 0, 1) : 1,
   }
   assertChannels([color.h, color.s, color.b, color.alpha], `Invalid HSB color: ${hsb}`)
+  return color
+}
+
+/** Reads one CSS value with the factor of its unit. `none` is 0; anything else that is not a number is NaN. */
+function parseCssNumber(value: string, units: Record<string, number>): number {
+  if (value === 'none')
+    return 0
+  const match = value.match(CSS_NUMBER_RE)
+  return match ? Number(match[1]) * units[match[2]] : Number.NaN
+}
+
+/** CSS syntax: lightness as 0 to 1 or a percentage, chroma as a number or a percentage of 0.4. */
+function parseOklch(oklch: string): OKLCHColor {
+  const match = oklch.match(OKLCH_RE)
+  if (!match) {
+    throw new Error(`Invalid OKLCH color: ${oklch}`)
+  }
+
+  const color: OKLCHColor = {
+    space: 'oklch',
+    l: clamp(parseCssNumber(match[1], { '': 100, '%': 1 }), 0, 100),
+    c: Math.max(0, parseCssNumber(match[2], { '': 1, '%': 0.004 })),
+    h: wrapHue(parseCssNumber(match[3], { '': 1, 'deg': 1, 'grad': 0.9, 'rad': 180 / Math.PI, 'turn': 360 })),
+    alpha: match[4] ? clamp(parseCssNumber(match[4], { '': 1, '%': 0.01 }), 0, 1) : 1,
+  }
+  assertChannels([color.l, color.c, color.h, color.alpha], `Invalid OKLCH color: ${oklch}`)
   return color
 }
 

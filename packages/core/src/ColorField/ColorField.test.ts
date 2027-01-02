@@ -520,3 +520,28 @@ it.each(['{Backspace}', '{Delete}'])('clears a selected channel value with %s', 
   expect(input.value).toBe('40')
   wrapper.unmount()
 })
+
+describe('given a chroma ColorField', () => {
+  function mountChroma() {
+    const wrapper = mount(ColorField, { props: { defaultValue: 'oklch(60% 0.2 240)', channel: 'chroma', colorSpace: 'oklch' }, attachTo: document.body })
+    return { wrapper, input: wrapper.find('input') }
+  }
+
+  it('shows three decimals, steps by 0.001 and asks for a decimal keypad', async () => {
+    const { wrapper, input } = mountChroma()
+    expect(input.element.value).toBe('0.2')
+    expect(input.attributes('inputmode')).toBe('decimal')
+    await input.trigger('keydown', { key: 'ArrowUp' })
+    await input.trigger('keydown', { key: 'ArrowUp' })
+    expect(input.element.value).toBe('0.202')
+    wrapper.unmount()
+  })
+
+  it.each(['0.123', '0,123', ',123'])('commits %s', async (text) => {
+    const { wrapper, input } = mountChroma()
+    await userEvent.clear(input.element)
+    await userEvent.type(input.element, `${text}{Enter}`)
+    expect(input.element.value).toBe('0.123')
+    wrapper.unmount()
+  })
+})

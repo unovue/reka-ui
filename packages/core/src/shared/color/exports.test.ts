@@ -14,6 +14,7 @@ describe('color utilities exported from the package root', () => {
     'convertToRgb',
     'convertToHsl',
     'convertToHsb',
+    'convertToOklch',
   ])('exports %s', (name) => {
     expect(typeof (Reka as Record<string, unknown>)[name]).toBe('function')
   })
@@ -22,11 +23,13 @@ describe('color utilities exported from the package root', () => {
     'colorToRgb',
     'colorToHsl',
     'colorToHsb',
+    'colorToOklch',
     'convertToSpace',
     'getChannelName',
     'getChannelRange',
     'getChannelValue',
     'getChannelColorSpace',
+    'roundChannelValue',
     'setChannelValue',
     'setChannelValues',
     'getAreaBackgroundStyle',

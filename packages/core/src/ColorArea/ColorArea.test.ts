@@ -774,6 +774,43 @@ describe('colorArea changeEnd', () => {
   })
 })
 
+describe('given a chroma and lightness ColorArea', () => {
+  it('rejects chroma with the default saturation, which no space holds together', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(() => mount(ColorArea, { props: { xChannel: 'chroma', yChannel: undefined } }))
+      .toThrow('No color space has the channels: chroma, saturation')
+    warn.mockRestore()
+  })
+
+  it('steps chroma by 0.001 without float noise and emits OKLCH colors', async () => {
+    const wrapper = mount(ColorAreaRoot, {
+      props: { defaultValue: 'oklch(60% 0.1 240)', colorSpace: 'oklch', xChannel: 'chroma', yChannel: 'lightness' },
+      slots: { default: () => h(ColorAreaArea, () => h(ColorAreaThumb)) },
+    })
+    expect(xInput(wrapper).attributes()).toMatchObject({ 'aria-label': 'Chroma', 'min': '0', 'max': '0.4', 'step': '0.001' })
+
+    await keydown(wrapper, 'ArrowRight')
+    await keydown(wrapper, 'ArrowRight')
+    expect(xInput(wrapper).element.value).toBe('0.102')
+    expect(xInput(wrapper).attributes('aria-valuetext')).toBe('0.102, Lightness 60')
+    expect(yInput(wrapper).attributes('aria-valuetext')).toBe('60, Chroma 0.102')
+    expect(wrapper.emitted('update:modelValue')!.at(-1)![0]).toEqual({ space: 'oklch', l: 60, c: 0.102, h: 240, alpha: 1 })
+  })
+
+  it('keeps the hue at zero chroma', async () => {
+    const wrapper = mount(ColorAreaRoot, {
+      props: { defaultValue: 'oklch(60% 0.001 240)', colorSpace: 'oklch', xChannel: 'chroma', yChannel: 'lightness' },
+      slots: { default: () => h(ColorAreaArea, () => h(ColorAreaThumb)) },
+    })
+    await keydown(wrapper, 'ArrowLeft')
+    await keydown(wrapper, 'ArrowRight', { shiftKey: true })
+    expect(wrapper.emitted('update:modelValue')!.map(([value]) => value)).toEqual([
+      { space: 'oklch', l: 60, c: 0, h: 240, alpha: 1 },
+      { space: 'oklch', l: 60, c: 0.01, h: 240, alpha: 1 },
+    ])
+  })
+})
+
 it('reads HSB saturation from a hex color before the first step', async () => {
   const wrapper = mount(ColorArea, {
     props: { defaultValue: '#3b82f6', colorSpace: 'hsb', xChannel: 'saturation', yChannel: 'brightness' },

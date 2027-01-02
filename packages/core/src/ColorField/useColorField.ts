@@ -4,7 +4,7 @@ import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurfa
 import type { Color } from '@/shared/color'
 import { computed, ref, toValue, watch } from 'vue'
 import { createPartSurface, snapValueToStep, useComposing, useControllableState } from '@/shared'
-import { colorToHex, convertToRgb, convertToSpace, getChannelColorSpace, getChannelRange, getChannelValue, isEqualColor, isValidColor, normalizeColor, parseColor, setChannelValue } from '@/shared/color'
+import { colorToHex, convertToRgb, convertToSpace, getChannelColorSpace, getChannelRange, getChannelValue, isEqualColor, isValidColor, normalizeColor, parseColor, roundChannelValue, setChannelValue } from '@/shared/color'
 import { createChangeEndTracker } from '@/shared/color/changeEnd'
 import { resetControllableState } from '@/shared/useControllableState'
 
@@ -147,7 +147,7 @@ export function useColorField(props: UseColorFieldProps = {}): UseColorFieldRetu
 
   function formatValue(c: Color): string {
     if (channel.value)
-      return String(Math.round(getChannelValue(c, channel.value)))
+      return String(roundChannelValue(channel.value, getChannelValue(c, channel.value)))
     return colorToHex(c)
   }
 
@@ -158,9 +158,14 @@ export function useColorField(props: UseColorFieldProps = {}): UseColorFieldRetu
       inputValue.value = formatted
   }, { immediate: true })
 
+  /** Reads a channel value. A decimal keypad types a comma in many locales. */
+  function parseNumber(text: string) {
+    return Number.parseFloat(text.replace(',', '.'))
+  }
+
   /** Whether `text` parses: a number for a channel field, a color string otherwise. */
   function isParsable(text: string) {
-    return channel.value ? !Number.isNaN(Number.parseFloat(text)) : isValidColor(text.trim())
+    return channel.value ? !Number.isNaN(parseNumber(text)) : isValidColor(text.trim())
   }
 
   function resetInput() {
@@ -197,7 +202,7 @@ export function useColorField(props: UseColorFieldProps = {}): UseColorFieldRetu
     if (!isInvalid.value) {
       if (channel.value) {
         const range = getChannelRange(channel.value)
-        const clamped = Math.max(range.min, Math.min(range.max, Number.parseFloat(inputValue.value)))
+        const clamped = Math.max(range.min, Math.min(range.max, parseNumber(inputValue.value)))
         applyChange(setChannelValue(color.value, channel.value, clamped), event)
       }
       else {
@@ -322,7 +327,7 @@ export function useColorField(props: UseColorFieldProps = {}): UseColorFieldRetu
 
 export type ColorFieldInputState = { disabled: boolean, readonly: boolean, invalid: boolean }
 
-const ALLOWED_INPUT_RE = /[\d.-]/
+const ALLOWED_INPUT_RE = /[\d.,-]/
 
 /**
  * Once per input; owns focus and IME composition state.
@@ -333,7 +338,10 @@ export function createColorFieldInputSurface(rootContext: ColorFieldRootContext)
   const { isComposing, handleCompositionStart, handleCompositionEnd } = useComposing()
 
   const inputMode = computed(() => {
-    return rootContext.channel.value ? 'numeric' : 'text'
+    const channel = rootContext.channel.value
+    if (channel === 'chroma')
+      return 'decimal'
+    return channel ? 'numeric' : 'text'
   })
 
   function handleInput(event: Event) {
@@ -404,7 +412,7 @@ export function createColorFieldInputSurface(rootContext: ColorFieldRootContext)
     const target = event.target as HTMLInputElement
     const data = event.data
 
-    // Allow numbers, decimal point, minus sign
+    // Allow numbers, decimal separators, minus sign
     if (data && !ALLOWED_INPUT_RE.test(data)) {
       event.preventDefault()
       return
@@ -414,12 +422,13 @@ export function createColorFieldInputSurface(rootContext: ColorFieldRootContext)
     const nextValue = target.value.slice(0, target.selectionStart ?? undefined)
       + (data ?? '')
       + target.value.slice(target.selectionEnd ?? undefined)
+    const normalized = nextValue.replace(',', '.')
 
     // Allow empty or partial values while typing
-    if (nextValue === '' || nextValue === '-' || nextValue === '.' || nextValue === '-.')
+    if (normalized === '' || normalized === '-' || normalized === '.' || normalized === '-.')
       return
 
-    const numValue = parseFloat(nextValue)
+    const numValue = parseFloat(normalized)
     if (isNaN(numValue)) {
       event.preventDefault()
     }
