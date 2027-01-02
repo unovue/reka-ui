@@ -1119,7 +1119,8 @@ export function useDateField(props: UseDateFieldProps) {
     const doc = (e.target as Node | null)?.ownerDocument
 
     if (e.inputType === 'insertText' || e.inputType === 'insertReplacementText') {
-      const data = e.data ?? e.dataTransfer?.getData('text/plain')
+      // Converted first: some scripts have digits of two UTF-16 units, such as Adlam.
+      const data = toLatinDigits(e.data ?? e.dataTransfer?.getData('text/plain') ?? '')
       if (data) {
         if (data.length === 1 && consumePendingInputKey(props.focusNext, true, data))
           return

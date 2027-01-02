@@ -2265,13 +2265,14 @@ describe('digits of other numbering systems', () => {
     expect(getByTestId('month')).toHaveFocus()
   })
 
-  it('applies a digit once when keydown (keyCode 229) and beforeinput both report it', async () => {
+  // An Adlam digit has a `length` of 2.
+  it.each(['٢', '𞥒'])('applies %s once when keydown (keyCode 229) and beforeinput both report it', async (digit) => {
     const { user, getByTestId } = setup({ locale: 'en-GB' })
     const day = getByTestId('day')
     await user.click(day)
 
-    await fireEvent(day, new KeyboardEvent('keydown', { key: '٢', keyCode: 229, bubbles: true, cancelable: true }))
-    await fireEvent(day, new InputEvent('beforeinput', { data: '٢', inputType: 'insertText', cancelable: true, bubbles: true }))
+    await fireEvent(day, new KeyboardEvent('keydown', { key: digit, keyCode: 229, bubbles: true, cancelable: true }))
+    await fireEvent(day, new InputEvent('beforeinput', { data: digit, inputType: 'insertText', cancelable: true, bubbles: true }))
 
     // `en-GB` pads the day. A digit applied twice would read 22.
     expect(day).toHaveTextContent('02')
