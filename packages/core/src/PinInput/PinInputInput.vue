@@ -85,8 +85,10 @@ function handleInput(event: InputEvent) {
     target.value = toLatinDigits(target.value)
   }
 
-  if ((data?.length ?? 0) > 1) {
-    handleMultipleCharacter(target.value)
+  if (data && data.length > 1) {
+    // Vue won't rewrite this input if its digit stays the same.
+    target.value = String(currentValue.value ?? '')
+    handleMultipleCharacter(data)
     return
   }
 
