@@ -10,6 +10,9 @@ import { acquireBodyPointerEvents, releaseBodyPointerEvents } from './bodyPointe
 
 // The whole lock stack holds a single share of the body pointer-events owner.
 const pointerEventsOwner = Symbol('useBodyScrollLock')
+// Each lock's own `ConfigProvider` `bodyPointerEvents`: the shared stack below
+// injects the provider of whichever consumer happened to create it.
+const bodyPointerEventsById = new Map<string, () => boolean>()
 
 const useBodyLockStackCount = createSharedComposable(() => {
   const map = ref<Map<string, boolean>>(new Map())
@@ -29,6 +32,13 @@ const useBodyLockStackCount = createSharedComposable(() => {
     }
     return false
   })
+  // Body style unless every lock held asks for the guard; re-applied as locks come and go.
+  const useBodyStyle = computed(() => [...map.value].some(([id, value]) => value && (bodyPointerEventsById.get(id)?.() ?? true)))
+  let pointerEventsAcquired = false
+  watch(useBodyStyle, (value) => {
+    if (pointerEventsAcquired)
+      acquireBodyPointerEvents(document, pointerEventsOwner, value)
+  })
 
   const context = injectConfigProviderContext({
     scrollBody: ref(true),
@@ -44,6 +54,7 @@ const useBodyLockStackCount = createSharedComposable(() => {
     }
     // Only restored once no `DismissableLayer` still holds it either (#2784)
     releaseBodyPointerEvents(document, pointerEventsOwner)
+    pointerEventsAcquired = false
     document.documentElement.style.removeProperty('--scrollbar-width')
     document.body.style.overflow = initialOverflow.value ?? ''
     if (initialRootOverflow !== undefined) {
@@ -162,7 +173,8 @@ const useBodyLockStackCount = createSharedComposable(() => {
       // A later transition owns the styles now: its own callback, if any, applies them.
       if (!locked.value || current !== transition)
         return
-      acquireBodyPointerEvents(document, pointerEventsOwner)
+      acquireBodyPointerEvents(document, pointerEventsOwner, useBodyStyle.value)
+      pointerEventsAcquired = true
       hideOverflow(hideRoot)
     })
   }, { immediate: true, flush: 'sync' })
@@ -173,7 +185,10 @@ const useBodyLockStackCount = createSharedComposable(() => {
 export function useBodyScrollLock(initialState?: boolean | undefined) {
   const id = Math.random().toString(36).substring(2, 7) // just simple random id, need not to be cryptographically secure
   const map = useBodyLockStackCount()
+  const config = injectConfigProviderContext({})
 
+  if (isClient)
+    bodyPointerEventsById.set(id, () => config.bodyPointerEvents?.value ?? true)
   map.value.set(id, initialState ?? false)
 
   const locked = computed({
@@ -183,6 +198,7 @@ export function useBodyScrollLock(initialState?: boolean | undefined) {
 
   tryOnBeforeUnmount(() => {
     map.value.delete(id)
+    bodyPointerEventsById.delete(id)
   })
 
   return locked
