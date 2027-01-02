@@ -11,6 +11,7 @@ interface ConfigProviderContextValue {
   scrollBody?: Ref<boolean | ScrollBodyOption>
   nonce?: Ref<string | undefined>
   teleportTo?: Ref<string | HTMLElement | undefined>
+  modalInert?: Ref<boolean>
   useId?: () => string
   translate?: Translate
 }
@@ -50,6 +51,12 @@ export interface ConfigProviderProps {
    */
   teleportTo?: string | HTMLElement
   /**
+   * Use the native `inert` attribute instead of `aria-hidden` to hide background elements
+   * when a modal layer is open (when supported by the browser). Keeps `[aria-live]` regions interactive.
+   * @defaultValue false
+   */
+  modalInert?: boolean
+  /**
    * The global `useId` injection as a workaround for preventing hydration issue.
    */
   useId?: () => string
@@ -77,10 +84,11 @@ const props = withDefaults(defineProps<ConfigProviderProps>(), {
   scrollBody: true,
   nonce: undefined,
   teleportTo: undefined,
+  modalInert: false,
   useId: undefined,
 })
 
-const { dir, locale, scrollBody, nonce, teleportTo } = toRefs(props)
+const { dir, locale, scrollBody, nonce, teleportTo, modalInert } = toRefs(props)
 
 // One function for every primitive below: none of them keeps anything of its own to translate.
 const translate = createTranslate(() => props.translations, injectConfigProviderContext(null)?.translate)
@@ -91,6 +99,7 @@ provideConfigProviderContext({
   scrollBody,
   nonce,
   teleportTo,
+  modalInert,
   useId: props.useId,
   translate,
 })

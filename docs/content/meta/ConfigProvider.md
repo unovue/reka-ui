@@ -17,6 +17,13 @@
     'default': '\'en\''
   },
   {
+    'name': 'modalInert',
+    'description': '<p>Use the native <code>inert</code> attribute instead of <code>aria-hidden</code> to hide background elements\nwhen a modal layer is open (when supported by the browser). Keeps <code>[aria-live]</code> regions interactive.</p>\n',
+    'type': 'boolean',
+    'required': false,
+    'default': 'false'
+  },
+  {
     'name': 'nonce',
     'description': '<p>The global <code>nonce</code> value of your application. This will be inherited by the related primitives.</p>\n',
     'type': 'string',
@@ -58,6 +65,7 @@
 | --- | --- | --- | --- | --- |
 | `dir` | The global reading direction of your application. This will be inherited by all primitives. | `"ltr" \| "rtl"` | No | `"ltr"` |
 | `locale` | The global locale of your application. This will be inherited by all primitives. | `string` | No | `"en"` |
+| `modalInert` | Use the native inert attribute instead of aria-hidden to hide background elements when a modal layer is open (when supported by the browser). Keeps [aria-live] regions interactive. | `boolean` | No | `false` |
 | `nonce` | The global nonce value of your application. This will be inherited by the related primitives. | `string` | No | - |
 | `scrollBody` | How the body makes up for the scrollbar while scroll is locked. This will be inherited by the related primitives. true adds the scrollbar width to the body's right padding, and false leaves its padding and margin alone. An object sets padding and margin separately: true adds the scrollbar width to the existing value, a number is in px, and a string is used as written. With only margin: true, the margin makes up for the scrollbar and the padding is left alone. | `boolean \| ScrollBodyOption` | No | `true` |
 | `teleportTo` | The global default teleport target for all portalled primitives (e.g. Dialog, Popover, Tooltip). Individual *Portal components can still override this via their own to prop. Useful when rendering inside a custom element / shadow DOM. | `string \| HTMLElement` | No | - |
