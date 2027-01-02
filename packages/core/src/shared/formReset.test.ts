@@ -4,15 +4,21 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, defineComponent, h, nextTick, ref } from 'vue'
 import { renderToString } from 'vue/server-renderer'
+import { AutocompleteInput, AutocompleteRoot } from '@/Autocomplete'
 import { CheckboxGroupRoot, CheckboxRoot } from '@/Checkbox'
 import { ColorSwatchPickerRoot } from '@/ColorSwatchPicker'
+import { ComboboxInput, ComboboxRoot } from '@/Combobox'
+import { EditableArea, EditableInput, EditableRoot } from '@/Editable'
 import { FieldRoot } from '@/Field'
 import { FormRoot, useForm } from '@/Form'
-import { ListboxRoot } from '@/Listbox'
+import { ListboxFilter, ListboxRoot } from '@/Listbox'
+import { NumberFieldInput, NumberFieldRoot } from '@/NumberField'
+import { PinInputInput, PinInputRoot } from '@/PinInput'
 import { RadioGroupItem, RadioGroupRoot } from '@/RadioGroup'
 import { RatingRoot } from '@/Rating'
 import { SliderAreaRoot } from '@/SliderArea'
 import { SwitchRoot } from '@/Switch'
+import { TagsInputInput, TagsInputRoot } from '@/TagsInput'
 import { ToolbarRoot, ToolbarToggleGroup } from '@/Toolbar'
 import { formResetBinder } from './formReset'
 
@@ -425,11 +431,78 @@ describe.each<[string, (props: Record<string, unknown>) => VNode, unknown, [stri
   ['Rating', props => h(RatingRoot, props), 3, [['field', '3']]],
   ['SliderArea', props => h(SliderAreaRoot, props), [[10, 20]], [['field', '[[10,20]]']]],
   ['ToolbarToggleGroup', props => h(ToolbarRoot, () => h(ToolbarToggleGroup, { type: 'single', ...props })), 'bold', [['field', 'bold']]],
-  ['RadioGroupItem', ({ defaultValue, ...props }) => h(RadioGroupRoot, { defaultValue: defaultValue as string }, () => h(RadioGroupItem, { value: 'on', ...props })), 'on', [['field', 'on']]],
+  ['RadioGroupItem', ({ defaultValue, form, name }) => h(RadioGroupRoot, { defaultValue: defaultValue as string, form: form as string }, () => h(RadioGroupItem, { value: 'on', name: name as string })), 'on', [['field', 'on']]],
 ])('given a %s outside the form its `form` prop names', (_, render, defaultValue, data) => {
   it('submits with that form', () => {
     const { form } = mountForm(() => h('div', [h('form', { id: 'owner' }), render({ name: 'field', form: 'owner', defaultValue })]))
     expect(Array.from(new FormData(form).entries())).toEqual(data)
+  })
+})
+
+// Enter in a text input submits the form the input itself belongs to.
+describe.each<[string, (props: Record<string, unknown>, input: Record<string, unknown>) => VNode]>([
+  ['Autocomplete', (props, input) => h(AutocompleteRoot, props, () => h(AutocompleteInput, input))],
+  ['Combobox', (props, input) => h(ComboboxRoot, props, () => h(ComboboxInput, input))],
+  ['Editable', (props, input) => h(EditableRoot, props, () => h(EditableArea, () => h(EditableInput, input)))],
+  ['Listbox', (props, input) => h(ListboxRoot, props, () => h(ListboxFilter, input))],
+  ['NumberField', (props, input) => h(NumberFieldRoot, props, () => h(NumberFieldInput, input))],
+  ['PinInput', (props, input) => h(PinInputRoot, props, () => h(PinInputInput, { index: 0, ...input }))],
+  ['TagsInput', (props, input) => h(TagsInputRoot, props, () => h(TagsInputInput, input))],
+])('given the visible input of a %s', (_, render) => {
+  const visibleForm = (props: Record<string, unknown>, input: Record<string, unknown> = {}, inField = false) => {
+    const control = () => render(props, { 'data-testid': 'visible', ...input })
+    mountForm(() => h('div', [h('form', { id: 'owner' }), h('form', { id: 'around' }, inField ? h(FieldRoot, control) : control())]))
+    return document.querySelector<HTMLInputElement>('input[data-testid="visible"]')!.form!.id
+  }
+
+  it('belongs to the form the `form` prop names', () => {
+    expect(visibleForm({ form: 'owner' })).toBe('owner')
+  })
+
+  it('belongs to that form in a `FieldRoot`', () => {
+    expect(visibleForm({ form: 'owner' }, {}, true)).toBe('owner')
+  })
+
+  it('belongs to the form it is inside without one', () => {
+    expect(visibleForm({})).toBe('around')
+    wrapper!.unmount()
+    expect(visibleForm({ form: '' })).toBe('around')
+  })
+
+  it('keeps a `form` of its own', () => {
+    expect(visibleForm({ form: 'owner' }, { form: 'around' })).toBe('around')
+  })
+})
+
+describe('given a `ComboboxInput` rendered as a `TagsInputInput`', () => {
+  it.each([
+    ['combobox', { form: 'owner' }, {}],
+    ['tags input', {}, { form: 'owner' }],
+  ])('belongs to the form the %s names', (_, combobox, tags) => {
+    mountForm(() => h('div', [
+      h('form', { id: 'owner' }),
+      h('form', { id: 'around' }, h(ComboboxRoot, combobox, () => h(TagsInputRoot, tags, () => h(ComboboxInput, { asChild: true }, () => h(TagsInputInput, { 'data-testid': 'visible' }))))),
+    ]))
+    expect(document.querySelector<HTMLInputElement>('input[data-testid="visible"]')!.form!.id).toBe('owner')
+  })
+})
+
+describe('given radios with a `name` in a group with a `form`', () => {
+  it('submit with that form, and are reset with it', async () => {
+    const { form } = mountForm(() => h('div', [
+      h('form', { id: 'owner' }),
+      h(RadioGroupRoot, { form: 'owner', defaultValue: 'a' }, () => ['a', 'b'].map(value => h(RadioGroupItem, { 'key': value, value, 'name': 'field', 'data-testid': value }))),
+    ]))
+    const data = () => Array.from(new FormData(form).entries())
+    expect(data()).toEqual([['field', 'a']])
+
+    document.querySelector<HTMLElement>('[data-testid="b"]')!.click()
+    await nextTick()
+    expect(data()).toEqual([['field', 'b']])
+
+    form.reset()
+    await nextTick()
+    expect(data()).toEqual([['field', 'a']])
   })
 })
 

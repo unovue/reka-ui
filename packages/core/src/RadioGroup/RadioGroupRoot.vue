@@ -39,6 +39,8 @@ export interface RadioGroupRootContext {
   loop: Ref<boolean>
   orientation: Ref<DataOrientation | undefined>
   name?: string
+  /** The group's `form` prop: the `id` of the form its items with a `name` belong to as well. */
+  form?: Readonly<Ref<string | undefined>>
   required: Ref<boolean>
 }
 
@@ -47,7 +49,7 @@ export const [injectRadioGroupRootContext, provideRadioGroupRootContext]
 </script>
 
 <script setup lang="ts">
-import { mergeProps, useAttrs, watch } from 'vue'
+import { mergeProps, toRef, useAttrs, watch } from 'vue'
 import { useFieldBinding } from '@/Field/useFieldBinding'
 import { useFieldFocusWithin } from '@/Field/useFieldFocusWithin'
 import { renderAs } from '@/Primitive/renderAs'
@@ -135,6 +137,8 @@ const { modelValue, disabled, root, context, isControlled } = useRadioGroup({
   name: resolvedName,
 })
 
+// An item with a `name` submits with the form that resets the group.
+context.form = toRef(() => props.form)
 provideRadioGroupRootContext(context)
 useAgentRegistration('radio-group', context, props, currentElement)
 

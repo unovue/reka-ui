@@ -23,6 +23,7 @@ export type ListboxFilterEmits = {
 
 <script setup lang="ts">
 import { renderAsEmpty, rendersChildren } from '@/Primitive/renderAs'
+import { formAttrs } from '@/shared/useFormControl'
 
 const props = withDefaults(defineProps<ListboxFilterProps>(), {
   as: 'input',
@@ -139,6 +140,7 @@ function handleKeydownEnter(event: KeyboardEvent) {
   <component
     :is="renderAsEmpty(as, asChild)"
     ref="primitiveElement"
+    v-bind="formAttrs(rootContext.form)"
     :value="modelValue"
     :disabled="disabled ? '' : undefined"
     :data-disabled="disabled ? '' : undefined"

@@ -49,6 +49,8 @@ export type ListboxRootContext<T> = {
   changeHighlight: (el: HTMLElement, scrollIntoView?: boolean, focus?: boolean) => void
   /** Returns `true` when the key was handled, so the caller prevents the default only then. Pass an already-resolved `intent` to skip resolving it again. */
   onKeydownNavigation: (event: KeyboardEvent, intent?: ListboxNavigationIntent | null) => boolean
+  /** The root's `form` prop: the `id` of the form its visible input belongs to as well. */
+  form?: Readonly<Ref<string | undefined>>
   onKeydownEnter: (event: KeyboardEvent) => void
   onKeydownTypeAhead: (event: KeyboardEvent) => void
   onCompositionStart: () => void
@@ -295,6 +297,8 @@ defineExpose(mergeExpose(expose, {
   filtered: filterState,
 }))
 
+// The visible input belongs to the same form: Enter in it submits that one.
+context.form = toRef(() => props.form)
 provideListboxRootContext(context)
 useAgentRegistration('listbox', context, props, currentElement)
 

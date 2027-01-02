@@ -13,6 +13,8 @@ export type EditableState = 'edit' | 'submit' | 'cancel'
 
 export type EditableRootContext = {
   id: Ref<string | undefined>
+  /** The root's `form` prop: the `id` of the form its visible input belongs to as well. */
+  form?: Readonly<Ref<string | undefined>>
   name: Ref<string | undefined>
   maxLength: Ref<number | undefined>
   disabled: Ref<boolean>
@@ -107,7 +109,7 @@ export const [injectEditableFieldControl, provideEditableFieldControl]
 </script>
 
 <script setup lang="ts">
-import { mergeProps, ref, shallowRef, watch } from 'vue'
+import { mergeProps, ref, shallowRef, toRef, watch } from 'vue'
 import { useFocusOutside, usePointerDownOutside } from '@/DismissableLayer'
 import { isTriggerPressInFlight, startTriggerPress } from '@/DismissableLayer/utils'
 import { createPendingFieldInput } from '@/Field/pendingFieldInput'
@@ -333,6 +335,8 @@ defineExpose(mergeExpose(expose, {
   edit,
 }))
 
+// The visible input belongs to the same form: Enter in it submits that one.
+context.form = toRef(() => props.form)
 provideEditableRootContext(context)
 
 // A native reset of the owning form puts the value back to `defaultValue`,

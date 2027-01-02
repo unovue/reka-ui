@@ -15,6 +15,7 @@ export interface TagsInputInputProps extends PrimitiveProps {
 <script setup lang="ts">
 import { mergeProps, onBeforeUnmount, onMounted, onUpdated, watch } from 'vue'
 import { renderAsEmpty, rendersChildren } from '@/Primitive/renderAs'
+import { formAttrs } from '@/shared/useFormControl'
 import { injectTagsInputFieldContext, injectTagsInputRootContext } from './TagsInputRoot.vue'
 import { createTagsInputInputSurface } from './useTagsInput'
 
@@ -104,6 +105,7 @@ function fieldAttrs(attrs: Record<string, unknown>) {
   const element = currentElement.value
   const isWrapper = element ? element.nodeName !== 'INPUT' : (!props.asChild && props.as !== 'input')
   return field.fillDataAttributes(mergeProps(
+    formAttrs(context.form),
     input.attrs.value,
     attrs,
     { ...field.ariaAttrs(attrs, context.disabled.value) },
@@ -116,7 +118,7 @@ function fieldAttrs(attrs: Record<string, unknown>) {
   <component
     :is="renderAsEmpty(as, asChild)"
     :ref="forwardRef"
-    v-bind="controlAttrs(fieldContext ? fieldAttrs($attrs) : mergeProps(input.attrs.value, $attrs))"
+    v-bind="controlAttrs(fieldContext ? fieldAttrs($attrs) : mergeProps(formAttrs(context.form), input.attrs.value, $attrs))"
   >
     <template
       v-if="rendersChildren(as, asChild)"

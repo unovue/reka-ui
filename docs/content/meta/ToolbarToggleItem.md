@@ -22,12 +22,6 @@
     'required': false
   },
   {
-    'name': 'form',
-    'description': '<p>The <code>id</code> of the form that owns the field. Use it when the control is not inside that form.\nBy default, the field belongs to the form it is inside.</p>\n',
-    'type': 'string',
-    'required': false
-  },
-  {
     'name': 'value',
     'description': '<p>A string value for the toggle group item. All items within a toggle group should use a unique value.</p>\n',
     'type': 'AcceptableValue',
@@ -45,7 +39,6 @@
 | `as` | The element or component this component should render as. Can be overwritten by `asChild`. | `AsTag \| Component` | No | `"div"` |
 | `asChild` | Change the default rendered element for the one passed as a child, merging their props and behavior. Read our Composition guide for more details. | `boolean` | No | - |
 | `disabled` | When `true`, prevents the user from interacting with the toggle. | `boolean` | No | - |
-| `form` | The `id` of the form that owns the field. Use it when the control is not inside that form. By default, the field belongs to the form it is inside. | `string` | No | - |
 | `value` | A string value for the toggle group item. All items within a toggle group should use a unique value. | `AcceptableValue` | Yes | - |
 
 </llm-only>

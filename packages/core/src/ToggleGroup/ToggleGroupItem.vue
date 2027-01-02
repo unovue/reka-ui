@@ -3,7 +3,7 @@ import type { AcceptableValue } from '@/shared/types'
 import type { ToggleProps } from '@/Toggle'
 import { useForwardElement, useForwardScopeId } from '@/shared'
 
-export interface ToggleGroupItemProps extends Omit<ToggleProps, 'name' | 'required' | 'modelValue' | 'defaultValue'> {
+export interface ToggleGroupItemProps extends Omit<ToggleProps, 'name' | 'form' | 'required' | 'modelValue' | 'defaultValue'> {
   /**
    * A string value for the toggle group item. All items within a toggle group should use a unique value.
    */
@@ -76,7 +76,7 @@ const attrs = useUntrackedAttrs()
 
 // The props a toggle takes that an item does not: a consumer attr for one is
 // not rendered.
-const TOGGLE_ONLY_PROPS = ['name', 'required', 'modelValue', 'defaultValue']
+const TOGGLE_ONLY_PROPS = ['name', 'form', 'required', 'modelValue', 'defaultValue']
 
 // A press changes the group's value (reason `item-press`). A consumer
 // `beforeUpdate:modelValue` / `update:modelValue` listener hears it, with the

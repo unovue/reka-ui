@@ -234,6 +234,8 @@ defineExpose(mergeExpose(expose, {
   highlightSelected,
 }))
 
+// The visible input belongs to the same form: Enter in it submits that one.
+context.form = toRef(() => props.form)
 provideListboxRootContext(context)
 provideComboboxRootContext(context)
 provideComboboxField(field, context)

@@ -11,6 +11,7 @@ export interface NumberFieldInputProps extends PrimitiveProps {
 <script setup lang="ts">
 import { createDeferredFieldFocus } from '@/Field/deferredFieldFocus'
 import { renderAsEmpty, rendersChildren } from '@/Primitive/renderAs'
+import { formAttrs } from '@/shared/useFormControl'
 import { createNumberFieldInputSurface } from './useNumberField'
 
 defineOptions({
@@ -43,9 +44,10 @@ const field = injectNumberFieldFieldControl(null)
 // a consumer `aria-invalid` wins.
 function renderAttrs(attrs: Record<string, unknown>) {
   if (!field)
-    return mergeProps(input.attrs.value, attrs)
+    return mergeProps(formAttrs(rootContext.form), input.attrs.value, attrs)
   return mergeProps(
     field.dataAttributes(),
+    formAttrs(rootContext.form),
     input.attrs.value,
     attrs,
     { ...field.ariaAttrs(attrs, rootContext.disabled.value), ...fieldFocus },

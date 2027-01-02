@@ -39,6 +39,14 @@ class FormControlRef {
   }
 }
 
+/**
+ * The `form` attribute of a control's visible input, from its root's `form` prop. No key
+ * when unset: merged into an input that has one (`as-child`), it would clear it.
+ */
+export function formAttrs(form: Readonly<Ref<string | undefined>> | undefined): { form?: string } {
+  return form?.value ? { form: form.value } : {}
+}
+
 /** `props`: the control's props, read for its `form`. */
 export function useFormControl(el: MaybeElementRef, props?: FormOwnerProps): Readonly<Ref<boolean>> {
   return new FormControlRef(el, props) as unknown as Readonly<Ref<boolean>>

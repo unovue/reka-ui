@@ -30,6 +30,7 @@ export interface ComboboxInputProps extends ListboxFilterProps {
 
 <script setup lang="ts">
 import { renderAsEmpty, rendersChildren } from '@/Primitive/renderAs'
+import { formAttrs } from '@/shared/useFormControl'
 import { injectComboboxRootContext } from './ComboboxRoot.vue'
 import { createComboboxInputSurface, getComboboxInputText, hasComboboxValue } from './useCombobox'
 import { getComboboxInputFieldAttrs, injectComboboxFieldContext } from './useComboboxField'
@@ -123,6 +124,8 @@ const surface = createComboboxInputSurface(rootContext, {
       event.stopPropagation()
   },
 })
+
+const inputAttrs = () => ({ ...formAttrs(rootContext.form), ...surface.attrs.value })
 
 onMounted(() => {
   // The input owns the keyboard: the items are highlighted, never focused.
@@ -290,7 +293,7 @@ watch(rootContext.filterState, (_newValue, oldValue) => {
   <component
     :is="renderAsEmpty(as, asChild)"
     :ref="forwardRef"
-    v-bind="fieldContext ? getComboboxInputFieldAttrs(fieldContext, surface.attrs.value, $attrs) : mergeProps(surface.attrs.value, $attrs)"
+    v-bind="fieldContext ? getComboboxInputFieldAttrs(fieldContext, inputAttrs(), $attrs) : mergeProps(inputAttrs(), $attrs)"
     :aria-controls="rootContext.open.value ? contentId : undefined"
   >
     <template
