@@ -47,6 +47,34 @@ export function useTypeahead(callback?: (search: string) => void) {
   }
 }
 
+// Marks that are often left out: accents, Hebrew points, Arabic vowels and
+// variation selectors. In Devanagari or Thai, marks are part of the spelling.
+const OPTIONAL_MARK = /(?=\p{M})[\u0300-\u06FF\p{Variation_Selector}]/u
+
+// Separates the letters of these scripts from their accents. In other scripts
+// a composed character can be two letters, such as the Bengali `ো`. The Cyrillic
+// `й`, `ї`, `ў`, `ѓ` and `ќ` are letters with a key of their own, not accented ones.
+function splitLetters(text: string) {
+  return Array.from(text
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/(?![йїўѓќ])[\u00C0-\u06FF\u1E00-\u1FFF]/g, letter => letter.normalize('NFD')))
+}
+
+// `e` finds `Égypte`, but an accent that is typed has to match
+export function startsWithSearch(text: string, search: string) {
+  const letters = splitLetters(text)
+  let index = 0
+  for (const letter of splitLetters(search)) {
+    while (letters[index] !== letter && OPTIONAL_MARK.test(letters[index] ?? ''))
+      index++
+    if (letters[index] !== letter)
+      return false
+    index++
+  }
+  return true
+}
+
 /**
  * Wraps an array around itself at a given start index
  * Example: `wrapArray(['a', 'b', 'c', 'd'], 2) === ['c', 'd', 'a', 'b']`
@@ -90,7 +118,7 @@ export function getNextMatch<T>(
   if (excludeCurrentMatch)
     wrappedValues = wrappedValues.filter(v => v !== currentMatch)
   const nextMatch = wrappedValues.find(value =>
-    getText(value).toLowerCase().startsWith(normalizedSearch.toLowerCase()),
+    startsWithSearch(getText(value), normalizedSearch),
   )
   return nextMatch !== currentMatch ? nextMatch : undefined
 }

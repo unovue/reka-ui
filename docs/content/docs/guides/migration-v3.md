@@ -358,6 +358,7 @@ Keyboard navigation in `ListboxContent`, `ListboxFilter`, `ComboboxInput` and `A
 - **PageUp / PageDown** move the highlight to the first / last item and prevent the browser default, in `ListboxContent` and in the filter input. In v2 neither handled them, so they scrolled the listbox container (or the page).
 - **Arrow keys while a filter has focus.** ArrowLeft and ArrowRight always stay with the text input (caret movement, Shift selection), even in a `horizontal` listbox. ArrowUp, ArrowDown, Home and End still move the highlight from the filter. `ListboxContent` no longer prevents the default of arrow keys while a filter owns the keyboard.
 - **Typeahead** no longer receives navigation keys. In v2 an arrow or Home/End press was also appended to the typeahead search.
+- **Typeahead** finds accented text when the accents are not typed: `e` stops at both `Espagne` and `Égypte`. In v2 it skipped `Égypte`. An accent that is typed still has to match. Select, Menu, Menubar, Tree and TagGroup do the same.
 
 Two additions come with it:
 

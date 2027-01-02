@@ -234,6 +234,7 @@ Converted so far: `SwitchRoot`, `TabsRoot`, `Toggle`, `ToggleGroupRoot`, `Checkb
 - PageUp and PageDown now move the highlight to the first or last item and prevent the default, both in the content and in the filter input. In v2 they scrolled the container natively.
 - While a filter has focus, ArrowLeft and ArrowRight always stay with the text input, even in a `horizontal` listbox. ArrowUp, ArrowDown, Home and End still navigate from the filter. `ListboxContent` no longer prevents the default of arrow keys while a filter owns the keyboard.
 - Typeahead no longer receives navigation keys.
+- Typeahead finds accented text when the accents are not typed (`e` stops at `Égypte`), also in Select, Menu, Menubar, Tree and TagGroup. An accent that is typed still has to match.
 - New and additive: `getNavigationIntent` on `ListboxRoot` returns `'first' | 'last' | 'prev' | 'next' | 'select'`, `null` (opt the key out, Enter's selection included) or `undefined` (default mapping). The filter never passes it unmodified printable keys, and a `'select'` intent for Space on a focused item does not select twice. `ComboboxRoot` and `AutocompleteRoot` accept it too; there a `'next'` / `'prev'` intent also opens a closed popup. `textValue` on `ListboxItem` sets the label-registry text and defaults to the text content.
 - `ListboxRoot`'s `update:modelValue` and `beforeUpdate:modelValue` are typed `T | T[] | undefined` (type-only).
 
