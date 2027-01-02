@@ -40,7 +40,7 @@ async function handleClick(ev: MouseEvent) {
   })
   emits('select', linkSelectEvent)
 
-  if (!linkSelectEvent.defaultPrevented && !ev.metaKey) {
+  if (!linkSelectEvent.defaultPrevented && !ev.metaKey && !ev.ctrlKey) {
     const rootContentDismissEvent = new CustomEvent(
       EVENT_ROOT_CONTENT_DISMISS,
       {

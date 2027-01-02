@@ -1,6 +1,7 @@
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { isClient } from '@vueuse/shared'
 import { nextTick, ref, toValue, watchEffect } from 'vue'
+import { isReturningFocus } from '@/FocusScope/utils'
 import { handleAndDispatchCustomEvent } from '@/shared'
 import { context } from './context'
 
@@ -259,6 +260,19 @@ export function usePointerDownOutside(
 }
 
 /**
+ * Whether a `focusin` comes from a layer that is closing, which is not the user leaving
+ * another layer: that layer gives focus back, or focus moves within it, e.g. to an item
+ * hovered while it animates out. Focus moved into closed content that stays visible does
+ * not count, as it comes from outside of it.
+ */
+export function isFocusMoveOfClosingLayer(event: FocusEvent) {
+  if (isReturningFocus())
+    return true
+  const closedLayer = (event.target as Element | null)?.closest?.('[data-dismissable-layer][data-state="closed"]')
+  return !!closedLayer && closedLayer.contains(event.relatedTarget as Node | null)
+}
+
+/**
  * Listens for when focus happens outside a DOM subtree.
  * Returns props to pass to the root (node) of the subtree we want to check.
  */
@@ -266,6 +280,7 @@ export function useFocusOutside(
   onFocusOutside?: (event: FocusOutsideEvent) => void,
   element?: Ref<HTMLElement | undefined>,
   enabled: MaybeRefOrGetter<boolean> = true,
+  shouldIgnore?: (event: FocusEvent) => boolean,
 ) {
   const isFocusInsideDOMTree = ref(false)
   watchEffect((cleanupFn) => {
@@ -274,7 +289,9 @@ export function useFocusOutside(
     // See `usePointerDownOutside`: resolved inside the effect to track `element`.
     const ownerDocument = element?.value?.ownerDocument ?? globalThis.document
     const handleFocus = async (event: FocusEvent) => {
-      if (!element?.value)
+      // `shouldIgnore` is called before the first `await`: what it reads about the focus move,
+      // e.g. that `focus()` is still running, no longer holds afterwards.
+      if (!element?.value || shouldIgnore?.(event))
         return
 
       await nextTick()

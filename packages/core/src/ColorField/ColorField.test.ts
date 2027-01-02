@@ -470,3 +470,16 @@ describe('keyboard interactions', () => {
     expect(input.element.value).toBe('1')
   })
 })
+
+it('reads and edits HSB saturation with a hex model', async () => {
+  const wrapper = mount(ColorField, {
+    props: { defaultValue: '#3b82f6', colorSpace: 'hsb', channel: 'saturation' },
+  })
+  const input = wrapper.get('input')
+  expect(input.element.value).toBe('76')
+  await input.setValue('50')
+  await input.trigger('blur')
+  expect(wrapper.get('span').text()).toBe('#7baaf6')
+  await wrapper.setProps({ colorSpace: 'hsl' })
+  expect(input.element.value).toBe('87')
+})

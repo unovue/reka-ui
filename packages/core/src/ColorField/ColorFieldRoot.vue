@@ -71,6 +71,7 @@ import {
   parseColor,
   setChannelValue,
 } from '@/shared/color'
+import { getSaturationColor } from '@/shared/color/channel'
 import { VisuallyHiddenInput } from '@/VisuallyHidden'
 
 const props = withDefaults(defineProps<ColorFieldRootProps>(), {
@@ -96,7 +97,12 @@ const modelValue = useVModel(props, 'modelValue', emits, {
 })
 
 const color = computed({
-  get: () => normalizeColor(modelValue.value ?? '#000000'),
+  get: () => {
+    const parsed = normalizeColor(modelValue.value ?? '#000000')
+    if (channel.value !== 'saturation')
+      return parsed
+    return getSaturationColor(parsed, colorSpace.value)
+  },
   set: (newColor: Color) => {
     const hexString = colorToString(newColor, 'hex')
     modelValue.value = hexString

@@ -1,6 +1,14 @@
 import type { ChannelRange, Color, ColorChannel, ColorSpace, HSBColor, HSLColor, RGBColor } from './types'
 import { convertToHsb, convertToHsl, convertToRgb } from './convert'
 
+// Match the space setChannelValues writes. A single field has no other axis.
+export function getSaturationColor(color: Color, space: ColorSpace, other?: ColorChannel): HSBColor | HSLColor {
+  const useHsb = other === 'brightness' || (other !== 'lightness' && space === 'hsb')
+  const converted = useHsb ? convertToHsb(color) : convertToHsl(color)
+  // Conversion through RGB loses the hue of a gray color.
+  return color.space === 'rgb' ? converted : { ...converted, h: color.h }
+}
+
 /**
  * Gets the range (min, max, step) for a color channel.
  */
@@ -161,7 +169,7 @@ export function setChannelValues(
   if (hasRgb) {
     workingColor = convertToRgb(color)
   }
-  else if (hasBrightness) {
+  else if (hasBrightness || (!hasLightness && color.space === 'hsb' && channelNames.includes('saturation'))) {
     // HSB mode
     workingColor = convertToHsb(color)
   }
