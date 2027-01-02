@@ -2265,6 +2265,18 @@ describe('digits of other numbering systems', () => {
     expect(getByTestId('month')).toHaveFocus()
   })
 
+  it.each(['٢', '𞥒'])('leaves %s typed with Control to the browser', async (digit) => {
+    const { user, getByTestId } = setup({ locale: 'en-GB' })
+    const day = getByTestId('day')
+    await user.click(day)
+    const before = day.textContent
+
+    await fireEvent(day, new KeyboardEvent('keydown', { key: digit, ctrlKey: true, bubbles: true, cancelable: true }))
+
+    expect(day.textContent).toBe(before)
+    expect(day).toHaveFocus()
+  })
+
   // An Adlam digit has a `length` of 2.
   it.each(['٢', '𞥒'])('applies %s once when keydown (keyCode 229) and beforeinput both report it', async (digit) => {
     const { user, getByTestId } = setup({ locale: 'en-GB' })

@@ -1026,7 +1026,7 @@ export function useDateField(props: UseDateFieldProps) {
     // (copy, paste, select all, find, reload), not input for the segment. Named keys are handled
     // as before, modifier or not: an arrow still steps. Control with Alt is AltGr on Windows,
     // which some layouts type characters with.
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.length === 1)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && toLatinDigits(e.key).length === 1)
       return
     // Segments don't use Escape; leave it to an enclosing layer such as a Dialog.
     if (e.key !== kbd.TAB && e.key !== kbd.ESCAPE)
