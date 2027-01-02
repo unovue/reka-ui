@@ -34,6 +34,15 @@ it('submits the visible digits and restores a retained digit when its slot retur
   expect(new FormData(form).get('pin')).toBe('0537')
 })
 
+it('uses only the incoming code when filling an occupied slot', async () => {
+  const { form, inputs, wrapper } = mountPin([1, 5, 3, 4], true)
+  await userEvent.fill(inputs()[1].element, '4567')
+
+  expect(wrapper.emitted('complete')).toEqual([[[4, 5, 6, 7]]])
+  expect(inputs().map(input => input.element.value)).toEqual(['4', '5', '6', '7'])
+  expect(new FormData(form).get('pin')).toBe('4567')
+})
+
 it('writes full and partial pastes to the model indices of visible slots', async () => {
   const { form, indices, inputs, wrapper } = mountPin([0, 1, 8, 3])
   indices.value = [0, 2, 3]
