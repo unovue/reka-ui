@@ -2,7 +2,7 @@ import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { RadioGroupItemContext } from './RadioGroupItem.vue'
 import type { RadioGroupRootContext } from './RadioGroupRoot.vue'
 import type { SelectEvent } from './utils'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface, SelectionState } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface, SelectionState } from '@/shared'
 import type { AcceptableValue, DataOrientation, Direction } from '@/shared/types'
 import { computed, toValue } from 'vue'
 import { createPartSurface, getterRef, selectionState, useControllableState } from '@/shared'
@@ -231,7 +231,7 @@ export interface UseRadioGroupReturn {
    */
   selectValue: (value: AcceptableValue | undefined, reason?: RadioGroupChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Details of the last change attempt; initially `{ reason: 'none' }`. */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<RadioGroupChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<RadioGroupChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** `role="radiogroup"` + `aria-orientation` / `aria-required` / `dir`; `data-disabled` from state. */
   root: PartSurface<RadioGroupState>

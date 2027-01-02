@@ -3,7 +3,7 @@ import type { CheckboxGroupItem, CheckboxGroupRootContext } from './CheckboxGrou
 import type { CheckboxRootContext } from './CheckboxRoot.vue'
 import type { CheckboxGroupChangeReason } from './useCheckboxGroup'
 import type { CheckedState } from './utils'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface, TriSelectionState, UseControllableStateOptions } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface, TriSelectionState, UseControllableStateOptions } from '@/shared'
 import type { AcceptableValue } from '@/shared/types'
 import { computed, toValue } from 'vue'
 import { createPartSurface, isNullish, isValueEqualOrExist, selectionState, useControllableState } from '@/shared'
@@ -75,7 +75,7 @@ export interface UseCheckboxReturn<T = boolean> {
   /** Set the checked state explicitly; returns `false` when unchanged or cancelled. */
   setChecked: (checked: CheckedState, reason?: CheckboxChangeReason | BaseChangeReason, event?: Event) => boolean
   /** Details of the last local change attempt; initially `{ reason: 'none' }`. Group-mode changes are recorded on the group. */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<CheckboxChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<CheckboxChangeReason>>>
   isControlled: ComputedRef<boolean>
   root: PartSurface<CheckboxState>
   indicator: PartSurface<CheckboxState>

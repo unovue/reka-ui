@@ -22,7 +22,7 @@ export { createPopupRootStore, getPopupRootStore, PopupHandle, type PopupHandleT
 export { renderSlotFragments } from './renderSlotFragments'
 export { type PartState, type StateAttributesMapping, stateToDataAttrs } from './stateToDataAttrs'
 export { type Translate, translationKey } from './translations'
-export { type BaseChangeReason, type ChangeEventDetails } from './types'
+export { type BaseChangeReason, type ChangeEventDetails, type LastChangeDetails } from './types'
 export { useAncestorScroll } from './useAncestorScroll'
 export { useArrowNavigation } from './useArrowNavigation'
 export { useBodyScrollLock } from './useBodyScrollLock'

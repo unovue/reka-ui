@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ActivationMode, EditableRootContext, EditableState, SubmitMode } from './EditableRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { Direction } from '@/shared/types'
 import { computed, ref, toRaw, toValue, watch } from 'vue'
 import { createPartSurface, getterRef, translationKey, useControllableState, useTranslations } from '@/shared'
@@ -103,7 +103,7 @@ export interface UseEditableReturn {
    * `'both'`) or cancels. Wire it to your own outside detection when standalone.
    */
   dismiss: (reason: 'outside-press' | 'focus-outside', event?: Event) => void
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<EditableChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<EditableChangeReason>>>
   isControlled: ComputedRef<boolean>
   root: PartSurface<Record<string, never>>
   area: PartSurface<EditableAreaState>

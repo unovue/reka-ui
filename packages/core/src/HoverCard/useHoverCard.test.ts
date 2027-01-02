@@ -400,7 +400,8 @@ describe('useHoverCard — content surface', () => {
 
 describe('useHoverCard — context', () => {
   it('exposes the frozen-shape HoverCardRootContext', () => {
-    const h = useHoverCard()
+    const onUpdate = vi.fn()
+    const h = useHoverCard({ onUpdate })
     expect(Object.keys(h.context).sort()).toEqual([
       'enableTouch',
       'hasSelectionRef',
@@ -429,7 +430,7 @@ describe('useHoverCard — context', () => {
     // Dismissal reasons arrive through `onDismiss` from the layer the consumer composes.
     const event = new KeyboardEvent('keydown', { key: 'Escape' })
     expect(h.context.onDismiss('escape-key', event)).toBe(true)
-    expect(h.lastChangeDetails.value).toMatchObject({ reason: 'escape-key', event })
+    expect(onUpdate).toHaveBeenLastCalledWith(false, expect.objectContaining({ reason: 'escape-key', event }))
   })
 })
 

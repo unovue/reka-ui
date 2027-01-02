@@ -1,7 +1,7 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { TagsInputItemContext } from './TagsInputItem.vue'
 import type { AcceptableInputValue, TagsInputRootContext } from './TagsInputRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface, SelectionState } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface, SelectionState } from '@/shared'
 import type { Direction } from '@/shared/types'
 import { computed, nextTick, ref, toValue } from 'vue'
 import { createPartSurface, getterRef, selectionState, useArrowNavigation, useComposing, useControllableState } from '@/shared'
@@ -120,7 +120,7 @@ export interface UseTagsInputReturn<T extends AcceptableInputValue = string> {
   setModelValue: (value: Array<T>, reason?: Reason, event?: Event) => boolean
   selectedElement: Ref<HTMLElement | undefined>
   isInvalidInput: Ref<boolean>
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<TagsInputChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<TagsInputChangeReason>>>
   isControlled: ComputedRef<boolean>
   root: PartSurface<TagsInputRootState>
   input: PartSurface<TagsInputInputState>

@@ -1,7 +1,7 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { StepperItemContext, StepperState } from './StepperItem.vue'
 import type { StepperRootContext } from './StepperRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { Translate } from '@/shared/translations'
 import type { DataOrientation, Direction } from '@/shared/types'
 import { computed, getCurrentScope, nextTick, onScopeDispose, ref, shallowRef, toValue, watch } from 'vue'
@@ -321,7 +321,7 @@ export interface UseStepperReturn {
   prevStep: () => boolean
   hasNext: () => boolean
   hasPrev: () => boolean
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<StepperChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<StepperChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** The `role="group"` root surface. */
   root: PartSurface<StepperRootState>

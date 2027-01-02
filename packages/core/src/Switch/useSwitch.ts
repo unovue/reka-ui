@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { SwitchRootContext } from './SwitchRoot.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface, SelectionState } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface, SelectionState } from '@/shared'
 import { computed, toValue } from 'vue'
 import { createPartSurface, selectionState, useControllableState } from '@/shared'
 
@@ -37,7 +37,7 @@ export interface UseSwitchReturn<T = boolean> {
   disabled: ComputedRef<boolean>
   toggle: (reason?: SwitchChangeReason | BaseChangeReason, event?: Event) => void
   setChecked: (checked: boolean, reason?: SwitchChangeReason | BaseChangeReason, event?: Event) => void
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<SwitchChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<SwitchChangeReason>>>
   isControlled: ComputedRef<boolean>
   root: PartSurface<SwitchState>
   thumb: PartSurface<SwitchState>

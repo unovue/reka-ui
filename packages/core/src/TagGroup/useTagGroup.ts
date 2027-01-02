@@ -1,7 +1,7 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { TagGroupItemContext } from './TagGroupItem.vue'
 import type { TagGroupItemRegistration, TagGroupRootContext, TagGroupSelectionMode } from './TagGroupRoot.vue'
-import type { BaseChangeReason, By, ChangeEventDetails, PartSurface, SelectionState } from '@/shared'
+import type { BaseChangeReason, By, ChangeEventDetails, LastChangeDetails, PartSurface, SelectionState } from '@/shared'
 import type { AcceptableValue, Direction } from '@/shared/types'
 import { computed, nextTick, ref, shallowReactive, toValue } from 'vue'
 import { compare, createPartSurface, getActiveElement, selectionState, useControllableState, useTranslations, useTypeahead, valueComparator } from '@/shared'
@@ -103,7 +103,7 @@ export interface UseTagGroupReturn<T = AcceptableValue> {
   setSelection: (values: T[], reason?: TagGroupChangeReason | BaseChangeReason, event?: Event) => boolean
   /** The tag to focus when a `FieldLabel` is pressed. */
   getFocusTarget: () => HTMLElement | undefined
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<TagGroupChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<TagGroupChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** The `role="grid"` surface (`role="group"` while empty). */
   root: PartSurface<TagGroupRootState>

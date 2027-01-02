@@ -4,7 +4,7 @@ import type { CalendarUnit, DateValue, Matcher, WeekDayFormat, WeekStartsOn } fr
 import type { DateRangeFieldChangeReason, UseDateRangeFieldProps } from '@/DateRangeField/useDateRangeField'
 import type { PopoverOpenChangeReason, UsePopoverReturn } from '@/Popover'
 import type { RangeCalendarChangeReason, UseRangeCalendarProps } from '@/RangeCalendar/useRangeCalendar'
-import type { BaseChangeReason, ChangeEventDetails } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails } from '@/shared'
 import type { DateRange, DateStep, Granularity, HourCycle } from '@/shared/date'
 import type { Direction } from '@/shared/types'
 import { computed, ref, shallowRef, toValue, unref, watch } from 'vue'
@@ -94,7 +94,7 @@ export interface UseDateRangePickerReturn {
   setStartValue: (value: DateValue | undefined, reason?: RangeCalendarChangeReason | BaseChangeReason, event?: Event) => boolean
   setOpen: (value: boolean, reason?: DateRangePickerOpenChangeReason | BaseChangeReason, event?: Event) => boolean
   setView: (value: CalendarUnit, reason?: RangeCalendarChangeReason | BaseChangeReason, event?: Event) => boolean
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<DateRangePickerChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<DateRangePickerChangeReason>>>
   isControlled: ComputedRef<boolean>
   popover: UsePopoverReturn
   /** Options for `useDateRangeField()` that make it the picker's field. */

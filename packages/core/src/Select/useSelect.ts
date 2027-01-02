@@ -4,7 +4,7 @@ import type { SelectContentContext } from './SelectContentImpl.vue'
 import type { SelectEvent, SelectItemContext } from './SelectItem.vue'
 import type { SelectRootContext } from './SelectRoot.vue'
 import type { ListboxNavigationIntent } from '@/Listbox/useListbox'
-import type { BaseChangeReason, By, ChangeEventDetails, DisclosureState, PartSurface, SelectionState } from '@/shared'
+import type { BaseChangeReason, By, ChangeEventDetails, DisclosureState, LastChangeDetails, PartSurface, SelectionState } from '@/shared'
 import type { ListItemData, ListItemGroupData, ListItems } from '@/shared/listItems'
 import type { AcceptableValue, Direction } from '@/shared/types'
 import { computed, getCurrentScope, isRef, nextTick, onBeforeUnmount, onMounted, onScopeDispose, onUpdated, ref, shallowRef, toValue, watch, watchEffect } from 'vue'
@@ -244,9 +244,9 @@ export interface UseSelectRootReturn<T = AcceptableValue> {
   /** Text of each selected value: `displayValue`, then the label registry; empty labels are left out. */
   selectedLabels: ComputedRef<string[]>
   /** Details of the last value change attempt; initially `{ reason: 'none' }`. */
-  lastChangeDetails: Readonly<Ref<ChangeEventDetails<SelectChangeReason>>>
+  lastChangeDetails: Readonly<Ref<LastChangeDetails<SelectChangeReason>>>
   /** Details of the last open change attempt; initially `{ reason: 'none' }`. */
-  lastOpenChangeDetails: Readonly<Ref<ChangeEventDetails<SelectOpenChangeReason>>>
+  lastOpenChangeDetails: Readonly<Ref<LastChangeDetails<SelectOpenChangeReason>>>
   isControlled: ComputedRef<boolean>
   /** The context value — the SFC provides it verbatim. */
   context: SelectRootContext<T>

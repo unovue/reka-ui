@@ -391,7 +391,8 @@ describe('useTooltip — content & label surfaces', () => {
 
 describe('useTooltip — context', () => {
   it('exposes the TooltipContext shape the shell provides', () => {
-    const t = useTooltip({ baseId: 'x' })
+    const onUpdate = vi.fn()
+    const t = useTooltip({ baseId: 'x', onUpdate })
     expect(Object.keys(t.context).sort()).toEqual([
       'contentId',
       'disableClosingTrigger',
@@ -425,7 +426,7 @@ describe('useTooltip — context', () => {
     const event = new KeyboardEvent('keydown', { key: 'Escape' })
     expect(t.context.onClose('escape-key', event)).toBe(true)
     expect(t.context.stateAttribute.value).toBe('closed')
-    expect(t.lastChangeDetails.value).toMatchObject({ reason: 'escape-key', event })
+    expect(onUpdate).toHaveBeenLastCalledWith(false, expect.objectContaining({ reason: 'escape-key', event }))
   })
 })
 

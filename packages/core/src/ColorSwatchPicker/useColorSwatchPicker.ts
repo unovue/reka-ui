@@ -1,6 +1,6 @@
 import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
 import type { ColorSwatchPickerItemContext } from './ColorSwatchPickerItem.vue'
-import type { BaseChangeReason, ChangeEventDetails, PartSurface } from '@/shared'
+import type { BaseChangeReason, ChangeEventDetails, LastChangeDetails, PartSurface } from '@/shared'
 import type { Color } from '@/shared/color'
 import { computed, toValue } from 'vue'
 import { createPartSurface, getterRef, useControllableState } from '@/shared'
@@ -34,7 +34,7 @@ export interface UseColorSwatchPickerReturn {
   readonly multiple: ComputedRef<boolean>
   readonly disabled: ComputedRef<boolean>
   readonly isControlled: ComputedRef<boolean>
-  readonly lastChangeDetails: Readonly<Ref<ChangeEventDetails<ColorSwatchPickerChangeReason>>>
+  readonly lastChangeDetails: Readonly<Ref<LastChangeDetails<ColorSwatchPickerChangeReason>>>
   readonly root: PartSurface<ColorSwatchPickerRootState>
   readonly listboxProps: ComputedRef<{
     'modelValue': ColorSwatchPickerModelValue
