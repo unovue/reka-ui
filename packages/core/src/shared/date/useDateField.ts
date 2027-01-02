@@ -134,6 +134,18 @@ function getDaysInLongestMonth(date: DateValue) {
   return days
 }
 
+type DisplayedHourCycle = Intl.ResolvedDateTimeFormatOptions['hourCycle']
+
+/**
+ * The hour the user sees for an hour stored as 0-23: 15 is 3 in a 12-hour field.
+ * Midnight and noon are shown as 12 in `h12`, and as 0 in `h11`.
+ */
+function getDisplayedHour(hour: number, hourCycle: DisplayedHourCycle) {
+  if (hourCycle === 'h12')
+    return hour % 12 || 12
+  return hourCycle === 'h11' ? hour % 12 : hour
+}
+
 type MinuteSecondIncrementProps = {
   e: KeyboardEvent
   part: keyof TimeFields
@@ -151,7 +163,8 @@ type DateTimeValueIncrementation = {
 type SegmentAttrProps = {
   disabled: boolean
   segmentValues: SegmentValueObj
-  hourCycle: HourCycle
+  /** The hour cycle the hour is shown in. Only set for the hour segment. */
+  hourCycle: DisplayedHourCycle
   placeholder: DateValue
   formatter: Formatter
   t: Translate
@@ -248,11 +261,13 @@ function hourSegmentAttrs(props: SegmentAttrProps) {
   if (!('hour' in segmentValues) || !('hour' in placeholder))
     return {}
   const isEmpty = segmentValues.hour === null
-  const date = segmentValues.hour ? placeholder.set({ hour: segmentValues.hour }) : placeholder
-  const valueMin = hourCycle === 12 ? 1 : 0
-  const valueMax = hourCycle === 12 ? 12 : 23
-  const valueNow = date.hour
-  const valueText = isEmpty ? props.t('dateFieldEmpty') : `${valueNow} ${segmentValues.dayPeriod ?? ''}`
+  const is12Hour = hourCycle === 'h11' || hourCycle === 'h12'
+  const valueMin = hourCycle === 'h12' ? 1 : 0
+  const valueMax = is12Hour ? valueMin + 11 : 23
+  // Read through `set`, as the shown text is: a typed 24 becomes 23, and a time skipped by DST moves past the gap
+  const valueNow = getDisplayedHour(placeholder.set({ hour: segmentValues.hour ?? placeholder.hour }).hour, hourCycle)
+  const filledText = is12Hour ? `${valueNow} ${segmentValues.dayPeriod ?? ''}`.trim() : `${valueNow}`
+  const valueText = isEmpty ? props.t('dateFieldEmpty') : filledText
 
   return {
     ...commonSegmentAttrs(props),
@@ -270,10 +285,7 @@ function minuteSegmentAttrs(props: SegmentAttrProps) {
   if (!('minute' in segmentValues) || !('minute' in placeholder))
     return {}
   const isEmpty = segmentValues.minute === null
-  const date = segmentValues.minute
-    ? placeholder.set({ minute: segmentValues.minute })
-    : placeholder
-  const valueNow = date.minute
+  const valueNow = placeholder.set({ minute: segmentValues.minute ?? placeholder.minute }).minute
   const valueMin = 0
   const valueMax = 59
   const valueText = isEmpty ? props.t('dateFieldEmpty') : `${valueNow}`
@@ -294,10 +306,7 @@ function secondSegmentAttrs(props: SegmentAttrProps) {
   if (!('second' in segmentValues) || !('second' in placeholder))
     return {}
   const isEmpty = segmentValues.second === null
-  const date = segmentValues.second
-    ? placeholder.set({ second: segmentValues.second })
-    : placeholder
-  const valueNow = date.second
+  const valueNow = placeholder.set({ second: segmentValues.second ?? placeholder.second }).second
   const valueMin = 0
   const valueMax = 59
   const valueText = isEmpty ? props.t('dateFieldEmpty') : `${valueNow}`
@@ -742,7 +751,7 @@ export function useDateField(props: UseDateFieldProps) {
   const attributes = computed(() => segmentBuilders[props.part]?.attrs({
     disabled: props.disabled.value,
     placeholder: props.placeholder.value,
-    hourCycle: props.hourCycle,
+    hourCycle: props.part === 'hour' ? getDisplayedHourCycle() : undefined,
     segmentValues: props.segmentValues.value,
     formatter: props.formatter,
     t,
@@ -895,10 +904,7 @@ export function useDateField(props: UseDateFieldProps) {
     if (e.key === kbd.BACKSPACE) {
       props.hasLeftFocus.value = false
       // Delete from the hour the user sees: 3 PM is stored as 15, but only has one digit to remove.
-      // Midnight and noon are shown as 12 in `h12`, and as 0 in `h11`.
-      let displayPrev = prevValue
-      if (is12Hour && prevValue !== null)
-        displayPrev = prevValue % 12 || (displayedHourCycle === 'h12' ? 12 : 0)
+      const displayPrev = prevValue === null ? prevValue : getDisplayedHour(prevValue, displayedHourCycle)
       props.segmentValues.value.hour = toInternalHour(deleteValue(displayPrev))
     }
   }

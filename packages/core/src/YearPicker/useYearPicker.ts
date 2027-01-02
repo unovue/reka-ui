@@ -108,13 +108,16 @@ export function useYearPicker(props: UseYearPickerProps) {
       return true
 
     const lastYearInView = grid.value.cells.at(-1)!
-    if (nextPageFunc || props.nextPage.value) {
-      const nextDate = (nextPageFunc || props.nextPage.value)!(lastYearInView)
-      return isAfter(startOfYear(nextDate), props.maxValue.value)
+    // The first year that is not in view yet
+    let firstNewYear = lastYearInView.add({ years: 1 })
+    const getNextPage = nextPageFunc || props.nextPage.value
+    if (getNextPage) {
+      const firstYearOfNextPage = getNextPage(grid.value.value)
+      if (isAfter(firstYearOfNextPage, firstNewYear))
+        firstNewYear = firstYearOfNextPage
     }
 
-    const nextPageStart = startOfYear(lastYearInView.add({ years: 1 }))
-    return isAfter(nextPageStart, props.maxValue.value)
+    return isAfter(startOfYear(firstNewYear), props.maxValue.value)
   }
 
   const isPrevButtonDisabled = (prevPageFunc?: (date: DateValue) => DateValue) => {
@@ -124,13 +127,16 @@ export function useYearPicker(props: UseYearPickerProps) {
       return true
 
     const firstYearInView = grid.value.value
-    if (prevPageFunc || props.prevPage.value) {
-      const prevDate = (prevPageFunc || props.prevPage.value)!(firstYearInView)
-      return isBefore(endOfYear(prevDate), props.minValue.value)
+    // The last year that is not in view yet
+    let lastNewYear = firstYearInView.subtract({ years: 1 })
+    const getPrevPage = prevPageFunc || props.prevPage.value
+    if (getPrevPage) {
+      const lastYearOfPrevPage = getPrevPage(firstYearInView).add({ years: props.yearsPerPage.value - 1 })
+      if (isBefore(lastYearOfPrevPage, lastNewYear))
+        lastNewYear = lastYearOfPrevPage
     }
 
-    const prevPageEnd = endOfYear(firstYearInView.subtract({ years: 1 }))
-    return isBefore(prevPageEnd, props.minValue.value)
+    return isBefore(endOfYear(lastNewYear), props.minValue.value)
   }
 
   const nextPage = (nextPageFunc?: (date: DateValue) => DateValue) => {
