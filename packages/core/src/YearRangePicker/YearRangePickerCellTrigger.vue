@@ -70,7 +70,8 @@ const isCurrentYear = computed(() => {
 const isDisabled = computed(() => rootContext.isYearDisabled(props.year))
 
 const isFocusedYear = computed(() => {
-  return !rootContext.disabled.value && isSameYear(props.year, rootContext.placeholder.value)
+  const focusableYear = rootContext.focusableYear.value
+  return !!focusableYear && isSameYear(props.year, focusableYear)
 })
 
 const isSelectedYear = computed(() => rootContext.isSelected(props.year))

@@ -31,6 +31,19 @@ export function getCalendarCellTabindex(
   return -1
 }
 
+/**
+ * The cell of a month or year picker that is in the tab order: the placeholder's, or the
+ * first enabled one in view when the placeholder's is disabled or on another page.
+ */
+export function getFocusableCell(
+  cells: DateValue[],
+  isPlaceholderCell: (cell: DateValue) => boolean,
+  isDisabled: (cell: DateValue) => boolean,
+): DateValue | undefined {
+  const enabledCells = cells.filter(cell => !isDisabled(cell))
+  return enabledCells.find(isPlaceholderCell) ?? enabledCells[0]
+}
+
 interface FocusDateOptions {
   parentElement: HTMLElement
   target: DateValue

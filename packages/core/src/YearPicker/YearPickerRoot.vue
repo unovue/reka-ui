@@ -6,7 +6,7 @@ import type { PrimitiveProps } from '@/Primitive'
 import type { Formatter } from '@/shared'
 import type { Direction } from '@/shared/types'
 import { focusedDateValue, isSameDateSelection, isSameYear } from '@/date'
-import { createRekaContext, useDirection, useId, useLocale } from '@/shared'
+import { createRekaContext, getFocusableCell, useDirection, useId, useLocale } from '@/shared'
 import { getDefaultDate, handleCalendarInitialFocus } from '@/shared/date'
 import { useYearPicker, useYearPickerState } from './useYearPicker'
 
@@ -14,6 +14,7 @@ type YearPickerRootContext = {
   locale: Ref<string>
   modelValue: Ref<DateValue | DateValue[] | undefined>
   placeholder: Ref<DateValue>
+  focusableYear: Ref<DateValue | undefined>
   multiple: Ref<boolean>
   preventDeselect: Ref<boolean>
   grid: Ref<Grid<DateValue>>
@@ -95,7 +96,7 @@ export const [injectYearPickerRootContext, provideYearPickerRootContext]
 
 <script setup lang="ts">
 import { useVModel } from '@vueuse/core'
-import { onMounted, toRefs, watch } from 'vue'
+import { computed, onMounted, toRefs, watch } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 
 const props = withDefaults(defineProps<YearPickerRootProps>(), {
@@ -200,6 +201,9 @@ const { isInvalid, isYearSelected } = useYearPickerState({
   isYearUnavailable,
 })
 
+const focusableYear = computed(() =>
+  getFocusableCell(grid.value.cells, cell => isSameYear(cell, placeholder.value), isYearDisabled))
+
 watch(modelValue, (value, previous) => {
   if (isSameDateSelection(previous, value, isSameYear))
     return
@@ -263,6 +267,7 @@ provideYearPickerRootContext({
   formatter,
   modelValue,
   placeholder,
+  focusableYear,
   disabled,
   initialFocus,
   grid,

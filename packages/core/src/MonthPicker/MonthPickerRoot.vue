@@ -6,7 +6,7 @@ import type { PrimitiveProps } from '@/Primitive'
 import type { Formatter } from '@/shared'
 import type { Direction } from '@/shared/types'
 import { focusedDateValue, isSameDateSelection, isSameYearMonth } from '@/date'
-import { createRekaContext, useDirection, useId, useLocale } from '@/shared'
+import { createRekaContext, getFocusableCell, useDirection, useId, useLocale } from '@/shared'
 import { getDefaultDate, handleCalendarInitialFocus } from '@/shared/date'
 import { useMonthPicker, useMonthPickerState } from './useMonthPicker'
 
@@ -14,6 +14,7 @@ type MonthPickerRootContext = {
   locale: Ref<string>
   modelValue: Ref<DateValue | DateValue[] | undefined>
   placeholder: Ref<DateValue>
+  focusableMonth: Ref<DateValue | undefined>
   multiple: Ref<boolean>
   preventDeselect: Ref<boolean>
   grid: Ref<Grid<DateValue>>
@@ -92,7 +93,7 @@ export const [injectMonthPickerRootContext, provideMonthPickerRootContext]
 
 <script setup lang="ts">
 import { useVModel } from '@vueuse/core'
-import { onMounted, toRefs, watch } from 'vue'
+import { computed, onMounted, toRefs, watch } from 'vue'
 import { Primitive, usePrimitiveElement } from '@/Primitive'
 
 const props = withDefaults(defineProps<MonthPickerRootProps>(), {
@@ -194,6 +195,9 @@ const { isInvalid, isMonthSelected } = useMonthPickerState({
   isMonthUnavailable,
 })
 
+const focusableMonth = computed(() =>
+  getFocusableCell(grid.value.cells, cell => isSameYearMonth(cell, placeholder.value), isMonthDisabled))
+
 watch(modelValue, (value, previous) => {
   if (isSameDateSelection(previous, value, isSameYearMonth))
     return
@@ -261,6 +265,7 @@ provideMonthPickerRootContext({
   formatter,
   modelValue,
   placeholder,
+  focusableMonth,
   disabled,
   initialFocus,
   grid,

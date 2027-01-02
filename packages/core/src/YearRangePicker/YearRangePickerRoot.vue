@@ -7,7 +7,7 @@ import type { Formatter } from '@/shared'
 import type { DateRange } from '@/shared/date'
 import type { Direction } from '@/shared/types'
 import { isSameYear } from '@/date'
-import { createRekaContext, useDirection, useId, useKbd, useLocale } from '@/shared'
+import { createRekaContext, getFocusableCell, useDirection, useId, useKbd, useLocale } from '@/shared'
 import { getDefaultDate, handleCalendarInitialFocus } from '@/shared/date'
 import { useYearPicker } from '@/YearPicker/useYearPicker'
 import { useRangeYearPickerState } from './useRangeYearPicker'
@@ -18,6 +18,7 @@ type YearRangePickerRootContext = {
   endValue: Ref<DateValue | undefined>
   locale: Ref<string>
   placeholder: Ref<DateValue>
+  focusableYear: Ref<DateValue | undefined>
   preventDeselect: Ref<boolean>
   grid: Ref<Grid<DateValue>>
   disabled: Ref<boolean>
@@ -247,6 +248,9 @@ const {
   maximumYears,
 })
 
+const focusableYear = computed(() =>
+  getFocusableCell(grid.value.cells, cell => isSameYear(cell, placeholder.value), rangeIsYearDisabled))
+
 watch(modelValue, (_modelValue) => {
   const next = normalizeRange(_modelValue)
 
@@ -323,6 +327,7 @@ provideYearRangePickerRootContext({
   formatter,
   modelValue: normalizedModelValue,
   placeholder,
+  focusableYear,
   disabled,
   initialFocus,
   grid,
